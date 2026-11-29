@@ -42,7 +42,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stddef.h>
-#include <ctype.h>
 
 #include <libxml/tree.h>
 #include <libxml/xpath.h>
@@ -64,6 +63,7 @@
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"
+#include "io_helpers.h"
 #include "transform_helpers.h"
 #include "xslt_helpers.h"
 
@@ -244,47 +244,6 @@ xmlSecTransformIdsRegisterDefault(void) {
  *****************************************************************************/
 
 /**
- * @brief Checks if @p uri starts with a URI scheme.
- * @details Checks if @p uri starts with a URI scheme as defined by RFC 3986:
- * ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":". A single letter followed by
- * a colon is not reported as a scheme: it is a Windows drive letter
- * (e.g. "C:/file.xml"), which the file I/O callback opens as a local file name.
- * @param uri the uri for checking (must not be NULL).
- *
- * @return 1 if @p uri starts with a scheme, 0 if not.
- */
-static int
-xmlSecTransformUriHasScheme(const xmlChar* uri) {
-    xmlSecSize ii;
-    unsigned char ch;
-    xmlSecAssert2(uri != NULL, 0);
-
-    /* a scheme always starts with a letter */
-    if(isalpha((unsigned char)uri[0]) == 0) {
-        return(0);
-    }
-
-    for(ii = 1; (uri[ii] != '\0'); ++ii) {
-        ch = uri[ii];
-        if(ch == ':') {
-#if defined(XMLSEC_WINDOWS)
-            /* a single letter is a Windows drive letter path (e.g. "C:/file.xml"), otherwise it is a scheme */
-            return((ii > 1) ? 1 : 0);
-#else /* defined(XMLSEC_WINDOWS) */
-            /* on all other platforms, single letter schemes are supported (e.g. "a:foo") */
-            return(1);
-#endif /* defined(XMLSEC_WINDOWS) */
-        } else if((isalpha(ch) == 0) && (isdigit(ch) == 0) && (ch != '+') && (ch != '-') && (ch != '.')) {
-            /* not a scheme character: there is no scheme */
-            return(0);
-        }
-    }
-
-    /* no scheme colon found: there is no scheme  */
-    return(0);
-}
-
-/**
  * @brief Checks if @p uri matches expected type @p type.
  * @param type the expected URI type.
  * @param uri the uri for checking.
@@ -294,20 +253,17 @@ xmlSecTransformUriHasScheme(const xmlChar* uri) {
 int
 xmlSecTransformUriTypeCheck(xmlSecTransformUriType type, const xmlChar* uri) {
     xmlSecTransformUriType uriType = 0;
+    const xmlChar* localUri = NULL;
 
     if((uri == NULL) || (xmlSecStrlen(uri) == 0)) {
         uriType = xmlSecTransformUriTypeEmpty;
     } else if(uri[0] == '#') {
         uriType = xmlSecTransformUriTypeSameDocument;
-    } else if(xmlStrncasecmp(uri, BAD_CAST "file:", 5) == 0) {
-        /* the "file" scheme is matched case-insensitively and without the authority
-         * slashes, the same way xmlSecIOFileExtractFilename() strips it before opening
-         * the file ("file:/path", "file://path", "file:///path", "FILE://localhost/path") */
-        uriType = xmlSecTransformUriTypeLocal;
-    } else if(xmlSecTransformUriHasScheme(uri) == 0) {
-        /* a uri without a scheme (a relative reference or a plain path such as
-         * "../secret.xml" or "/etc/passwd") is handed to the file I/O callback as-is
-         * and opened with fopen(), so it dereferences to a local file as well */
+    } else if(xmlSecIOFileIsLocalUri(uri, &localUri) != 0) {
+        /* a "file:" uri (case-insensitive, with or without the authority
+         * slashes) or a uri without a scheme (a relative reference or a plain
+         * path such as "../secret.xml" or "/etc/passwd") is dereferenced to a
+         * local file by the file I/O callback */
         uriType = xmlSecTransformUriTypeLocal;
     } else {
         uriType = xmlSecTransformUriTypeRemote;

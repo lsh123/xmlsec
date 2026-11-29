@@ -16,6 +16,7 @@ AM_CFLAGS = \
 EXTRA_DIST = \
 	cast_helpers.h \
 	errors_helpers.h \
+	io_helpers.h \
 	keysdata_helpers.h \
 	transform_helpers.h \
 	x509_helpers.h \

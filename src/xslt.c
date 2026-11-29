@@ -123,6 +123,11 @@ int xmlSecTransformXsltInitialize(void) {
     }
 
     g_xslt_default_security_prefs = sec;
+
+    /* libxslt security preferences objects are not ref-counted: the application must
+     * not free or replace its default security preferences object while xmlsec is
+     * initialized, otherwise xmlSecTransformXsltShutdown() would restore a dangling
+     * pointer as the process default */
     g_xslt_saved_default_security_prefs = xsltGetDefaultSecurityPrefs();
     xsltSetDefaultSecurityPrefs(g_xslt_default_security_prefs);
     return(0);
@@ -130,6 +135,9 @@ int xmlSecTransformXsltInitialize(void) {
 
 void xmlSecTransformXsltShutdown(void) {
     if(g_xslt_default_security_prefs != NULL) {
+        /* restore the application's default preferences saved at initialization;
+         * the application is required not to free or replace that object while
+         * xmlsec is initialized (see xmlSecTransformXsltInitialize()) */
         xsltSetDefaultSecurityPrefs(g_xslt_saved_default_security_prefs);
         xsltFreeSecurityPrefs(g_xslt_default_security_prefs);
         g_xslt_default_security_prefs = NULL;
@@ -153,10 +161,16 @@ xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSe
 /**
  * @brief Sets the default XSLT security preferences.
  * @details Sets the new default security preferences. The xmlsec default security policy is
- * to disable everything. This function modifies the library-wide default security
- * preferences object in place and therefore must be called before any XSLT
- * transformations are run, since the change affects all subsequent and concurrent
- * transformations.
+ * to disable everything.
+ *
+ * Thread-safety: this function modifies the library-wide (process-global) default
+ * security preferences object in place, updating each security category separately
+ * because libxslt provides no atomic multi-category preferences update. Therefore
+ * it MUST be called from a single thread before any XSLT transformations are started.
+ * There is no runtime-safe way to change the policy once transformations are running:
+ * calling this function while other threads are performing XSLT transformations is
+ * not thread-safe, those transformations may observe a mix of the old and the new
+ * security policy and the resulting behavior is unspecified.
  * @param sec the new security preferences
  */
 void
@@ -300,7 +314,6 @@ xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransfor
     ctx->xslt = xsltParseStylesheetDoc(doc);
     if(ctx->xslt == NULL) {
         xmlSecXsltError("xsltParseStylesheetDoc", xmlSecTransformGetName(transform));
-
         goto done;
     }
     doc = NULL; /* owned by ctx->xslt and will be freed by xsltFreeStylesheet() */
@@ -318,6 +331,17 @@ done:
     return(res);
 }
 
+/* Pushes the input data through the streaming parser and, on the final call, applies
+ * the stylesheet and serializes the result to the output buffer (the next transform's
+ * input or our own output buffer).
+ *
+ * Security: unbounded output. The size of the serialized transformation output is not
+ * limited by xmlsec (the output buffer grows as needed); the XSLT security preferences
+ * only forbid file and network access. A malicious "billion-laughs"-style stylesheet
+ * can produce arbitrarily large output. Applications processing untrusted stylesheets
+ * or documents must enforce their own limits (e.g. libxml2 parser limits or external
+ * resource caps).
+ */
 static int
 xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
                   xmlSecSize dataSize, int final, xmlSecTransformCtxPtr transformCtx) {
@@ -383,8 +407,14 @@ xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
 
         /* finalize */
         ret = xmlParseChunk(ctx->parserCtx, NULL, 0, 1);
-        if((ret != 0) || (ctx->parserCtx->myDoc == NULL)) {
+        if(ret != 0) {
             xmlSecXmlParserError("xmlParseChunk", ctx->parserCtx, xmlSecTransformGetName(transform));
+            transform->status = xmlSecTransformStatusFail;
+            return(-1);
+        }
+        if(ctx->parserCtx->myDoc == NULL) {
+            xmlSecInvalidDataError("parsing produced no output document",
+                xmlSecTransformGetName(transform));
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
@@ -392,7 +422,7 @@ xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
         /* check the wellFormed flag explicitly
          * (same contract as xmlSecParseFile and xmlSecParseMemory) */
         if(!(ctx->parserCtx->wellFormed)) {
-            xmlSecInternalError("document is not well formed", NULL);
+            xmlSecInvalidDataError("document is not well formed", NULL);
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
@@ -446,12 +476,8 @@ xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
         if(ret < 0) {
             xmlSecXmlError("xmlOutputBufferClose", xmlSecTransformGetName(transform));
             xmlFreeDoc(docOut);
-            /* discard any partial output kept in our own output buffer so it
-             * cannot be picked up by a later operation (when a next transform
-             * is present the output buffer belongs to the next transform's
-             * input, so the partial data left there is not cleared, but the
-             * whole operation is aborted, so it is of no use) and mark the
-             * transform as failed */
+            /* discard any partial output and mark the transform as failed
+             * (see the comment in the 'xsltSaveResultTo' error handler above) */
             xmlSecBufferEmpty(&(transform->outBuf));
             transform->status = xmlSecTransformStatusFail;
             return(-1);
@@ -527,6 +553,16 @@ xmlSecXsltExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr 
     return(0);
 }
 
+/* Parses the whole input buffer, applies the stylesheet and serializes the result
+ * to the output buffer.
+ *
+ * Security: unbounded output. The size of the serialized transformation output is not
+ * limited by xmlsec (the output buffer grows as needed); the XSLT security preferences
+ * only forbid file and network access. A malicious "billion-laughs"-style stylesheet
+ * can produce arbitrarily large output. Applications processing untrusted stylesheets
+ * or documents must enforce their own limits (e.g. libxml2 parser limits or external
+ * resource caps).
+ */
 static int
 xmlSecXsltProcess(xmlSecXsltCtxPtr ctx, xmlSecBufferPtr in, xmlSecBufferPtr out) {
     xmlDocPtr docIn = NULL;

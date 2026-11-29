@@ -1096,6 +1096,183 @@ test_xmlSecTransformUriTypeCheck_empty_and_same_document(void) {
 /******************************************************************************
  * exported entry point
  *****************************************************************************/
+/******************************************************************************
+ * test_xmlSecTransformVerifyNodeContent
+ *
+ * Uses a minimal test-only transform klass with a custom verify method to
+ * check that:
+ *   - node content that base64-decodes to zero bytes is rejected before
+ *     the transform's verify method is called;
+ *   - non-empty decoded content is passed to the verify method.
+ *****************************************************************************/
+static int transformsTestVerifyCalled = 0;
+static xmlSecSize transformsTestVerifiedSize = 0;
+
+static int
+transformsTestVerify(xmlSecTransformPtr transform, const xmlSecByte* data,
+                     xmlSecSize dataSize, xmlSecTransformCtxPtr transformCtx) {
+    (void)transform;
+    (void)data;
+    (void)transformCtx;
+
+    transformsTestVerifyCalled = 1;
+    transformsTestVerifiedSize = dataSize;
+    return(0);
+}
+
+static xmlSecTransformKlass transformsTestVerifyKlass = {
+    /* klass/object sizes */
+    sizeof(xmlSecTransformKlass),               /* xmlSecSize klassSize */
+    sizeof(xmlSecTransform),                    /* xmlSecSize objSize */
+
+    BAD_CAST "test-verify-transform",           /* const xmlChar* name; */
+    BAD_CAST "test-verify-transform",           /* const xmlChar* href; */
+    xmlSecTransformUsageDigestMethod,           /* xmlSecTransformUsage usage; */
+
+    NULL,                                       /* xmlSecTransformInitializeMethod initialize; */
+    NULL,                                       /* xmlSecTransformFinalizeMethod finalize; */
+    NULL,                                       /* xmlSecTransformNodeReadMethod readNode; */
+    NULL,                                       /* xmlSecTransformNodeWriteMethod writeNode; */
+    NULL,                                       /* xmlSecTransformSetKeyRequirementsMethod setKeyReq; */
+    NULL,                                       /* xmlSecTransformSetKeyMethod setKey; */
+    transformsTestVerify,                       /* xmlSecTransformVerifyMethod verify; */
+    NULL,                                       /* xmlSecTransformGetDataTypeMethod getDataType; */
+    NULL,                                       /* xmlSecTransformPushBinMethod pushBin; */
+    NULL,                                       /* xmlSecTransformPopBinMethod popBin; */
+    NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
+    NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
+    NULL,                                       /* xmlSecTransformExecuteMethod execute; */
+
+    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* void* reserved1; */
+};
+
+/**
+ * @brief Runs xmlSecTransformVerifyNodeContent() on the root node of @p xml.
+ * @return 1 if the test expectation was met, 0 otherwise.
+ */
+static int
+transformsTestVerifyNodeContentRun(
+    const char* xml,
+    int parseOptions,
+    int expectSuccess,
+    int expectVerifyCalled,
+    xmlSecSize expectedVerifiedSize
+) {
+    xmlSecTransformCtxPtr ctx = NULL;
+    xmlSecTransformPtr transform = NULL;
+    xmlDocPtr doc = NULL;
+    int ret;
+    int ok = 0;
+
+    xmlSecAssert2(xml != NULL, 0);
+
+    transformsTestVerifyCalled = 0;
+    transformsTestVerifiedSize = 0;
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "test.xml", NULL, parseOptions);
+    if(doc == NULL) {
+        testLog("Error: failed to parse XML\n");
+        goto done;
+    }
+
+    ctx = xmlSecTransformCtxCreate();
+    if(ctx == NULL) {
+        testLog("Error: xmlSecTransformCtxCreate failed\n");
+        goto done;
+    }
+
+    transform = xmlSecTransformCreate(&transformsTestVerifyKlass);
+    if(transform == NULL) {
+        testLog("Error: xmlSecTransformCreate failed\n");
+        goto done;
+    }
+
+    ret = xmlSecTransformVerifyNodeContent(transform, xmlDocGetRootElement(doc), ctx);
+    if(expectSuccess && (ret < 0)) {
+        testLog("Error: expected success, but xmlSecTransformVerifyNodeContent failed\n");
+        goto done;
+    }
+    if(!expectSuccess && (ret >= 0)) {
+        testLog("Error: expected failure, but xmlSecTransformVerifyNodeContent succeeded\n");
+        goto done;
+    }
+    if(transformsTestVerifyCalled != expectVerifyCalled) {
+        testLog("Error: expected verify called=%d, got verify called=%d\n",
+            expectVerifyCalled, transformsTestVerifyCalled);
+        goto done;
+    }
+    if((expectVerifyCalled != 0) && (transformsTestVerifiedSize != expectedVerifiedSize)) {
+        testLog("Error: expected verified size=" XMLSEC_SIZE_FMT ", got " XMLSEC_SIZE_FMT "\n",
+            expectedVerifiedSize, transformsTestVerifiedSize);
+        goto done;
+    }
+
+    /* success */
+    ok = 1;
+done:
+    if(transform != NULL) {
+        xmlSecTransformDestroy(transform);
+    }
+    if(ctx != NULL) {
+        xmlSecTransformCtxDestroy(ctx);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+    return(ok);
+}
+
+static void
+test_xmlSecTransformVerifyNodeContent_empty_content_rejected(void) {
+    static const char xml[] =
+        "<Value xmlns=\"http://www.w3.org/2000/09/xmldsig#\"></Value>";
+
+    testStart("VerifyNodeContent: empty node content is rejected before verify");
+
+    if(transformsTestVerifyNodeContentRun(xml, XML_PARSE_NONET | XML_PARSE_NOBLANKS,
+        0 /* expect failure */, 0 /* verify must not be called */, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformVerifyNodeContent_whitespace_only_content_rejected(void) {
+    static const char xml[] =
+        "<Value xmlns=\"http://www.w3.org/2000/09/xmldsig#\"> \t\n </Value>";
+
+    testStart("VerifyNodeContent: whitespace-only content decoding to zero bytes is rejected");
+
+    /* note: no XML_PARSE_NOBLANKS so that the whitespace text node is kept */
+    if(transformsTestVerifyNodeContentRun(xml, XML_PARSE_NONET,
+        0 /* expect failure */, 0 /* verify must not be called */, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformVerifyNodeContent_valid_content_passed_to_verify(void) {
+    static const char xml[] =
+        "<Value xmlns=\"http://www.w3.org/2000/09/xmldsig#\">AQID</Value>";
+
+    testStart("VerifyNodeContent: base64 content is decoded and passed to verify");
+
+    /* "AQID" base64-decodes to the 3 bytes 0x01 0x02 0x03 */
+    if(transformsTestVerifyNodeContentRun(xml, XML_PARSE_NONET | XML_PARSE_NOBLANKS,
+        1 /* expect success */, 1 /* verify must be called */, 3) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    testFinishedSuccess();
+}
+
 int
 test_transforms(void) {
     int success = 1;
@@ -1124,6 +1301,12 @@ test_transforms(void) {
     test_xmlSecTransformUriTypeCheck_empty_and_same_document();
     test_xmlSecTransformUriTypeCheck_local();
     test_xmlSecTransformUriTypeCheck_remote();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformVerifyNodeContent");
+    test_xmlSecTransformVerifyNodeContent_empty_content_rejected();
+    test_xmlSecTransformVerifyNodeContent_whitespace_only_content_rejected();
+    test_xmlSecTransformVerifyNodeContent_valid_content_passed_to_verify();
     if(testGroupFinished() != 1) { success = 0; }
 
     return(success);

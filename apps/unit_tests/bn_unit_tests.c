@@ -329,6 +329,41 @@ test_xmlSecBnFromString_emptyAndWhitespaceBothZero(void) {
 }
 
 static void
+test_xmlSecBnFromString_ignoresEmbeddedWhitespace(void) {
+    static const xmlSecByte expected[] = { 0x01, 0x23 };
+    xmlSecBn bn;
+    int ret;
+
+    testStart("xmlSecBnFromString: whitespace inside the value is ignored");
+
+    ret = xmlSecBnInitialize(&bn, 0);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* whitespace (e.g. from pretty-printed node content) is ignored anywhere
+     * inside the value: " 1 2\t3 " must parse the same as "123" */
+    ret = xmlSecBnFromHexString(&bn, BAD_CAST " 1 2\t3 ");
+    if(ret < 0) {
+        testLog("Error: xmlSecBnFromHexString failed for embedded whitespace\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    if(!bnTestCheckData(&bn, expected, sizeof(expected))) {
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecBnFromString_base2AndBase8_roundTrip(void) {
     xmlSecBn bn;
     xmlChar* str;
@@ -1265,6 +1300,106 @@ test_xmlSecBnDiv_byOneKeepsValueAndSetsZeroMod(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecBnDiv_byOneNormalizesLeadingZeroes(void) {
+    static const xmlSecByte initial[] = { 0x00, 0x00, 0x01, 0x02 };
+    static const xmlSecByte expected[] = { 0x01, 0x02 };
+    xmlSecBn bn;
+    int mod;
+    int ret;
+
+    testStart("xmlSecBnDiv: divider one normalizes leading zeroes");
+
+    ret = xmlSecBnInitialize(&bn, sizeof(initial));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecBnSetData(&bn, initial, sizeof(initial));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnSetData failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    mod = -1;
+    ret = xmlSecBnDiv(&bn, 1, &mod);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnDiv failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    if(mod != 0) {
+        testLog("Error: expected modulus=0 for divider=1, got %d\n", mod);
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    if(!bnTestCheckData(&bn, expected, sizeof(expected))) {
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecBnDiv_byOneAllZeroBnBecomesSingleZero(void) {
+    static const xmlSecByte initial[] = { 0x00, 0x00 };
+    static const xmlSecByte expected[] = { 0x00 };
+    xmlSecBn bn;
+    int mod;
+    int ret;
+
+    testStart("xmlSecBnDiv: divider one on an all-zero BN yields a single zero byte");
+
+    ret = xmlSecBnInitialize(&bn, sizeof(initial));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecBnSetData(&bn, initial, sizeof(initial));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnSetData failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    mod = -1;
+    ret = xmlSecBnDiv(&bn, 1, &mod);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnDiv failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    if(mod != 0) {
+        testLog("Error: expected modulus=0 for divider=1, got %d\n", mod);
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    if(!bnTestCheckData(&bn, expected, sizeof(expected))) {
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * compare/reverse helpers
  *****************************************************************************/
@@ -1506,6 +1641,58 @@ test_xmlSecBnCompare_emptyAndNullBranches(void) {
     ret = xmlSecBnCompare(&bn, NULL, 0);
     if(ret <= 0) {
         testLog("Error: expected positive compare result (data empty < bn), got %d\n", ret);
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecBnCompare_nullDataWithNonZeroSizeFails(void) {
+    xmlSecBn bn;
+    int ret;
+
+    testStart("xmlSecBnCompare: NULL data with non-zero size is rejected");
+
+    ret = xmlSecBnInitialize(&bn, 0);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* a NULL pointer with a non-zero size is an inconsistent argument and must
+     * be reported as an error rather than silently compared as the value zero */
+    ret = xmlSecBnCompare(&bn, NULL, 3);
+    if(ret >= 0) {
+        testLog("Error: expected a negative result for NULL data with size=3, got %d\n", ret);
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecBnCompareReverse(&bn, NULL, 3);
+    if(ret >= 0) {
+        testLog("Error: expected a negative result for NULL reverse data with size=3, got %d\n", ret);
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the same for a non-empty BN */
+    ret = xmlSecBnFromHexString(&bn, BAD_CAST "01");
+    if(ret < 0) {
+        testLog("Error: xmlSecBnFromHexString failed for '01'\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBnCompare(&bn, NULL, 1);
+    if(ret >= 0) {
+        testLog("Error: expected a negative result for NULL data with size=1, got %d\n", ret);
         xmlSecBnFinalize(&bn);
         testFinishedFailure();
         return;
@@ -2443,6 +2630,7 @@ test_bn(void) {
     test_xmlSecBnFromString_signIsRejected();
     test_xmlSecBnFromString_replacesExistingValue();
     test_xmlSecBnFromString_emptyAndWhitespaceBothZero();
+    test_xmlSecBnFromString_ignoresEmbeddedWhitespace();
     test_xmlSecBnFromString_base2AndBase8_roundTrip();
     test_xmlSecBnFromString_baseBoundsRejected();
     test_xmlSecBnFromString_oversizedStringRejected();
@@ -2466,6 +2654,8 @@ test_bn(void) {
     test_xmlSecBnDiv_zeroBn();
     test_xmlSecBnMulAddDiv_sequence();
     test_xmlSecBnDiv_byOneKeepsValueAndSetsZeroMod();
+    test_xmlSecBnDiv_byOneNormalizesLeadingZeroes();
+    test_xmlSecBnDiv_byOneAllZeroBnBecomesSingleZero();
     test_xmlSecBnReverse_reversesBytes();
     test_xmlSecBnReverse_emptyAndSingleByte();
     test_xmlSecBnCompare_ignoresLeadingZeroes();
@@ -2475,6 +2665,7 @@ test_bn(void) {
     test_xmlSecBnCompareReverse_equalAndLessThan();
     test_xmlSecBnCompare_sameSizeDifferentBytes();
     test_xmlSecBnCompare_emptyAndNullBranches();
+    test_xmlSecBnCompare_nullDataWithNonZeroSizeFails();
     test_xmlSecBnSetGetNodeValue_hexRoundTrip();
     test_xmlSecBnSetGetNodeValue_decRoundTrip();
     test_xmlSecBnGetNodeValue_hexReverse();

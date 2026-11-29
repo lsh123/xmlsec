@@ -140,8 +140,12 @@ XMLSEC_EXPORT int      xmlSecTransformKWDes3Execute             (xmlSecTransform
  * KW RFC 3394 (AES and Camellia)
  *
  *****************************************************************************/
-#define XMLSEC_KW_RFC3394_IN_SIZE_ALIGNMENT             ((xmlSecSize)8)
-#define XMLSEC_KW_RFC3394_MAGIC_BLOCK_SIZE              ((xmlSecSize)8)
+/* RFC 3394 processes the wrapped key as a sequence of 64-bit (8 byte) data
+ * blocks; note that XMLSEC_KW_RFC3394_BLOCK_SIZE below is the full AES block
+ * (the 128-bit register passed to the encrypt/decrypt callbacks), not the
+ * RFC 3394 data block size */
+#define XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE               ((xmlSecSize)8)
+#define XMLSEC_KW_RFC3394_MAGIC_BLOCK_SIZE              XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE
 #define XMLSEC_KW_RFC3394_BLOCK_SIZE                    ((xmlSecSize)16)
 
 typedef int  (*xmlSecKWRfc3394BlockEncryptMethod)       (xmlSecTransformPtr transform,

@@ -565,6 +565,7 @@ xmlNodePtr
 xmlSecEnsureEmptyChild(xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) {
     xmlNodePtr cur = NULL;
     xmlNodePtr tmp;
+    int ret;
 
     xmlSecAssert2(parent != NULL, NULL);
     xmlSecAssert2(name != NULL, NULL);
@@ -572,7 +573,11 @@ xmlSecEnsureEmptyChild(xmlNodePtr parent, const xmlChar *name, const xmlChar *ns
     /* try to find an empty node first */
     tmp = xmlSecFindChild(parent, name, ns);
     while(tmp != NULL) {
-        if(xmlSecIsEmptyNode(tmp) == 1) {
+        ret = xmlSecIsEmptyNode(tmp);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecIsEmptyNode", NULL);
+            return(NULL);
+        } else if(ret == 1) {
             /* found! */
             return(tmp);
         }
@@ -1137,6 +1142,8 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
  * @brief Registers ID attributes from a node subtree in the document's ID table.
  * @details Walks thru all children of the @p node and adds all attributes
  * from the @p ids list to the @p doc document IDs attributes hash.
+ * Note that @p doc must be the document @p node belongs to; the behavior
+ * is unspecified if it is not.
  * @param doc the pointer to an XML document.
  * @param node the pointer to an XML node.
  * @param ids the pointer to a NULL terminated list of ID attributes.
@@ -1200,7 +1207,7 @@ xmlSecCreateTree(const xmlChar* rootNodeName, const xmlChar* rootNodeNs) {
     root = xmlNewDocNode(doc, NULL, rootNodeName, NULL);
     if(root == NULL) {
         xmlSecXmlError2("xmlNewDocNode", NULL,
-                        "node=%s", rootNodeName);
+            "node=%s", xmlSecErrorsSafeString(rootNodeName));
         xmlFreeDoc(doc);
         return(NULL);
     }
@@ -1216,8 +1223,7 @@ xmlSecCreateTree(const xmlChar* rootNodeName, const xmlChar* rootNodeNs) {
     if(rootNodeNs != NULL) {
         ns = xmlNewNs(root, rootNodeNs, NULL);
         if(ns == NULL) {
-            xmlSecXmlError2("xmlNewNs", NULL,
-                            "ns=%s", xmlSecErrorsSafeString(rootNodeNs));
+            xmlSecXmlError2("xmlNewNs", NULL, "ns=%s", xmlSecErrorsSafeString(rootNodeNs));
             xmlFreeDoc(doc);
             return(NULL);
         }
@@ -1290,6 +1296,7 @@ static xmlSecPtrListKlass xmlSecXmlNodePtrListKlass = {
 /**
  * @brief Walks thru the XML tree and calls a callback for each node.
  * @details Walks thru the XML tree starting from @p node and calls @p callback for each node.
+ * The traversal is pre-order depth-first (the nodes to visit are kept on a LIFO stack).
  * The @p callback is called with the current node and @p data as parameters
  * and should return 1 to continue the walk, 0 to stop the walk, or a negative
  * value to stop the walk with an error.
@@ -1316,7 +1323,7 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
         return(-1);
     }
 
-    /* seed the queue */
+    /* seed the stack */
     ret = xmlSecPtrListAdd(&queue, (xmlSecPtr)node);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListAdd", NULL);
@@ -1324,7 +1331,7 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
         return(-1);
     }
 
-    /* process the queue */
+    /* process the stack (LIFO order gives a pre-order depth-first traversal) */
     while((cur = (xmlNodePtr)xmlSecPtrListPopLast(&queue)) != NULL) {
         /* call the callback */
         ret = callback(cur, data);
@@ -1337,8 +1344,8 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
             break;
         }
 
-        /* element and document nodes have children, push children onto queue
-         * in reverse order for correct traversal */
+        /* element and document nodes have children, push children onto the stack
+         * in reverse order for correct pre-order traversal */
         if((cur->type == XML_ELEMENT_NODE) || (cur->type == XML_DOCUMENT_NODE)) {
             xmlNodePtr child;
 
@@ -1360,17 +1367,19 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
 
 
 /**
- * @brief Encodes an XML string and writes it to a file descriptor.
- * @details Encodes the @p str (e.g. replaces '&' with '&amp;') and writes it to @p fd.
- * @param fd the file descriptor to write the XML string to
- * @param str the string
+ * @brief Encodes an XML string and writes it to a file.
+ * @details Encodes the @p str (e.g. replaces '&' with '&amp;') and writes it to @p file.
+ * If @p str is NULL then the literal string "NULL" is written (consistent with the
+ * other debug / XML dump functions in the library).
+ * @param file the file to write the XML string to
+ * @param str the string, may be NULL.
  * @return the number of characters written or a negative value if an error occurs.
  */
 int
-xmlSecPrintXmlString(FILE * fd, const xmlChar * str) {
+xmlSecPrintXmlString(FILE * file, const xmlChar * str) {
     int res;
 
-    xmlSecAssert2(fd != NULL, -1);
+    xmlSecAssert2(file != NULL, -1);
 
     if(str != NULL) {
         xmlChar * encoded_str = NULL;
@@ -1381,10 +1390,10 @@ xmlSecPrintXmlString(FILE * fd, const xmlChar * str) {
             return(-1);
         }
 
-        res = fprintf(fd, "%s", (const char*)encoded_str);
+        res = fprintf(file, "%s", (const char*)encoded_str);
         xmlFree(encoded_str);
     } else {
-        res = fprintf(fd, "NULL");
+        res = fprintf(file, "NULL");
     }
 
     if(res < 0) {
@@ -1427,6 +1436,10 @@ xmlSecGetQName(xmlNodePtr node, const xmlChar* href, const xmlChar* local) {
 
         localLen = xmlStrlen(local);
         prefixLen = xmlStrlen(ns->prefix);
+        if(prefixLen > (INT_MAX - 2)) {
+            xmlSecInvalidSizeMoreThanError("prefix size", (xmlSecSize)prefixLen, (xmlSecSize)(INT_MAX - 2), NULL);
+            return(NULL);
+        }
         if(localLen > (INT_MAX - prefixLen - 2)) {
             xmlSecInvalidSizeMoreThanError("size", (xmlSecSize)localLen, (xmlSecSize)(INT_MAX - prefixLen - 2), NULL);
             return(NULL);

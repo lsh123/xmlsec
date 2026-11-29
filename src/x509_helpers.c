@@ -11,7 +11,6 @@
 #include "globals.h"
 #include <string.h>
 #include <stddef.h>
-#include <ctype.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/base64.h>
@@ -150,7 +149,7 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
     xmlSecKeyX509DataValue x509Value;
     int x509ValueInitialized = 0;
     xmlNodePtr cur;
-    int keyFound = 0;
+    xmlSecKeyPtr foundKey = NULL;
     int res = -1;
     int ret;
 
@@ -177,28 +176,17 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
             goto done;
         }
 
-        /* first try to lookup key in keys manager using x509 data */
-        if((keyFound == 0) && (keyInfoCtx->keysMngr != NULL)) {
-            xmlSecKeyPtr tmpKey;
-
-            tmpKey = xmlSecKeysMngrFindKeyFromX509Data(keyInfoCtx->keysMngr, &x509Value, keyInfoCtx);
-            if(tmpKey != NULL) {
-                ret = xmlSecKeySwap(key, tmpKey);
-                if(ret < 0) {
-                    xmlSecInternalError("xmlSecKeySwap", NULL);
-                    xmlSecKeyDestroy(tmpKey);
-                    goto done;
-                }
-                xmlSecKeyDestroy(tmpKey);
-
-                /* key was found but we want to keep reading X509Data node to ensure it is valid */
-                keyFound = 1;
-            }
+        /* first try to lookup key in keys manager using x509 data; the found
+         * key is not swapped into the output key until the whole X509Data node
+         * has been read successfully, so that an error reported for a later
+         * child node cannot leave the output key modified */
+        if((foundKey == NULL) && (keyInfoCtx->keysMngr != NULL)) {
+            foundKey = xmlSecKeysMngrFindKeyFromX509Data(keyInfoCtx->keysMngr, &x509Value, keyInfoCtx);
         }
 
         /* otherwise, see if we can get it from certs, etc; the read function
          * requires a keys manager (it may look up certificates in the stores) */
-        if((keyFound == 0) && (keyInfoCtx->keysMngr != NULL) && (readFunc != NULL)) {
+        if((foundKey == NULL) && (keyInfoCtx->keysMngr != NULL) && (readFunc != NULL)) {
             /* xmlSecKeyDataX509Read: 0 on success and a negative value otherwise */
             ret = readFunc(data, &x509Value, keyInfoCtx->keysMngr, keyInfoCtx->flags);
             if(ret < 0) {
@@ -211,11 +199,27 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
         xmlSecKeyX509DataValueReset(&x509Value, 0);
     }
 
+    /* the whole X509Data node has been read and is valid (the key was found
+     * but we kept reading the X509Data node to ensure it is valid): now it is
+     * safe to swap the found key (if any) into the output key; on failure the
+     * keys are not swapped and the output key is not modified */
+    if(foundKey != NULL) {
+        ret = xmlSecKeySwap(key, foundKey);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecKeySwap", NULL);
+            goto done;
+        }
+        /* the found key was swapped into the output key, we will cleanup old key value later */
+    }
+
     /* success */
     res = 0;
 
 done:
     /* cleanup */
+    if(foundKey != NULL) {
+        xmlSecKeyDestroy(foundKey);
+    }
     if(x509ValueInitialized != 0) {
         xmlSecKeyX509DataValueFinalize(&x509Value);
     }
@@ -663,6 +667,18 @@ xmlSecKeyX509DataValueXmlReadIssuerSerial(xmlSecKeyX509DataValuePtr x509Value, x
         return(-1);
     }
 
+    /* if exactly one of the components is empty (and was intentionally ignored
+     * above because XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE is not set) then
+     * the writer, which requires both components to be non-NULL, skips the
+     * whole X509IssuerSerial block on a read/write round trip. */
+    if(((x509Value->issuerName == NULL) && (x509Value->issuerSerial != NULL)) ||
+       ((x509Value->issuerName != NULL) && (x509Value->issuerSerial == NULL))) {
+        xmlSecInvalidNodeContentError(node, NULL,
+            "only one of the X509IssuerName or X509SerialNumber child nodes is empty:"
+            " the X509IssuerSerial node will be skipped when the data is written back");
+        return(-1);
+    }
+
     /* success */
     return(0);
 }
@@ -894,6 +910,10 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
             return(-1);
         }
     }
+    /* both components are required by the X509IssuerSerialType schema, so the
+     * whole X509IssuerSerial node is skipped unless both of them are present
+     * (see also xmlSecKeyX509DataValueXmlReadIssuerSerial(), which reports the
+     * problem when only one of the components is empty) */
     if((x509Value->issuerName != NULL) && (x509Value->issuerSerial != NULL)) {
         xmlNodePtr issuerSerial;
         int ret;
@@ -945,6 +965,24 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
 }
 
 /**
+ * @brief Checks if the character is a space that can be ignored while parsing a distinguished name.
+ * @details Per RFC 4514 (https://datatracker.ietf.org/doc/html/rfc4514) only the
+ * space character (' ' 0x20) may appear unescaped adjacent to the ',' and '+'
+ * separators or at the beginning or at the end of an attribute value (to be a
+ * part of the value it has to be escaped), so such spaces can be ignored while
+ * parsing. Any other whitespace (a tab, a carriage return, a line feed, a
+ * vertical tab or a form feed) must be escaped, so it is always significant
+ * and must not be skipped or trimmed. Unlike the C library isspace(), this
+ * function does not depend on the current locale.
+ * @param ch the character to check.
+ * @return 1 if the character is an ignorable space or 0 otherwise.
+ */
+static inline int
+xmlSecX509HelpersIsIgnorableSpace(int ch) {
+    return(ch == ' ');
+}
+
+/**
  * @brief Reads X509 escaped string.
  * @details Reads X509 escaped string (see https://datatracker.ietf.org/doc/html/rfc4514#section-3).
  * The function parses the string in the @p in parameter until end of string or @p delim is encountered.
@@ -956,7 +994,7 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
  * @param outSize the size of the output string.
  * @param outWritten the number of characters written to the output string.
  * @param delim the delimiter (stop char).
- * @param ignoreTrailingSpaces the flag indicating if unescaped trailing spaces should not be copied to output.
+ * @param ignoreTrailingSpaces the flag indicating if unescaped trailing spaces (the space character 0x20 only) should not be copied to output.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -975,21 +1013,21 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
     xmlSecAssert2(outWritten != NULL, -1);
 
     ii = jj = nonSpaceJJ = 0;
-    while ((ii < (*inSize)) && (state != XMLSEC_X509_NAME_READ_STATE_DELIMITER)) {
+    while((ii < (*inSize)) && (state != XMLSEC_X509_NAME_READ_STATE_DELIMITER)) {
         inCh = (*in)[ii];
 
         switch(state) {
         case XMLSEC_X509_NAME_READ_STATE_NORMAL:
-            if (inCh == delim) {
+            if(inCh == delim) {
                 /* stop */
                 state = XMLSEC_X509_NAME_READ_STATE_DELIMITER;
-            } else if (inCh == '\\') {
+            } else if(inCh == '\\') {
                 /* do not update output, move to next char */
                 state = XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH1;
                 ++ii;
             } else {
                 /* copy char and move to next */
-                if (jj >= outSize) {
+                if(jj >= outSize) {
                     xmlSecInvalidSizeOtherError("output buffer is too small", NULL);
                     return(-1);
                 }
@@ -998,23 +1036,23 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
                 ++jj;
 
                 /* remember position of last non-space char */
-                if (ignoreTrailingSpaces && !isspace(inCh)) {
+                if((ignoreTrailingSpaces != 0) && !xmlSecX509HelpersIsIgnorableSpace(inCh)) {
                     nonSpaceJJ = jj;
                 }
             }
             break;
         case XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH1:
-             /* if the next char after a backslash is a hex then we expect a \XX escape, otherwise we just remove the backslash */
-             if (xmlSecIsHex(inCh)) {
+            /* if the next char after a backslash is a hex then we expect a \XX escape, otherwise we just remove the backslash */
+            if(xmlSecIsHex(inCh)) {
                 inFirstHex = inCh;
                 state = XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH2;
                 ++ii;
-             } else {
+            } else {
                 /* just remove the backslash */
                 state = XMLSEC_X509_NAME_READ_STATE_NORMAL;
 
                 /* copy char and move to next */
-                if (jj >= outSize) {
+                if(jj >= outSize) {
                     xmlSecInvalidSizeOtherError("output buffer is too small", NULL);
                     return(-1);
                 }
@@ -1024,20 +1062,20 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
 
                 /* an escaped char is always significant (per RFC 4514 a trailing
                  * space is part of the value only if it is escaped) */
-                if (ignoreTrailingSpaces) {
+                if(ignoreTrailingSpaces != 0) {
                     nonSpaceJJ = jj;
                 }
-             }
+            }
             break;
         case XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH2:
             /* two XX chars are expected */
-            if (xmlSecIsHex(inCh)) {
+            if(xmlSecIsHex(inCh)) {
                 state = XMLSEC_X509_NAME_READ_STATE_NORMAL;
                 inCh = xmlSecFromHex2(inFirstHex, inCh);
                 inFirstHex = 0;
 
                 /* copy char and move to next */
-                if (jj >= outSize) {
+                if(jj >= outSize) {
                     xmlSecInvalidSizeOtherError("output buffer is too small", NULL);
                     return(-1);
                 }
@@ -1047,7 +1085,7 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
 
                 /* an escaped char is always significant (per RFC 4514 a trailing
                  * space is part of the value only if it is escaped) */
-                if (ignoreTrailingSpaces) {
+                if(ignoreTrailingSpaces != 0) {
                     nonSpaceJJ = jj;
                 }
             } else {
@@ -1072,10 +1110,10 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
     /* success */
     (*inSize) -= ii;
     (*in) += ii;
-    if (ignoreTrailingSpaces != 0) {
+    if(ignoreTrailingSpaces != 0) {
         (*outWritten) = nonSpaceJJ;
     } else {
-        (*outWritten) = (jj);
+        (*outWritten) = jj;
     }
 
     return(0);
@@ -1098,7 +1136,7 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
  * @param outWritten the number of characters written to the output string.
  * @param outType the type of string (UTF8 or octet).
  * @param delim the delimiter (stop char).
- * @param ignoreTrailingSpaces the flag indicating if unescaped trailing spaces should not be copied to output.
+ * @param ignoreTrailingSpaces the flag indicating if unescaped trailing spaces (the space character 0x20 only) should not be copied to output.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -1145,7 +1183,7 @@ xmlSecX509AttrValueStringRead(
         (*outType) = XMLSEC_X509_VALUE_TYPE_UTF8_STRING;
 
         /* skip quote */
-        if(((*inSize) <= 0) || ((**in) != '\"')) {
+        if(((*inSize) == 0) || ((**in) != '\"')) {
             xmlSecInvalidDataError("A double quote '\"' is expected at the end of the quoted string", NULL);
             return(-1);
         }
@@ -1153,7 +1191,7 @@ xmlSecX509AttrValueStringRead(
 
         /* skip trailing spaces if needed */
         if(ignoreTrailingSpaces != 0) {
-            while(((*inSize) > 0) && isspace((unsigned char)(**in))) {
+            while(((*inSize) > 0) && xmlSecX509HelpersIsIgnorableSpace(**in)) {
                 ++(*in); --(*inSize);
             }
         }
@@ -1169,7 +1207,7 @@ xmlSecX509AttrValueStringRead(
         ++(*in); --(*inSize);
 
         /* RFC 4514 requires at least one hex pair after '#' (SHARP 1*hexpair) */
-        if(((*inSize) <= 0) || !(xmlSecIsHex(**in))) {
+        if(((*inSize) == 0) || !(xmlSecIsHex(**in))) {
             xmlSecInvalidDataError("Expected at least one hex pair in octet string after '#'", NULL);
             return(-1);
         }
@@ -1204,7 +1242,7 @@ xmlSecX509AttrValueStringRead(
 
         /* skip trailing spaces if needed */
         if(ignoreTrailingSpaces != 0) {
-            while(((*inSize) > 0) && isspace((unsigned char)(**in))) {
+            while(((*inSize) > 0) && xmlSecX509HelpersIsIgnorableSpace(**in)) {
                 ++(*in); --(*inSize);
             }
         }
@@ -1247,7 +1285,7 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
     strSize = xmlSecStrlen(str);
     while(strSize > 0) {
         /* skip spaces after comma */
-        while((strSize > 0) && isspace((unsigned char)(*str))) {
+        while((strSize > 0) && xmlSecX509HelpersIsIgnorableSpace(*str)) {
             ++str; --strSize;
         }
 
@@ -1271,7 +1309,7 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
                 scan += 2;
                 scanSize -= 2;
             } else if((*scan == ',') || (*scan == '+')) {
-                xmlSecInvalidDataError("an unescaped ',' or '+' is not allowed in the attribute name", NULL);
+                xmlSecInvalidDataError("An unescaped ',' or '+' is not allowed in the attribute name", NULL);
                 return(-1);
             } else {
                 ++scan;
@@ -1294,14 +1332,14 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
         name[nameSize] = '\0';
 
         /* expect and skip '=' */
-        if((strSize <= 0) || (*str != '=')) {
+        if((strSize == 0) || (*str != '=')) {
             xmlSecInvalidDataError("An equal sign '=' is expected between name and value", NULL);
             return(-1);
         }
         ++str; --strSize;
 
         /* skip spaces after '=' */
-        while((strSize > 0) && isspace((unsigned char)(*str))) {
+        while((strSize > 0) && xmlSecX509HelpersIsIgnorableSpace(*str)) {
             ++str; --strSize;
         }
 
@@ -1385,7 +1423,7 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
                     return(-1);
                 }
                 break;
-             }
+            }
         }
 
         /* callback */
@@ -1510,7 +1548,7 @@ xmlSecX509SerialNumberWrite(const xmlSecByte *data, xmlSecSize dataSize) {
     /* Reverse the string (since we built it backwards) */
     for(ii = 0; ii < (resLen / 2); ii++) {
         xmlChar tmp = resString[ii];
-        size_t reverseIdx = resLen - 1 - (size_t)ii;
+        size_t reverseIdx = resLen - 1 - ii;
         resString[ii] = resString[reverseIdx];
         resString[reverseIdx] = tmp;
     }

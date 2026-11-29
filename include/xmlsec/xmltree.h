@@ -129,7 +129,7 @@ XMLSEC_EXPORT int               xmlSecDepthFirstTreeWalk(xmlNodePtr node,
                                                          xmlSecTreeWalkCallback callback,
                                                          void* data);
 
-XMLSEC_EXPORT int               xmlSecPrintXmlString    (FILE * fd,
+XMLSEC_EXPORT int               xmlSecPrintXmlString    (FILE * file,
                                                          const xmlChar * str);
 
 /**

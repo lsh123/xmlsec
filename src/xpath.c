@@ -29,8 +29,11 @@
 /**
  * @brief Implements the XPath here() function.
  * @details The implementation of XPath "here()" function.
- * See xmlXPtrHereFunction() in xpointer.c. The only change is that
- * we return NodeSet instead of NodeInterval.
+ * See xmlXPtrHereFunction() in xpointer.c. There are two changes compared to
+ * the libxml2 implementation: we return NodeSet instead of NodeInterval and a
+ * missing context node is reported as an invalid context error instead of a
+ * syntax error (it never is one), with an extra xmlsec level error message to
+ * make the reason clear.
  * @param ctxt the pointer to the XPath parser context.
  * @param nargs the number of arguments.
  */
@@ -42,7 +45,14 @@ xmlSecXPathHereFunction(xmlXPathParserContextPtr ctxt, int nargs) {
     CHECK_ARITY(0);
 
     if((ctxt == NULL) || (ctxt->context == NULL) || (ctxt->context->here == NULL)) {
-        XP_ERROR(XPTR_SYNTAX_ERROR);
+        /* the "here" function is registered unconditionally, but the context node
+         * is only set when the node the transform refers to belongs to the document
+         * being processed (see xmlSecXPathDataExecute), so report the real reason */
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_NODE, NULL,
+            "xmlSecXPathHereFunction: no context node is available for the \"here\" "
+            "function: the function is only supported when the processed document is "
+            "the document containing the node the transform refers to");
+        XP_ERROR(XPATH_INVALID_CTXT);
     }
     obj = xmlXPathNewNodeSet(ctxt->context->here);
     if(obj == NULL) {
@@ -106,7 +116,7 @@ xmlSecXPathDataCreate(xmlSecXPathDataType type) {
     memset(data, 0, sizeof(xmlSecXPathData));
 
     data->type = type;
-    data->nodeSetType = xmlSecNodeSetTree;
+    data->nodeSetType = xmlSecNodeSetTree; /* the default node set type for all types */
 
     /* create xpath or xpointer context */
     switch(data->type) {
@@ -120,6 +130,10 @@ xmlSecXPathDataCreate(xmlSecXPathDataType type) {
             return(NULL);
         }
         break;
+    default:
+        xmlSecUnsupportedEnumValueError("xpath data type", data->type, NULL);
+        xmlSecXPathDataDestroy(data);
+        return(NULL);
     }
 
     return(data);
@@ -599,7 +613,8 @@ xmlSecTransformXPathNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlS
     dataLen = xmlStrlen(data->expr);
     tmplLen = xmlStrlen(BAD_CAST XMLSEC_TRANSFORM_XPATH_TMPL);
     if(dataLen > (INT_MAX - tmplLen - 1)) {
-        xmlSecInvalidSizeMoreThanError("size", (xmlSecSize)dataLen, (xmlSecSize)(INT_MAX - tmplLen - 1), NULL);
+        xmlSecInvalidSizeMoreThanError("expression length", (xmlSecSize)dataLen,
+            (xmlSecSize)(INT_MAX - tmplLen - 1), NULL);
         return(-1);
     }
     totalLen = dataLen + tmplLen + 1;
@@ -721,8 +736,8 @@ xmlSecTransformXPath2NodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xml
             return(-1);
         }
 
-        /* set correct node set type and operation */
-        data->nodeSetType = xmlSecNodeSetTree;
+        /* defensive check: ensure defaults are correct */
+        xmlSecAssert2(data->nodeSetType == xmlSecNodeSetTree, -1);
 
         /* the filter attribute is required. xmlGetProp() returns NULL both when the
          * attribute is absent and when it cannot allocate the return value, so check
@@ -967,9 +982,12 @@ xmlSecTransformXPointerNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, x
         return(-1);
     }
 
-    /* set correct node set type and operation */
+
+    /* set correct node set operation */
     data->nodeSetOp     = xmlSecNodeSetIntersection;
-    data->nodeSetType   = xmlSecNodeSetTree;
+
+    /* defensive check: ensure defaults are correct */
+    xmlSecAssert2(data->nodeSetType == xmlSecNodeSetTree, -1);
 
     /* check that we have nothing else */
     cur = xmlSecGetNextElementNode(cur->next);

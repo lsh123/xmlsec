@@ -55,16 +55,40 @@ static xmlExternalEntityLoader xmlSecDefaultExternalEntityLoader = NULL;
  * the fresh entity context above. xmlsec's own parse functions always
  * use fresh parser contexts, so this only affects applications that
  * reuse contexts for direct libxml2 loads.
+ *
+ * Maintenance: this heuristic depends on undocumented libxml2 internals: the
+ * value of ctxt->input_id in a freshly created parser context, the fact that
+ * xmlNewInputStream() increments it for every new input stream, and the
+ * places where xmlCreateURLParserCtxt() and
+ * xmlCreateEntityParserCtxtInternal() create parser contexts and input
+ * streams. These assumptions must be re-verified whenever the minimum
+ * supported libxml2 version changes or a new libxml2 patch release is used,
+ * because a change in any of them breaks the heuristic in one of two
+ * directions: an input_id value that stays small for external entity or DTD
+ * subset loads would let those loads through (an XXE vulnerability), while an
+ * input_id value that grows earlier or gets reset would deny legitimate
+ * initial document loads (false denials). The recommended configuration is to
+ * deploy with libxml2 >= 2.13: this loader is not compiled at all then and the
+ * documented XML_PARSE_NO_XXE parser option is used instead (see src/parser.c).
  */
 static xmlParserInputPtr
 xmlSecNoXxeExternalEntityLoader(
     const char *URL, const char *ID, xmlParserCtxtPtr ctxt) {
     if(ctxt == NULL) {
+        xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,
+                             "cannot tell whether the load of url='%s' is for the initial "
+                             "document: the parser context is NULL",
+                             xmlSecErrorsSafeString(URL));
         return(NULL);
     }
     if((ctxt->input == NULL) && (ctxt->input_id <= 1)) {
         if(xmlSecDefaultExternalEntityLoader == NULL) {
-            xmlSecXmlError("xmlSecNoXxeExternalEntityLoader", NULL);
+            xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,
+                                 "no external entity loader was in effect when xmlSecInit() ran: "
+                                 "the initial document url='%s' cannot be loaded; the application "
+                                 "must not clear libxml2's global external entity loader before "
+                                 "initializing xmlsec",
+                                 xmlSecErrorsSafeString(URL));
             return(NULL);
         }
         return xmlSecDefaultExternalEntityLoader(URL, ID, ctxt);
@@ -79,8 +103,26 @@ xmlSecNoXxeExternalEntityLoader(
 
 /**
  * @brief Wrapper for xmlSetExternalEntityLoader.
- * @param entityLoader the new entity resolver function, or NULL to restore the loader
- * that was in effect when the library was initialized
+ * @details Wrapper for xmlSetExternalEntityLoader.
+ *
+ * Note: for builds using libxml2 < 2.13, xmlsec protects the application from
+ * XML External Entity (XXE) attacks by installing its own loader that denies
+ * all external entities and DTD subsets (see xmlSecInit()). Passing NULL
+ * restores the loader that was in effect before xmlSecInit() was called, which
+ * removes xmlsec's XXE protection for the whole process, including xmlsec's own
+ * document parsing, until xmlSecInit() is called again. There is no public API
+ * to re-install xmlsec's loader without re-initializing the library.
+ *
+ * Note: applications that need a custom entity resolver should install it with
+ * a non-NULL @p entityLoader and make sure the custom resolver keeps denying
+ * external entities and DTD subsets (for example, it can save the loader that
+ * is in effect with xmlGetExternalEntityLoader() and chain to it, or restore a
+ * loader that denies external entities when it is done), instead of passing NULL.
+ *
+ * @param entityLoader the new entity resolver function, or NULL to restore the
+ * loader that was in effect when the library was initialized (for builds using
+ * libxml2 < 2.13 this also removes xmlsec's XXE protection for the whole
+ * process)
  */
 void
 xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
@@ -99,6 +141,13 @@ xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
  * @brief Initializes XML Security Library.
  * @details Initializes XML Security Library. The dependent libraries
  * (LibXML and LibXSLT) must be initialized before calling this function.
+ *
+ * Note: for builds using libxml2 < 2.13 the library saves the external entity
+ * loader that is in effect at this point and uses it to load the initial
+ * document. The application MUST NOT clear libxml2's global external entity
+ * loader (for example, by calling xmlSetExternalEntityLoader(NULL)) before
+ * calling this function: the saved loader would be NULL and loading documents
+ * from a URL or a file name would fail.
  *
  * Note: The application SHOULD NOT initialize the XML Security Library
  * more than once per process. Re-initialization is not supported: a second
@@ -138,7 +187,12 @@ xmlSecInit(void) {
         return(-1);
     }
 
-    /* save the default external entity loader */
+    /* save the default external entity loader: the save is done for all libxml2
+     * versions because xmlSecSetExternalEntityLoader() uses the saved value on all
+     * of them, while only the restore at shutdown (see xmlSecShutdown()) is
+     * limited to libxml2 < 2.13: that is the only case where xmlSecInit()
+     * replaces the global loader with its own XXE protection loader
+     * and so has to undo it */
     if(!xmlSecDefaultExternalEntityLoader) {
         xmlSecDefaultExternalEntityLoader = xmlGetExternalEntityLoader();
     }
@@ -179,7 +233,10 @@ xmlSecShutdown(void) {
 #endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
 
 #if LIBXML_VERSION < 21300
-    /* restore the original external entity loader */
+    /* restore the original external entity loader: only libxml2 < 2.13 needs it,
+     * because that is the only case where xmlSecInit() replaced the global loader;
+     * the saved value itself is kept for all libxml2 versions because
+     * xmlSecSetExternalEntityLoader() uses it (see xmlSecInit()) */
     if(xmlSecDefaultExternalEntityLoader != NULL) {
         xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
         xmlSecDefaultExternalEntityLoader = NULL;
@@ -256,9 +313,11 @@ xmlSecCheckVersionExt(int major, int minor, int subminor, xmlSecCheckVersionMode
 
 /**
  * @brief Calculates the length of the string.
- * @param str the string.
+ * @details Calculates the length of the string. A NULL string is treated
+ * the same way as an empty string.
+ * @param str the string (may be NULL).
  *
- * @return the length of the string.
+ * @return the length of the string or 0 if @p str is NULL.
  */
 xmlSecSize
 xmlSecStrlen(const xmlChar* str) {

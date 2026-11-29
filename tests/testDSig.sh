@@ -3027,9 +3027,9 @@ execDSigTest $res_success \
     "merlin-xmldsig-twenty-three/signature-retrievalmethod-rawx509crt" \
     "sha1 dsa-sha1" \
     "dsa x509" \
-    "--enabled-reference-uris any --enabled-retrieval-method-uris remote --trusted-$cert_format $topfolder/merlin-xmldsig-twenty-three/certs/ca.$cert_format --untrusted-$cert_format $topfolder/merlin-xmldsig-twenty-three/certs/nemain.$cert_format --verification-gmt-time 2005-01-01+10:00:00 $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --enabled-retrieval-method-uris remote --lax-key-search $priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123 $url_map_xml_stylesheet_2005"\
-    "--enabled-reference-uris any --enabled-retrieval-method-uris remote  --trusted-$cert_format $topfolder/keys/cacert.$cert_format --trusted-$cert_format $topfolder/keys/ca2cert.$cert_format $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --enabled-retrieval-method-uris local --trusted-$cert_format $topfolder/merlin-xmldsig-twenty-three/certs/ca.$cert_format --untrusted-$cert_format $topfolder/merlin-xmldsig-twenty-three/certs/nemain.$cert_format --verification-gmt-time 2005-01-01+10:00:00 $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --enabled-retrieval-method-uris local --lax-key-search $priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123 $url_map_xml_stylesheet_2005"\
+    "--enabled-reference-uris any --enabled-retrieval-method-uris local --trusted-$cert_format $topfolder/keys/cacert.$cert_format --trusted-$cert_format $topfolder/keys/ca2cert.$cert_format $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
@@ -3198,9 +3198,9 @@ execDSigTest $res_success \
     "signature-retrievalmethod-rawx509crt" \
     "sha256 ecdsa-sha256" \
     "ec retrieval-method raw-x509-cert x509" \
-    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris remote --enabled-key-data retrieval-method,raw-x509-cert,x509 --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
-    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris remote --lax-key-search $priv_key_option $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris remote --enabled-key-data retrieval-method,raw-x509-cert,x509 --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format"
+    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris local --enabled-key-data retrieval-method,raw-x509-cert,x509 --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
+    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris local --lax-key-search $priv_key_option $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris local --enabled-key-data retrieval-method,raw-x509-cert,x509 --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format"
 
 execDSigTest $res_success \
     "merlin-xmldsig-twenty-three.modern" \
@@ -3594,7 +3594,7 @@ if [ "z$xmlsec_feature_md5_certs" = "zyes" ] ; then
         "signature-rsa-detached-xslt-transform-retrieval-method" \
         "xslt sha1 rsa-sha1" \
         "rsa x509" \
-        "--enabled-reference-uris any --enabled-retrieval-method-uris remote --trusted-$cert_format certs/rsa-ca-cert.$cert_format --verification-gmt-time 2009-01-01+10:00:00  $url_map_rfc3161"
+        "--enabled-reference-uris any --enabled-retrieval-method-uris local --trusted-$cert_format certs/rsa-ca-cert.$cert_format --verification-gmt-time 2009-01-01+10:00:00  $url_map_rfc3161"
 
     execDSigTest $res_success \
         "phaos-xmldsig-three" \
@@ -3838,9 +3838,9 @@ execDSigTest $res_success \
     "signature-rsa-detached-xslt-transform-retrieval-method" \
     "xslt sha256 rsa-sha256" \
     "retrieval-method raw-x509-cert x509" \
-    "--untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-retrieval-method-uris remote --enabled-key-data retrieval-method,raw-x509-cert,x509 --enabled-reference-uris any $url_map_rfc3161" \
+    "--untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-retrieval-method-uris local --enabled-key-data retrieval-method,raw-x509-cert,x509 --enabled-reference-uris any $url_map_rfc3161" \
     "--enabled-key-data key-name $priv_key_option:TestKeyName-rsa-2048-phaos $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123 --enabled-reference-uris any $url_map_rfc3161" \
-    "--untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-retrieval-method-uris remote --enabled-key-data retrieval-method,raw-x509-cert,x509 --enabled-reference-uris any $url_map_rfc3161"
+    "--untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-retrieval-method-uris local --enabled-key-data retrieval-method,raw-x509-cert,x509 --enabled-reference-uris any $url_map_rfc3161"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
@@ -3932,7 +3932,7 @@ execDSigTest $res_fail \
     "signature-rsa-detached-xslt-transform-bad-retrieval-method" \
     "xslt sha256 rsa-sha256" \
     "retrieval-method raw-x509-cert x509" \
-    "--untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-retrieval-method-uris remote --enabled-key-data retrieval-method,raw-x509-cert,x509"
+    "--untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-retrieval-method-uris local --enabled-key-data retrieval-method,raw-x509-cert,x509"
 
 extra_message="Negative test: bad digest"
 execDSigTest $res_fail \

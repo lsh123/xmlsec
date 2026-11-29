@@ -21,11 +21,11 @@
 #include <xmlsec/private.h>
 #include <xmlsec/errors.h>
 
-/* Must be bigger than fatal_error */
+/* Must be at least sizeof(fatal_error) bytes (the terminating NUL is copied too) */
 #define XMLSEC_ERRORS_BUFFER_SIZE       1024
 
 /* Must fit into xmlChar[XMLSEC_ERRORS_BUFFER_SIZE] */
-static const xmlChar fatal_error[] = "Cannot format error message";
+static const xmlChar fatal_error[XMLSEC_ERRORS_BUFFER_SIZE] = "Cannot format error message";
 
 typedef struct _xmlSecErrorDescription                  xmlSecErrorDescription, *xmlSecErrorDescriptionPtr;
 struct _xmlSecErrorDescription {
@@ -169,7 +169,9 @@ xmlSecErrorsSetSystemCallback(xmlSecErrorsCallback callback) {
 /**
  * @brief The default error reporting callback using LibXML.
  * @details The default error reporting callback that utilizes LibXML
- * error reporting xmlGenericError function.
+ * error reporting xmlGenericError function. Use the
+ * #xmlSecErrorsDefaultCallbackEnableOutput or #xmlSecErrorsSetCallback
+ * functions to suppress the error output.
  * @param file the error location file name (__FILE__ macro).
  * @param line the error location line number (__LINE__ macro).
  * @param func the error location function name (XMLSEC_FUNCTION macro).
@@ -194,16 +196,18 @@ xmlSecErrorsDefaultCallback(const char* file, int line, const char* func,
                 break;
             }
         }
-        xmlGenericError(xmlGenericErrorContext,
-            "func=%s:file=%s:line=%d:obj=%s:subj=%s:error=%d:%s:%s\n",
-            (func != NULL) ? func : "unknown",
-            (file != NULL) ? file : "unknown",
-            line,
-            (errorObject != NULL) ? errorObject : "unknown",
-            (errorSubject != NULL) ? errorSubject : "unknown",
-            reason,
-            (error_msg != NULL) ? error_msg : "",
-            (msg != NULL) ? msg : "");
+        if(xmlGenericError != NULL) {
+            xmlGenericError(xmlGenericErrorContext,
+                "func=%s:file=%s:line=%d:obj=%s:subj=%s:error=%d:%s:%s\n",
+                (func != NULL) ? func : "unknown",
+                (file != NULL) ? file : "unknown",
+                line,
+                (errorObject != NULL) ? errorObject : "unknown",
+                (errorSubject != NULL) ? errorSubject : "unknown",
+                reason,
+                (error_msg != NULL) ? error_msg : "",
+                (msg != NULL) ? msg : "");
+        }
     }
 }
 
@@ -256,7 +260,7 @@ xmlSecErrorsGetMsg(xmlSecSize pos) {
  * to #xmlSecErrorsDefaultCallback) otherwise.
  * @param file the error location filename (__FILE__).
  * @param line the error location line number (__LINE__).
- * @param func the error location function (__FUNCTION__).
+ * @param func the error location function name (XMLSEC_FUNCTION macro).
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param errorSubject the specific error subject (e.g. failed function name).
  * @param reason the error code.
@@ -264,9 +268,10 @@ xmlSecErrorsGetMsg(xmlSecSize pos) {
  * @param ... the parameters for the @p msg.
  */
 void
-xmlSecError(const char* file, int line, const char* func,
-            const char* errorObject, const char* errorSubject,
-            int reason, const char* msg, ...
+xmlSecError(
+    const char* file, int line, const char* func,
+    const char* errorObject, const char* errorSubject,
+    int reason, const char* msg, ...
 ) {
     xmlSecErrorsCallback callback = (xmlSecErrorsClbkIsSetByUser != 0) ? xmlSecErrorsUserClbk : xmlSecErrorsSystemClbk;
     if(callback != NULL) {

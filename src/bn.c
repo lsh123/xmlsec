@@ -152,7 +152,12 @@ xmlSecBnZero(xmlSecBnPtr bn) {
  * @brief Reads @p bn from string @p str in given base.
  * @details Reads @p bn from string @p str assuming it has base @p base. The value is
  * always treated as an unsigned magnitude; a sign character ('+' or '-') is not
- * allowed and will be rejected as an invalid digit. The input string length is
+ * allowed and will be rejected as an invalid digit. Any whitespace inside
+ * @p str, including whitespace in the middle of the value, is ignored; this is
+ * intentional because pretty-printed or indented XML element content (e.g. a
+ * number split across several indented lines) legitimately contains whitespace
+ * inside the value, so rejecting embedded whitespace would break valid
+ * documents. The input string length is
  * hard-limited to XMLSEC_BN_FROM_STRING_MAX_LEN characters (64 by default);
  * a longer string is rejected with an error.
  * On error, the value of @p bn is undefined (it may have been cleared or hold a
@@ -180,17 +185,24 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
     xmlSecBnZero(bn);
     xmlSecAssert2(xmlSecBufferGetSize(bn) == 0, -1);
 
-    /* The result size could not exceed the input string length
-     * because each char fits inside a byte in all cases :)
-     * In truth, it would be likely less than 1/2 input string length
-     * because each byte is represented by 2 chars. If needed,
-     * buffer size would be increased by Mul/Add functions.
-     * Finally, we add a couple of extra bytes on top.
+    /* The result size is bounded by the input length: every non-whitespace
+     * char is a digit in a base of at most XMLSEC_BN_REV_MAX (16), so each
+     * digit contributes at most 4 bits and the parsed value never needs more
+     * than ceil(strSize / 2) bytes. We allocate strSize / 2 + 1 + 1 bytes:
+     * the first extra byte covers rounding up an odd number of digits and
+     * the second one the canonical single 0x00 byte of a zero value. This
+     * capacity is provably enough for the whole parse; the leading bytes that
+     * xmlSecBnMul()/xmlSecBnAdd() prepend while propagating carries always
+     * fit into it.
      */
     strSize = xmlSecStrlen(str);
     /* bound the input length: the parsing loop below is quadratic in the
      * number of digits, so the length is capped to keep the CPU cost bounded
-     * for untrusted input (e.g. document content) */
+     * for untrusted input (e.g. document content). This is a deliberate DoS
+     * bound: XMLSEC_BN_FROM_STRING_MAX_LEN (64 chars) limits the parsed
+     * value to about 256 bits (in base 16, 64 digits = 32 bytes; other bases
+     * allow even less). Raising the cap requires auditing all callers for
+     * the increased CPU cost and buffer sizes. */
     if(strSize > XMLSEC_BN_FROM_STRING_MAX_LEN) {
         xmlSecInvalidSizeMoreThanError("input string length", strSize,
             XMLSEC_BN_FROM_STRING_MAX_LEN, NULL);
@@ -219,6 +231,8 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
     while(ii < strSize) {
         ch = str[ii++];
         if(isspace(ch)) {
+            /* whitespace anywhere inside the value is ignored on purpose:
+             * see the function docs (pretty-printed node content) */
             continue;
         }
 
@@ -284,7 +298,10 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
     size = xmlSecBufferGetSize(bn);
     /* bound the input size: the conversion loop below is quadratic in the
      * number of bytes, so the size is capped to keep the CPU cost bounded
-     * for untrusted input (e.g. document content) */
+     * for untrusted input (e.g. document content). This is a deliberate DoS
+     * bound: XMLSEC_BN_TO_STRING_MAX_SIZE (32 bytes) limits the value to
+     * about 256 bits. Raising the cap requires auditing all callers for the
+     * increased CPU cost and output string sizes. */
     if(size > XMLSEC_BN_TO_STRING_MAX_SIZE) {
         xmlSecInvalidSizeMoreThanError("size", size, XMLSEC_BN_TO_STRING_MAX_SIZE, NULL);
         return (NULL);
@@ -308,6 +325,10 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
      *      len = 8 * <bn size>
      */
     if(size > (XMLSEC_SIZE_MAX - 2) / 8) {
+        /* belt-and-braces check only: 'size' is already bounded by
+         * XMLSEC_BN_TO_STRING_MAX_SIZE above, so no overflow is possible
+         * today; the guard protects the len = 8 * size + 1 calculation
+         * should that bound ever change */
         xmlSecInvalidSizeMoreThanError("size", size, (XMLSEC_SIZE_MAX - 2) / 8, NULL);
         xmlSecBnFinalize(&bn2);
         return (NULL);
@@ -454,48 +475,22 @@ xmlSecBnMul(xmlSecBnPtr bn, int multiplier) {
     return(0);
 }
 
-/**
- * @brief Divides @p bn by @p divider.
- * @details Divides @p bn by @p divider and places modulus into @p mod.
- * @p divider must be a positive value. A zero quotient is normalized to a
- * single 0x00 byte (the canonical form of a zero value used by the other
- * BN APIs, e.g. #xmlSecBnFromString) instead of leaving @p bn empty.
- * @param bn the pointer to BN.
- * @param divider the divider.
- * @param mod the pointer for modulus result.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecBnDiv(xmlSecBnPtr bn, int divider, int* mod) {
-    unsigned long long over;
-    unsigned long long dividerULL;
-    xmlSecSize ii, size;
+/* removes the leading zero bytes from @p bn and, if the value is zero, leaves
+ * a single 0x00 byte (the canonical form of a zero value used by the other
+ * BN APIs, e.g. xmlSecBnFromString); returns 0 on success or a negative value
+ * if an error occurs */
+static int
+xmlSecBnNormalize(xmlSecBnPtr bn) {
     xmlSecByte* data;
+    xmlSecSize ii, size;
     xmlSecByte ch;
     int ret;
 
     xmlSecAssert2(bn != NULL, -1);
-    xmlSecAssert2(divider > 0, -1);
-    xmlSecAssert2(mod != NULL, -1);
-
-    if(divider == 1) {
-        (*mod) = 0;
-        return(0);
-    }
-    dividerULL = (unsigned long long)divider;
-
-    data = xmlSecBufferGetData(bn);
-    size = xmlSecBufferGetSize(bn);
-    for(over = 0, ii = 0; ii < size; ii++) {
-        xmlSecAssert2(data != NULL, -1);
-
-        over     = over * 256 + data[ii];
-        data[ii] = (xmlSecByte)(over / dividerULL);
-        over     = over % dividerULL;
-    }
-    XMLSEC_SAFE_CAST_ULLONG_TO_INT(over, (*mod), return(-1), NULL);
 
     /* remove leading zeros */
+    data = xmlSecBufferGetData(bn);
+    size = xmlSecBufferGetSize(bn);
     for(ii = 0; ii < size; ii++) {
         xmlSecAssert2(data != NULL, -1);
 
@@ -522,6 +517,65 @@ xmlSecBnDiv(xmlSecBnPtr bn, int divider, int* mod) {
             xmlSecInternalError("xmlSecBufferPrepend(1)", NULL);
             return (-1);
         }
+    }
+
+    /* done */
+    return(0);
+}
+
+/**
+ * @brief Divides @p bn by @p divider.
+ * @details Divides @p bn by @p divider and places the remainder into @p mod.
+ * @p divider must be a positive value. A zero quotient is normalized to a
+ * single 0x00 byte (the canonical form of a zero value used by the other
+ * BN APIs, e.g. #xmlSecBnFromString) instead of leaving @p bn empty.
+ * @param bn the pointer to BN.
+ * @param divider the divider.
+ * @param mod the pointer for the remainder result.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecBnDiv(xmlSecBnPtr bn, int divider, int* mod) {
+    unsigned long long over;
+    unsigned long long dividerULL;
+    xmlSecSize ii, size;
+    xmlSecByte* data;
+    int ret;
+
+    xmlSecAssert2(bn != NULL, -1);
+    xmlSecAssert2(divider > 0, -1);
+    xmlSecAssert2(mod != NULL, -1);
+
+    if(divider == 1) {
+        /* dividing by 1 leaves the value unchanged, but the result still has
+         * to be normalized to the canonical form (see the function docs) */
+        (*mod) = 0;
+        ret = xmlSecBnNormalize(bn);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecBnNormalize", NULL);
+            return(-1);
+        }
+        return(0);
+    }
+    dividerULL = (unsigned long long)divider;
+
+    data = xmlSecBufferGetData(bn);
+    size = xmlSecBufferGetSize(bn);
+    for(over = 0, ii = 0; ii < size; ii++) {
+        xmlSecAssert2(data != NULL, -1);
+
+        over     = over * 256 + data[ii];
+        data[ii] = (xmlSecByte)(over / dividerULL);
+        over     = over % dividerULL;
+    }
+    XMLSEC_SAFE_CAST_ULLONG_TO_INT(over, (*mod), return(-1), NULL);
+
+    /* normalize the quotient: remove leading zeros and ensure the buffer is
+     * not empty for a zero value (see the function docs) */
+    ret = xmlSecBnNormalize(bn);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBnNormalize", NULL);
+        return(-1);
     }
 
     /* done */
@@ -669,11 +723,14 @@ xmlSecBnPrependZeroIfMsbSet(xmlSecBnPtr bn) {
 
 /**
  * @brief Compares the @p bn with @p data.
+ * @details The @p data pointer may be NULL only when @p dataSize is 0
+ * (an empty value); a NULL pointer with a non-zero size is rejected as an
+ * inconsistent caller argument.
  * @param bn the pointer to BN.
  * @param data the data to compare BN to.
  * @param dataSize the @p data size.
- * @return 0 if data is equal, negative value if @p bn is less than @p data, or
- * positive value if @p bn is greater than @p data.
+ * @return 0 if data is equal, negative value if @p bn is less than @p data or
+ * if an error occurs, or positive value if @p bn is greater than @p data.
  */
 int
 xmlSecBnCompare(xmlSecBnPtr bn, const xmlSecByte* data, xmlSecSize dataSize) {
@@ -681,6 +738,13 @@ xmlSecBnCompare(xmlSecBnPtr bn, const xmlSecByte* data, xmlSecSize dataSize) {
     xmlSecSize bnSize;
 
     xmlSecAssert2(bn != NULL, -1);
+
+    /* a NULL data pointer with a non-zero size is an inconsistent caller
+     * argument: reject it instead of silently treating it as the value zero */
+    if((data == NULL) && (dataSize > 0)) {
+        xmlSecInvalidDataError("data is NULL while dataSize is not zero", NULL);
+        return(-1);
+    }
 
     bnData = xmlSecBnGetData(bn);
     bnSize = xmlSecBnGetSize(bn);
@@ -716,11 +780,14 @@ xmlSecBnCompare(xmlSecBnPtr bn, const xmlSecByte* data, xmlSecSize dataSize) {
 
 /**
  * @brief Compares the @p bn with reversed @p data.
+ * @details The @p data pointer may be NULL only when @p dataSize is 0
+ * (an empty value); a NULL pointer with a non-zero size is rejected as an
+ * inconsistent caller argument.
  * @param bn the pointer to BN.
  * @param data the data to compare BN to.
  * @param dataSize the @p data size.
- * @return 0 if data is equal, negative value if @p bn is less than @p data, or
- * positive value if @p bn is greater than @p data.
+ * @return 0 if data is equal, negative value if @p bn is less than @p data or
+ * if an error occurs, or positive value if @p bn is greater than @p data.
  */
 int
 xmlSecBnCompareReverse(xmlSecBnPtr bn, const xmlSecByte* data, xmlSecSize dataSize) {
@@ -729,6 +796,13 @@ xmlSecBnCompareReverse(xmlSecBnPtr bn, const xmlSecByte* data, xmlSecSize dataSi
     xmlSecSize ii, jj;
 
     xmlSecAssert2(bn != NULL, -1);
+
+    /* a NULL data pointer with a non-zero size is an inconsistent caller
+     * argument: reject it instead of silently treating it as the value zero */
+    if((data == NULL) && (dataSize > 0)) {
+        xmlSecInvalidDataError("data is NULL while dataSize is not zero", NULL);
+        return(-1);
+    }
 
     bnData = xmlSecBnGetData(bn);
     bnSize = xmlSecBnGetSize(bn);
@@ -843,7 +917,7 @@ xmlSecBnGetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
  * @param cur the pointer to an XML node.
  * @param format the BN format.
  * @param reverse the flag that indicates if to reverse the buffer before writing.
- * @param addLineBreaks the flag; if it is equal to 1 then linebreaks will be added before and after new buffer content.
+ * @param addLineBreaks the flag; if it is non-zero then linebreaks will be added before and after new buffer content.
  *
  * Note: the existing content of @p cur is replaced.
  *
@@ -979,7 +1053,7 @@ xmlSecBnSetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
  * @param cur the pointer to an XML node.
  * @param format the BN format.
  * @param reverse the flag that indicates if to reverse the buffer before writing.
- * @param addLineBreaks if the flag is equal to 1 then
+ * @param addLineBreaks if the flag is non-zero then
  *              linebreaks will be added before and after
  *              new buffer content.
  * @return 0 on success or a negative value if an error occurs.

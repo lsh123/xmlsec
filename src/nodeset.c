@@ -249,6 +249,18 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
  * @brief Checks if a node is in the nodes set.
  * @details Checks whether the @p node is in the nodes set or not. The function returns
  * 0 (not visible) in case of an error to match the LibXML2 C14N IsVisibleCallback expectations.
+ *
+ * Performance: the membership tests below delegate to libxml2's
+ * xmlXPathNodeSetContains() (and to the manual namespace scan in
+ * xmlSecNodeSetCheckNode()), which scan the node list linearly, so one check
+ * costs O(m) for a set of m nodes and checking every node of a document walk
+ * costs O(n*m). This quadratic fallback is acceptable because the common case
+ * avoids it: xmlSecNodeSetWalk() uses the fast path
+ * (xmlSecNodeSetGetFastPathNodes()/xmlSecNodeSetWalkFast()) and walks only
+ * the subtrees known to contain the set, so the checks run on a small subset
+ * of nodes instead of the whole document. A possible future optimization is
+ * to visit the set members once and mark them (e.g. in a hash set keyed by
+ * node pointer), turning each membership test into an O(1) lookup.
  * @param nset the pointer to node set.
  * @param node the pointer to XML node to check.
  * @param parent the pointer to @p node parent node.
@@ -400,7 +412,10 @@ xmlSecNodeSetContainsNamespaceNode(xmlNodeSetPtr nodes) {
 
 /*
  * Returns the node list to use as the fast-path walk roots for @p nset, or
- * NULL if the fast path cannot be used.
+ * NULL if the fast path cannot be used. The fast path exists to avoid the
+ * O(n*m) cost of walking the whole document and checking every node against
+ * the set (see xmlSecNodeSetContains): with walk roots, only the subtrees
+ * known to contain the set are visited.
  *
  * The fast path walks the subtrees rooted at the returned nodes, so it is only
  * valid when every node of the combined set is guaranteed to lie inside those
@@ -584,7 +599,9 @@ xmlSecNodeSetWalk(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc, voi
     xmlSecAssert2(nset->doc != NULL, -1);
     xmlSecAssert2(walkFunc != NULL, -1);
 
-    /* try fast path first if we can iterate through a subset of nodes */
+    /* try fast path first if we can iterate through a subset of nodes: it
+     * avoids walking the whole document and checking every node against the
+     * set, which is quadratic (see xmlSecNodeSetContains) */
     fastPathNodes = xmlSecNodeSetGetFastPathNodes(nset);
     if(fastPathNodes != NULL) {
         ret = xmlSecNodeSetWalkFast(fastPathNodes, nset, walkFunc, data);
@@ -593,6 +610,7 @@ xmlSecNodeSetWalk(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc, voi
             return(ret);
         }
     } else {
+        /* quadratic fallback: every document node is checked against the set */
         ret = xmlSecNodeSetWalkSlow(nset, walkFunc, data);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkSlow", NULL);

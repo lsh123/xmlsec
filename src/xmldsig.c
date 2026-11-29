@@ -152,13 +152,13 @@ xmlSecDSigCtxInitialize(xmlSecDSigCtxPtr dsigCtx, xmlSecKeysMngrPtr keysMngr) {
                                   xmlSecDSigReferenceCtxListId);
     if(ret != 0) {
         xmlSecInternalError("xmlSecPtrListInitialize", NULL);
-        return(ret);
+        return(-1);
     }
     ret = xmlSecPtrListInitialize(&(dsigCtx->manifestReferences),
                                   xmlSecDSigReferenceCtxListId);
     if(ret != 0) {
         xmlSecInternalError("xmlSecPtrListInitialize", NULL);
-        return(ret);
+        return(-1);
     }
 
     dsigCtx->enabledReferenceUris = xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
@@ -325,12 +325,22 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
 /**
  * @brief Validates the dsig:Signature in the node.
  * @details Validates signature in the @p node. The verification result is returned
- * in @p status member of the @p dsigCtx object.
+ * in @p status and @p failureReason members of the @p dsigCtx object.
+ *
+ * Note that some verification failures are reported both by returning a negative value
+ * and by setting @p status to #xmlSecDSigStatusInvalid with a meaningful @p failureReason
+ * (for example, when the key is not found: #xmlSecDSigFailureReasonKeyNotFound). In this
+ * case @p status and @p failureReason remain meaningful even though the return value is
+ * negative. This is intentionally different from a reference digest failure
+ * (#xmlSecDSigFailureReasonReference), where the function returns 0 and the failure is
+ * reported only in @p status.
  *
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param node the pointer to the &lt;dsig:Signature/&gt; node.
  * @return 0 on success (check @p status member of @p dsigCtx to get
- * the actual signature verification result) or a negative value if an error occurs.
+ * the actual signature verification result) or a negative value if an error occurs
+ * (note that @p status and @p failureReason may still hold a meaningful value for
+ * verification failures reported as errors, e.g. #xmlSecDSigFailureReasonKeyNotFound).
  */
 int
 xmlSecDSigCtxVerify(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
@@ -517,7 +527,17 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
         keyInfoNode = NULL;
     }
 
-    /* next nodes are optional Object nodes */
+    /* next nodes are optional Object nodes
+     *
+     * Note: Manifest nodes found in Object elements are intentionally processed here,
+     * before the key is located and before the signature over SignedInfo is verified,
+     * so unauthenticated content can drive reference processing (URI resolution,
+     * document/resource reads, and transform and digest computation for an unbounded
+     * number of references) and the Manifest digests are not enforced. The mitigations
+     * are the XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS flag (checked below) and the default
+     * enabledReferenceUris restriction (Empty | SameDocument) set in
+     * xmlSecDSigCtxInitialize(). Applications processing untrusted documents should
+     * keep the default URI restrictions or set XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS. */
     while((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeObject, xmlSecDSigNs))) {
         /* read manifests from objects */
         if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS) == 0) {
@@ -547,7 +567,12 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     xmlSecAssert2(dsigCtx->signMethod != NULL, -1);
     xmlSecAssert2(dsigCtx->c14nMethod != NULL, -1);
 
-    /* now read key info node */
+    /* now read key info node
+     * Note: if the key cannot be located then this returns a negative value while also
+     * recording xmlSecDSigStatusInvalid and xmlSecDSigFailureReasonKeyNotFound in
+     * dsigCtx; unlike the reference-digest failure path in xmlSecDSigCtxProcessReferences
+     * (which returns 0), this failure is propagated as a hard error on purpose, yet the
+     * recorded status and failure reason remain meaningful (see xmlSecDSigCtxVerify()). */
     ret = xmlSecDSigCtxProcessKeyInfoNode(dsigCtx, keyInfoNode);
     if(ret < 0) {
         xmlSecInternalError("xmlSecDSigCtxProcessKeyInfoNode", NULL);
@@ -606,7 +631,7 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
         xmlSecTransformCtxClearNodeRefs(&(dsigCtx->transformCtx), nodeset);
         xmlSecNodeSetDestroy(nodeset);
     } else {
-        xmlSecNotImplementedError("Binary c14n transforms are not supported");
+        xmlSecNotImplementedError("The first transform in the SignedInfo canonicalization chain does not accept an XML node-set input");
         return(-1);
     }
     return(0);
@@ -837,6 +862,9 @@ xmlSecDSigCtxProcessKeyInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     /* check that we have exactly what we want */
     if((dsigCtx->signKey == NULL) || (!xmlSecKeyMatch(dsigCtx->signKey, NULL, &(dsigCtx->keyInfoReadCtx.keyReq)))) {
         xmlSecOtherError(XMLSEC_ERRORS_R_KEY_NOT_FOUND, NULL, NULL);
+        /* record the failure reason before propagating this as a hard error: status and
+         * failureReason remain meaningful to the application even though a negative value
+         * is returned (see xmlSecDSigCtxVerify()) */
         xmlSecDSigCtxMarkAsFailed(dsigCtx, xmlSecDSigFailureReasonKeyNotFound);
         return(-1);
     }
@@ -973,7 +1001,7 @@ xmlSecDSigCtxProcessManifestNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
         }
 
         /* note that a digest mismatch only sets dsigRefCtx->status to xmlSecDSigStatusInvalid
-         * (the call above still returns 0), and that status is intentionally not used to fail
+         * (the call below still returns 0), and that status is intentionally not used to fail
          * the whole signature here; unlike the SignedInfo references (see
          * xmlSecDSigCtxProcessReferences), the digests within a Manifest are
          * checked at the application's discretion (see the function docs and
@@ -1367,7 +1395,7 @@ xmlSecDSigReferenceCtxGetPreDigestBuffer(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
 int
 xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodePtr node) {
     xmlSecTransformCtxPtr transformCtx;
-    xmlNodePtr digestValueNode;
+    xmlNodePtr digestValueNode = NULL;
     xmlNodePtr cur;
     int ret;
 
@@ -1434,7 +1462,7 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
        ((dsigRefCtx->origin == xmlSecDSigReferenceOriginManifest) &&
         ((dsigRefCtx->dsigCtx->flags & XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES) != 0))) {
 
-        xmlSecAssert2(dsigRefCtx->preDigestMemBufMethod == NULL, -1);
+        /* preDigestMemBufMethod is known to be NULL: checked at the function entry */
         dsigRefCtx->preDigestMemBufMethod = xmlSecTransformCtxCreateAndAppend(
                                                 transformCtx,
                                                 xmlSecTransformMemBufId);
@@ -1677,7 +1705,7 @@ xmlSecDSigReferenceCtxDebugXmlDump(xmlSecDSigReferenceCtxPtr dsigRefCtx, FILE* o
  * xmlSecDSigReferenceCtxListKlass
  *
  *****************************************************************************/
-/* the list calls these through the xmlSecPtr*ItemMethod types, see xmlSecKeyPtrListDestroyItem() */
+/* the list calls these through the xmlSecPtr*ItemMethod types, see xmlSecDSigReferenceCtxListDestroyItem() below */
 static void
 xmlSecDSigReferenceCtxListDestroyItem(xmlSecPtr ptr) {
     xmlSecDSigReferenceCtxDestroy((xmlSecDSigReferenceCtxPtr)ptr);

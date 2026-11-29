@@ -638,7 +638,8 @@ xmlSecTransformCtxReset(xmlSecTransformCtxPtr ctx) {
  * @param dst the pointer to destination transforms chain processing context.
  * @param src the pointer to source transforms chain processing context.
  *
- * @return 0 on success or a negative value otherwise.
+ * @return 0 on success or a negative value otherwise (on failure the transform context
+ * state is undefined and it should be destroyed or finalized).
  */
 int
 xmlSecTransformCtxCopyUserPref(xmlSecTransformCtxPtr dst, xmlSecTransformCtxPtr src) {
@@ -976,11 +977,11 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         /* nothing else to do */
         res = 0;
         goto done;
-    } else if(xptr[1] == '\0') {
+    } else if((xptr != NULL) && (xptr[1] == '\0')) {
         /* a trailing empty fragment ("#" or "uri#") identifies the whole
          * document, so treat it as a URI with no fragment at all
          * (RFC 3986 4.1/5); ctx->xptrExpr stays NULL */
-        XMLSEC_SAFE_CAST_PTRDIFF_TO_INT((xptr - uri), uriLen, return(-1), NULL);
+        XMLSEC_SAFE_CAST_PTRDIFF_TO_INT((xptr - uri), uriLen, goto done, NULL);
         ctx->uri = xmlStrndup(uri, uriLen);
         if(ctx->uri == NULL) {
             xmlSecStrdupError(uri, NULL);
@@ -990,8 +991,10 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         res = 0;
         goto done;
     }
+    /* defensive check: xptr should not be NULL here */
+    xmlSecAssert2(xptr != NULL, -1);
 
-    XMLSEC_SAFE_CAST_PTRDIFF_TO_INT((xptr - uri), uriLen, return(-1), NULL);
+    XMLSEC_SAFE_CAST_PTRDIFF_TO_INT((xptr - uri), uriLen, goto done, NULL);
     ctx->uri = xmlStrndup(uri, uriLen);
     if(ctx->uri == NULL) {
         xmlSecStrdupError(uri, NULL);
@@ -1004,8 +1007,6 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         goto done;
     }
 
-    /* just to be sure check it's not null */
-    xmlSecAssert2(xptr != NULL, -1);
     if((xmlStrncmp(xptr, BAD_CAST "#xpointer(", 10) == 0) || (xmlStrncmp(xptr, BAD_CAST "#xmlns(", 7) == 0)) {
         ++xptr;
         nodeSetType = xmlSecNodeSetTree;
@@ -1026,7 +1027,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
             goto done;
         }
         len = tmplLen + xptrLen + 1;
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(-1), NULL);
+        XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, goto done, NULL);
         buf = (xmlChar*)xmlMalloc(size * sizeof(xmlChar));
         if(buf == NULL) {
             xmlSecMallocError(size * sizeof(xmlChar), NULL);
@@ -1175,6 +1176,14 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
             return(-1);
         }
     }
+    /*
+     * Note that "firstType" may legitimately have neither the Bin nor the Xml bit
+     * set: a source transform that is only ever "popped from" (e.g. the InputURI
+     * transform prepended by xmlSecTransformCtxUriExecute) has no push methods at
+     * all. In that case no conversion transform is required and we simply fall
+     * thru; if the chain really cannot be connected, xmlSecTransformPump() reports
+     * the mismatch.
+     */
 
     /* finally give the application a chance to verify that it is ok to
      * execute this transforms chain */
@@ -1249,7 +1258,7 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
     xmlSecAssert2((ctx->uri == NULL) || (uri == ctx->uri) || xmlStrEqual(uri, ctx->uri), -1);
 
     uriTransform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformInputURIId);
-    if(uriTransform == NULL) {
+    if(!xmlSecTransformIsValid(uriTransform)) {
         xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend(xmlSecTransformInputURIId)", NULL);
         return(-1);
     }
@@ -1690,8 +1699,9 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
 
 /**
  * @brief Pops data from left transform and pushes to right transform.
- * @details Pops data from @p left transform and pushes to @p right transform until
- * no more data is available.
+ * @details Pops data from @p left transform and pushes it to @p right transform.
+ * For binary data the pop/push cycle is repeated until no more data is available;
+ * for XML data exactly one pop/push cycle is performed.
  * @param left the source pumping transform.
  * @param right the destination pumping transform.
  * @param transformCtx the transform's chain processing context.
@@ -1866,9 +1876,14 @@ xmlSecTransformVerify(xmlSecTransformPtr transform, const xmlSecByte* data,
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformVerifyNodeContent(xmlSecTransformPtr transform, xmlNodePtr node,
-                                 xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformVerifyNodeContent(
+    xmlSecTransformPtr transform,
+    xmlNodePtr node,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecBuffer buffer;
+    const xmlSecByte* data;
+    xmlSecSize dataSize;
     int ret;
 
     xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
@@ -1877,24 +1892,29 @@ xmlSecTransformVerifyNodeContent(xmlSecTransformPtr transform, xmlNodePtr node,
 
     ret = xmlSecBufferInitialize(&buffer, 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         return(-1);
     }
 
     ret = xmlSecBufferBase64NodeContentRead(&buffer, node);
-    if((ret < 0) || (xmlSecBufferGetData(&buffer) == NULL)) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead",
-                            xmlSecTransformGetName(transform));
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecTransformGetName(transform));
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
 
-    ret = xmlSecTransformVerify(transform, xmlSecBufferGetData(&buffer),
-                                xmlSecBufferGetSize(&buffer), transformCtx);
+    data = xmlSecBufferGetData(&buffer);
+    dataSize = xmlSecBufferGetSize(&buffer);
+    if((data == NULL) || (dataSize == 0)) {
+        xmlSecInvalidNodeContentError(node, xmlSecTransformGetName(transform),
+            "empty content: the base64 data produced no binary data");
+        xmlSecBufferFinalize(&buffer);
+        return(-1);
+    }
+
+    ret = xmlSecTransformVerify(transform, data, dataSize, transformCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformVerify",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecTransformVerify", xmlSecTransformGetName(transform));
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
@@ -2023,8 +2043,17 @@ xmlSecTransformIsDigestOrSignature(xmlSecTransformPtr transform) {
     return(0);
 }
 
-/* returns 1 if the input data is ok, 0 if the input is empty and not allowed,
- * or a negative value if an error occurs. */
+/*
+ * Returns 1 if the input data is ok, 0 if the input is empty and not allowed,
+ * or a negative value if an error occurs.
+ *
+ * Note: this check relies on "transform->inTotalSize", which is maintained by the
+ * default implementations of the binary data methods
+ * (xmlSecTransformDefaultPushBin() and xmlSecTransformDefaultPopBin()). A transform
+ * klass that overrides pushBin or popBin must keep "inTotalSize" up to date for all
+ * the input data it receives, otherwise valid non empty input is rejected as empty
+ * at the final execute (the check fails closed).
+ */
 static int
 xmlSecTransformCheckNonEmptyInput(xmlSecTransformPtr transform, xmlSecTransformCtxPtr transformCtx) {
     xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
@@ -2460,7 +2489,8 @@ xmlSecTransformDefaultPopBin(xmlSecTransformPtr transform, xmlSecByte* data,
                     transform->inTotalSize = XMLSEC_SIZE_MAX;
                 }
 
-                final = 0; /* the previous transform returned some data */
+                /* the previous transform returned some data so we are not final:
+                 * the loop condition guarantees that "final" is still 0 here */
             } else {
                 final = 1; /* no data returned from previous transform, we are done */
             }
@@ -2540,6 +2570,12 @@ xmlSecTransformDefaultPushXml(
 
     /* push result to the next transform (if exists) */
     if(transform->next != NULL) {
+        if(transform->outNodes == NULL) {
+            xmlSecInvalidTransformError2(transform,
+                "transform \"%s\" produced no output nodes",
+                xmlSecErrorsSafeString(xmlSecTransformGetName(transform)));
+            return(-1);
+        }
         ret = xmlSecTransformPushXml(transform->next, transform->outNodes, transformCtx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecTransformPushXml", xmlSecTransformGetName(transform->next));

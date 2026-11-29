@@ -103,8 +103,9 @@ xmlSecKeyDataIdsShutdown(void) {
  * @param id the key data klass.
  *
  * Note: if adding to the enabled list fails after the add to the "all" list
- * succeeded, the klass is left half-registered (present in the "all" list but
- * not in the "enabled" list).
+ * succeeded, the klass is removed from the "all" list to keep the registration
+ * atomic; if that rollback fails too, the klass may be left half-registered
+ * (present in the "all" list but not in the "enabled" list).
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -123,6 +124,13 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
     ret = xmlSecPtrListAdd(&xmlSecEnabledKeyDataIds, (xmlSecPtr)id);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListAdd(&xmlSecEnabledKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+
+        /* roll back the add to the "all" list: the klass was just appended,
+         * so it is the last item in the list */
+        ret = xmlSecPtrListRemove(&xmlSecAllKeyDataIds, xmlSecPtrListGetSize(&xmlSecAllKeyDataIds) - 1);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecPtrListRemove(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+        }
         return(-1);
     }
 
@@ -409,7 +417,7 @@ xmlSecKeyDataGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits,
     ret = data->id->generate(data, sizeBits, type);
     if(ret < 0) {
         xmlSecInternalError2("id->generate", xmlSecKeyDataGetName(data),
-            "size=" XMLSEC_SIZE_FMT, sizeBits);
+            "sizeBits=" XMLSEC_SIZE_FMT, sizeBits);
         return(-1);
     }
     return(0);
@@ -603,7 +611,7 @@ xmlSecKeyDataIdListFindByNode(xmlSecPtrListPtr list, const xmlChar* nodeName,
            ((nodeNs == NULL && dataId->dataNodeNs == NULL) ||
             xmlStrEqual(nodeNs, dataId->dataNodeNs))) {
 
-           return(dataId);
+            return(dataId);
         }
     }
     return(xmlSecKeyDataIdUnknown);
@@ -635,7 +643,7 @@ xmlSecKeyDataIdListFindByHref(xmlSecPtrListPtr list, const xmlChar* href,
         if(((usage & dataId->usage) != 0) && (dataId->href != NULL) &&
            xmlStrEqual(href, dataId->href)) {
 
-           return(dataId);
+            return(dataId);
         }
     }
     return(xmlSecKeyDataIdUnknown);

@@ -183,31 +183,38 @@ xmlSecKeyUseWithDestroy(xmlSecKeyUseWithPtr keyUseWith) {
  */
 int
 xmlSecKeyUseWithSet(xmlSecKeyUseWithPtr keyUseWith, const xmlChar* application, const xmlChar* identifier) {
+    xmlChar* newApplication = NULL;
+    xmlChar* newIdentifier = NULL;
+
     xmlSecAssert2(keyUseWith != NULL, -1);
 
-    if(keyUseWith->application != NULL) {
-        xmlFree(keyUseWith->application);
-        keyUseWith->application = NULL;
-    }
-    if(keyUseWith->identifier != NULL) {
-        xmlFree(keyUseWith->identifier);
-        keyUseWith->identifier = NULL;
-    }
-
+    /* duplicate the new values first so that a failure leaves the old values intact */
     if(application != NULL) {
-        keyUseWith->application = xmlStrdup(application);
-        if(keyUseWith->application == NULL) {
+        newApplication = xmlStrdup(application);
+        if(newApplication == NULL) {
             xmlSecStrdupError(application, NULL);
             return(-1);
         }
     }
     if(identifier != NULL) {
-        keyUseWith->identifier = xmlStrdup(identifier);
-        if(keyUseWith->identifier == NULL) {
+        newIdentifier = xmlStrdup(identifier);
+        if(newIdentifier == NULL) {
             xmlSecStrdupError(identifier, NULL);
+            xmlFree(newApplication);
             return(-1);
         }
     }
+
+    /* all can-fail steps have succeeded, commit the new values now */
+    if(keyUseWith->application != NULL) {
+        xmlFree(keyUseWith->application);
+    }
+    keyUseWith->application = newApplication;
+
+    if(keyUseWith->identifier != NULL) {
+        xmlFree(keyUseWith->identifier);
+    }
+    keyUseWith->identifier = newIdentifier;
 
     return(0);
 }
@@ -224,8 +231,8 @@ xmlSecKeyUseWithDebugDump(xmlSecKeyUseWithPtr keyUseWith, FILE* output) {
     xmlSecAssert(output != NULL);
 
     fprintf(output, "=== KeyUseWith: application=\"%s\", identifier=\"%s\"\n",
-                (keyUseWith->application) ? keyUseWith->application : BAD_CAST "",
-                (keyUseWith->identifier) ? keyUseWith->identifier : BAD_CAST "");
+                (keyUseWith->application) ? (const char*)keyUseWith->application : "",
+                (keyUseWith->identifier) ? (const char*)keyUseWith->identifier : "");
 }
 
 /**
@@ -363,7 +370,8 @@ xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
  * @param dst the pointer to destination object.
  * @param src the pointer to source object.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure the
+ * state of @p dst is undefined and the object should not be used).
  */
 int
 xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
@@ -766,25 +774,29 @@ xmlSecKeySetName(xmlSecKeyPtr key, const xmlChar* name) {
  */
 int
 xmlSecKeySetNameEx(xmlSecKeyPtr key, const xmlChar* name, xmlSecSize nameSize) {
+    xmlChar* newName = NULL;
+    int nameLen;
+
     xmlSecAssert2(key != NULL, -1);
 
-    if(key->name != NULL) {
-        xmlFree(key->name);
-        key->name = NULL;
-    }
-
+    /* prepare the new name first so that a failure leaves the old name intact */
     if((name != NULL) && (nameSize > 0)) {
-        int nameLen;
-
         XMLSEC_SAFE_CAST_SIZE_TO_INT(nameSize, nameLen, return(-1), NULL);
-        key->name = xmlStrndup(name, nameLen);
-        if(key->name == NULL) {
+
+        newName = xmlStrndup(name, nameLen);
+        if(newName == NULL) {
             /* do not call xmlSecStrdupError() here: it computes xmlStrlen(name),
              * but name may not be NUL-terminated (only nameSize bytes are valid) */
             xmlSecMallocError(nameLen, NULL);
             return(-1);
         }
     }
+
+    /* all can-fail steps have succeeded, commit the new name now */
+    if(key->name != NULL) {
+        xmlFree(key->name);
+    }
+    key->name = newName;
 
     return(0);
 }
@@ -1009,12 +1021,10 @@ xmlSecKeyDebugDump(xmlSecKeyPtr key, FILE *output) {
         fprintf(output, "=== key name: %s\n", (const char*)key->name);
     }
     fprintf(output, "=== key usage: %u\n", key->usage);
-    if(key->notValidBefore < key->notValidAfter) {
-        fprintf(output, "=== key not valid before: %.lf\n",
-            difftime(key->notValidBefore, (time_t)0));
-        fprintf(output, "=== key not valid after: %.lf\n",
-            difftime(key->notValidAfter, (time_t)0));
-    }
+    fprintf(output, "=== key not valid before: %.lf\n",
+        difftime(key->notValidBefore, (time_t)0));
+    fprintf(output, "=== key not valid after: %.lf\n",
+        difftime(key->notValidAfter, (time_t)0));
     if(key->value != NULL) {
         xmlSecKeyDataDebugDump(key->value, output);
     }
@@ -1058,11 +1068,9 @@ xmlSecKeyDebugXmlDump(xmlSecKeyPtr key, FILE *output) {
     xmlSecPrintXmlString(output, key->name);
     fprintf(output, "</KeyName>\n");
 
-    if(key->notValidBefore < key->notValidAfter) {
-        fprintf(output, "<KeyValidity notValidBefore=\"%.lf\" notValidAfter=\"%.lf\"/>\n",
-            difftime(key->notValidBefore, (time_t)0),
-            difftime(key->notValidAfter, (time_t)0));
-    }
+    fprintf(output, "<KeyValidity notValidBefore=\"%.lf\" notValidAfter=\"%.lf\"/>\n",
+        difftime(key->notValidBefore, (time_t)0),
+        difftime(key->notValidAfter, (time_t)0));
 
     if(key->value != NULL) {
         xmlSecKeyDataDebugXmlDump(key->value, output);
@@ -1093,32 +1101,28 @@ xmlSecKeyGenerate(xmlSecKeyDataId dataId, xmlSecSize sizeBits, xmlSecKeyDataType
 
     data = xmlSecKeyDataCreate(dataId);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate",
-                            xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(dataId));
         return(NULL);
     }
 
     ret = xmlSecKeyDataGenerate(data, sizeBits, type);
     if(ret < 0) {
-        xmlSecInternalError3("xmlSecKeyDataGenerate",
-                             xmlSecKeyDataKlassGetName(dataId),
-                             "size=" XMLSEC_SIZE_FMT ";type=%u", sizeBits, type);
+        xmlSecInternalError3("xmlSecKeyDataGenerate", xmlSecKeyDataKlassGetName(dataId),
+            "sizeBits=" XMLSEC_SIZE_FMT ";type=%u", sizeBits, type);
         xmlSecKeyDataDestroy(data);
         return(NULL);
     }
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
-        xmlSecInternalError("xmlSecKeyCreate",
-                            xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeyCreate", xmlSecKeyDataKlassGetName(dataId));
         xmlSecKeyDataDestroy(data);
         return(NULL);
     }
 
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue",
-                            xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(dataId));
         xmlSecKeyDataDestroy(data);
         xmlSecKeyDestroy(key);
         return(NULL);
@@ -1129,7 +1133,7 @@ xmlSecKeyGenerate(xmlSecKeyDataId dataId, xmlSecSize sizeBits, xmlSecKeyDataType
 
 /**
  * @brief Generates a new key by klass name and type.
- * @details Generates new key of requested @p klass and @p type.
+ * @details Generates new key of requested @p name and @p type.
  * @param name the requested key klass name (rsa, dsa, aes, ...).
  * @param sizeBits the new key size (in bits!).
  * @param type the new key type (session, permanent, ...).
@@ -1325,8 +1329,19 @@ xmlSecKeysMngrGetKey(xmlNodePtr keyInfoNode, xmlSecKeyInfoCtxPtr keyInfoCtx) {
             return(NULL);
         }
 
-        if((xmlSecKeyGetValue(key) != NULL) && (xmlSecKeyMatch(key, NULL, &(keyInfoCtx->keyReq)) == 1)) {
-            return(key);
+        if(xmlSecKeyGetValue(key) != NULL) {
+            ret = xmlSecKeyMatch(key, NULL, &(keyInfoCtx->keyReq));
+            if(ret < 0) {
+                /* matching failed with an error: propagate the failure
+                 * (the error is already on the errors stack, just add our
+                 * context) instead of reporting it as "key not found" */
+                xmlSecInternalError("xmlSecKeyMatch", NULL);
+                xmlSecKeyDestroy(key);
+                return(NULL);
+            }
+            if(ret == 1) {
+                return(key);
+            }
         }
     }
     xmlSecKeyDestroy(key);

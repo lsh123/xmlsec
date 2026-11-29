@@ -11,12 +11,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <libxml/parser.h>
 #include <libxml/tree.h>
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
 #include "../../src/cast_helpers.h"
 #include "../../src/x509_helpers.h"
+#include <xmlsec/keys.h>
+#include <xmlsec/keyinfo.h>
 
 #ifndef XMLSEC_NO_X509
 /******************************************************************************
@@ -130,6 +133,8 @@ test_xmlSecX509EscapedStringRead(void) {
     test_xmlSecX509EscapedStringRead_success("check \\XX converted to <char>", "Fo\\6F Bar=Value", '=', 0, "=Value", "Foo Bar");
     test_xmlSecX509EscapedStringRead_success("check escaped delimiter '=' converted to '='", "Fo\\=o Bar=Value", '=', 0, "=Value", "Fo=o Bar");
     test_xmlSecX509EscapedStringRead_success("check escaped hex pair at end of line", "Foo\\41", '=', 0, "", "FooA");
+    test_xmlSecX509EscapedStringRead_success("check tab is a regular char, not a space", "Foo\tBar=Value", '=', 0, "=Value", "Foo\tBar");
+    test_xmlSecX509EscapedStringRead_success("check trailing tab is not trimmed", "Foo Bar\t", '=', 1, "", "Foo Bar\t");
 
     /* negative tests */
     test_xmlSecX509EscapedStringRead_failure("check NULL", NULL, '=', 0);
@@ -919,10 +924,225 @@ test_xmlSecKeyDataX509XmlRead_null_key_fails(void) {
     testFinishedSuccess();
 }
 
+/******************************************************************************
+ * test_xmlSecKeyDataX509XmlRead: X509IssuerSerial components handling
+ *
+ * A half-empty <dsig:X509IssuerSerial/> node (exactly one of the
+ * <dsig:X509IssuerName/> or <dsig:X509SerialNumber/> child nodes is empty)
+ * cannot be written back on a read/write round trip and is rejected; when
+ * both components are empty the whole node is ignored in the lenient mode.
+ *****************************************************************************/
+static int
+test_xmlSecKeyDataX509XmlRead_issuer_serial_run(
+    const char* xml,
+    unsigned int extraFlags,
+    int expectSuccess
+) {
+    xmlDocPtr doc = NULL;
+    xmlSecKeyPtr key = NULL;
+    xmlSecKeyDataPtr data = NULL;
+    xmlSecKeyInfoCtxPtr keyInfoCtx = NULL;
+    int ret;
+    int ok = 0;
+
+    xmlSecAssert2(xml != NULL, 0);
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "x509data.xml", NULL,
+        XML_PARSE_NONET | XML_PARSE_NOBLANKS);
+    if(doc == NULL) {
+        testLog("Error: failed to parse XML\n");
+        goto done;
+    }
+
+    key = xmlSecKeyCreate();
+    if(key == NULL) {
+        testLog("Error: xmlSecKeyCreate failed\n");
+        goto done;
+    }
+
+    /* the key data object is only used by the optional readFunc fallback which
+     * is not exercised here (readFunc is NULL), so any key data will do */
+    data = xmlSecKeyDataCreate(xmlSecKeyDataNameId);
+    if(data == NULL) {
+        testLog("Error: xmlSecKeyDataCreate failed\n");
+        goto done;
+    }
+
+    /* no keys manager: the key lookup is skipped and only the XML processing
+     * is exercised */
+    keyInfoCtx = xmlSecKeyInfoCtxCreate(NULL);
+    if(keyInfoCtx == NULL) {
+        testLog("Error: xmlSecKeyInfoCtxCreate failed\n");
+        goto done;
+    }
+    keyInfoCtx->flags |= extraFlags;
+
+    ret = xmlSecKeyDataX509XmlRead(key, data, xmlDocGetRootElement(doc), keyInfoCtx, NULL);
+    if(expectSuccess && (ret < 0)) {
+        testLog("Error: expected success, but xmlSecKeyDataX509XmlRead failed\n");
+        goto done;
+    }
+    if(!expectSuccess && (ret >= 0)) {
+        testLog("Error: expected failure, but xmlSecKeyDataX509XmlRead succeeded\n");
+        goto done;
+    }
+
+    /* success */
+    ok = 1;
+done:
+    if(keyInfoCtx != NULL) {
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
+    }
+    if(data != NULL) {
+        xmlSecKeyDataDestroy(data);
+    }
+    if(key != NULL) {
+        xmlSecKeyDestroy(key);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+    return(ok);
+}
+
+static void
+test_xmlSecKeyDataX509XmlRead_issuer_serial_both_set_success(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <X509IssuerSerial>"
+        "    <X509IssuerName>CN=Test</X509IssuerName>"
+        "    <X509SerialNumber>12345</X509SerialNumber>"
+        "  </X509IssuerSerial>"
+        "</X509Data>";
+
+    testStart("xmlSecKeyDataX509XmlRead: X509IssuerSerial with both components set is accepted");
+
+    if(test_xmlSecKeyDataX509XmlRead_issuer_serial_run(xml, 0, 1) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_name_fails(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <X509IssuerSerial>"
+        "    <X509IssuerName></X509IssuerName>"
+        "    <X509SerialNumber>12345</X509SerialNumber>"
+        "  </X509IssuerSerial>"
+        "</X509Data>";
+
+    testStart("xmlSecKeyDataX509XmlRead: X509IssuerSerial with an empty X509IssuerName is rejected");
+
+    if(test_xmlSecKeyDataX509XmlRead_issuer_serial_run(xml, 0, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_serial_fails(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <X509IssuerSerial>"
+        "    <X509IssuerName>CN=Test</X509IssuerName>"
+        "    <X509SerialNumber></X509SerialNumber>"
+        "  </X509IssuerSerial>"
+        "</X509Data>";
+
+    testStart("xmlSecKeyDataX509XmlRead: X509IssuerSerial with an empty X509SerialNumber is rejected");
+
+    if(test_xmlSecKeyDataX509XmlRead_issuer_serial_run(xml, 0, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_ignored(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <X509IssuerSerial>"
+        "    <X509IssuerName></X509IssuerName>"
+        "    <X509SerialNumber></X509SerialNumber>"
+        "  </X509IssuerSerial>"
+        "</X509Data>";
+
+    testStart("xmlSecKeyDataX509XmlRead: X509IssuerSerial with both components empty is ignored");
+
+    if(test_xmlSecKeyDataX509XmlRead_issuer_serial_run(xml, 0, 1) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_name_strict_fails(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <X509IssuerSerial>"
+        "    <X509IssuerName></X509IssuerName>"
+        "    <X509SerialNumber>12345</X509SerialNumber>"
+        "  </X509IssuerSerial>"
+        "</X509Data>";
+
+    testStart("xmlSecKeyDataX509XmlRead: an empty X509IssuerName fails with STOP_ON_EMPTY_NODE");
+
+    if(test_xmlSecKeyDataX509XmlRead_issuer_serial_run(
+        xml, XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_strict_fails(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <X509IssuerSerial>"
+        "    <X509IssuerName></X509IssuerName>"
+        "    <X509SerialNumber></X509SerialNumber>"
+        "  </X509IssuerSerial>"
+        "</X509Data>";
+
+    testStart("xmlSecKeyDataX509XmlRead: both components empty fail with STOP_ON_EMPTY_NODE");
+
+    if(test_xmlSecKeyDataX509XmlRead_issuer_serial_run(
+        xml, XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
 int
 test_xmlSecKeyDataX509XmlRead(void) {
     testGroupStart("xmlSecKeyDataX509XmlRead");
     test_xmlSecKeyDataX509XmlRead_null_key_fails();
+    test_xmlSecKeyDataX509XmlRead_issuer_serial_both_set_success();
+    test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_name_fails();
+    test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_serial_fails();
+    test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_ignored();
+    test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_name_strict_fails();
+    test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_strict_fails();
     return (testGroupFinished());
 }
 #endif /* XMLSEC_NO_X509 */

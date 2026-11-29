@@ -63,6 +63,7 @@
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"
+#include "io_helpers.h"
 #include "transform_helpers.h"
 #include "xslt_helpers.h"
 
@@ -241,6 +242,7 @@ xmlSecTransformIdsRegisterDefault(void) {
  * utils
  *
  *****************************************************************************/
+
 /**
  * @brief Checks if @p uri matches expected type @p type.
  * @param type the expected URI type.
@@ -251,12 +253,17 @@ xmlSecTransformIdsRegisterDefault(void) {
 int
 xmlSecTransformUriTypeCheck(xmlSecTransformUriType type, const xmlChar* uri) {
     xmlSecTransformUriType uriType = 0;
+    const xmlChar* localUri = NULL;
 
     if((uri == NULL) || (xmlSecStrlen(uri) == 0)) {
         uriType = xmlSecTransformUriTypeEmpty;
     } else if(uri[0] == '#') {
         uriType = xmlSecTransformUriTypeSameDocument;
-    } else if(xmlStrncmp(uri, BAD_CAST "file://", 7) == 0) {
+    } else if(xmlSecIOFileIsLocalUri(uri, &localUri) != 0) {
+        /* a "file:" uri (case-insensitive, with or without the authority
+         * slashes) or a uri without a scheme (a relative reference or a plain
+         * path such as "../secret.xml" or "/etc/passwd") is dereferenced to a
+         * local file by the file I/O callback */
         uriType = xmlSecTransformUriTypeLocal;
     } else {
         uriType = xmlSecTransformUriTypeRemote;

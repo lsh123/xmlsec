@@ -45,6 +45,7 @@
 #include <xmlsec/xmltree.h>
 
 #include "cast_helpers.h"
+#include "io_helpers.h"
 
 /******************************************************************************
  *
@@ -250,50 +251,157 @@ xmlSecIORegisterCallbacks(xmlInputMatchCallback matchFunc,
     return(0);
 }
 
+/******************************************************************************
+ *
+ * Local file uri helpers
+ *
+ * Note: these helpers are not guarded by XMLSEC_NO_FILES because they are
+ * pure uri string checks (they do not touch the file system) and are used
+ * by xmlSecTransformUriTypeCheck() even in builds without the file I/O.
+ *
+ *****************************************************************************/
+
+/**
+ * @brief Checks if @p uri starts with a URI scheme.
+ * @details Checks if @p uri starts with a URI scheme as defined by RFC 3986:
+ * ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":". On Windows, a single letter
+ * followed by a colon is not reported as a scheme: it is a Windows drive
+ * letter (e.g. "C:/file.xml"), which the file I/O callback opens as a local
+ * file name.
+ * @param uri the uri for checking (must not be NULL).
+ *
+ * @return 1 if @p uri starts with a scheme, 0 if not.
+ */
+static int
+xmlSecIOUriHasScheme(const xmlChar* uri) {
+    xmlSecSize ii;
+    unsigned char ch;
+
+    xmlSecAssert2(uri != NULL, 0);
+
+    /* a scheme always starts with a letter */
+    if(isalpha((unsigned char)uri[0]) == 0) {
+        return(0);
+    }
+
+    for(ii = 1; (uri[ii] != '\0'); ++ii) {
+        ch = uri[ii];
+        if(ch == ':') {
+#if defined(XMLSEC_WINDOWS)
+            /* a single letter is a Windows drive letter path (e.g. "C:/file.xml"), otherwise it is a scheme */
+            return((ii > 1) ? 1 : 0);
+#else /* defined(XMLSEC_WINDOWS) */
+            /* on all other platforms, single letter schemes are supported (e.g. "a:foo") */
+            return(1);
+#endif /* defined(XMLSEC_WINDOWS) */
+        } else if((isalpha(ch) == 0) && (isdigit(ch) == 0) && (ch != '+') && (ch != '-') && (ch != '.')) {
+            /* not a scheme character: there is no scheme */
+            return(0);
+        }
+    }
+
+    /* no scheme colon found: there is no scheme  */
+    return(0);
+}
+
+/**
+ * @brief Checks if the given uri is dereferenced to a local file by the compiled-in file I/O callback.
+ * @details The file I/O callback dereferences a uri if it has no scheme (a relative
+ * reference or a plain path such as "../secret.xml" or "/etc/passwd"), which is
+ * handed to fopen() as-is, or if it has the "file" scheme, which
+ * xmlSecIOFileExtractFilename() strips before opening the file (case-insensitively:
+ * "file:path", "file:/path", "file://path", "file:///path" or
+ * "FILE://localhost/path"). Uris with any other scheme (e.g. "http:")
+ * are considered remote and are not dereferenced by the file I/O callback.
+ * @param uri the uri for checking (must not be NULL).
+ * @param out the output parameter that will hold the local file path if the URI is local.
+ *
+ * @return 1 if the file I/O callback dereferences @p uri to a local file, 0 otherwise.
+ */
+int
+xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
+    xmlSecAssert2(uri != NULL, 0);
+    xmlSecAssert2(out != NULL, 0);
+
+    if(xmlSecIOUriHasScheme(uri) == 0) {
+        (*out) = uri;
+        return(1);
+    } else if (!xmlStrncasecmp(uri, BAD_CAST "file://localhost/", 17)) {
+        (*out) = &(uri[16]); /* keep the last \/ */
+        return(1);
+    } else if (!xmlStrncasecmp(uri, BAD_CAST "file:///", 8)) {
+        (*out) = &uri[7]; /* keep the last \/ */
+        return(1);
+    } else if (!xmlStrncasecmp(uri, BAD_CAST "file://", 7)) {
+        /* lots of generators seem too lazy to read RFC 1738 */
+        (*out) = &uri[6]; /* keep the last \/ */
+        return(1);
+    } else if (!xmlStrncasecmp(uri, BAD_CAST "file:/", 6)) {
+        /* lots of generators seem too lazy to read RFC 1738 */
+        (*out) = &uri[5]; /* keep the \/ */
+        return(1);
+    } else if (!xmlStrncasecmp(uri, BAD_CAST "file:", 5)) {
+        /* lots of generators seem too lazy to read RFC 1738 */
+        (*out) = &uri[5];
+        return(1);
+    }
+
+    /* just in case */
+    (*out) = NULL;
+    return(0);
+}
+
 #ifndef XMLSEC_NO_FILES
 /******************************************************************************
  *
  * File I/O
  *
  *****************************************************************************/
+/**
+ * @brief Extracts the local file name from a file uri.
+ * @details Strips the "file:" scheme prefix (case-insensitively, with or
+ * without the authority slashes, or in the scheme-relative "file:path" form)
+ * and percent-decodes the remaining path exactly once. On Windows a leading
+ * slash is ignored before a drive letter (e.g. "file:///C:/file.txt" becomes
+ * "C:/file.txt").
+ * @param filename the uri or plain file name to process (must not be NULL).
+ * @param out the output parameter; set to the newly allocated decoded path
+ * (the caller must free it with xmlFree()) for "file:" uris, or to NULL if
+ * @p filename has no "file:" scheme and should be handed to fopen() as-is.
+ *
+ * @return 0 on success or a negative value otherwise.
+ */
 static int
-xmlSecIOFileExtractFilename(char const* filename, char** out) {
-    const char* escaped;
+xmlSecIOFileExtractFilename(const char * filename, char** out) {
+    const xmlChar* escaped = NULL;
     char* unescaped = NULL;
 
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    /* just in case */
-    (*out) = NULL;
-
-    if (!xmlStrncasecmp(BAD_CAST filename, BAD_CAST "file://localhost/", 17)) {
-        escaped = &filename[16];
-    } else if (!xmlStrncasecmp(BAD_CAST filename, BAD_CAST "file:///", 8)) {
-        escaped = &filename[7];
-    } else if (!xmlStrncasecmp(BAD_CAST filename, BAD_CAST "file://", 7)) {
-        /* lots of generators seem too lazy to read RFC 1738 */
-        escaped = &filename[6];
-    } else if (!xmlStrncasecmp(BAD_CAST filename, BAD_CAST "file:/", 6)) {
-        /* lots of generators seem too lazy to read RFC 1738 */
-        escaped = &filename[5];
-    } else {
+    if(xmlSecIOFileIsLocalUri(BAD_CAST filename, &escaped) == 0) {
         (*out) = NULL;
         return(0); /* hope for the best */
+    } else if(escaped == BAD_CAST filename) {
+        /* filename doesn't have a local file URI scheme and
+         * we will use it as-is (see xmlSecTransformInputURIOpen) */
+        (*out) = NULL;
+        return(0);
     }
 
 #ifdef XMLSEC_WINDOWS
     /* Ignore the leading slash, as in file:///C:/file.txt */
-    if(xmlStrlen(BAD_CAST escaped) >= 4) {
+    if(xmlStrlen(escaped) >= 4) {
         if((escaped[0] == '/') && isalpha((unsigned char)escaped[1]) && (escaped[2] == ':') && ((escaped[3] == '/') || (escaped[3] == '\\'))) {
             escaped += 1;
         }
     }
 #endif /* XMLSEC_WINDOWS */
 
-    unescaped = xmlURIUnescapeString(escaped, 0, NULL);
+    unescaped = xmlURIUnescapeString((const char*)escaped, 0, NULL);
     if (unescaped == NULL) {
         xmlSecXmlError("xmlURIUnescapeString", NULL);
+        (*out) = NULL;
         return(-1);
     }
 

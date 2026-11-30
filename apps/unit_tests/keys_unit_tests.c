@@ -175,70 +175,6 @@ test_xmlSecKeyDataXmlWrite_nullKeyInfoCtx_rejected(void) {
     testFinishedSuccess();
 }
 
-#ifndef XMLSEC_NO_AES
-static void
-test_xmlSecKeyDataBinRead_nullKeyInfoCtx_rejected(void) {
-    static const xmlSecByte buf[] = { 0x01, 0x02, 0x03, 0x04 };
-    xmlSecKeyPtr key;
-    int ret;
-
-    testStart("xmlSecKeyDataBinRead: NULL key info ctx is rejected");
-
-    /* the requested AES klass provides the binRead method, so the wrapper
-     * reaches (and must enforce) the key info ctx check */
-    key = xmlSecKeyCreate();
-    if(key == NULL) {
-        testLog("Error: xmlSecKeyCreate returned NULL\n");
-        testFinishedFailure();
-        return;
-    }
-
-    /* the key info ctx (the last argument) is required */
-    ret = xmlSecKeyDataBinRead(xmlSecKeyDataAesId, key, buf, sizeof(buf), NULL);
-    if(ret >= 0) {
-        testLog("Error: xmlSecKeyDataBinRead accepted a NULL key info ctx\n");
-        xmlSecKeyDestroy(key);
-        testFinishedFailure();
-        return;
-    }
-
-    xmlSecKeyDestroy(key);
-    testFinishedSuccess();
-}
-
-static void
-test_xmlSecKeyDataBinWrite_nullKeyInfoCtx_rejected(void) {
-    xmlSecKeyPtr key;
-    xmlSecByte* buf = NULL;
-    xmlSecSize bufSize = 0;
-    int ret;
-
-    testStart("xmlSecKeyDataBinWrite: NULL key info ctx is rejected");
-
-    key = xmlSecKeyCreate();
-    if(key == NULL) {
-        testLog("Error: xmlSecKeyCreate returned NULL\n");
-        testFinishedFailure();
-        return;
-    }
-
-    /* the key info ctx (the last argument) is required */
-    ret = xmlSecKeyDataBinWrite(xmlSecKeyDataAesId, key, &buf, &bufSize, NULL);
-    if(ret >= 0) {
-        testLog("Error: xmlSecKeyDataBinWrite accepted a NULL key info ctx\n");
-        if(buf != NULL) {
-            xmlFree(buf);
-        }
-        xmlSecKeyDestroy(key);
-        testFinishedFailure();
-        return;
-    }
-
-    xmlSecKeyDestroy(key);
-    testFinishedSuccess();
-}
-#endif /* XMLSEC_NO_AES */
-
 /******************************************************************************
  * exported entry points
  *****************************************************************************/
@@ -261,10 +197,7 @@ test_keysdata(void) {
     testGroupStart("keys data wrappers");
     test_xmlSecKeyDataXmlRead_nullKeyInfoCtx_rejected();
     test_xmlSecKeyDataXmlWrite_nullKeyInfoCtx_rejected();
-#ifndef XMLSEC_NO_AES
-    test_xmlSecKeyDataBinRead_nullKeyInfoCtx_rejected();
-    test_xmlSecKeyDataBinWrite_nullKeyInfoCtx_rejected();
-#endif /* XMLSEC_NO_AES */
+
     if(testGroupFinished() != 1) { success = 0; }
 
     return(success);

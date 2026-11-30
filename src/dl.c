@@ -188,16 +188,14 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
      * so avoid LoadLibraryW() whose default search order includes the current
      * directory and the PATH directories: an attacker that can write to either
      * could plant a malicious 'libxmlsec-<crypto>.dll' that would be loaded and
-     * executed with the process privileges. LoadLibraryExW() with
-     * LOAD_LIBRARY_SEARCH_DEFAULT_DIRS only searches the application directory,
-     * %WINDIR%\system32 and the directories added through AddDllDirectory()
-     * or SetDllDirectory(); it also applies to the dependencies of the loaded
-     * module. See MSDN "Dynamic-Link Library Search Order" and the LoadLibraryEx
-     * documentation. These flags are built into Windows 8+ and require KB2533623
-     * on Windows 7 / Windows Server 2008 R2: on older systems the load simply
-     * fails with ERROR_INVALID_PARAMETER instead of falling back to the unsafe
-     * default search order. */
-    lib->handle = LoadLibraryExW(wcLibFilename, NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+     * executed with the process privileges. Restrict search to the:
+     *  - System32 folder;
+     *  - Application or dependent DLL folder;
+     *  - User directories added through AddDllDirectory().
+     *  - System32 folder.
+     * (see https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw)
+     */
+    lib->handle = LoadLibraryExW(wcLibFilename, NULL,  LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
     if(lib->handle == NULL) {
         xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);
         xmlFree(wcLibFilename);

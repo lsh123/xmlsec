@@ -505,7 +505,7 @@ int
 xmlSecSimpleKeysStoreLoad_ex(
     xmlSecKeyStorePtr store,
     const char *uri,
-    xmlSecKeysMngrPtr keysMngr XMLSEC_ATTRIBUTE_UNUSED,
+    xmlSecKeysMngrPtr keysMngr,
     xmlSecSimpleKeysStoreAdoptKeyFunc adoptKeyFunc
 ) {
     xmlDocPtr doc;
@@ -519,6 +519,7 @@ xmlSecSimpleKeysStoreLoad_ex(
      * we will check for the correct store ID in the adoptKeyFunc instead */
     xmlSecAssert2(store != NULL, -1);
     xmlSecAssert2(uri != NULL, -1);
+    xmlSecAssert2(keysMngr != NULL, -1);
     xmlSecAssert2(adoptKeyFunc != NULL, -1);
 
     doc = xmlReadFile(uri, NULL, xmlSecParserGetDefaultOptions());

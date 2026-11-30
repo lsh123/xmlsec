@@ -198,6 +198,7 @@ xmlSecMSCngX509CertDerRead(const xmlSecByte* buf, xmlSecSize size) {
 int
 xmlSecMSCngKeyDataX509AdoptKeyCert(xmlSecKeyDataPtr data, PCCERT_CONTEXT cert) {
     xmlSecMSCngX509DataCtxPtr ctx;
+    BOOL res;
 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecMSCngKeyDataX509Id), -1);
     xmlSecAssert2(cert != NULL, -1);
@@ -209,13 +210,14 @@ xmlSecMSCngKeyDataX509AdoptKeyCert(xmlSecKeyDataPtr data, PCCERT_CONTEXT cert) {
 
     /* CertAddCertificateContextToStore creates a new copy of the certificate context
      * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certaddcertificatecontexttostore */
-    if (!CertAddCertificateContextToStore(ctx->hMemStore, cert, CERT_STORE_ADD_USE_EXISTING, NULL)) {
+    res = CertAddCertificateContextToStore(ctx->hMemStore, cert, CERT_STORE_ADD_USE_EXISTING, &(ctx->keyCert));
+    if((res == FALSE) || (ctx->keyCert == NULL)) {
         xmlSecMSCngLastError("CertAddCertificateContextToStore", NULL);
         return(-1);
     }
 
-    /* cert is now owned by data */
-    ctx->keyCert = cert;
+    /* caller expects data to own the cert on success. */
+    CertFreeCertificateContext(cert);
     return(0);
 }
 

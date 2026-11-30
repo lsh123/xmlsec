@@ -157,7 +157,13 @@ xmlSecMSCngCertStoreCtxFinalize(xmlSecMSCngCertStoreCtx* ctx) {
     if(ctx == NULL) {
         return;
     }
-    /* close individual stores before the collection */
+    if(ctx->hCollection != NULL) {
+        if(!CertCloseStore(ctx->hCollection, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCngLastError("CertCloseStore", NULL);
+            /* ignore error */
+        }
+        ctx->hCollection = NULL;
+    }
     if(ctx->hLocalMachine != NULL) {
         if(!CertCloseStore(ctx->hLocalMachine, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCngLastError("CertCloseStore", NULL);
@@ -171,13 +177,6 @@ xmlSecMSCngCertStoreCtxFinalize(xmlSecMSCngCertStoreCtx* ctx) {
             /* ignore error */
         }
         ctx->hCurrentUser = NULL;
-    }
-    if(ctx->hCollection != NULL) {
-        if(!CertCloseStore(ctx->hCollection, XMLSEC_CLOSE_STORE_FLAG)) {
-            xmlSecMSCngLastError("CertCloseStore", NULL);
-            /* ignore error */
-        }
-        ctx->hCollection = NULL;
     }
 }
 

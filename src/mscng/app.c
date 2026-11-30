@@ -902,8 +902,16 @@ cleanup:
         CertFreeCertificateContext(certDuplicate);
     }
     if(certStore != NULL) {
-        if(!CertCloseStore(certStore, XMLSEC_CLOSE_STORE_FLAG)) {
+        /* The private key certificate context adopted from the PKCS12 store into
+         * the returned key is intentionally kept alive beyond this function, so
+         * CERT_CLOSE_STORE_CHECK_FLAG cannot be used here: it always fails with
+         * CRYPT_E_PENDING_CLOSE in that case (the store itself is closed either
+         * way and the contexts remain valid). Key and chain certs are copies in
+         * an internal memory store and do not reference this store. See
+         * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certclosestore */
+        if (!CertCloseStore(certStore, 0)) {
             xmlSecMSCngLastError("CertCloseStore", NULL);
+            /* the store could not be closed; nothing else can be done here */
         }
     }
     return(key);

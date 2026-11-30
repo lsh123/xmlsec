@@ -43,6 +43,8 @@ typedef struct _xmlSecMSCryptoX509StoreCtx    xmlSecMSCryptoX509StoreCtx,
 struct _xmlSecMSCryptoX509StoreCtx {
     HCERTSTORE trusted;
     HCERTSTORE untrusted;
+    HCERTSTORE hTrustedMemStore;
+    HCERTSTORE hUntrustedMemStore;
     int        dont_use_system_trusted_certs;
 };
 
@@ -1207,8 +1209,6 @@ xmlSecMSCryptoX509StoreEnableSystemTrustedCerts (xmlSecKeyDataStorePtr store, in
 static int
 xmlSecMSCryptoX509StoreInitialize(xmlSecKeyDataStorePtr store) {
     xmlSecMSCryptoX509StoreCtxPtr ctx;
-    HCERTSTORE hTrustedMemStore ;
-    HCERTSTORE hUntrustedMemStore ;
 
     xmlSecAssert2(xmlSecKeyDataStoreCheckId(store, xmlSecMSCryptoX509StoreId), -1);
 
@@ -1229,12 +1229,12 @@ xmlSecMSCryptoX509StoreInitialize(xmlSecKeyDataStorePtr store) {
     }
 
     /* create trusted certs store */
-    hTrustedMemStore = CertOpenStore(CERT_STORE_PROV_MEMORY,
+    ctx->hTrustedMemStore = CertOpenStore(CERT_STORE_PROV_MEMORY,
                    X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
                    0,
                    CERT_STORE_CREATE_NEW_FLAG,
                    NULL);
-    if(hTrustedMemStore == NULL) {
+    if(ctx->hTrustedMemStore == NULL) {
         xmlSecMSCryptoError("CertOpenStore", xmlSecKeyDataStoreGetName(store));
         if(!CertCloseStore(ctx->trusted, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
@@ -1247,22 +1247,19 @@ xmlSecMSCryptoX509StoreInitialize(xmlSecKeyDataStorePtr store) {
     /* add the memory trusted certs store to trusted certs store collection */
     /* 4th arg is dwPriority (not dwReserved); the non-zero value is intentional.
      * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certaddstoretocollection */
-    if( !CertAddStoreToCollection( ctx->trusted, hTrustedMemStore, CERT_PHYSICAL_STORE_ADD_ENABLE_FLAG, 1 ) ) {
+    if( !CertAddStoreToCollection(ctx->trusted, ctx->hTrustedMemStore, CERT_PHYSICAL_STORE_ADD_ENABLE_FLAG, 1 ) ) {
         xmlSecMSCryptoError("CertAddStoreToCollection", xmlSecKeyDataStoreGetName(store));
         if(!CertCloseStore(ctx->trusted, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }
-        if(!CertCloseStore(hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
+        if(!CertCloseStore(ctx->hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }
         ctx->trusted = NULL ;
+        ctx->hTrustedMemStore = NULL;
         return(-1);
-    }
-    if(!CertCloseStore(hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
-        xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
-        /* the store could not be closed; nothing else can be done here */
     }
 
     /* create untrusted certs store collection */
@@ -1277,17 +1274,22 @@ xmlSecMSCryptoX509StoreInitialize(xmlSecKeyDataStorePtr store) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }
+        if(!CertCloseStore(ctx->hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
+            /* the store could not be closed; nothing else can be done here */
+        }
         ctx->trusted = NULL ;
+        ctx->hTrustedMemStore = NULL;
         return(-1);
     }
 
     /* create untrusted certs store */
-    hUntrustedMemStore = CertOpenStore(CERT_STORE_PROV_MEMORY,
+    ctx->hUntrustedMemStore = CertOpenStore(CERT_STORE_PROV_MEMORY,
                    X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
                    0,
                    CERT_STORE_CREATE_NEW_FLAG,
                    NULL);
-    if(hUntrustedMemStore == NULL) {
+    if(ctx->hUntrustedMemStore == NULL) {
         xmlSecMSCryptoError("CertOpenStore", xmlSecKeyDataStoreGetName(store));
         if(!CertCloseStore(ctx->trusted, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
@@ -1297,37 +1299,45 @@ xmlSecMSCryptoX509StoreInitialize(xmlSecKeyDataStorePtr store) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }
+        if(!CertCloseStore(ctx->hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
+            /* the store could not be closed; nothing else can be done here */
+        }
         ctx->trusted = NULL ;
         ctx->untrusted = NULL ;
+        ctx->hTrustedMemStore = NULL;
         return(-1);
     }
 
     /* add the memory untrusted certs store to untrusted certs store collection */
     /* 4th arg is dwPriority (not dwReserved); the non-zero value is intentional.
      * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certaddstoretocollection */
-    if( !CertAddStoreToCollection( ctx->untrusted, hUntrustedMemStore, CERT_PHYSICAL_STORE_ADD_ENABLE_FLAG, 1 ) ) {
+    if( !CertAddStoreToCollection( ctx->untrusted, ctx->hUntrustedMemStore, CERT_PHYSICAL_STORE_ADD_ENABLE_FLAG, 1 ) ) {
         xmlSecMSCryptoError("CertAddStoreToCollection", xmlSecKeyDataStoreGetName(store));
-        if(!CertCloseStore(ctx->untrusted, XMLSEC_CLOSE_STORE_FLAG)) {
-            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
-            /* the store could not be closed; nothing else can be done here */
-        }
         if(!CertCloseStore(ctx->trusted, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }
-        if(!CertCloseStore(hUntrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
+        if(!CertCloseStore(ctx->untrusted, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
+            /* the store could not be closed; nothing else can be done here */
+        }
+        if(!CertCloseStore(ctx->hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
+            /* the store could not be closed; nothing else can be done here */
+        }
+        if(!CertCloseStore(ctx->hUntrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }
         ctx->trusted = NULL ;
         ctx->untrusted = NULL ;
+        ctx->hTrustedMemStore = NULL;
+        ctx->hUntrustedMemStore = NULL;
         return(-1);
     }
-    if(!CertCloseStore(hUntrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
-        xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
-        /* the store could not be closed; nothing else can be done here */
-    }
 
+    /* done */
     return(0);
 }
 
@@ -1345,8 +1355,21 @@ xmlSecMSCryptoX509StoreFinalize(xmlSecKeyDataStorePtr store) {
             /* the store could not be closed; nothing else can be done here */
         }
     }
+    if(ctx->hTrustedMemStore) {
+        if(!CertCloseStore(ctx->hTrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
+            /* the store could not be closed; nothing else can be done here */
+        }
+    }
+
     if (ctx->untrusted) {
         if(!CertCloseStore(ctx->untrusted, XMLSEC_CLOSE_STORE_FLAG)) {
+            xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
+            /* the store could not be closed; nothing else can be done here */
+        }
+    }
+    if(ctx->hUntrustedMemStore) {
+        if(!CertCloseStore(ctx->hUntrustedMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyDataStoreGetName(store));
             /* the store could not be closed; nothing else can be done here */
         }

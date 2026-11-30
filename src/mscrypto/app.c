@@ -706,12 +706,6 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
     x509Data = NULL;
 
 done:
-    if(hCertStore != NULL) {
-        if (!CertCloseStore(hCertStore, XMLSEC_CLOSE_STORE_FLAG)) {
-            xmlSecMSCryptoError("CertCloseStore", NULL);
-            /* the store could not be closed; nothing else can be done here */
-        }
-    }
     if(wcPwd != NULL) {
         /* wipe the plaintext password before releasing the buffer */
         if(wcPwdLen > 0) {
@@ -730,6 +724,19 @@ done:
     }
     if(tmpcert != NULL) {
         CertFreeCertificateContext(tmpcert);
+    }
+    if(hCertStore != NULL) {
+        /* The private key certificate context adopted from the PKCS12 store into
+         * the returned key is intentionally kept alive beyond this function, so
+         * CERT_CLOSE_STORE_CHECK_FLAG cannot be used here: it always fails with
+         * CRYPT_E_PENDING_CLOSE in that case (the store itself is closed either
+         * way and the contexts remain valid). Key and chain certs are copies in
+         * an internal memory store and do not reference this store. See
+         * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certclosestore */
+        if (!CertCloseStore(hCertStore, 0)) {
+            xmlSecMSCryptoError("CertCloseStore", NULL);
+            /* the store could not be closed; nothing else can be done here */
+        }
     }
     return(key);
 }

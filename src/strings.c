@@ -701,6 +701,8 @@ const xmlChar xmlSecNameRsaMd5[]                = "rsa-md5";
 const xmlChar xmlSecHrefRsaMd5[]                = "http://www.w3.org/2001/04/xmldsig-more#rsa-md5";
 
 const xmlChar xmlSecNameRsaRipemd160[]          = "rsa-ripemd160";
+/* follows RFC 9231 (https://www.rfc-editor.org/rfc/rfc9231.txt, Section 2.3.5), not RFC 4051
+ * which mistakenly used a slash instead of a "#" fragment delimiter */
 const xmlChar xmlSecHrefRsaRipemd160[]          = "http://www.w3.org/2001/04/xmldsig-more#rsa-ripemd160";
 
 const xmlChar xmlSecNameRsaSha1[]               = "rsa-sha1";

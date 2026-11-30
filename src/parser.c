@@ -186,7 +186,7 @@ xmlSecParserPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
         if(ret != 0) {
             xmlSecXmlParserError2("xmlParseChunk", ctx->parserCtx,
                 xmlSecTransformGetName(transform),
-                "size=%d", dataLen);
+                "chunkSize=%d", dataLen);
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
@@ -317,16 +317,19 @@ xmlSecParserPopXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr* nodes, xmlSec
     ret = xmlCtxtPushInput(ctxt, input);
     if(ret < 0) {
         xmlSecXmlParserError("xmlCtxtPushInput", ctxt, xmlSecTransformGetName(transform));
-#if LIBXML_VERSION >= 21000
+#if (LIBXML_VERSION >= 21000)
         /*
-         * libxml2 >= 2.10 does not take ownership of the input
-         * buffer on failure, so we must free it here.
+         * libxml2 >= 2.10 does not free the pushed input on failure
+         * (inputPush() only returns -1), so we must destroy the input
+         * stream here; xmlFreeInputStream() releases the input buffer
+         * the input owns.
          *
-         * libxml2 < 2.10 frees the input buffer itself on realloc
-         * failure in inputPush(); do not double-free it here.
+         * libxml2 < 2.10 frees the input itself on realloc failure in
+         * inputPush() (via xmlFreeInputStream(), which releases the
+         * input buffer as well); do not double-free it here.
          */
         xmlFreeInputStream(input);
-#endif /* LIBXML_VERSION >= 21000 */
+#endif /* (LIBXML_VERSION >= 21000) */
         if(ctxt->myDoc != NULL) {
             xmlFreeDoc(ctxt->myDoc);
             ctxt->myDoc = NULL;
@@ -443,6 +446,7 @@ done:
  * @brief Loads an XML document from 3 memory chunks.
  * @details Loads an XML document from 3 chunks of memory: @p prefix, @p buffer and @p postfix.
  * The caller owns the returned document and must free it with xmlFreeDoc().
+ * Every non-empty chunk (size > 0) must have a non-NULL pointer.
  * @param prefix the first part of the input.
  * @param prefixSize the size of the first part of the input.
  * @param buffer the second part of the input.
@@ -458,6 +462,12 @@ xmlSecParseMemoryExt(const xmlSecByte *prefix, xmlSecSize prefixSize,
     xmlParserCtxtPtr ctxt = NULL;
     xmlDocPtr doc = NULL;
     int ret;
+
+    /* a non-zero chunk size requires a non-NULL pointer; otherwise the chunk
+     * would be silently skipped and the spliced document would be truncated */
+    xmlSecAssert2((prefix != NULL) || (prefixSize == 0), NULL);
+    xmlSecAssert2((buffer != NULL) || (bufferSize == 0), NULL);
+    xmlSecAssert2((postfix != NULL) || (postfixSize == 0), NULL);
 
     /* create context */
     ctxt = xmlCreatePushParserCtxt(NULL, NULL, NULL, 0, NULL);

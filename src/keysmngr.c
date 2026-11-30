@@ -13,7 +13,9 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
+#include <libxml/chvalid.h>
 #include <libxml/tree.h>
 #include <libxml/parser.h>
 
@@ -425,6 +427,9 @@ xmlSecSimpleKeysStoreAdoptKey(xmlSecKeyStorePtr store, xmlSecKeyPtr key) {
 
 /**
  * @brief Reads keys from an XML file.
+ * @details Reads keys from an XML file. On failure, the keys that were successfully
+ * parsed and adopted before the failing element stay in the store (there is no
+ * rollback); see #xmlSecSimpleKeysStoreLoad_ex for the full semantics.
  * @param store the pointer to simple keys store.
  * @param uri the filename.
  * @param keysMngr the pointer to associated keys manager; currently not used,
@@ -441,6 +446,14 @@ xmlSecSimpleKeysStoreLoad(xmlSecKeyStorePtr store, const char *uri,
         xmlSecSimpleKeysStoreAdoptKey));
 }
 
+/* Adds all registered key data klasses to the enabled list of @p keyInfoCtx. Note that
+ * this deliberately includes the klasses that are registered as disabled by default
+ * (e.g. <dsig:KeyValue/>: see xmlSecKeyDataIdsRegisterDisabled() and the security note
+ * in keysdata.c): the keys file is a trusted, application-owned input, and everything
+ * the store can hold must round-trip through Save()/Load(), including the placeholder
+ * nodes written by xmlSecSimpleKeysStoreSave(). The registered-disabled state only
+ * governs the processing of untrusted <dsig:KeyInfo/> nodes from other applications'
+ * documents (the global enabled list used when keyInfoCtx->enabledKeyData is empty). */
 static int
 xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecPtrListPtr list;
@@ -474,6 +487,12 @@ xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
  * @details Reads keys from an XML file. The X509 certificates and other key information are
  * extracted and added to the keys store using the provided adopt callback. The certificates
  * are not verified.
+ *
+ * On failure, the keys that were successfully parsed and adopted before the failing
+ * element stay adopted in the store (there is no rollback). Also, a &lt;dsig:KeyInfo/&gt;
+ * element whose key data is not recognized or not currently compiled in is silently
+ * skipped without an error, so that the same keys file can be shared between builds
+ * with different features enabled.
  * @param store the pointer to the keys store.
  * @param uri the filename.
  * @param keysMngr the pointer to associated keys manager; currently not used
@@ -486,7 +505,7 @@ int
 xmlSecSimpleKeysStoreLoad_ex(
     xmlSecKeyStorePtr store,
     const char *uri,
-    xmlSecKeysMngrPtr keysMngr XMLSEC_ATTRIBUTE_UNUSED,
+    xmlSecKeysMngrPtr keysMngr,
     xmlSecSimpleKeysStoreAdoptKeyFunc adoptKeyFunc
 ) {
     xmlDocPtr doc;
@@ -500,8 +519,8 @@ xmlSecSimpleKeysStoreLoad_ex(
      * we will check for the correct store ID in the adoptKeyFunc instead */
     xmlSecAssert2(store != NULL, -1);
     xmlSecAssert2(uri != NULL, -1);
+    xmlSecAssert2(keysMngr != NULL, -1);
     xmlSecAssert2(adoptKeyFunc != NULL, -1);
-    XMLSEC_UNREFERENCED(keysMngr);
 
     doc = xmlReadFile(uri, NULL, xmlSecParserGetDefaultOptions());
     if(doc == NULL) {
@@ -588,11 +607,37 @@ xmlSecSimpleKeysStoreLoad_ex(
     return(0);
 }
 
+/* Checks whether @p name is NULL or contains only whitespace: such a name cannot be
+ * reloaded because the <dsig:KeyName/> reader (xmlSecKeyDataNameXmlRead() in keyinfo.c)
+ * trims the node content and rejects content that is empty after trimming. */
+static int
+xmlSecSimpleKeysStoreNameIsBlank(const xmlChar* name) {
+    if(name == NULL) {
+        return(1);
+    }
+    while(*name != '\0') {
+        if(xmlIsBlank_ch((*name)) == 0) {
+            return(0);
+        }
+        ++name;
+    }
+    return(1);
+}
+
 /**
  * @brief Writes keys from @p store to an XML file.
+ * @details Writes the keys from the store to an XML file. Note that when @p type
+ * includes #xmlSecKeyDataTypePrivate, the backends may write unprotected private
+ * key material to the output file; the file is created with the default process
+ * permissions and the private key material is not protected in any way, so the
+ * caller is responsible for securing the resulting file.
  * @param store the pointer to simple keys store.
  * @param filename the filename.
- * @param type the saved keys type (public, private, ...).
+ * @param type the type of the keys to save (a bitmask of xmlSecKeyDataType values):
+ * a key data klass emits its content only when its key type is selected by @p type;
+ * a klass writes private key material only when @p type includes
+ * #xmlSecKeyDataTypePrivate and skips writing entirely when @p type does not include
+ * #xmlSecKeyDataTypePublic.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -601,6 +646,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
     xmlSecKeyInfoCtx keyInfoCtx;
     xmlSecPtrListPtr list;
     xmlSecKeyPtr key;
+    const xmlChar* name;
     xmlSecSize ii, keysSize;
     xmlDocPtr doc;
     xmlNodePtr cur;
@@ -644,8 +690,11 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
             return(-1);
         }
 
-        /* special data key name */
-        if(xmlSecKeyGetName(key) != NULL) {
+        /* special data key name: emit <dsig:KeyName/> only for a non-blank name; an empty
+         * or whitespace-only name would be rejected when the keys file is loaded back
+         * (see xmlSecSimpleKeysStoreNameIsBlank()), making the whole file unloadable */
+        name = xmlSecKeyGetName(key);
+        if(!xmlSecSimpleKeysStoreNameIsBlank(name)) {
             if(xmlSecAddChild(cur, xmlSecNodeKeyName, xmlSecDSigNs) == NULL) {
                 xmlSecInternalError2("xmlSecAddChild", xmlSecKeyStoreGetName(store),
                     "node=%s", xmlSecErrorsSafeString(xmlSecNodeKeyName));

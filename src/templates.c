@@ -812,7 +812,7 @@ xmlSecTmplEncDataEnsureEncProperties(xmlNodePtr encNode, const xmlChar *id) {
 }
 
 /**
- * @brief Adds a &lt;enc:EncryptionProperty/&gt; node to the &lt;enc:EncryptedData/&gt; node.
+ * @brief Adds a &lt;enc:EncryptionProperty/&gt; node to the &lt;enc:EncryptionProperties/&gt; child of the &lt;enc:EncryptedData/&gt; node.
  * @details Adds &lt;enc:EncryptionProperty/&gt; node (and the parent
  * &lt;enc:EncryptionProperties/&gt; node if required) to the
  * &lt;enc:EncryptedData/&gt; node @p encNode.
@@ -827,8 +827,14 @@ xmlNodePtr
 xmlSecTmplEncDataAddEncProperty(xmlNodePtr encNode, const xmlChar *id, const xmlChar *target) {
     xmlNodePtr encProps;
     xmlNodePtr res;
+    int encPropsWasCreated = 0;
 
     xmlSecAssert2(encNode != NULL, NULL);
+
+    /* remember whether the EncryptionProperties container already exists: if
+     * we create it here and the rest of the call fails, it has to be removed
+     * (cf. xmlSecTmplReferenceAddTransform()) */
+    encPropsWasCreated = (xmlSecFindChild(encNode, xmlSecNodeEncryptionProperties, xmlSecEncNs) == NULL);
 
     encProps = xmlSecTmplEncDataEnsureEncProperties(encNode, NULL);
     if(encProps == NULL) {
@@ -839,6 +845,12 @@ xmlSecTmplEncDataAddEncProperty(xmlNodePtr encNode, const xmlChar *id, const xml
     res = xmlSecAddChild(encProps, xmlSecNodeEncryptionProperty, xmlSecEncNs);
     if(res == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeEncryptionProperty)", NULL);
+        if(encPropsWasCreated != 0) {
+            /* the container was created by this call and is now empty: remove
+             * it so the template is left exactly as it was on entry */
+            xmlUnlinkNode(encProps);
+            xmlFreeNode(encProps);
+        }
         return(NULL);
     }
     if(id != NULL) {
@@ -846,6 +858,12 @@ xmlSecTmplEncDataAddEncProperty(xmlNodePtr encNode, const xmlChar *id, const xml
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
             xmlUnlinkNode(res);
             xmlFreeNode(res);
+            if(encPropsWasCreated != 0) {
+                /* the container was created by this call and is now empty: remove
+                 * it so the template is left exactly as it was on entry */
+                xmlUnlinkNode(encProps);
+                xmlFreeNode(encProps);
+            }
             return(NULL);
         }
     }
@@ -854,6 +872,12 @@ xmlSecTmplEncDataAddEncProperty(xmlNodePtr encNode, const xmlChar *id, const xml
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrTarget));
             xmlUnlinkNode(res);
             xmlFreeNode(res);
+            if(encPropsWasCreated != 0) {
+                /* the container was created by this call and is now empty: remove
+                 * it so the template is left exactly as it was on entry */
+                xmlUnlinkNode(encProps);
+                xmlFreeNode(encProps);
+            }
             return(NULL);
         }
     }
@@ -906,7 +930,7 @@ xmlSecTmplEncDataEnsureCipherValue(xmlNodePtr encNode) {
  * @details Adds &lt;enc:CipherReference/&gt; node with specified URI attribute @p uri
  * to the &lt;enc:EncryptedData/&gt; node @p encNode.
  * @param encNode the pointer to &lt;enc:EncryptedData/&gt; node.
- * @param uri the URI attribute (may be NULL).
+ * @param uri the required URI attribute.
  *
  * @return the pointer to newly created &lt;enc:CipherReference/&gt; node or
  * NULL if an error occurs.
@@ -918,6 +942,7 @@ xmlSecTmplEncDataEnsureCipherReference(xmlNodePtr encNode, const xmlChar *uri) {
     int created = 0;
 
     xmlSecAssert2(encNode != NULL, NULL);
+    xmlSecAssert2(uri != NULL, NULL);
 
     cipherDataNode = xmlSecFindChild(encNode, xmlSecNodeCipherData, xmlSecEncNs);
     if(cipherDataNode == NULL) {
@@ -942,15 +967,13 @@ xmlSecTmplEncDataEnsureCipherReference(xmlNodePtr encNode, const xmlChar *uri) {
         created = 1;
     }
 
-    if(uri != NULL) {
-        if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
-            xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            if(created) {
-                xmlUnlinkNode(res);
-                xmlFreeNode(res);
-            }
-            return(NULL);
+    if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
+        xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
+        if(created) {
+            xmlUnlinkNode(res);
+            xmlFreeNode(res);
         }
+        return(NULL);
     }
 
     return(res);
@@ -1117,10 +1140,10 @@ xmlSecTmplEncDataEnsureReferenceList(xmlNodePtr encNode) {
 }
 
 /**
- * @brief Adds a &lt;enc:DataReference/&gt; node to the &lt;enc:EncryptedKey/&gt; node.
+ * @brief Adds a &lt;enc:DataReference/&gt; node to the &lt;enc:ReferenceList/&gt; child of the &lt;enc:EncryptedKey/&gt; node.
  * @details Adds &lt;enc:DataReference/&gt; and the parent &lt;enc:ReferenceList/&gt; node (if needed).
  * @param encNode the pointer to &lt;enc:EncryptedKey/&gt; node.
- * @param uri uri to reference (optional)
+ * @param uri the required URI to reference
  *
  * @return the pointer to newly created &lt;enc:DataReference/&gt; node or
  * NULL if an error occurs (the XML tree might be modified in an error case).
@@ -1130,6 +1153,7 @@ xmlSecTmplReferenceListAddDataReference(xmlNodePtr encNode, const xmlChar *uri) 
     xmlNodePtr refListNode, res;
 
     xmlSecAssert2(encNode != NULL, NULL);
+    xmlSecAssert2(uri != NULL, NULL);
 
     refListNode = xmlSecTmplEncDataEnsureReferenceList(encNode);
     if(refListNode == NULL) {
@@ -1143,23 +1167,21 @@ xmlSecTmplReferenceListAddDataReference(xmlNodePtr encNode, const xmlChar *uri) 
         return(NULL);
     }
 
-    if(uri != NULL) {
-        if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
-            xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
-            return(NULL);
-        }
+    if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
+        xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
+        xmlUnlinkNode(res);
+        xmlFreeNode(res);
+        return(NULL);
     }
 
     return(res);
 }
 
 /**
- * @brief Adds a &lt;enc:KeyReference/&gt; node to the &lt;enc:EncryptedKey/&gt; node.
+ * @brief Adds a &lt;enc:KeyReference/&gt; node to the &lt;enc:ReferenceList/&gt; child of the &lt;enc:EncryptedKey/&gt; node.
  * @details Adds &lt;enc:KeyReference/&gt; and the parent &lt;enc:ReferenceList/&gt; node (if needed).
  * @param encNode the pointer to &lt;enc:EncryptedKey/&gt; node.
- * @param uri uri to reference (optional)
+ * @param uri the required URI to reference
  *
  * @return the pointer to newly created &lt;enc:KeyReference/&gt; node or
  * NULL if an error occurs (the XML tree might be modified in an error case).
@@ -1169,6 +1191,7 @@ xmlSecTmplReferenceListAddKeyReference(xmlNodePtr encNode, const xmlChar *uri) {
     xmlNodePtr refListNode, res;
 
     xmlSecAssert2(encNode != NULL, NULL);
+    xmlSecAssert2(uri != NULL, NULL);
 
     refListNode = xmlSecTmplEncDataEnsureReferenceList(encNode);
     if(refListNode == NULL) {
@@ -1182,13 +1205,11 @@ xmlSecTmplReferenceListAddKeyReference(xmlNodePtr encNode, const xmlChar *uri) {
         return(NULL);
     }
 
-    if(uri != NULL) {
-        if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
-            xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
-            return(NULL);
-        }
+    if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
+        xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
+        xmlUnlinkNode(res);
+        xmlFreeNode(res);
+        return(NULL);
     }
 
     return(res);
@@ -1703,8 +1724,8 @@ xmlSecTmplX509DataAddCRL(xmlNodePtr x509DataNode) {
  * @param transformNode the pointer to &lt;dsig:Transform/&gt; node
  * @param bitsLen the required length in bits
  *
- * Note: in case of failure, the @p transformNode node might be left in an inconsistent
- * state.
+ * Note: on failure, the @p transformNode node is left exactly as it was on
+ * entry (the freshly created &lt;dsig:HMACOutputLength/&gt; child is removed).
  *
  * @return 0 on success and a negative value otherwise.
  */
@@ -1731,11 +1752,15 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
 #if defined(_MSC_VER)
     if(sprintf_s(buf, sizeof(buf), XMLSEC_SIZE_FMT, bitsLen) < 0) {
         xmlSecInternalError("sprintf_s", NULL);
+        xmlUnlinkNode(cur);
+        xmlFreeNode(cur);
         return(-1);
     }
 #else  /* defined(_MSC_VER) */
     if(snprintf(buf, sizeof(buf), XMLSEC_SIZE_FMT, bitsLen) >= (int)sizeof(buf)) {
         xmlSecInternalError("snprintf", NULL);
+        xmlUnlinkNode(cur);
+        xmlFreeNode(cur);
         return(-1);
     }
 #endif /* defined(_MSC_VER) */
@@ -1743,6 +1768,8 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
 #if LIBXML_VERSION >= 21300
     if(xmlNodeSetContent(cur, BAD_CAST buf) < 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        xmlUnlinkNode(cur);
+        xmlFreeNode(cur);
         return(-1);
     }
 #else /* LIBXML_VERSION >= 21300 */
@@ -1765,9 +1792,8 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
  * @param buf the OAEP param buffer, or NULL if there are no params.
  * @param size the OAEP param buffer size, or 0 if there are no params.
  *
- * Note: if xmlSecBase64Encode() or xmlNodeSetContent() fails, the (empty)
- * child node is left attached to @p transformNode; a retry will then fail
- * with "node already present".
+ * Note: on failure, the @p transformNode node is left exactly as it was on
+ * entry (the freshly created &lt;enc:OAEPparams/&gt; child is removed).
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -1794,6 +1820,8 @@ xmlSecTmplTransformAddRsaOaepParam(xmlNodePtr transformNode, const xmlSecByte *b
     base64 = xmlSecBase64Encode(buf, size, 0);
     if(base64 == NULL) {
         xmlSecInternalError2("xmlSecBase64Encode", NULL, "size=" XMLSEC_SIZE_FMT, size);
+        xmlUnlinkNode(oaepParamNode);
+        xmlFreeNode(oaepParamNode);
         return(-1);
     }
 
@@ -1801,6 +1829,8 @@ xmlSecTmplTransformAddRsaOaepParam(xmlNodePtr transformNode, const xmlSecByte *b
     if(xmlNodeSetContent(oaepParamNode, base64) < 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(oaepParamNode));
         xmlFree(base64);
+        xmlUnlinkNode(oaepParamNode);
+        xmlFreeNode(oaepParamNode);
         return(-1);
     }
 #else /* LIBXML_VERSION >= 21300 */

@@ -63,7 +63,9 @@ xmlSecNodeSetCreate(xmlDocPtr doc, xmlNodeSetPtr nodes, xmlSecNodeSetType type) 
  * @details Destroys the nodes set created with #xmlSecNodeSetCreate function.
  * Node sets are linked into a circular doubly-linked list and this function
  * destroys the entire list, so destroying a node set that is also reachable
- * through a second pointer double-frees the chain.
+ * through a second pointer double-frees the chain. The parent document is
+ * destroyed if any member of the list was marked with #xmlSecNodeSetDocDestroy;
+ * see the ownership note in #xmlSecNodeSetAdd.
  * @param nset the pointer to node set.
  */
 void
@@ -138,17 +140,21 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
             return(0);
         }
 
-        /** If the input is an XPath node-set, then the node-set must explicitly
+        /* If the input is an XPath node-set, then the node-set must explicitly
          * contain every node to be rendered to the canonical form.
          */
         /*
          * libxml2 stores namespace nodes in XPath node sets as copies whose
-         * ->next field points at the hosting element. Since
-         * xmlXPathNodeSetContains() compares nodes by pointer only, the
-         * fast path below only matches when the set contains the very ns
-         * node from the document (e.g. a set built via the public API);
-         * the manual match handles the libxml2 copies: match on the hosting
-         * element (->next) plus the prefix and the namespace URI.
+         * ->next field points at the hosting element. For non-namespace nodes
+         * xmlXPathNodeSetContains() compares nodes by pointer only; for
+         * namespace nodes it also matches a copy on the hosting element
+         * (->next) plus the prefix, without comparing the namespace URI
+         * (xpath.c, both libxml2 2.9.13 and 2.12.10). So the fast path below
+         * matches the very ns node from the document (e.g. a set built via
+         * the public API) and, since a prefix can be declared at most once on
+         * a given element, the libxml2 copies for the same hosting element
+         * and prefix as well. The manual match below is the stricter version
+         * used for the remaining cases: it compares the namespace URI too.
          *
          * On a single element the prefix uniquely identifies the namespace
          * declaration (XML well-formedness forbids duplicate namespace
@@ -159,7 +165,7 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
          * declaration when the descendant (shadowing) element is used as
          * the hosting context.
          */
-        if(xmlXPathNodeSetContains(nodes, (xmlNodePtr)node)) {
+        if(xmlXPathNodeSetContains(nodes, node)) {
             return(1);
         }
         for(ii = 0; ii < nodes->nodeNr; ii++) {
@@ -177,7 +183,9 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
     }
 }
 
-/* checks node or parents against LibXML2 nodeset */
+/* checks node or parents against LibXML2 nodeset; the ancestors to check are
+ * the caller-supplied @p parent and its parents, not @p node's own parent
+ * pointers (see xmlSecNodeSetContains for why the parent is passed in) */
 static int
 xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) {
     xmlSecAssert2(node != NULL, 0);
@@ -191,7 +199,7 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
             return(1);
         }
 
-        /* traverse up the tree, only element nodes can have children
+        /* Traverse up the tree: only element nodes can have children
          * (we explicitly do not include the doc itself to avoid duplicates) */
         if((parent != NULL) && (parent->type == XML_ELEMENT_NODE)) {
             node = parent;
@@ -263,7 +271,9 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
  * node pointer), turning each membership test into an O(1) lookup.
  * @param nset the pointer to node set.
  * @param node the pointer to XML node to check.
- * @param parent the pointer to @p node parent node.
+ * @param parent the pointer to @p node parent node: for a namespace node pass
+ * the element the namespace is in scope on, or the attribute node for the
+ * namespace of an attribute (mirroring what LibXML2's C14N code does).
  * @return 1 if the @p node is in the nodes set @p nset or if @p nset is NULL,
  * 0 if the @p node is not in the set, if @p node is NULL, or if an error occurs.
  */

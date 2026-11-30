@@ -101,6 +101,8 @@ static xmlSecTransformKlass xmlSecXsltKlass = {
 static xsltSecurityPrefsPtr g_xslt_default_security_prefs = NULL;
 static xsltSecurityPrefsPtr g_xslt_saved_default_security_prefs = NULL;
 
+/** This function is not thread safe and it should be called only once during application
+ * initialization. */
 int xmlSecTransformXsltInitialize(void) {
     xsltSecurityPrefsPtr sec;
 
@@ -121,13 +123,8 @@ int xmlSecTransformXsltInitialize(void) {
         xsltFreeSecurityPrefs(sec);
         return(-1);
     }
-
     g_xslt_default_security_prefs = sec;
 
-    /* libxslt security preferences objects are not ref-counted: the application must
-     * not free or replace its default security preferences object while xmlsec is
-     * initialized, otherwise xmlSecTransformXsltShutdown() would restore a dangling
-     * pointer as the process default */
     g_xslt_saved_default_security_prefs = xsltGetDefaultSecurityPrefs();
     xsltSetDefaultSecurityPrefs(g_xslt_default_security_prefs);
     return(0);
@@ -396,6 +393,14 @@ xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
                 "size=" XMLSEC_SIZE_FMT, dataSize);
             transform->status = xmlSecTransformStatusFail;
             return(-1);
+        }
+
+        /* keep track of the total input size received (saturated), see the
+         * 'inTotalSize' requirement in xmlSecTransformDefaultPushBin() */
+        if(transform->inTotalSize <= (XMLSEC_SIZE_MAX - dataSize)) {
+            transform->inTotalSize += dataSize;
+        } else {
+            transform->inTotalSize = XMLSEC_SIZE_MAX;
         }
     }
 

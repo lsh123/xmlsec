@@ -77,6 +77,12 @@ xmlSecBufferWipe(xmlSecBufferPtr buf, xmlSecByte* data, xmlSecSize size) {
 /**
  * @brief Sets the default buffer allocation mode.
  * @details Sets the new global default allocation mode and minimal initial size.
+ * Note: @p defAllocMode is not validated here (consistent with
+ * #xmlSecPtrListSetDefaultAllocMode); an invalid value is rejected with an
+ * error when a buffer actually grows (the allocation mode is validated at
+ * use time by xmlSecBufferSetMaxSize()). If @p defInitialSize is zero then
+ * the assertion fails, an error is reported through the error callback and
+ * both globals are left unchanged.
  * @param defAllocMode the new default buffer allocation mode.
  * @param defInitialSize the new default buffer minimal initial size.
  */
@@ -235,6 +241,10 @@ xmlSecBufferGetData(xmlSecBufferPtr buf) {
 
 /**
  * @brief Sets the value of the buffer to @p data.
+ * @details Replaces the buffer content with a copy of @p data. Note: @p data
+ * must not point into @p buf's own data: the buffer is wiped (and may be
+ * reallocated) before the copy, so aliased input silently produces corrupt
+ * data or reads a dangling pointer.
  * @param buf the pointer to buffer object.
  * @param data the data (can be NULL).
  * @param size the data size.
@@ -413,6 +423,8 @@ xmlSecBufferSwap(xmlSecBufferPtr buf1, xmlSecBufferPtr buf2) {
 /**
  * @brief Appends data to the end of the buffer.
  * @details Appends the @p data after the current data stored in the buffer.
+ * Note: @p data must not point into @p buf's own data: the buffer may be
+ * reallocated before the copy, leaving @p data dangling.
  * @param buf the pointer to buffer object.
  * @param data the data.
  * @param size the data size.
@@ -448,6 +460,8 @@ xmlSecBufferAppend(xmlSecBufferPtr buf, const xmlSecByte* data, xmlSecSize size)
 /**
  * @brief Prepends data to the beginning of the buffer.
  * @details Prepends the @p data before the current data stored in the buffer.
+ * Note: @p data must not point into @p buf's own data: the buffer may be
+ * reallocated before the copy, leaving @p data dangling.
  * @param buf the pointer to buffer object.
  * @param data the data.
  * @param size the data size.
@@ -484,6 +498,10 @@ xmlSecBufferPrepend(xmlSecBufferPtr buf, const xmlSecByte* data, xmlSecSize size
 /**
  * @brief Removes bytes from the beginning of the buffer.
  * @details Removes @p size bytes from the beginning of the current buffer.
+ * If @p size is not less than the current data size then the buffer is
+ * emptied and success is still returned; callers that must distinguish an
+ * oversized removal from a regular one should compare @p size with
+ * #xmlSecBufferGetSize() before calling this function.
  * @param buf the pointer to buffer object.
  * @param size the number of bytes to be removed.
  * @return 0 on success or a negative value if an error occurs.
@@ -502,6 +520,15 @@ xmlSecBufferRemoveHead(xmlSecBufferPtr buf, xmlSecSize size) {
     }
     if(buf->size < buf->maxSize) {
         xmlSecAssert2(buf->data != NULL, -1);
+        /* swiping the whole unused tail [buf->size, maxSize) costs
+         * O(maxSize) per call (~2x the data size in the default
+         * xmlSecAllocModeDouble) instead of O(size removed), so loops removing
+         * small increments from a large buffer become quadratic (e.g. the
+         * leading-zero trim in src/bn.c). Narrowing the wipe to the stale bytes
+         * left behind by the shift would restore O(size removed) but would rely
+         * on the invariant that the unused capacity is always zero; that is a
+         * secure-memory behavior change, so the conservative full-tail wipe is
+         * kept on purpose. */
         xmlSecBufferWipe(buf, buf->data + buf->size, buf->maxSize - buf->size);
     }
     return(0);
@@ -510,6 +537,10 @@ xmlSecBufferRemoveHead(xmlSecBufferPtr buf, xmlSecSize size) {
 /**
  * @brief Removes bytes from the end of the buffer.
  * @details Removes @p size bytes from the end of the current buffer.
+ * If @p size is not less than the current data size then the buffer is
+ * emptied and success is still returned; callers that must distinguish an
+ * oversized removal from a regular one should compare @p size with
+ * #xmlSecBufferGetSize() before calling this function.
  * @param buf the pointer to buffer object.
  * @param size the number of bytes to be removed.
  * @return 0 on success or a negative value if an error occurs.
@@ -525,6 +556,7 @@ xmlSecBufferRemoveTail(xmlSecBufferPtr buf, xmlSecSize size) {
     }
     if(buf->size < buf->maxSize) {
         xmlSecAssert2(buf->data != NULL, -1);
+        /* The full unused-tail wipe is kept on purpose instead of wiping only the removed bytes. */
         xmlSecBufferWipe(buf, buf->data + buf->size, buf->maxSize - buf->size);
     }
     return(0);
@@ -571,7 +603,9 @@ xmlSecBufferReverse(xmlSecBufferPtr buf) {
  * @return 0 on success or a negative value if an error occurs. Note: on a
  * mid-stream read or append error the buffer may be left partially filled
  * with the data read before the failure; the caller can only distinguish
- * this from valid data by the return code.
+ * this from valid data by the return code. There is also no cap on the
+ * number of bytes read: the file length is trusted to the caller, so only
+ * operator-specified (trusted) files should be read this way.
  */
 int
 xmlSecBufferReadFile(xmlSecBufferPtr buf, const char* filename) {
@@ -664,7 +698,12 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
         goto done;
     }
 
-    /* base64 decode size is less than input size */
+    /* base64 decode size is less than input size: the decoded payload size is derived
+     * from attacker-controlled text and the buffer layer has no maximum-size cap; in
+     * the default xmlSecAllocModeDouble mode xmlSecBufferSetMaxSize() allocates
+     * 2 * contentLen + 32 bytes and the xmlSecBufferSetSize() call below never
+     * shrinks the capacity back, so large base64 blobs carry a persistent
+     * ~2x memory multiplier. */
     ret = xmlSecBufferSetMaxSize(buf, contentLen);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferSetMaxSize", NULL);
@@ -698,8 +737,9 @@ done:
 }
 
 /**
- * @brief Sets node content to the base64-encoded buffer data.
- * @details Sets the content of the @p node to the base64 encoded buffer data.
+ * @brief Appends the base64-encoded buffer data to the node content.
+ * @details Appends the base64 encoded buffer data to the content of the @p node
+ * (the encoded data is added after any content the node already has).
  * @param buf the pointer to buffer object.
  * @param node the pointer to a node.
  * @param columns the max line size for base64 encoded data.

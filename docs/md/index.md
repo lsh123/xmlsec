@@ -40,13 +40,12 @@ see the Copyright file in the distribution for details.
   - (xmlsec-core, **not backward compatible**) Added the `--max-key-info-children` option (and the `maxKeyInfoChildren`
     field in the `xmlSecKeyInfoCtx` struct) to limit the number of <dsig:KeyInfo /> child elements
     processed when reading (default: `10`; `0` disables the limit).
-  - (xmlsec-core, **not backward compatible**) `xmlSecTransformUriTypeCheck()` now classifies URIs without a
-    scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and all
-    case-insensitive forms of the `file:` URI (`file:/...`, `file://...`) as `local` instead of `remote`,
-    consistent with the way the file I/O callback dereferences them. Applications or command line
-    configurations that relied on the previous classification (for example, using `remote` to allow
-    plain file paths via `--enabled-reference-uris` or `--enabled-retrieval-method-uris`) should now
-    use `local` instead.
+  - (xmlsec-core, **not backward compatible**) Improved URIs classification for local URIs: URIs without
+    a scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and
+    all case-insensitive forms of the `file:` URI (`file:/...`, `file://...`) are now classified as `local`
+    instead of `remote`. The applications or command line tool users that relied on the previous classification
+    (for example, using `remote` to allow plain file paths via `--enabled-reference-uris` or
+    `--enabled-retrieval-method-uris`) should now use `local` instead.
   - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
     `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the
     `--enable-visa3d-hack` option) is deprecated and will be removed in the future.

@@ -8,6 +8,14 @@
 /**
  * @addtogroup xmlsec_core_app
  * @brief High-level helper functions for application integration.
+ * @note All the @c *GetKlass() functions in this module return klass ids
+ * (#xmlSecKeyDataId, #xmlSecKeyDataStoreId or #xmlSecTransformId) pointing
+ * to structures owned by the loaded crypto back-end. Like the default
+ * password callback (see xmlSecCryptoAppGetDefaultPwdCallback()), such
+ * klass ids are only guaranteed to be valid while the crypto back-end
+ * remains loaded and MUST NOT be stored across crypto shutdown or a call
+ * to xmlSecCryptoDLUnloadLibrary(), otherwise they may become dangling
+ * pointers.
  */
 #include "globals.h"
 
@@ -90,6 +98,10 @@ xmlSecCryptoKeysMngrInit(xmlSecKeysMngrPtr mngr) {
 /******************************************************************************
  *
  * Key data ids
+ *
+ * Note: the returned klass ids point to structures owned by the loaded
+ * crypto back-end; do not store them across crypto shutdown or crypto
+ * library unload (see xmlSecCryptoDLUnloadLibrary()).
  *
  *****************************************************************************/
 /**
@@ -487,6 +499,10 @@ xmlSecKeyDataDEREncodedKeyValueGetKlass(void) {
  *
  * Key data store ids
  *
+ * Note: the returned klass ids point to structures owned by the loaded
+ * crypto back-end; do not store them across crypto shutdown or crypto
+ * library unload (see xmlSecCryptoDLUnloadLibrary()).
+ *
  *****************************************************************************/
 /**
  * @brief The X509 certificates key data store klass.
@@ -508,6 +524,10 @@ xmlSecX509StoreGetKlass(void) {
 /******************************************************************************
  *
  * Crypto transforms ids
+ *
+ * Note: the returned klass ids point to structures owned by the loaded
+ * crypto back-end; do not store them across crypto shutdown or crypto
+ * library unload (see xmlSecCryptoDLUnloadLibrary()).
  *
  *****************************************************************************/
 /**
@@ -2581,13 +2601,19 @@ xmlSecCryptoAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSe
  * back-end remains loaded and initialized; callers MUST NOT store the returned
  * pointer across crypto shutdown or crypto library unload, otherwise it may
  * become a dangling function pointer.
- * @return default password callback or NULL if an error occurs.
+ * @return default password callback or NULL if the xmlsec-crypto library is
+ * not loaded (an error, reported on the error stack) or the loaded crypto
+ * back-end does not provide a default password callback (not an error).
  */
 void*
 xmlSecCryptoAppGetDefaultPwdCallback(void) {
     /* default password callback can be NULL */
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if(functions == NULL) {
+        /* use the same message template as all other dispatchers; the field
+         * name identifies what is unavailable: here only the crypto library
+         * itself can be missing
+         */
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppDefaultPwdCallback");
         return(NULL);
     }

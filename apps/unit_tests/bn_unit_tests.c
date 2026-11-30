@@ -364,6 +364,53 @@ test_xmlSecBnFromString_ignoresEmbeddedWhitespace(void) {
 }
 
 static void
+test_xmlSecBnFromString_vertTabAndFormFeed_rejected(void) {
+    xmlSecBn bn;
+    int ret;
+
+    testStart("xmlSecBnFromString: vertical tab and form feed are rejected");
+
+    /* only XML whitespace (space, tab, CR, LF) is ignored inside the value;
+     * '\v' (0x0B) and '\f' (0x0C) are not XML whitespace and must be rejected */
+    ret = xmlSecBnInitialize(&bn, 0);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecBnFromString(&bn, BAD_CAST "\v123", 10) >= 0) {
+        testLog("Error: leading '\\v' (0x0B) was accepted by xmlSecBnFromString()\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecBnFromString(&bn, BAD_CAST "123\f", 10) >= 0) {
+        testLog("Error: trailing '\\f' (0x0C) was accepted by xmlSecBnFromString()\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecBnFromHexString(&bn, BAD_CAST "\v12") >= 0) {
+        testLog("Error: leading '\\v' (0x0B) was accepted by xmlSecBnFromHexString()\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    /* sanity check: real XML whitespace is still ignored */
+    if(xmlSecBnFromString(&bn, BAD_CAST " 1 2\r\n3 ", 10) < 0) {
+        testLog("Error: XML whitespace is no longer ignored by xmlSecBnFromString()\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecBnFromString_base2AndBase8_roundTrip(void) {
     xmlSecBn bn;
     xmlChar* str;
@@ -2631,6 +2678,7 @@ test_bn(void) {
     test_xmlSecBnFromString_replacesExistingValue();
     test_xmlSecBnFromString_emptyAndWhitespaceBothZero();
     test_xmlSecBnFromString_ignoresEmbeddedWhitespace();
+    test_xmlSecBnFromString_vertTabAndFormFeed_rejected();
     test_xmlSecBnFromString_base2AndBase8_roundTrip();
     test_xmlSecBnFromString_baseBoundsRejected();
     test_xmlSecBnFromString_oversizedStringRejected();

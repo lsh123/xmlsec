@@ -767,7 +767,7 @@ xmlSecKeyValueEcFinalize(xmlSecKeyValueEcPtr data) {
  * The PublicKey element contains a Base64 encoding of a binary representation of the x and y coordinates of
  * the point. Its value is computed as follows:
  *  1/ Convert the elliptic curve point (x,y) to an octet string by first converting the field elements
- *     x and y to octet strings as specified in Section 6.2 of [ECC-ALGS] (note), and then prepend the
+ *     x and y to octet strings as specified in Section 6.2 of [ECC-ALGS], and then prepend the
  *     concatenated result of the conversion with 0x04. Support for Elliptic-Curve-Point-to-Octet-String
  *     conversion without point compression is REQUIRED.
  *  2/ Base64 encode the octet string resulting from the conversion in Step 1.
@@ -850,7 +850,7 @@ xmlSecKeyDataEcPublicKeyCombineComponents(xmlSecKeyValueEcPtr ecValue) {
     data = xmlSecBufferGetData(&(ecValue->pubkey));
     xmlSecAssert2(data != NULL, -1);
 
-    /*  <magic byte> || x || y,  prepend 0s if needed */
+    /* <magic byte> || x || y, prepend 0s if needed */
     memset(data, 0, size);
     data[0] = XMLSEC_ECKEYVALUE_ECPOINT_MAGIC_BYTE;
     memcpy(data + 1 + sizeKey - sizeX, dataX, sizeX);
@@ -1349,7 +1349,6 @@ static int
 xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
     xmlNodePtr cur;
     int pPresent = 0;
-    int qPresent = 0;
     int genPresent = 0;
     int seedPresent = 0;
     int pgenCounterPresent = 0;
@@ -1377,7 +1376,6 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(q)", NULL);
             return(-1);
         }
-        qPresent = 1;
         cur = xmlSecGetNextElementNode(cur->next);
     }
     /* next is Generator node. It is OPTIONAL */
@@ -1431,11 +1429,18 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         return(-1);
     }
 
-    /* (P, Q, Generator) and (seed, pgenCounter) are all-or-nothing groups
-     * per the schema; a partially present group is invalid */
-    if((pPresent != qPresent) || (pPresent != genPresent)) {
+    /* P and Generator must be present or absent together: both are required
+     * for the key to be usable and the backend readFuncs reject a half-present
+     * pair anyway. (seed, pgenCounter) are an all-or-nothing group too.
+     * Unlike the schema above, Q is NOT part of the group: PKCS#3
+     * DHdomainParameters make q OPTIONAL, the OpenSSL PKCS#3 form omits q and
+     * the MSCng BCrypt blob never carries it, so requiring Q here rejected
+     * q-less DH keys that xmlsec 1.3.12 / 1.3.13 accepted and that this file's
+     * own writer emits. A present Q is still base64-decoded and validated by
+     * the backend readFunc. */
+    if(pPresent != genPresent) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_NODE, NULL,
-            "P, Q and Generator must be present or absent together");
+            "P and Generator must be present or absent together");
         return(-1);
     }
     if(seedPresent != pgenCounterPresent) {
@@ -2063,7 +2068,10 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
 
     cur = xmlSecGetNextElementNode(node->children);
 
-    /* first is P node. It is REQUIRED because we do not support Seed and PgenCounter */
+    /* first is P node. REQUIRED by this implementation: the schema makes
+     * (P, Q) and G optional only when the domain parameters are known from
+     * the application context or can be derived from (Seed, PgenCounter),
+     * and neither is supported. */
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodeDSAP, xmlSecDSigNs))) {
         xmlSecInvalidNodeError(cur, xmlSecNodeDSAP, NULL);
         return(-1);
@@ -2075,7 +2083,7 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
     }
     cur = xmlSecGetNextElementNode(cur->next);
 
-    /* next is Q node. It is REQUIRED because we do not support Seed and PgenCounter */
+    /* next is Q node. REQUIRED together with P (see the comment for P above). */
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodeDSAQ, xmlSecDSigNs))) {
         xmlSecInvalidNodeError(cur, xmlSecNodeDSAQ, NULL);
         return(-1);
@@ -2087,7 +2095,8 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
     }
     cur = xmlSecGetNextElementNode(cur->next);
 
-    /* next is G node. It is REQUIRED because we do not support Seed and PgenCounter */
+    /* next is G node. REQUIRED by this implementation: the key is unusable
+     * without it (see the comment for P above). */
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodeDSAG, xmlSecDSigNs))) {
         xmlSecInvalidNodeError(cur, xmlSecNodeDSAG, NULL);
         return(-1);
@@ -2896,7 +2905,7 @@ static void xmlSecKeyDataKAMFinalize   (xmlSecKeyDataPtr data);
 
 static xmlSecKeyDataKlass xmlSecKeyDataKAMKlass = {
     sizeof(xmlSecKeyDataKlass),         /* xmlSecSize klassSize */
-    xmlSecKeyDataKAMSize,          /* xmlSecSize objSize */
+    xmlSecKeyDataKAMSize,               /* xmlSecSize objSize */
 
     /* data */
     BAD_CAST "ka-params",               /* const xmlChar* name; */
@@ -2906,9 +2915,9 @@ static xmlSecKeyDataKlass xmlSecKeyDataKAMKlass = {
     NULL,                               /* const xmlChar* dataNodeNs; */
 
     /* constructors/destructor */
-    xmlSecKeyDataKAMInitialize,    /* xmlSecKeyDataInitMethod initialize; */
-    xmlSecKeyDataKAMDuplicate,     /* xmlSecKeyDataDuplicateMethod duplicate; */
-    xmlSecKeyDataKAMFinalize,      /* xmlSecKeyDataFinalizeMethod finalize; */
+    xmlSecKeyDataKAMInitialize,         /* xmlSecKeyDataInitMethod initialize; */
+    xmlSecKeyDataKAMDuplicate,          /* xmlSecKeyDataDuplicateMethod duplicate; */
+    xmlSecKeyDataKAMFinalize,           /* xmlSecKeyDataFinalizeMethod finalize; */
     NULL,                               /* xmlSecKeyDataGenerateMethod generate; */
 
     /* get info */
@@ -2948,6 +2957,15 @@ xmlSecKeyDataKAMDuplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
     xmlSecAssert2(xmlSecKeyDataCheckSize(dst, xmlSecKeyDataKAMSize), -1);
     xmlSecAssert2(xmlSecKeyDataIsValid(src), -1);
     xmlSecAssert2(xmlSecKeyDataCheckSize(src, xmlSecKeyDataKAMSize), -1);
+
+    if(dst == src) {
+        /* a self-duplicate would destroy the cached keys (they are freed
+         * before the copy and the source pointers would then be seen as
+         * NULL); reject it explicitly */
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecKeyDataGetName(dst),
+            "self-duplicate is not supported");
+        return(-1);
+    }
 
     dstData = (xmlSecKeyDataKAM*)dst;
     srcData = (xmlSecKeyDataKAM*)src;

@@ -21,11 +21,11 @@
 #include <xmlsec/private.h>
 #include <xmlsec/errors.h>
 
-/* Must be at least sizeof(fatal_error) bytes (the terminating NUL is copied too) */
 #define XMLSEC_ERRORS_BUFFER_SIZE       1024
 
-/* Must fit into xmlChar[XMLSEC_ERRORS_BUFFER_SIZE] */
-static const xmlChar fatal_error[XMLSEC_ERRORS_BUFFER_SIZE] = "Cannot format error message";
+/* Shown when the error message formatting fails; must fit into
+ * xmlChar[XMLSEC_ERRORS_BUFFER_SIZE] (see xmlSecError()) */
+static const xmlChar fatal_error[] = "Cannot format error message";
 
 typedef struct _xmlSecErrorDescription                  xmlSecErrorDescription, *xmlSecErrorDescriptionPtr;
 struct _xmlSecErrorDescription {
@@ -124,6 +124,10 @@ xmlSecErrorsInit(void) {
  */
 void
 xmlSecErrorsShutdown(void) {
+    /* Reset the system callback to the built-in default one */
+    xmlSecErrorsSystemClbk = xmlSecErrorsDefaultCallback;
+    xmlSecErrorsUserClbk   = NULL;
+    xmlSecErrorsClbkIsSetByUser = 0;
 }
 
 /**
@@ -256,8 +260,9 @@ xmlSecErrorsGetMsg(xmlSecSize pos) {
  * @brief Reports an error to the error callback.
  * @details Reports an error to the application specific callback installed
  * using the #xmlSecErrorsSetCallback function (if set), or to the system
- * callback set using the 'xmlSecErrorsSetSystemCallback' function (defaulting
- * to #xmlSecErrorsDefaultCallback) otherwise.
+ * callback otherwise. The system callback is installed by the crypto libraries
+ * (using the internal xmlSecErrorsSetSystemCallback() function) and defaults
+ * to #xmlSecErrorsDefaultCallback.
  * @param file the error location filename (__FILE__).
  * @param line the error location line number (__LINE__).
  * @param func the error location function name (XMLSEC_FUNCTION macro).
@@ -279,7 +284,7 @@ xmlSecError(
         int ret;
 
         if(msg != NULL) {
-            /* Make coverity + C23 happy */
+            /* Make Coverity and C23 happy */
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
             va_list va = {0};
 #else /* defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L */
@@ -288,10 +293,14 @@ xmlSecError(
 
             va_start(va, msg);
             ret = xmlStrVPrintf(error_msg, sizeof(error_msg), msg, va);
-            if((ret < 0) || (ret >= (int)sizeof(error_msg))) {
+            if(ret < 0) {
                 /* Can't really report an error from an error callback */
-                memcpy(error_msg, fatal_error, sizeof(fatal_error));
+                memcpy(error_msg, fatal_error, sizeof(fatal_error)); /* the terminating NUL is copied too */
             }
+            /* If the message was truncated (ret >= (int)sizeof(error_msg)),
+             * then xmlStrVPrintf() (like snprintf()) has already written a
+             * NUL terminated truncated message into error_msg: keep it because
+             * a truncated message is more useful than a generic error */
             error_msg[sizeof(error_msg) - 1] = '\0'; /* just in case */
             va_end(va);
         } else {

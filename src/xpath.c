@@ -244,7 +244,7 @@ xmlSecXPathDataExecute(
     /* do not forget to set the doc */
     data->ctx->doc = doc;
 
-    /* set the limit on the number of XPath operations (0 means unlimited) */
+    /* Set the limit on the number of XPath operations per XPath expression (0 means unlimited). */
     XMLSEC_SAFE_CAST_SIZE_TO_ULONG(transformCtx->xpathOpsLimit, data->ctx->opLimit, return(NULL), NULL);
 
     /*
@@ -263,7 +263,7 @@ xmlSecXPathDataExecute(
     data->ctx->contextSize = 1;
     data->ctx->proximityPosition = 1;
 
-    /* always register here(); not all libxml2 versions support unregistering with NULL */
+    /* always register here(); not all libxml2 versions support unregistering with NULL. */
     if(xmlXPathRegisterFunc(data->ctx, (xmlChar *)"here", xmlSecXPathHereFunction) < 0) {
         xmlSecXmlError("xmlXPathRegisterFunc", NULL);
         return(NULL);
@@ -272,11 +272,11 @@ xmlSecXPathDataExecute(
     /* here function works only on the same document */
     if(hereNode->doc == doc) {
         data->ctx->here = hereNode;
-        data->ctx->xptr = 1;
+        data->ctx->xptr = 1; /* this flag is unused in newer Libxml2 versions, keep it for compatibility */
     } else {
         /* clear any stale "here" node/xptr flag left over from a previous execution */
         data->ctx->here = NULL;
-        data->ctx->xptr = 0;
+        data->ctx->xptr = 0;  /* this flag is unused in newer Libxml2 versions, keep it for compatibility */
     }
 
     /* execute xpath or xpointer expression */
@@ -1132,6 +1132,7 @@ xmlSecTransformVisa3DHackExecute(xmlSecTransformPtr transform, int last,
     doc = (transform->inNodes != NULL) ? transform->inNodes->doc : transform->hereNode->doc;
     xmlSecAssert2(doc != NULL, -1);
 
+    /* streaming parsers are not supported, no need to worry about the sentinel value (xmlAttrPtr)doc */
     attr = xmlGetID(doc, (*idPtr));
     if((attr == NULL) || (attr->parent == NULL)) {
         xmlSecXmlError2("xmlGetID", xmlSecTransformGetName(transform),

@@ -26,6 +26,10 @@
 /* default external entity loader, pointer saved during xmlSecInit */
 static xmlExternalEntityLoader xmlSecDefaultExternalEntityLoader = NULL;
 
+/* xmlSecInit() completed successfully; guards xmlSecShutdown() from tearing
+ * down global state that was never initialized (see xmlSecShutdown()) */
+static int gXmlSecIsInitialized = 0;
+
 /* new parser option XML_PARSE_NO_XXE available since 2.13.0 */
 #if LIBXML_VERSION < 21300
 /*
@@ -163,6 +167,11 @@ xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
  */
 int
 xmlSecInit(void) {
+    /* prevent double initialization */
+    if(gXmlSecIsInitialized != 0) {
+        return(0);
+    }
+
     xmlSecErrorsInit();
 
     if(xmlSecIOInit() < 0) {
@@ -206,6 +215,7 @@ xmlSecInit(void) {
 #endif /* LIBXML_VERSION < 21300 */
 
     /* success */
+    gXmlSecIsInitialized = 1;
     return(0);
 }
 
@@ -222,6 +232,19 @@ int
 xmlSecShutdown(void) {
     int res = 0;
 
+    /* prevent double shutdown */
+    if(gXmlSecIsInitialized != 1) {
+        return(0);
+    }
+    gXmlSecIsInitialized = 0;
+
+    /* Reset the system errors callback first: the shutdown below may unload
+     * dynamically loaded crypto back-end libraries that the callback can
+     * point into, and the error messages reported by the remaining shutdown
+     * steps must not go through a callback living in an unmapped library
+     * (see xmlSecErrorsShutdown()) */
+    xmlSecErrorsShutdown();
+
     xmlSecTransformIdsShutdown();
     xmlSecKeyDataIdsShutdown();
 
@@ -233,18 +256,14 @@ xmlSecShutdown(void) {
 #endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
 
 #if LIBXML_VERSION < 21300
-    /* restore the original external entity loader: only libxml2 < 2.13 needs it,
-     * because that is the only case where xmlSecInit() replaced the global loader;
-     * the saved value itself is kept for all libxml2 versions because
-     * xmlSecSetExternalEntityLoader() uses it (see xmlSecInit()) */
-    if(xmlSecDefaultExternalEntityLoader != NULL) {
-        xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
-        xmlSecDefaultExternalEntityLoader = NULL;
-    }
+    /* restore the original external entity loader: only libxml2 < 2.13 needs
+     * it, because that is the only case where xmlSecInit() replaced the
+     * global loader with xmlsec's XXE protection loader.*/
+    xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
 #endif /* LIBXML_VERSION < 21300 */
+    xmlSecDefaultExternalEntityLoader = NULL;
 
     xmlSecIOShutdown();
-    xmlSecErrorsShutdown();
     return(res);
 }
 

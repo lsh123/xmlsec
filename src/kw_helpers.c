@@ -430,6 +430,12 @@ xmlSecKWDes3Decode(
         return(-1);
     }
 
+    /* the wrapped data must be a multiple of the triple DES block size; the
+     * range checks above do not guarantee this (e.g. 33..47 pass them) and the
+     * only caller checks it too (see xmlSecTransformKWDes3Execute()), but keep
+     * the decoder self-contained just like xmlSecKWRfc3394Decode() */
+    xmlSecAssert2((inSize % XMLSEC_KW_DES3_BLOCK_LENGTH) == 0, -1);
+
     /* step 2: first decryption with static IV, result is TEMP3 */
     tmp = xmlSecBufferCreate(inSize);
     if(tmp == NULL) {

@@ -3328,6 +3328,123 @@ test_xmlSecReplaceContentAndReturn_empty_node_returns_null(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecGetNodeContentAndTrim_vertTab_formFeed_not_trimmed(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlChar* content;
+
+    testStart("xmlSecGetNodeContentAndTrim: vertical tab and form feed are not trimmed");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+#if LIBXML_VERSION >= 21300
+    if(xmlNodeSetContent(root, BAD_CAST "\v hello \f") < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
+    xmlNodeSetContent(root, BAD_CAST "\v hello \f");
+#endif /* LIBXML_VERSION >= 21300 */
+
+    /* '\v' (0x0B) and '\f' (0x0C) are not XML whitespace (they are not even
+     * allowed by XML 1.0 and can only come from an in-memory built tree), so
+     * trimming must stop at them and the content must be returned unchanged */
+    content = xmlSecGetNodeContentAndTrim(root);
+    if(content == NULL || xmlStrcmp(content, BAD_CAST "\v hello \f") != 0) {
+        testLog("Error: expected '\\v hello \\f', got '%s'\n", content ? (char*)content : "NULL");
+        xmlFree(content);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(content);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecGetNodeContentAsSize_vertTab_fails(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlSecSize val = 0;
+    int ret;
+
+    testStart("xmlSecGetNodeContentAsSize: vertical tab is not whitespace");
+
+    /* case 1: '\v'-only content used to be trimmed as whitespace and yield
+     * the default value; now it is not a number and the parse must fail */
+    doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+#if LIBXML_VERSION >= 21300
+    if(xmlNodeSetContent(root, BAD_CAST "\v") < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
+    xmlNodeSetContent(root, BAD_CAST "\v");
+#endif /* LIBXML_VERSION >= 21300 */
+
+    ret = xmlSecGetNodeContentAsSize(root, 7, &val);
+    if(ret >= 0) {
+        testLog("Error: expected failure for content '\\v', got ret=%d val=%u\n",
+            ret, (unsigned int)val);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFreeDoc(doc);
+
+    /* case 2: a trailing '\v' used to be trimmed so "123\v" parsed as 123;
+     * now it is trailing garbage and the parse must fail */
+    doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+#if LIBXML_VERSION >= 21300
+    if(xmlNodeSetContent(root, BAD_CAST "123\v") < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
+    xmlNodeSetContent(root, BAD_CAST "123\v");
+#endif /* LIBXML_VERSION >= 21300 */
+
+    ret = xmlSecGetNodeContentAsSize(root, 0, &val);
+    if(ret >= 0) {
+        testLog("Error: expected failure for content '123\\v', got ret=%d val=%u\n",
+            ret, (unsigned int)val);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFreeDoc(doc);
+
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * exported entry point
  *****************************************************************************/
@@ -3349,6 +3466,7 @@ test_xmltree(void) {
     test_xmlSecGetNodeContentAndTrim_whitespace_only_becomes_empty();
     test_xmlSecGetNodeContentAndTrim_empty_element_returns_empty_string();
     test_xmlSecGetNodeContentAndTrim_mixed_content_concatenates_text_nodes();
+    test_xmlSecGetNodeContentAndTrim_vertTab_formFeed_not_trimmed();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecGetNodeContentAsSize");
@@ -3361,6 +3479,7 @@ test_xmltree(void) {
     test_xmlSecGetNodeContentAsSize_whitespace_only_returns_default();
     test_xmlSecGetNodeContentAsSize_overflow_fails();
     test_xmlSecGetNodeContentAsSize_trailing_garbage_fails();
+    test_xmlSecGetNodeContentAsSize_vertTab_fails();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeContentHex");

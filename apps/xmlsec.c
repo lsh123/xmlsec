@@ -237,7 +237,7 @@ static xmlSecAppCmdLineParam xpathOpsLimitParam = {
     "--xpath-ops-limit",
     NULL,
     "--xpath-ops-limit <limit>"
-    "\n\tsets the limit on the number of XPath operations performed by XPath, "
+    "\n\tsets the limit on the number of XPath expression performed by XPath, "
     "\n\tXPath2 and XPointer transforms to <limit>; default: 1000000; "
     "\n\tset to 0 to disable the limit",
     xmlSecAppCmdLineParamTypeNumber,

@@ -188,6 +188,9 @@ xmlSecEncCtxReset(xmlSecEncCtxPtr encCtx) {
     encCtx->encMethod           = NULL;
     encCtx->failureReason       = xmlSecEncFailureReasonUnknown;
 
+    /* when XMLSEC_ENC_FLAGS_RETURN_REPLACED_NODE is set, the replaced nodes are left
+     * in the context for the application to inspect; the context owns them and this is
+     * the only place releasing them */
     if (encCtx->replacedNodeList != NULL) {
         xmlFreeNodeList(encCtx->replacedNodeList);
         encCtx->replacedNodeList = NULL;
@@ -376,7 +379,7 @@ xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node)
         return(-1);
     }
 
-    /* Push data thru; note that xmlNodeDumpOutput() returns void in libxml2, so there is no
+    /* Push data through; note that xmlNodeDumpOutput() returns void in libxml2, so there is no
      * return value to check here; a serialization failure is recorded in the output buffer
      * and reported by xmlOutputBufferClose() below.
      * The XMLEnc specification (https://www.w3.org/TR/xmlenc-core1/#sec-EncryptedType)
@@ -557,12 +560,21 @@ xmlSecEncCtxDecrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
         bufferSize = 0;
     }
 
-    /* replace original node if requested.
-     * Note: a NULL type (no Type attribute) is intentionally left unreplaced so the
-     * caller can treat the decrypted result as a raw buffer (e.g. binary data); the
-     * 'resultReplaced' flag is the mechanism by which callers detect this. */
+    /* Replace original node if requested. A NULL type (no Type attribute) and any
+     * type not recognized below are intentionally left unreplaced so the caller can treat
+     * the decrypted result as a raw buffer (e.g. binary data) as required by XML-ENC 1.1 section 4.4.
+     * The caller should use  the 'resultReplaced' flag to detect this.
+     *
+     * The 'element' and 'content' cases intentionally share the same replacement
+     * call: both encryption forms place <enc:EncryptedData/> exactly where the plaintext
+     * was (xmlSecReplaceNode() for 'element', xmlSecReplaceContent() for 'content'), so
+     * replacing this node with the parsed plaintext restores the document in both cases.
+     * The plaintext is not checked against the declared Type: XML-ENC 1.1 section 4.4
+     * does not require the decryptor to validate the serialized XML nor the result of
+     * the replacement. */
     if((encCtx->type != NULL) && xmlStrEqual(encCtx->type, xmlSecTypeEncElement)) {
-        /* check if we need to return the replaced node */
+        /* check if we need to return the replaced node (the context owns the returned
+         * list, see the lifetime note in xmlSecEncCtxXmlEncrypt()) */
         if((encCtx->flags & XMLSEC_ENC_FLAGS_RETURN_REPLACED_NODE) != 0) {
             ret = xmlSecReplaceNodeBufferAndReturn(node, bufferData, bufferSize, &(encCtx->replacedNodeList));
             if(ret < 0) {
@@ -640,7 +652,7 @@ xmlSecEncCtxEncryptOrDecryptToBuffer(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
     if(encCtx->cipherValueNode != NULL) {
         data = xmlSecGetNodeContentAndTrim(encCtx->cipherValueNode);
         if(data == NULL) {
-            xmlSecInvalidNodeContentError(encCtx->cipherValueNode, NULL, "empty");
+            xmlSecInternalError("xmlSecGetNodeContentAndTrim", xmlSecNodeGetName(encCtx->cipherValueNode));
             goto done;
         }
 
@@ -1200,7 +1212,7 @@ xmlSecEncCtxDebugXmlDump(xmlSecEncCtxPtr encCtx, FILE* output) {
         xmlSecSize size = xmlSecBufferGetSize(encCtx->result);
 
         if((result == NULL) || (size == 0)) {
-            fprintf(output, "<Result>");
+            fprintf(output, "<Result format=\"hex\">");
             xmlSecBufferDebugHexDump(encCtx->result, output);
             fprintf(output, "</Result>\n");
         } else if(encCtx->resultBase64Encoded != 0) {

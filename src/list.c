@@ -20,8 +20,6 @@
 #include <xmlsec/list.h>
 #include <xmlsec/errors.h>
 
-#include "cast_helpers.h"
-
 static int              xmlSecPtrListEnsureSize                 (xmlSecPtrListPtr list,
                                                                  xmlSecSize size);
 
@@ -496,11 +494,14 @@ xmlSecPtrListHeapSiftDown(xmlSecPtr* data, xmlSecSize size, xmlSecSize root, xml
     xmlSecSize largest;
 
     xmlSecAssert(size > 0);
+    xmlSecAssert(root < size);
 
     for(;;) {
 
-        /* a node without children is already in place; the check also keeps
-         * 2 * root + 2 from overflowing xmlSecSize */
+        /* a node without children is already in place; for size >= 2 the check
+         * also keeps 2 * root + 2 from overflowing xmlSecSize (for size == 1 the
+         * subtraction wraps, but then the asserted root must be 0 and both child
+         * indexes are rejected by the bounds checks below) */
         if(root > (size - 2) / 2) {
             return;
         }

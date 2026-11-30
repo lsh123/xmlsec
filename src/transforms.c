@@ -74,6 +74,9 @@
  * Global xmlSecTransformIds list functions
  *
  *****************************************************************************/
+/* This list holds raw pointers to transform klass structs owned by xmlsec
+ * itself and by dynamically loaded crypto backends. When a backend module is
+ * unloaded these pointers become dangling. */
 static xmlSecPtrList xmlSecAllTransformIds;
 
 
@@ -356,8 +359,10 @@ xmlSecTransformCtxGetDefaultXpathOpsLimit(void) {
 
 /**
  * @brief Sets the default XPath operations limit.
- * @details Sets the default limit on the number of XPath operations performed by
- * XPath, XPath2 and XPointer transforms. If set to 0, the limit is disabled.
+ * @details Sets the default limit on the number of XPath operations per XPath expression
+ * performed by XPath, XPath2 and XPointer transforms. An XPath2 transform with multiple
+ * filter elements gets a separate budget of this many operations for each expression.
+ * If set to 0, the limit is disabled.
  * This function is not thread safe and should only be called during initialization.
  * @param xpathOpsLimit the new default XPath operations limit value.
  */
@@ -870,6 +875,9 @@ xmlSecTransformCtxNodesListRead(xmlSecTransformCtxPtr ctx, xmlNodePtr node, xmlS
                                 xmlSecNodeGetName(cur));
             return(-1);
         }
+        /* the flag is exposed for the application (e.g. to tell user-specified
+         * transforms from library-inserted ones in the pre-exec callback, see the
+         * examples); nothing in the library internals inspects it */
         transform->flags |= XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED;
 
         ret = xmlSecTransformCtxAppend(ctx, transform);
@@ -969,6 +977,9 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         res = 0;
         goto done;
     } else if(xmlStrcmp(uri, BAD_CAST "#xpointer(/)") == 0) {
+        /* keep the fragment (including the leading '#'); no xpointer transform
+         * is prepended here: xmlSecTransformCtxExecute() feeds the whole tree
+         * when this exact expression is set (see the note there) */
         ctx->xptrExpr = xmlStrdup(uri);
         if(ctx->xptrExpr == NULL) {
             xmlSecStrdupError(uri, NULL);
@@ -1001,6 +1012,10 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         goto done;
     }
 
+    /* the raw uri fragment (including the leading '#') is stored here for
+     * diagnostics and for xmlSecTransformCtxExecute()'s fragment check; the
+     * expression actually handed to the XPointer transform below is the text
+     * after '#' (or an "xpointer(id('...'))" expansion for barename fragments) */
     ctx->xptrExpr = xmlStrdup(xptr);
     if(ctx->xptrExpr == NULL) {
         xmlSecStrdupError(xptr, NULL);
@@ -1016,7 +1031,24 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         useVisa3DHack = 1;
     } else {
         xmlSecSize size;
+        const xmlChar* p;
         int len, xptrLen, tmplLen;
+
+        /* the remaining fragment forms are treated as a "barename" (shortname)
+         * XPointer, i.e. an element ID value (XML-DSIG sec. 4.3.3.1). Reject
+         * fragments containing characters that would escape the id('...') string
+         * literal or the function call in the template below and smuggle an
+         * arbitrary XPath expression into it (full "#xpointer(...)"/"#xmlns(...)"
+         * expressions are accepted verbatim above, so this closes no capability
+         * gap -- it just keeps templating strictly fail-closed) */
+        for(p = xptr + 1; *p != '\0'; ++p) {
+            if((*p == '\'') || (*p == '(') || (*p == ')')) {
+                xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_FORMAT, NULL,
+                    "invalid character in barename xpointer fragment: uri=%s",
+                    xmlSecErrorsSafeString(uri));
+                goto done;
+            }
+        }
 
         /* we need to add "xpointer(id('..'))" because otherwise we have
          * problems with numeric ("111" and so on) and other "strange" ids */
@@ -1132,6 +1164,10 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->result == NULL, -1);
     xmlSecAssert2(ctx->status == xmlSecTransformStatusNone, -1);
+
+    /* The transforms auto-inserted below (the "MemBuf" result sink and the XML<->binary
+     * data conversions) are engine-internal or defined by the XMLDSig / XMLEnc specifications.
+     * They are intentionally not checked against ctx->enabledTransforms. */
 
     /* add binary buffer to store result */
     transform = xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformMemBufId);
@@ -1257,6 +1293,8 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
     /* we should not execute transform for a different uri */
     xmlSecAssert2((ctx->uri == NULL) || (uri == ctx->uri) || xmlStrEqual(uri, ctx->uri), -1);
 
+    /* the InputURI source transform is engine-internal and not checked against
+     * ctx->enabledTransforms. */
     uriTransform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformInputURIId);
     if(!xmlSecTransformIsValid(uriTransform)) {
         xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend(xmlSecTransformInputURIId)", NULL);
@@ -2223,7 +2261,11 @@ xmlSecTransformConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
         return(-1);
     }
 
-    /* insert transform */
+    /* Insert transform: the conversions chosen above (XML parser, Canonical XML, or
+     * the special pre-Base64 string-value conversion) are mandated by the XML-DSIG
+     * reference processing model (sec. 4.3.3.2) and are selected by the engine from
+     * the chain data types. They are deliberately exempt from the ctx->enabledTransforms
+     * allow-list checks. */
     middle = xmlSecTransformCreate(middleId);
     if(middle == NULL) {
         xmlSecInternalError("xmlSecTransformCreate",

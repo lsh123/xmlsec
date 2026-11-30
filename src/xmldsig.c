@@ -140,7 +140,7 @@ xmlSecDSigCtxInitialize(xmlSecDSigCtxPtr dsigCtx, xmlSecKeysMngrPtr keysMngr) {
     /* it's not wise to write a private key :) */
     dsigCtx->keyInfoWriteCtx.keyReq.keyType = xmlSecKeyDataTypePublic;
 
-    /* initialize transforms dsigCtx */
+    /* initialize the signature transform context */
     ret = xmlSecTransformCtxInitialize(&(dsigCtx->transformCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize", NULL);
@@ -537,7 +537,10 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
      * are the XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS flag (checked below) and the default
      * enabledReferenceUris restriction (Empty | SameDocument) set in
      * xmlSecDSigCtxInitialize(). Applications processing untrusted documents should
-     * keep the default URI restrictions or set XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS. */
+     * keep the default URI restrictions or set XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS.
+     * This ordering and the non-enforced Manifest digests are allowed by XML Signature 1.1
+     * section 5.1 ("the digests within such a Manifest are checked at the application's
+     * discretion"). */
     while((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeObject, xmlSecDSigNs))) {
         /* read manifests from objects */
         if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS) == 0) {
@@ -1297,18 +1300,24 @@ xmlSecDSigReferenceCtxInitialize(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlSecDSi
     dsigRefCtx->dsigCtx = dsigCtx;
     dsigRefCtx->origin = origin;
 
-    /* initialize transforms dsigRefCtx */
+    /* initialize the reference transform context */
     ret = xmlSecTransformCtxInitialize(&(dsigRefCtx->transformCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize", NULL);
         return(-1);
     }
 
-    /* copy enabled transforms */
+    /* inherit the application's transform context settings */
+    ret = xmlSecTransformCtxCopyUserPref(&(dsigRefCtx->transformCtx), &(dsigCtx->transformCtx));
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformCtxCopyUserPref", NULL);
+        return(-1);
+    }
+
+    /* re-apply the per-reference settings */
+    xmlSecPtrListEmpty(&(dsigRefCtx->transformCtx.enabledTransforms));
     if(dsigCtx->enabledReferenceTransforms != NULL) {
-        xmlSecPtrListEmpty(&(dsigRefCtx->transformCtx.enabledTransforms));
-        ret = xmlSecPtrListCopy(&(dsigRefCtx->transformCtx.enabledTransforms),
-                                     dsigCtx->enabledReferenceTransforms);
+        ret = xmlSecPtrListCopy(&(dsigRefCtx->transformCtx.enabledTransforms), dsigCtx->enabledReferenceTransforms);
         if(ret < 0) {
             xmlSecInternalError("xmlSecPtrListCopy", NULL);
             return(-1);

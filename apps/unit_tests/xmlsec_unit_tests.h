@@ -39,6 +39,7 @@ void testLog(const char * fmt, ...);
 
 /* tests */
 int test_xmlsec(void);
+int test_errors(void);
 int test_base64(void);
 int test_bn(void);
 int test_buffer(void);
@@ -54,6 +55,8 @@ int test_xmlSecKeyDataX509XmlRead(void);
 int test_nodeset(void);
 int test_xmltree(void);
 int test_templates(void);
+int test_keys(void);
+int test_keysdata(void);
 
 #ifdef __cplusplus
 }

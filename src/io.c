@@ -12,6 +12,7 @@
 #include "globals.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <ctype.h>
 
@@ -186,6 +187,10 @@ xmlSecIOInit(void) {
  * @brief Shuts down the IO subsystem.
  * @details The IO cleanup (called from #xmlSecShutdown function).
  * Applications should not call this function directly.
+ *
+ * Note: this function is not thread safe: it frees the global callback table
+ * and must not be called while another thread is looking up a handler
+ * (e.g. inside #xmlSecTransformInputURIOpen) or is using the IO subsystem.
  */
 void
 xmlSecIOShutdown(void) {
@@ -207,6 +212,11 @@ xmlSecIOShutdown(void) {
  * @brief Clears all input callbacks.
  * @details Clears the entire input callback table. This includes the
  * compiled-in I/O.
+ *
+ * Note: this function is not thread safe: it frees the items of the global
+ * callback table and must not be called while another thread is looking up a
+ * handler (e.g. inside #xmlSecTransformInputURIOpen) or is using a callback
+ * set obtained from the table.
  */
 void
 xmlSecIOCleanupCallbacks(void) {
@@ -225,6 +235,11 @@ xmlSecIOCleanupCallbacks(void) {
  * @param openFunc the open stream callback.
  * @param readFunc the read from stream callback.
  * @param closeFunc the close stream callback.
+ *
+ * Note: this function is not thread safe: it appends to the global callback
+ * table and must not be called while another thread is looking up a handler
+ * (e.g. inside #xmlSecTransformInputURIOpen).
+ *
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -333,15 +348,19 @@ xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
         (*out) = &uri[7]; /* keep the last \/ */
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file://", 7)) {
-        /* lots of generators seem too lazy to read RFC 1738 */
-        (*out) = &uri[6]; /* keep the last \/ */
+        /* "file://<path>" with no (or a non-localhost) authority: not the RFC 1738
+         * "file://localhost/path" form, but produced by lots of generators */
+        (*out) = &uri[6]; /* keep the last slash as the start of the path */
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file:/", 6)) {
-        /* lots of generators seem too lazy to read RFC 1738 */
-        (*out) = &uri[5]; /* keep the \/ */
+        /* the single-slash "file:/<path>" form (valid per RFC 3986, tolerated here
+         * like the form above) */
+        (*out) = &uri[5]; /* keep the slash */
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file:", 5)) {
-        /* lots of generators seem too lazy to read RFC 1738 */
+        /* the "file:<path>" form: a valid RFC 3986 rootless path, but neither an
+         * RFC 1738 file uri nor absolute; the remainder is used as the path
+         * verbatim (there is no slash to keep) */
         (*out) = &uri[5];
         return(1);
     }
@@ -411,9 +430,17 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
 }
 
 
+/* This handler is a catch-all consulted last, so any uri no other handler matched is
+ * passed to fopen() verbatim. Hence the need to check if this is local file URIs. */
 static int
 xmlSecIOFileMatch(char const* filename) {
+    const xmlChar* localPath = NULL;
+
     xmlSecAssert2(filename != NULL, -1);
+
+    if(xmlSecIOFileIsLocalUri(BAD_CAST filename, &localPath) == 0) {
+        return(0);
+    }
     return(1); /* hope for the best */
 }
 
@@ -547,8 +574,7 @@ xmlSecIORegisterDefaultCallbacks(void) {
 #endif /* XMLSEC_NO_FILES */
 
 #ifndef XMLSEC_NO_HTTP
-    ret = xmlSecIORegisterCallbacks(xmlIOHTTPMatch, xmlIOHTTPOpen,
-                              xmlIOHTTPRead, xmlIOHTTPClose);
+    ret = xmlSecIORegisterCallbacks(xmlIOHTTPMatch, xmlIOHTTPOpen, xmlIOHTTPRead, xmlIOHTTPClose);
     if(ret < 0) {
         xmlSecInternalError("xmlSecIORegisterCallbacks(http)", NULL);
         return(-1);
@@ -556,8 +582,7 @@ xmlSecIORegisterDefaultCallbacks(void) {
 #endif /* XMLSEC_NO_HTTP */
 
 #ifndef XMLSEC_NO_FTP
-    ret = xmlSecIORegisterCallbacks(xmlIOFTPMatch, xmlIOFTPOpen,
-                              xmlIOFTPRead, xmlIOFTPClose);
+    ret = xmlSecIORegisterCallbacks(xmlIOFTPMatch, xmlIOFTPOpen, xmlIOFTPRead, xmlIOFTPClose);
     if(ret < 0) {
         xmlSecInternalError("xmlSecIORegisterCallbacks(ftp)", NULL);
         return(-1);
@@ -680,7 +705,16 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
      * "file:///a%252Fb" (a file literally named "a%2Fb") would end up opening
      * "a/b", and for http/ftp URIs a decoded "%23"/"%3F" would become a
      * fragment/query delimiter, so a different resource would be fetched.
-     */
+     *
+     * The raw uri is echoed into the error messages below and by
+     * xmlSecIOError() in xmlSecIOFileOpen(): a uri carrying userinfo or a
+     * query-string token ("http://user:pw@host/k?id=...") leaks credentials
+     * into application error logs, and any local path (including keystore or
+     * private key paths) is logged verbatim. The rest of the library logs uris
+     * the same way (e.g. xmlSecTransformCtxSetUri() in transforms.c), so the
+     * right fix is a shared uri-redacting helper in errors.h/errors.c (masking
+     * the userinfo and query parts per RFC 3986 section 7.3) rather than a
+     * local workaround here; that is a public-header and library-wide decision. */
     callbacks = xmlSecIOCallbackPtrListFind(&xmlSecAllIOCallbacks, (char*)uri);
     if(callbacks == NULL) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
@@ -695,7 +729,7 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
 
     /* The xmlSecAllIOCallbacks list owns the original struct (it can be freed
      * by xmlSecIOCleanupCallbacks or xmlSecIOShutdown at any time), so the transform
-     * keeps its own copy until it is closed */
+     * keeps its own copy until it is closed. */
     ctx->clbks = (xmlSecIOCallbackPtr)xmlMalloc(sizeof(xmlSecIOCallback));
     if(ctx->clbks == NULL) {
         xmlSecMallocError(sizeof(xmlSecIOCallback), NULL);
@@ -720,9 +754,12 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
 /**
  * @brief Closes the given @p transform.
  * @details Closes the given @p transform and frees up resources.
- * Note: in case of failure, the transform's internal state is still reset,
- * but the underlying resource (e.g. an open file handle) may not be
- * properly released.
+ * Note: the transform's internal state (including the handle obtained from
+ * the open callback) is always reset, even when the close callback fails, so
+ * the handle becomes unreachable afterwards. For the built-in file handler
+ * fclose() releases the stream even when it reports an error, so nothing
+ * leaks there; for a custom close callback, whether it released the underlying
+ * resource on failure is callback-specific and cannot be repaired afterwards.
  * @param transform the pointer to IO transform.
  * @return 0 on success or a negative value otherwise.
  */
@@ -771,8 +808,10 @@ xmlSecTransformInputURIInitialize(xmlSecTransformPtr transform) {
     return(0);
 }
 
-/* Note: in case of xmlSecTransformInputURIClose failure, the resources may not
- * be properly released. */
+/* Note: xmlSecTransformInputURIClose() always resets the transform state (see its
+ * docs), so a close failure only means the close callback itself failed to
+ * release the (by then unreachable) resource; there is nothing an application
+ * could clean up afterwards. */
 static void
 xmlSecTransformInputURIFinalize(xmlSecTransformPtr transform) {
     xmlSecInputURICtxPtr ctx;
@@ -785,9 +824,11 @@ xmlSecTransformInputURIFinalize(xmlSecTransformPtr transform) {
 
     ret = xmlSecTransformInputURIClose(transform);
     if(ret < 0) {
-        /* the close failed; the underlying resource (e.g. an open file handle)
-         * is owned by the application's open callback and remains open; the
-         * application must handle the failed close itself */
+        /* the close callback reported an error; xmlSecTransformInputURIClose()
+         * has already dropped the handle and cleared both context fields (for
+         * the built-in file handler fclose() releases the stream even when it
+         * fails), so the early return below is safe and the final memset is
+         * redundant */
         xmlSecInternalError2("xmlSecTransformInputURIClose",
                              xmlSecTransformGetName(transform),
                              "ret=%d", ret);
@@ -798,10 +839,19 @@ xmlSecTransformInputURIFinalize(xmlSecTransformPtr transform) {
     return;
 }
 
+/* There is no limit on the total number of bytes read from a uri: xmlSecTransformPump()
+ * keeps calling this method until a read returns 0 ("end of data"), so a uri naming
+ * an endless or blocking source ("/dev/zero", "/dev/urandom", a fifo with no writer,
+ * a chunked or never-ending http response) makes verification or decryption spin or block
+ * forever. */
 static int
-xmlSecTransformInputURIPopBin(xmlSecTransformPtr transform, xmlSecByte* data,
-                              xmlSecSize maxDataSize, xmlSecSize* dataSize,
-                              xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformInputURIPopBin(
+    xmlSecTransformPtr transform,
+    xmlSecByte* data,
+    xmlSecSize maxDataSize,
+    xmlSecSize* dataSize,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecInputURICtxPtr ctx;
     int maxDataLen;
     int ret;
@@ -822,8 +872,10 @@ xmlSecTransformInputURIPopBin(xmlSecTransformPtr transform, xmlSecByte* data,
             return(-1);
         }
         XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, (*dataSize), return(-1), NULL);
+        return(0);
     } else {
+        xmlSecInternalError("URI was not open or has no read callback", xmlSecTransformGetName(transform));
         (*dataSize) = 0;
+        return(-1);
     }
-    return(0);
 }

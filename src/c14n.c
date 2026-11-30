@@ -326,9 +326,10 @@ xmlSecTransformC14NExecute(xmlSecTransformId id, xmlSecNodeSetPtr nodes, xmlSecP
         ret = xmlC14NExecute(nodes->doc,
                         (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
                         nodes, XML_C14N_1_1, NULL, 1, buf);
-    } else if(id == xmlSecTransformExclC14NId) {
+    } else if((id == xmlSecTransformExclC14NId) || (id == xmlSecTransformExclC14NWithCommentsId)) {
         xmlChar** nsListData;
         xmlSecSize nsListSize;
+        int withComments;
 
         /* LibXML2 expects the list of inclusive namespace prefixes terminated with a NULL.
          * We already add the NULL at the end in xmlSecTransformC14NNodeRead() but
@@ -345,31 +346,10 @@ xmlSecTransformC14NExecute(xmlSecTransformId id, xmlSecNodeSetPtr nodes, xmlSecP
         /* HACK: we know that xmlSecPtrList keeps all pointers
          * in a contiguous array */
         nsListData = (xmlChar**)nsList->data;
+        withComments = (id == xmlSecTransformExclC14NWithCommentsId);
         ret = xmlC14NExecute(nodes->doc,
                         (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_EXCLUSIVE_1_0, nsListData, 0, buf);
-    } else if(id == xmlSecTransformExclC14NWithCommentsId) {
-        xmlChar** nsListData;
-        xmlSecSize nsListSize;
-
-        /* LibXML2 expects the list of inclusive namespace prefixes terminated with a NULL.
-         * We already add the NULL at the end in xmlSecTransformC14NNodeRead() but
-         * let's double-check just in case */
-        nsListSize = xmlSecPtrListGetSize(nsList);
-        if((nsListSize == 0) || (xmlSecPtrListGetItem(nsList, nsListSize - 1) != NULL)) {
-            ret = xmlSecPtrListAdd(nsList, NULL);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformKlassGetName(id));
-                return(-1);
-            }
-        }
-
-        /* HACK: we know that xmlSecPtrList keeps all pointers
-         * in a contiguous array */
-        nsListData = (xmlChar**)nsList->data;
-        ret = xmlC14NExecute(nodes->doc,
-                        (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_EXCLUSIVE_1_0, nsListData, 1, buf);
+                        nodes, XML_C14N_EXCLUSIVE_1_0, nsListData, withComments, buf);
     } else if(id == xmlSecTransformRemoveXmlTagsC14NId) {
         failedFunc = "xmlSecNodeSetDumpTextNodes";
         ret = xmlSecNodeSetDumpTextNodes(nodes, buf);

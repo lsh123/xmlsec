@@ -16,6 +16,7 @@
 #include <ctype.h>
 #include <errno.h>
 
+#include <libxml/chvalid.h>
 #include <libxml/tree.h>
 #include <libxml/valid.h>
 #include <libxml/xmlversion.h>
@@ -79,12 +80,12 @@ xmlSecGetNodeContentAndTrim(const xmlNodePtr cur) {
 
     /* ltrim */
     bb = content;
-    while(((*bb) != '\0') && isspace((unsigned char)(*bb))) { ++bb; }
+    while(((*bb) != '\0') && xmlIsBlank_ch((*bb))) { ++bb; }
 
     /* rtrim */
     if((*bb) != '\0') {
         ee = bb + xmlStrlen(bb) - 1;
-        while((bb <= ee) && isspace((unsigned char)(*ee))) { --ee; }
+        while((bb <= ee) && xmlIsBlank_ch((*ee))) { --ee; }
         *(ee + 1) = '\0';
     }
 
@@ -214,7 +215,7 @@ xmlSecGetNodeContentAsSize(const xmlNodePtr cur, xmlSecSize defValue, xmlSecSize
     /* skip whitespaces at the beginning (the content is already trimmed by
      * xmlSecGetNodeContentAndTrim(), this is defensive) */
     start = content;
-    while(isspace((unsigned char)(*start))) {
+    while(xmlIsBlank_ch((*start))) {
         ++start;
     }
     if((*start) == '\0') {
@@ -245,7 +246,7 @@ xmlSecGetNodeContentAsSize(const xmlNodePtr cur, xmlSecSize defValue, xmlSecSize
     }
 
     /* skip spaces at the end */
-    while(isspace((unsigned char)(*endptr))) {
+    while(xmlIsBlank_ch((*endptr))) {
         ++endptr;
     }
     if((*endptr) != '\0') {
@@ -305,8 +306,9 @@ xmlSecFindChild(const xmlNodePtr parent, const xmlChar *name, const xmlChar *ns)
 
 /**
  * @brief Searches a node and its ancestors by name and namespace.
- * @details Searches the @p cur node itself and its ancestors (up to the
- * document node, inclusive) for a node having given name and namespace href.
+ * @details Searches the @p cur node itself and its ancestor elements for a node
+ * having given name and namespace href. Only element nodes can match; the walk
+ * still reaches the document node, but never matches it (see the comment in the loop).
  * @param cur the pointer to an XML node.
  * @param name the name.
  * @param ns the namespace href (may be NULL).
@@ -321,7 +323,7 @@ xmlSecFindParent(const xmlNodePtr cur, const xmlChar *name, const xmlChar *ns) {
     xmlSecAssert2(name != NULL, NULL);
 
     for(node = cur; node != NULL; node = node->parent) {
-        if(xmlSecCheckNodeName(node, name, ns)) {
+        if((node->type == XML_ELEMENT_NODE) && xmlSecCheckNodeName(node, name, ns)) {
             return(node);
         }
     }
@@ -350,7 +352,8 @@ xmlSecFindNodeCallback(xmlNodePtr cur, void* data) {
  * @brief Searches for a node by name and namespace.
  * @details Searches the @p parent node, all of its following siblings, and
  * their entire subtrees for a node having the given name and namespace href.
- * @param parent the pointer to XML node.
+ * A NULL @p parent is allowed and simply reports "not found".
+ * @param parent the pointer to XML node (may be NULL).
  * @param name the name.
  * @param ns the namespace href (may be NULL).
  * @return the pointer to the found node or NULL if an error occurs or
@@ -385,13 +388,18 @@ xmlSecFindNode(const xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) 
 /**
  * @brief Gets the node's namespace href.
  * @param cur the pointer to node.
- * @return node's namespace href.
+ * @return node's namespace href or NULL if the node has no namespace.
  */
 const xmlChar*
 xmlSecGetNodeNsHref(const xmlNodePtr cur) {
     xmlNsPtr ns;
 
     xmlSecAssert2(cur != NULL, NULL);
+
+    /* A document node has no namespace */
+    if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
+        return(NULL);
+    }
 
     /* do we have a namespace in the node? */
     if(cur->ns != NULL) {
@@ -513,42 +521,50 @@ xmlSecAddChild(xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) {
 xmlNodePtr
 xmlSecAddChildNode(xmlNodePtr parent, xmlNodePtr child) {
     xmlNodePtr text;
+    xmlNodePtr childAdded;
+    int textNode;
 
     xmlSecAssert2(parent != NULL, NULL);
     xmlSecAssert2(child != NULL, NULL);
 
+    /* LibXML2 merges adjacent TEXT nodes into a single node, so we need to track if the child is a text node */
+    textNode = (child->type == XML_TEXT_NODE) ? 1 : 0;
+
     if(parent->children == NULL) {
-        /* TODO: add indents */
         text = xmlNewText(xmlSecGetDefaultLineFeed());
         if(text == NULL) {
             xmlSecXmlError("xmlNewText", NULL);
             return(NULL);
         }
-        if(xmlAddChild(parent, text) == NULL) {
+        childAdded = xmlAddChild(parent, text);
+        if(childAdded == NULL) {
             xmlSecXmlError("xmlAddChild", NULL);
             xmlFreeNode(text);
             return(NULL);
         }
     }
 
-    if(xmlAddChild(parent, child) == NULL) {
+    childAdded = xmlAddChild(parent, child);
+    if(childAdded == NULL) {
         xmlSecXmlError("xmlAddChild", NULL);
         return(NULL);
     }
 
-    /* TODO: add indents */
     text = xmlNewText(xmlSecGetDefaultLineFeed());
     if(text == NULL) {
         xmlSecXmlError("xmlNewText", NULL);
         return(NULL);
     }
-    if(xmlAddChild(parent, text) == NULL) {
+    childAdded = xmlAddChild(parent, text);
+    if(childAdded == NULL) {
         xmlSecXmlError("xmlAddChild", NULL);
         xmlFreeNode(text);
         return(NULL);
     }
 
-    return(child);
+    /* libxml2's xmlAddChild() merges an adjacent TEXT child into the
+     * previous TEXT sibling and frees the node it was given */
+    return((textNode == 0) ? child : childAdded);
 }
 
 /**
@@ -789,7 +805,8 @@ xmlSecReplaceNode(xmlNodePtr node, xmlNodePtr newNode) {
  *
  * @param node the current node.
  * @param newNode the new node.
- * @param replaced the replaced node, or release it if NULL is given
+ * @param replaced the pointer to receive the replaced node; when NULL is given,
+ * the replaced node is released internally
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -878,7 +895,8 @@ xmlSecReplaceContent(xmlNodePtr node, xmlNodePtr newNode) {
  *
  * @param node the current node.
  * @param newNode the new node.
- * @param replaced the replaced content, or release it if NULL is given
+ * @param replaced the pointer to receive the replaced content; when NULL is given,
+ * the replaced content is released internally
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -976,7 +994,8 @@ xmlSecReplaceNodeBuffer(xmlNodePtr node, const xmlSecByte *buffer, xmlSecSize si
  * @param node the current node.
  * @param buffer the XML data.
  * @param size the XML data size.
- * @param replaced the replaced node, or release it if NULL is given
+ * @param replaced the pointer to receive the replaced node; when NULL is given,
+ * the replaced node is released internally
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -1275,7 +1294,7 @@ xmlSecIsEmptyString(const xmlChar* str) {
     xmlSecAssert2(str != NULL, -1);
 
     for( ;*str != '\0'; ++str) {
-        if(!isspace((unsigned char)(*str))) {
+        if(!xmlIsBlank_ch((*str))) {
             return(0);
         }
     }
@@ -1307,7 +1326,7 @@ static xmlSecPtrListKlass xmlSecXmlNodePtrListKlass = {
  */
 int
 xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void* data) {
-    xmlSecPtrList queue;
+    xmlSecPtrList stack;
     xmlNodePtr cur;
     int ret;
 
@@ -1317,27 +1336,27 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
         return(0);
     }
 
-    ret = xmlSecPtrListInitialize(&queue, xmlSecXmlNodePtrListId);
+    ret = xmlSecPtrListInitialize(&stack, xmlSecXmlNodePtrListId);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListInitialize", NULL);
         return(-1);
     }
 
     /* seed the stack */
-    ret = xmlSecPtrListAdd(&queue, (xmlSecPtr)node);
+    ret = xmlSecPtrListAdd(&stack, (xmlSecPtr)node);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListAdd", NULL);
-        xmlSecPtrListFinalize(&queue);
+        xmlSecPtrListFinalize(&stack);
         return(-1);
     }
 
     /* process the stack (LIFO order gives a pre-order depth-first traversal) */
-    while((cur = (xmlNodePtr)xmlSecPtrListPopLast(&queue)) != NULL) {
+    while((cur = (xmlNodePtr)xmlSecPtrListPopLast(&stack)) != NULL) {
         /* call the callback */
         ret = callback(cur, data);
         if(ret < 0) {
             xmlSecInternalError("callback", NULL);
-            xmlSecPtrListFinalize(&queue);
+            xmlSecPtrListFinalize(&stack);
             return(-1);
         } else if(ret == 0) {
             /* stop the walk */
@@ -1350,10 +1369,10 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
             xmlNodePtr child;
 
             for(child = cur->last; child != NULL; child = child->prev) {
-                ret = xmlSecPtrListAdd(&queue, (xmlSecPtr)child);
+                ret = xmlSecPtrListAdd(&stack, (xmlSecPtr)child);
                 if(ret < 0) {
                     xmlSecInternalError("xmlSecPtrListAdd", NULL);
-                    xmlSecPtrListFinalize(&queue);
+                    xmlSecPtrListFinalize(&stack);
                     return(-1);
                 }
             }
@@ -1361,7 +1380,7 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
     }
 
     /* done */
-    xmlSecPtrListFinalize(&queue);
+    xmlSecPtrListFinalize(&stack);
     return(0);
 }
 

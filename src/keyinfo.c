@@ -174,6 +174,8 @@ xmlSecKeyInfoNodeWrite(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCt
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeWrite, -1);
 
+    /* This loop does not enforce keyInfoCtx->maxKeyInfoChildren: the field is documented
+     * as the limit applied when *reading* <dsig:KeyInfo/>. */
     for(cur = xmlSecGetNextElementNode(keyInfoNode->children);
         cur != NULL;
         cur = xmlSecGetNextElementNode(cur->next)) {
@@ -481,7 +483,9 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 
 /**
  * @brief Copies user preferences between KeyInfo contexts.
- * @details Copies user preferences from @p src context to @p dst context.
+ * @details Copies user preferences from @p src context to @p dst context. Does not
+ * copy the current recursion counters (curRetrievalMethodLevel, curKeyInfoReferenceLevel,
+ * curEncryptedKeyLevel)
  * @param dst the pointer to destination context object.
  * @param src the pointer to source context object.
  *

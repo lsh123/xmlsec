@@ -184,9 +184,22 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
     }
 
 #if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-    lib->handle = LoadLibraryW(wcLibFilename);
+    /* the filename is a bare module name (see xmlSecCryptoDLLibraryConstructFilename),
+     * so avoid LoadLibraryW() whose default search order includes the current
+     * directory and the PATH directories: an attacker that can write to either
+     * could plant a malicious 'libxmlsec-<crypto>.dll' that would be loaded and
+     * executed with the process privileges. LoadLibraryExW() with
+     * LOAD_LIBRARY_SEARCH_DEFAULT_DIRS only searches the application directory,
+     * %WINDIR%\system32 and the directories added through AddDllDirectory()
+     * or SetDllDirectory(); it also applies to the dependencies of the loaded
+     * module. See MSDN "Dynamic-Link Library Search Order" and the LoadLibraryEx
+     * documentation. These flags are built into Windows 8+ and require KB2533623
+     * on Windows 7 / Windows Server 2008 R2: on older systems the load simply
+     * fails with ERROR_INVALID_PARAMETER instead of falling back to the unsafe
+     * default search order. */
+    lib->handle = LoadLibraryExW(wcLibFilename, NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if(lib->handle == NULL) {
-        xmlSecDLErrorWin32("LoadLibraryW", lib->filename);
+        xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);
         xmlFree(wcLibFilename);
         return(NULL);
     }
@@ -348,12 +361,12 @@ xmlSecCryptoDLLibraryConstructFilename(const xmlChar* name) {
     size = xmlSecStrlen(BAD_CAST PACKAGE) +
            xmlSecStrlen(name) +
            xmlSecStrlen(BAD_CAST XMLSEC_CRYPTO_DL_LIB_TMPL) +
-           1;
+           1; /* the terminating NULL */
     XMLSEC_SAFE_CAST_SIZE_TO_INT(size, len, return(NULL), NULL);
 
-    res = (xmlChar*)xmlMalloc(size + 1);
+    res = (xmlChar*)xmlMalloc(size);
     if(res == NULL) {
-        xmlSecMallocError(size + 1, NULL);
+        xmlSecMallocError(size, NULL);
         return(NULL);
     }
 
@@ -380,12 +393,12 @@ xmlSecCryptoDLLibraryConstructGetFunctionsName(const xmlChar* name) {
 
     size = xmlSecStrlen(name) +
            xmlSecStrlen(BAD_CAST XMLSEC_CRYPTO_DL_GET_FUNCTIONS_TMPL) +
-           1;
+           1; /* the terminating NULL */
     XMLSEC_SAFE_CAST_SIZE_TO_INT(size, len, return(NULL), NULL);
 
-    res = (xmlChar*)xmlMalloc(size + 1);
+    res = (xmlChar*)xmlMalloc(size);
     if(res == NULL) {
-        xmlSecMallocError(size + 1, NULL);
+        xmlSecMallocError(size, NULL);
         return(NULL);
     }
 
@@ -416,7 +429,16 @@ xmlSecCryptoDLLibrariesListFindByName(xmlSecPtrListPtr list, const xmlChar* name
     size = xmlSecPtrListGetSize(list);
     for(ii = 0; ii < size; ++ii) {
         lib = (xmlSecCryptoDLLibraryPtr)xmlSecPtrListGetItem(list, ii);
+        /* on Windows both the filesystem and the loaded modules lookup are
+         * case insensitive, so a library loaded under one name (e.g.
+         * "openssl") must also be found when it is requested under a different
+         * case (e.g. "OpenSSL"); other platforms have case sensitive file
+         * systems and symbol names */
+#ifdef XMLSEC_WINDOWS
+        if((lib != NULL) && (lib->name != NULL) && (xmlStrcasecmp(lib->name, name) == 0)) {
+#else /* XMLSEC_WINDOWS */
         if((lib != NULL) && (lib->name != NULL) && (xmlStrcmp(lib->name, name) == 0)) {
+#endif /* XMLSEC_WINDOWS */
             (*pos) = ii;
             return(0);
         }
@@ -467,6 +489,8 @@ xmlSecCryptoDLInit(void) {
 #ifdef XMLSEC_DL_LIBLTDL
     ret = lt_dlinit();
     if(ret != 0) {
+        xmlSecDLErrorLibLTDL("lt_dlinit", NULL);
+
         /* lt_dlinit() has already incremented the internal libltdl reference
          * counter; reset it with lt_dlexit() so that a retry of this function
          * performs a fresh initialization instead of seeing the counter as
@@ -475,7 +499,6 @@ xmlSecCryptoDLInit(void) {
         if(ret != 0) {
             xmlSecDLErrorLibLTDL("lt_dlexit", NULL);
         }
-        xmlSecDLErrorLibLTDL("lt_dlinit", NULL);
         return(-1);
     }
     gXmlSecCryptoDLEngineInitialized = 1;
@@ -653,11 +676,26 @@ xmlSecCryptoDLUnloadLibrary(const xmlChar* crypto) {
         return(-1);
     }
 
-    /* the library was removed from the list, invalidate the global
-     * functions table if it belongs to the unloaded library */
-    if((lib != NULL) && (libFunctions == gXmlSecCryptoDLFunctions)) {
+    /* the library has been removed from the list and destroyed by the remove
+     * above, so `lib` must not be dereferenced anymore; use the saved
+     * functions table instead (it is NULL iff the library entry was NULL or
+     * had no functions table) and invalidate the global functions table if
+     * it belongs to the unloaded library */
+    if((libFunctions != NULL) && (libFunctions == gXmlSecCryptoDLFunctions)) {
         gXmlSecCryptoDLFunctions = NULL;
     }
+
+    /* Note: unloading the module unmaps its code and static klass
+     * structs, but the key data and transform klasses the backend registered
+     * in the core's global lists through xmlSecCryptoDLFunctionsRegisterKeyDataAndTransforms()
+     * (see transforms.c xmlSecTransformIdsRegister() and keysdata.c
+     * xmlSecKeyDataIdsRegister()/xmlSecKeyDataIdsRegisterDisabled()) are never
+     * removed: there is no unregister API today. Any later lookup of those
+     * klasses (e.g. xmlSecTransformIdListFindByHref()) dereferences unmapped
+     * memory, so continuing to use xmlsec after unloading a crypto backend is
+     * not safe. The proper fix requires new unregister APIs (public headers
+     * plus transforms.c/keysdata.c) and a policy decision about the unload
+     * semantics; it is intentionally not attempted here. */
 
     return(0);
 }
@@ -705,7 +743,7 @@ xmlSecCryptoDLGetFunctions(void) {
     }                                                                                                                                     \
 
 #define XMLSEC_REGISTER_TRANSFORM(name)     \
-    if((functions->transform ## name ## GetKlass != NULL) && xmlSecTransformIdsRegister(functions->transform ## name ## GetKlass()) < 0) {   \
+    if((functions->transform ## name ## GetKlass != NULL) && (xmlSecTransformIdsRegister(functions->transform ## name ## GetKlass()) < 0)) {   \
         xmlSecInternalError("xmlSecTransformIdsRegister", xmlSecTransformKlassGetName(functions->transform ## name ## GetKlass()));          \
         return(-1);                                                                                                                          \
     }                                                                                                                                        \

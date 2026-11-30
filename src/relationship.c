@@ -24,6 +24,9 @@
 
 #include "cast_helpers.h"
 
+/* The standard XML namespace (http://www.w3.org/XML/1998/namespace); not related
+ * to the Relationships namespace. Only used to validate the built-in "xml" prefix
+ * in xmlSecTransformRelationshipIsOutputAttr(). */
 #define xmlSecRelationshipXmlNs         BAD_CAST "http://www.w3.org/XML/1998/namespace"
 
 
@@ -205,10 +208,81 @@ xmlSecRelationshipFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecRelationshipCtx));
 }
 
+/*
+ * Finds the attribute that drives the SourceId processing (the Id attribute of a
+ * Relationship element or the SourceId attribute of a RelationshipReference
+ * element), or NULL if there is no such attribute.
+ *
+ * Per ECMA-376 these attributes are unprefixed, while the xmlGetProp() and
+ * xmlHasProp() helpers match by local name and ignore the namespace: a foreign
+ * namespaced attribute (e.g. foo:Id) would drive the filtering and sorting while
+ * the serializer only emits the unprefixed attribute (or drops the foreign one),
+ * so the selected element could disagree with the serialized "Id" value. To keep
+ * the selection consistent with the serialized output, in non-legacy mode we
+ * accept an unprefixed attribute first, then the first attribute bound to the
+ * Relationships namespace (the serializer treats those as the same attribute as
+ * the unprefixed one, see step 2, point 2), and ignore attributes bound to any
+ * other namespace.
+ *
+ * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old
+ * behavior of matching by local name only, regardless of the namespace, for
+ * backward compatibility with documents processed by older xmlsec versions.
+ */
+static xmlAttrPtr
+xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSecTransformCtxPtr transformCtx) {
+    xmlAttrPtr attr;
+    xmlAttrPtr relNsAttr = NULL;
+
+    xmlSecAssert2(node != NULL, NULL);
+    xmlSecAssert2(name != NULL, NULL);
+
+    if((transformCtx != NULL) &&
+       ((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) != 0)) {
+        return(xmlHasProp(node, name));
+    }
+
+    for(attr = node->properties; attr != NULL; attr = attr->next) {
+        if(xmlStrcmp(attr->name, name) != 0) {
+            continue;
+        }
+        if(attr->ns == NULL) {
+            return(attr);
+        }
+        if((relNsAttr == NULL) && (attr->ns->href != NULL) &&
+           (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0)) {
+            relNsAttr = attr;
+        }
+    }
+
+    return(relNsAttr);
+}
+
+/*
+ * Reads the (entity-substituted) value of an attribute found by
+ * xmlSecTransformRelationshipFindAttr(). Returns at least the empty string for
+ * an attribute without child nodes, matching xmlGetProp() behavior; returns
+ * NULL only on an out-of-memory condition.
+ */
+static xmlChar*
+xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
+    xmlChar* value;
+
+    xmlSecAssert2(attr != NULL, NULL);
+
+    if(attr->children != NULL) {
+        value = xmlNodeListGetString(attr->doc, attr->children, 1);
+        if(value != NULL) {
+            return(value);
+        }
+    }
+    return(xmlStrdup(BAD_CAST ""));
+}
+
 static int
 xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {
     xmlSecRelationshipCtxPtr ctx;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     xmlChar* sourceId;
     int ret;
 
@@ -227,16 +301,19 @@ xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSec
             continue;
         }
 
-        /* which MUST have sourceId attribute. xmlGetProp() returns NULL both when the
-         * attribute is absent and when it cannot allocate the return value, so check
-         * for presence first to report the correct error. */
-        if(!xmlHasProp(cur, xmlSecRelationshipAttrSourceId)) {
+        /* which MUST have an unprefixed SourceId attribute (see
+         * xmlSecTransformRelationshipFindAttr()). Checking for presence first
+         * lets us report the correct error: reading the value afterwards can
+         * only fail on an out-of-memory condition. */
+        attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrSourceId, transformCtx);
+        if(attr == NULL) {
             xmlSecInvalidNodeAttributeError(cur, xmlSecRelationshipAttrSourceId, NULL, "missing");
             return(-1);
         }
-        sourceId = xmlGetProp(cur, xmlSecRelationshipAttrSourceId);
+        sourceId = xmlSecTransformRelationshipGetAttrValue(attr);
         if(sourceId == NULL) {
-            xmlSecXmlError("xmlGetProp", xmlSecTransformGetName(transform));
+            xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue",
+                                xmlSecTransformGetName(transform));
             return(-1);
         }
 
@@ -264,6 +341,7 @@ typedef struct _xmlSecRelationshipListItem      xmlSecRelationshipListItem,
 struct _xmlSecRelationshipListItem {
     xmlNodePtr                  node;  /**< the Relationship element. */
     xmlChar*                    id;  /**< the cached value of the Id attribute (NULL if the element has no Id or it could not be read). */
+    xmlSecSize                  index;  /**< the original document position of the element, used as a sort tie-break. */
 };
 
 static void             xmlSecRelationshipListItemDestroy     (xmlSecPtr item);
@@ -282,11 +360,16 @@ static xmlSecPtrListKlass xmlSecRelationshipListItemKlass = {
  * item. Caller is responsible for freeing the returned item by calling
  * #xmlSecRelationshipListItemDestroy function.
  * @param node the pointer to the Relationship element.
+ * @param index the original document position of @p node (used as a sort tie-break).
+ * @param transformCtx the transform's chain processing context (may be NULL); used
+ *        for reading @p node's Id attribute (the legacy relationship processing mode
+ *        matches the attribute by name only, ignoring the namespace).
  * @return pointer to the newly allocated item or NULL if an error occurs.
  */
 static xmlSecRelationshipListItemPtr
-xmlSecRelationshipListItemCreate(xmlNodePtr node) {
+xmlSecRelationshipListItemCreate(xmlNodePtr node, xmlSecSize index, xmlSecTransformCtxPtr transformCtx) {
     xmlSecRelationshipListItemPtr item;
+    xmlAttrPtr attr;
 
     xmlSecAssert2(node != NULL, NULL);
 
@@ -297,14 +380,17 @@ xmlSecRelationshipListItemCreate(xmlNodePtr node) {
     }
 
     item->node = node;
+    item->index = index;
     /*
-     * xmlGetProp() returns NULL both when the Id attribute is absent and
-     * when it cannot allocate the return value; in either case the item is
-     * left with no cached Id (the element is dropped later by
+     * The Id attribute is looked up with the same namespace rules the
+     * serializer applies (see xmlSecTransformRelationshipFindAttr()); a
+     * missing attribute and an out-of-memory condition both leave the item
+     * with no cached Id (the element is dropped later by
      * xmlSecTransformRelationshipProcessNode, which silently skips nodes
      * without a usable Id).
      */
-    item->id = xmlGetProp(node, xmlSecRelationshipAttrId);
+    attr = xmlSecTransformRelationshipFindAttr(node, xmlSecRelationshipAttrId, transformCtx);
+    item->id = (attr != NULL) ? xmlSecTransformRelationshipGetAttrValue(attr) : NULL;
     return(item);
 }
 
@@ -323,8 +409,13 @@ xmlSecRelationshipListItemDestroy(xmlSecPtr item) {
 /*
  * Compares two list items by their cached Id value in lexicographical order
  * (case-sensitive). Items without an Id value sort before items that have
- * one; two items that both lack an Id compare equal, so the comparator is
- * a strict weak ordering.
+ * one; items that compare equal (both lacking an Id, or - invalid per ECMA-376,
+ * but not validated here - sharing the same Id value) are ordered by their
+ * original document position. The tie-break matters because
+ * xmlSecPtrListSort() is an unstable heap sort: without it, equal-key items
+ * would serialize in an implementation-dependent order and could produce a
+ * digest that diverges from other conformant implementations. With the
+ * tie-break the comparator is a strict total order.
  */
 static int
 xmlSecTransformRelationshipCompareItems(xmlSecPtr item1, xmlSecPtr item2) {
@@ -341,10 +432,25 @@ xmlSecTransformRelationshipCompareItems(xmlSecPtr item1, xmlSecPtr item2) {
     } else {
         ret = xmlStrcmp(listItem1->id, listItem2->id);
     }
+
+    if(ret == 0) {
+        /* keep the original document order for equal keys (stable sort) */
+        if(listItem1->index < listItem2->index) {
+            ret = -1;
+        } else if(listItem1->index > listItem2->index) {
+            ret = 1;
+        }
+    }
     return(ret);
 }
 
 
+/*
+ * Looks up @p id in the SourceId list. Returns 1 if the id is found, 0 if it
+ * is not found, and a negative value on an internal error; the only caller
+ * (#xmlSecTransformRelationshipProcessNode) treats any value other than 1 as
+ * "not found", so an error never includes a node in the output.
+ */
 static int
 xmlSecRelationshipCtxFindSourceId(xmlSecRelationshipCtxPtr ctx, const xmlChar* id) {
     xmlSecSize ii, size;
@@ -404,6 +510,32 @@ xmlSecTransformRelationshipHasUnprefixedAttr(xmlNodePtr cur, const xmlChar* name
     return(0);
 }
 
+/*
+ * Checks whether an attribute with the same local name as @p attr appears
+ * EARLIER in the attribute list and is also prefixed and bound to the
+ * Relationships namespace. All such attributes are serialized unprefixed, so
+ * only the first occurrence may be written: serializing more than one would
+ * emit duplicate (and therefore malformed) XML, e.g. <Relationship Id="a"
+ * Id="b"/> for <Relationship r:Id="a" s:Id="b"/>.
+ */
+static int
+xmlSecTransformRelationshipHasPrecedingPrefixedRelNsAttr(xmlNodePtr cur, xmlAttrPtr attr) {
+    xmlAttrPtr tmp;
+
+    xmlSecAssert2(cur != NULL, 0);
+    xmlSecAssert2(attr != NULL, 0);
+
+    for(tmp = cur->properties; (tmp != NULL) && (tmp != attr); tmp = tmp->next) {
+        if((tmp->ns != NULL) && (tmp->ns->prefix != NULL) &&
+           (tmp->ns->href != NULL) && (xmlStrcmp(tmp->ns->href, xmlSecRelationshipsNs) == 0) &&
+           (xmlStrcmp(tmp->name, attr->name) == 0)) {
+            return(1);
+        }
+    }
+
+    return(0);
+}
+
 
 /*
  * Step 1 processes versioning instructions with only the Relationships namespace
@@ -430,20 +562,25 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
     }
 
     if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
-        xmlChar* id = xmlGetProp(cur, xmlSecRelationshipAttrId);
+        xmlAttrPtr attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrId, transformCtx);
+        xmlChar* id = (attr != NULL) ? xmlSecTransformRelationshipGetAttrValue(attr) : NULL;
+
         if(id == NULL) {
-            /* xmlGetProp() returns NULL both when the Id attribute is absent
-             * and when it cannot allocate the return value. Current behavior
-             * treats either case as "no usable Id", so per step 2, point 4
-             * the node is dropped instead of failing the transform. */
+            /* A missing Id and an out-of-memory condition both mean "no
+             * usable Id" (matching the xmlGetProp() behavior this replaces),
+             * so per step 2, point 4 the node is dropped instead of failing
+             * the transform. */
             return(0);
         }
 
         ret = xmlSecRelationshipCtxFindSourceId(ctx, id);
         xmlFree(id);
 
-        if(ret == 0) {
-            /* Id is not in the sourceId list, so we skip this node */
+        if(ret != 1) {
+            /* Id is not in the sourceId list (ret == 0) or the lookup failed
+             * (ret < 0, an internal error only possible on broken state):
+             * skip this node either way, so an error is never mistaken for
+             * a match. */
             return(0);
         }
     }
@@ -512,7 +649,8 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
          * local name "Relationship" is not mistaken for a real relationship entry.
          */
         if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
-            item = xmlSecRelationshipListItemCreate(cur);
+            /* the current list size is the document position of the new item */
+            item = xmlSecRelationshipListItemCreate(cur, xmlSecPtrListGetSize(list), transformCtx);
             if(item == NULL) {
                 xmlSecInternalError("xmlSecRelationshipListItemCreate", xmlSecTransformGetName(transform));
                 xmlSecPtrListDestroy(list);
@@ -912,9 +1050,11 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
         if((attr->ns != NULL) &&
            ((attr->ns->href != NULL) && (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0)) &&
            (xmlStrcmp(attr->name, xmlSecRelationshipAttrTargetMode) == 0)) {
-            if(haveUnprefixedTargetMode != 0) {
-                /* the unprefixed attribute is the authoritative one; writing both
-                 * would duplicate the attribute */
+            if((haveUnprefixedTargetMode != 0) ||
+               (xmlSecTransformRelationshipHasPrecedingPrefixedRelNsAttr(cur, attr) != 0)) {
+                /* the unprefixed attribute (or the first prefixed attribute bound
+                 * to the Relationships namespace) is the authoritative one;
+                 * writing both would duplicate the attribute */
                 continue;
             }
             targetModeValue = NULL;
@@ -950,9 +1090,11 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
            (attr->ns != NULL) &&
            (attr->ns->prefix != NULL) &&
            ((attr->ns->href != NULL) && (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0))) {
-            if(xmlSecTransformRelationshipHasUnprefixedAttr(cur, attr->name) != 0) {
-                /* the unprefixed attribute is the authoritative one; writing both
-                 * would duplicate the attribute */
+            if((xmlSecTransformRelationshipHasUnprefixedAttr(cur, attr->name) != 0) ||
+               (xmlSecTransformRelationshipHasPrecedingPrefixedRelNsAttr(cur, attr) != 0)) {
+                /* the unprefixed attribute (or the first prefixed attribute bound
+                 * to the Relationships namespace) is the authoritative one;
+                 * writing both would duplicate the attribute */
                 continue;
             }
             attrValue = NULL;
@@ -1114,6 +1256,11 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
         break;
     case xmlSecTransformStatusWorking:
     case xmlSecTransformStatusFinished:
+        /* Currently unreachable: the transform engine performs exactly one
+         * XML pop/push cycle per node set (see the xmlSecTransformPump()
+         * documentation). If a future engine ever batches multiple pushes,
+         * this branch would silently drop the repeated node set instead of
+         * serializing it, so the batching would need to be handled here. */
         return(0);
     default:
         xmlSecInvalidTransformStatusError(transform);
@@ -1138,6 +1285,11 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
         }
     }
 
+    /* TODO: The whole document (nodes->doc) is serialized regardless of
+     * what the @p nodes node set actually selects: a subset produced by a
+     * preceding XML->XML transform (e.g. XPath2) or a "#xpointer(...)" fragment
+     * would be silently discarded and the whole document digested instead.
+     * Add a a check to verify that nodes is covering the whole document. */
     ret = xmlSecTransformRelationshipExecute(transform, buf, nodes->doc, transformCtx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformRelationshipExecute", xmlSecTransformGetName(transform));

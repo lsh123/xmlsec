@@ -43,6 +43,14 @@
 
 #define XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE       64
 
+/* The max size in bytes of a decoded ConcatKDFParams bit string attribute
+ * (AlgorithmID / PartyUInfo / PartyVInfo / SuppPubInfo / SuppPrivInfo). These are
+ * small identifiers, so the decoded size is bounded to keep the allocation done for
+ * untrusted content and the resulting "FixedInfo" value used by the KDF bounded. */
+#ifndef XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE
+#define XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE     ((xmlSecSize)1024)
+#endif  /* XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE */
+
 /* reads optional attribute and decodes it as bit string (https://www.w3.org/TR/xmlenc-core1/#sec-ConcatKDF):
  *
  * 1/ The bitstring is divided into octets using big-endian encoding. If the length of the bitstring is not
@@ -63,6 +71,7 @@ static int
 xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node, const xmlChar* attrName) {
     xmlChar * attrValue;
     xmlSecByte* data;
+    xmlSecSize attrLen;
     xmlSecSize size;
     int ret;
 
@@ -74,6 +83,17 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
     if(attrValue == NULL) {
         xmlSecBufferEmpty(buf);
         return(0);
+    }
+
+    /* a hex string decodes to half its length: bound the encoded length before
+     * xmlSecBufferHexRead() allocates memory for the decoded value (the decoded
+     * size is additionally checked after the decode) */
+    attrLen = (xmlSecSize)xmlStrlen(attrValue);
+    if(attrLen > XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE * 2) {
+        xmlSecInvalidSizeMoreThanError("ConcatKDF bits attribute length",
+            attrLen, XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE * 2, NULL);
+        xmlFree(attrValue);
+        return(-1);
     }
 
     ret = xmlSecBufferHexRead(buf, attrValue);
@@ -89,6 +109,11 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
     if((data == NULL) || (size == 0)) {
         /* empty bits attributes are allowed and simply do not contribute any data to the KDF */
         return(0);
+    }
+    if(size > XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE) {
+        xmlSecInvalidSizeMoreThanError("decoded ConcatKDF bits attribute size",
+            size, XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE, NULL);
+        return(-1);
     }
 
     /* only byte aligned bit strings are supported */
@@ -230,6 +255,21 @@ xmlSecTransformConcatKdfParamsRead(xmlSecTransformConcatKdfParamsPtr params, xml
     return(0);
 }
 
+/*
+ * Adds @p size to @p total, saturating at XMLSEC_SIZE_MAX on overflow so that the
+ * allocation check performed by the caller fails instead of the sum wrapping around.
+ */
+static inline void
+xmlSecTransformSizeAddChecked(xmlSecSize* total, xmlSecSize size) {
+    xmlSecAssert(total != NULL);
+
+    if((*total) > (XMLSEC_SIZE_MAX - size)) {
+        (*total) = XMLSEC_SIZE_MAX;
+    } else {
+        (*total) += size;
+    }
+}
+
 /* https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-56Ar3.pdf
  * For this format, FixedInfo is a bit string equal to the following concatenation:
  *
@@ -243,11 +283,16 @@ xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr par
     xmlSecAssert2(params != NULL, -1);
     xmlSecAssert2(bufFixedInfo != NULL, -1);
 
-    size = xmlSecBufferGetSize(&(params->bufAlgorithmID)) +
-        xmlSecBufferGetSize(&(params->bufPartyUInfo)) +
-        xmlSecBufferGetSize(&(params->bufPartyVInfo)) +
-        xmlSecBufferGetSize(&(params->bufSuppPubInfo)) +
-        xmlSecBufferGetSize(&(params->bufSuppPrivInfo));
+    size = 0;
+    xmlSecTransformSizeAddChecked(&size, xmlSecBufferGetSize(&(params->bufAlgorithmID)));
+    xmlSecTransformSizeAddChecked(&size, xmlSecBufferGetSize(&(params->bufPartyUInfo)));
+    xmlSecTransformSizeAddChecked(&size, xmlSecBufferGetSize(&(params->bufPartyVInfo)));
+    xmlSecTransformSizeAddChecked(&size, xmlSecBufferGetSize(&(params->bufSuppPubInfo)));
+    xmlSecTransformSizeAddChecked(&size, xmlSecBufferGetSize(&(params->bufSuppPrivInfo)));
+    if(size == XMLSEC_SIZE_MAX) {
+        xmlSecInternalError("FixedInfo size overflow", NULL);
+        return(-1);
+    }
 
     ret = xmlSecBufferSetMaxSize(bufFixedInfo, size);
     if(ret < 0) {
@@ -298,6 +343,24 @@ xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr par
 
 #endif /* XMLSEC_NO_CONCATKDF */
 
+/* Seeds the current recursion counters of a freshly created KeyInfo context used to
+ * process a child &lt;dsig:KeyInfo/&gt; element of a transform node (the
+ * &lt;enc:OriginatorKeyInfo/&gt; or &lt;enc:RecipientKeyInfo/&gt; of an
+ * &lt;enc:AgreementMethod/&gt;). The counters are internal state and so are deliberately
+ * not copied by xmlSecKeyInfoCtxCopyUserPref(). */
+static void
+xmlSecTransformKeyInfoCtxSeedRecursionLevels(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyInfoCtxPtr parentKeyInfoCtx) {
+    xmlSecAssert(keyInfoCtx != NULL);
+    xmlSecAssert(parentKeyInfoCtx != NULL);
+
+    keyInfoCtx->curRetrievalMethodLevel = parentKeyInfoCtx->curRetrievalMethodLevel;
+    keyInfoCtx->curKeyInfoReferenceLevel = parentKeyInfoCtx->curKeyInfoReferenceLevel;
+
+#ifndef XMLSEC_NO_XMLENC
+    keyInfoCtx->curEncryptedKeyLevel = parentKeyInfoCtx->curEncryptedKeyLevel + 1;
+#endif /* XMLSEC_NO_XMLENC */
+}
+
 xmlSecKeyPtr
 xmlSecTransformReadKeyInfoNode(xmlSecKeyDataType keyType, xmlNodePtr node,
     xmlSecTransformPtr transform, xmlSecTransformCtxPtr transformCtx)
@@ -328,6 +391,7 @@ xmlSecTransformReadKeyInfoNode(xmlSecKeyDataType keyType, xmlNodePtr node,
         xmlSecInternalError("xmlSecKeyInfoCtxCopyUserPref", xmlSecNodeGetName(node));
         goto done;
     }
+    xmlSecTransformKeyInfoCtxSeedRecursionLevels(&keyInfoCtx, transformCtx->parentKeyInfoCtx);
     keyInfoCtx.mode = xmlSecKeyInfoModeRead;
 
     ret = xmlSecTransformSetKeyReq(transform, &(keyInfoCtx.keyReq));
@@ -386,6 +450,7 @@ xmlSecTransformWriteKeyInfoNode(xmlSecKeyPtr key, xmlNodePtr node,
         xmlSecInternalError("xmlSecKeyInfoCtxCopyUserPref", xmlSecNodeGetName(node));
         goto done;
     }
+    xmlSecTransformKeyInfoCtxSeedRecursionLevels(&keyInfoCtx, transformCtx->parentKeyInfoCtx);
     keyInfoCtx.mode = xmlSecKeyInfoModeWrite;
     keyInfoCtx.keyReq.keyType = xmlSecKeyDataTypePublic; /* write public keys only */
 
@@ -552,8 +617,8 @@ xmlSecTransformKAMGetOutputSize(const xmlChar* href, xmlNodePtr node) {
  * @param kamTransform the KAM transform.
  * @param transformCtx the transform context.
  *
- * Note: in case of failure, the transform state is undefined until
- * the #xmlSecTransformDestroy function is called.
+ * Note: in case of failure the state of @p params is undefined until
+ * its destroyed or finalized.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -588,7 +653,11 @@ xmlSecTransformKAMRead(xmlSecTransformKAMPtr params, xmlNodePtr node, xmlSecTran
         recipientKeyType = xmlSecKeyDataTypePrivate;
     }
 
-    /* get or create kamKeyData in transformCtx and set originator/recipient keys */
+    /* get or create kamKeyData in transformCtx and set originator/recipient keys;
+     * the cache is scoped to this transform context (xmlSecTransformCtxReset() destroys
+     * it, so a later <enc:AgreementMethod/> cannot see these keys) and is pre-populated
+     * only by the write path (see xmlSecKeyDataAgreementMethodXmlWrite() in
+     * src/keyinfo.c), which must serialize the keys already attached to the key */
     kamKeyData = xmlSecTransformCtxExtraKeyDataEnsure(transformCtx, xmlSecKeyDataKAMId);
     if(kamKeyData == NULL) {
         xmlSecInternalError("xmlSecTransformCtxExtraKeyDataEnsure(kamKeyData)", xmlSecNodeGetName(node));
@@ -666,12 +735,15 @@ xmlSecTransformKAMRead(xmlSecTransformKAMPtr params, xmlNodePtr node, xmlSecTran
 
     /* append MemBuf transform after kdf transform to collect results */
     params->memBufTransform = xmlSecTransformCreate(xmlSecTransformMemBufId);
-    if(!xmlSecTransformIsValid(params->memBufTransform)) {
+    if(params->memBufTransform == NULL) {
         xmlSecInternalError("xmlSecTransformCreate(MemBufId)", xmlSecNodeGetName(node));
         return(-1);
     }
-    params->kdfTransform->next = params->memBufTransform;
-    params->memBufTransform->prev = params->kdfTransform;
+    ret = xmlSecTransformConnect(params->kdfTransform, params->memBufTransform, transformCtx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformConnect(kdfTransform, memBufTransform)", xmlSecNodeGetName(node));
+        return(-1);
+    }
 
     /* success */
     return(0);
@@ -783,8 +855,13 @@ xmlSecTransformKAMCreateKdfKey(xmlSecTransformKAMPtr params, xmlSecBufferPtr sec
     xmlSecAssert2(secretData != NULL, NULL);
     xmlSecAssert2(secretSize > 0, NULL);
 
-    /* get keyId from kdfTransform's keyReq */
+    /* get keyId from kdfTransform's keyReq: a key derivation transform that does not
+     * implement setKeyReq leaves the id unknown, which is an invalid configuration. */
     keyId = params->kdfKeyInfoCtx.keyReq.keyId;
+    if(keyId == xmlSecKeyDataIdUnknown) {
+        xmlSecInvalidDataError("the key derivation transform does not provide the key requirements", NULL);
+        return(NULL);
+    }
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -809,6 +886,7 @@ xmlSecTransformKAMExecuteKdf(xmlSecTransformKAMPtr params, xmlSecTransformOperat
 {
     xmlSecKeyPtr secretKey = NULL;
     xmlSecBufferPtr memBuf;
+    xmlSecSize memBufSize;
     int ret;
     int res = -1;
 
@@ -818,9 +896,11 @@ xmlSecTransformKAMExecuteKdf(xmlSecTransformKAMPtr params, xmlSecTransformOperat
     xmlSecAssert2(secret != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    /* the derived key size is normally specified by the caller (the uplevel
+    /* The derived key size is normally specified by the caller (the uplevel
      * key requirements); if it is not specified, fall back to the default
-     * size taken from the KDF digest output size */
+     * size taken from the KDF digest output size. The fallback size comes from
+     * the document (<xenc11:ConcatKDFParams/>/<dsig:DigestMethod Algorithm="..."/>),
+     * so a document can pick a short digest (e.g. SHA-1 => 20 bytes). */
     if((expectedOutputSize == 0) && (params->defaultOutputSize > 0)) {
         expectedOutputSize = params->defaultOutputSize;
     }
@@ -852,6 +932,16 @@ xmlSecTransformKAMExecuteKdf(xmlSecTransformKAMPtr params, xmlSecTransformOperat
         goto done;
     }
 
+    /* the KDF must have derived a non-empty key of exactly the expected size before
+     * the result is handed to the caller as a key (defense in depth: the in-tree KDF
+     * transforms derive exactly the requested number of bytes) */
+    memBufSize = xmlSecBufferGetSize(memBuf);
+    if((memBufSize == 0) || ((expectedOutputSize > 0) && (memBufSize != expectedOutputSize))) {
+        xmlSecInvalidSizeError("derived key size", memBufSize, expectedOutputSize, NULL);
+        goto done;
+    }
+
+    /* swap content and all flags */
     xmlSecBufferSwap(out, memBuf);
     res = 0;
 
@@ -889,25 +979,38 @@ void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
     g_xmlsec_transform_hmac_min_output_bits_size = val;
 }
 
-/*
+/**
  * HMAC (http://www.w3.org/TR/xmldsig-core/#sec-HMAC):
  *
  * The HMAC algorithm (RFC2104 [HMAC]) takes the truncation length in bits
  * as a parameter; if the parameter is not specified then all the bits of the
  * hash are output. An example of an HMAC SignatureMethod element:
- * <SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#hmac-sha1">
- *   <HMACOutputLength>128</HMACOutputLength>
- * </SignatureMethod>
+ *
+ * <pre>
+ * \<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#hmac-sha1"\>
+ *   \<HMACOutputLength\>128\</HMACOutputLength\>
+ * \</SignatureMethod\>
+ * </pre>
  *
  * Schema Definition:
  *
- * <simpleType name="HMACOutputLengthType">
- *   <restriction base="integer"/>
- * </simpleType>
+ * <pre>
+ * \<simpleType name="HMACOutputLengthType"\>
+ *   \<restriction base="integer"/\>
+ * \</simpleType\>
+ * </pre>
  *
  * DTD:
  *
- * <!ELEMENT HMACOutputLength (#PCDATA)>
+ * \<!ELEMENT HMACOutputLength (\#PCDATA)\>
+ *
+ * @param node the HMAC transform node.
+ * @param defaultSize the digest output size in bits (used when the node does not
+ *        carry an &lt;dsig:HMACOutputLength/&gt; element and as the upper bound for
+ *        the requested output length).
+ * @param res on return, the HMAC output size in bits.
+ *
+ * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, xmlSecSize* res) {
@@ -917,13 +1020,13 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
     xmlSecAssert2(res != NULL, -1);
 
     cur = xmlSecGetNextElementNode(node->children);
-    if ((cur != NULL) && xmlSecCheckNodeName(cur, xmlSecNodeHMACOutputLength, xmlSecDSigNs)) {
+    if((cur != NULL) && xmlSecCheckNodeName(cur, xmlSecNodeHMACOutputLength, xmlSecDSigNs)) {
         xmlSecSize minSize;
         xmlSecSize maxSize;
         int ret;
 
         ret = xmlSecGetNodeContentAsSize(cur, 0, res);
-        if ((ret != 0) || (*res == 0)) {
+        if((ret != 0) || (*res == 0)) {
             xmlSecInternalError("xmlSecGetNodeContentAsSize(HMACOutputLength)", NULL);
             return(-1);
         }
@@ -933,7 +1036,7 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
            small value
         */
         minSize = xmlSecTransformHmacGetMinOutputBitsSize();
-        if ((*res) < minSize) {
+        if((*res) < minSize) {
             xmlSecInvalidNodeContentError3(cur, NULL,
                 "HMAC output length=" XMLSEC_SIZE_FMT "; HMAC min output length=" XMLSEC_SIZE_FMT,
                 (*res), minSize);
@@ -945,10 +1048,21 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
            out-of-bounds reads when the truncated digest is accessed.
         */
         maxSize = XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE * 8;
-        if ((*res) > maxSize) {
+        if((*res) > maxSize) {
             xmlSecInvalidNodeContentError3(cur, NULL,
                 "HMAC output length=" XMLSEC_SIZE_FMT "; HMAC max output length=" XMLSEC_SIZE_FMT,
                 (*res), maxSize);
+            return(-1);
+        }
+
+        /* HMAC output can only be truncated, never extended past the digest output
+         * (RFC 2104): reject a length bigger than the digest size here instead of
+         *  relying on the backends to check it later.
+         */
+        if((defaultSize > 0) && ((*res) > defaultSize)) {
+            xmlSecInvalidNodeContentError3(cur, NULL,
+                "HMAC output length=" XMLSEC_SIZE_FMT "; digest output length=" XMLSEC_SIZE_FMT,
+                (*res), defaultSize);
             return(-1);
         }
 
@@ -958,7 +1072,7 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
     }
 
     /* no other nodes expected */
-    if (cur != NULL) {
+    if(cur != NULL) {
         xmlSecUnexpectedNodeError(cur, NULL);
         return(-1);
     }
@@ -967,6 +1081,17 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
 
 static const xmlSecByte g_hmac_last_byte_masks[] = { 0xFF, 0x80, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC, 0xFE };
 
+/**
+ * @brief Writes the (possibly truncated) HMAC value to the output buffer.
+ * @param hmac the computed HMAC value.
+ * @param hmacSizeInBits the requested HMAC output size in bits.
+ * @param hmacMaxSizeInBytes the size of the computed HMAC value in bytes, i.e. the
+ *        digest output size; the backend must pass the real size of the digest it
+ *        computed because @p hmacSizeInBits comes from the (untrusted) document.
+ * @param out the output buffer.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
 int
 xmlSecTransformHmacWriteOutput(const xmlSecByte * hmac, xmlSecSize hmacSizeInBits, xmlSecSize hmacMaxSizeInBytes, xmlSecBufferPtr out)
 {
@@ -1004,7 +1129,18 @@ xmlSecTransformHmacWriteOutput(const xmlSecByte * hmac, xmlSecSize hmacSizeInBit
     return(0);
 }
 
-/* Returns 1 for match, 0 for no match, <0 for errors. */
+/**
+ * @brief Compares the computed HMAC value with the expected (possibly truncated) one.
+ * @param data the HMAC value from the document.
+ * @param dataSize the size of @p data in bytes.
+ * @param hmac the computed HMAC value.
+ * @param hmacSizeInBits the requested HMAC output size in bits.
+ * @param hmacMaxSizeInBytes the size of the computed HMAC value in bytes, i.e. the
+ *        digest output size; the backend must pass the real size of the digest it
+ *        computed because @p hmacSizeInBits comes from the (untrusted) document.
+ *
+ * @return 1 for a match, 0 for no match or a negative value if an error occurs.
+ */
 int
 xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
     const xmlSecByte * hmac, xmlSecSize hmacSizeInBits, xmlSecSize hmacMaxSizeInBytes)
@@ -1118,7 +1254,7 @@ xmlSecTransformBase64MaxEncodedLength(xmlSecSize maxSize) {
     }
     encodedLen = 4 * blocks;
 
-    /* allow at most 3 chars in raw content for each base64 char */
+    /* 3 * encodedLen with overflow check (see the comment above) */
     if(encodedLen > XMLSEC_SIZE_MAX / 3) {
         return(XMLSEC_SIZE_MAX);
     }
@@ -1136,17 +1272,17 @@ xmlSecTransformReadContextStringFromObjectGetSignatureNode(xmlNodePtr signatureM
     xmlSecAssert2(signatureMethodNode != NULL, NULL);
 
     /* Parent of SignatureMethod should be SignedInfo */
-    if (signatureMethodNode->parent == NULL) {
+    if(signatureMethodNode->parent == NULL) {
         return(NULL);
     }
-    if (xmlSecCheckNodeName(signatureMethodNode->parent, xmlSecNodeSignedInfo, xmlSecDSigNs) == 0) {
+    if(xmlSecCheckNodeName(signatureMethodNode->parent, xmlSecNodeSignedInfo, xmlSecDSigNs) == 0) {
         return(NULL);
     }
     /* Parent of SignedInfo should be Signature */
-    if (signatureMethodNode->parent->parent == NULL) {
+    if(signatureMethodNode->parent->parent == NULL) {
         return(NULL);
     }
-    if (xmlSecCheckNodeName(signatureMethodNode->parent->parent, xmlSecNodeSignature, xmlSecDSigNs) == 0) {
+    if(xmlSecCheckNodeName(signatureMethodNode->parent->parent, xmlSecNodeSignature, xmlSecDSigNs) == 0) {
         return(NULL);
     }
 
@@ -1212,16 +1348,16 @@ xmlSecTransformReadContextStringFromObject(
      * because an empty (zero-byte) context string element is legal.
      */
     for(objectNode = xmlSecGetNextElementNode(signatureNode->children); objectNode != NULL; objectNode = xmlSecGetNextElementNode(objectNode->next)) {
-        if (!xmlSecCheckNodeName(objectNode, xmlSecNodeObject, xmlSecDSigNs)) {
+        if(!xmlSecCheckNodeName(objectNode, xmlSecNodeObject, xmlSecDSigNs)) {
             continue;
         }
 
         /* process children of <ds:Object> */
         for(objNodeChild = xmlSecGetNextElementNode(objectNode->children); objNodeChild != NULL; objNodeChild = xmlSecGetNextElementNode(objNodeChild->next)) {
-            if (!xmlSecCheckNodeName(objNodeChild, name, ns)) {
+            if(!xmlSecCheckNodeName(objNodeChild, name, ns)) {
                 continue;
             }
-            if (contextStringsFound != 0) {
+            if(contextStringsFound != 0) {
                 xmlSecInvalidNodeContentError(objNodeChild, NULL, "more than one SignatureContext element is not allowed");
                 return(-1);
             }
@@ -1234,13 +1370,13 @@ xmlSecTransformReadContextStringFromObject(
                 return(-1);
             }
             ret = xmlSecBufferBase64NodeContentRead(res, objNodeChild);
-            if (ret < 0) {
+            if(ret < 0) {
                 xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
                 return(-1);
             }
 
             /* ensure length is not exceeded */
-            if (xmlSecBufferGetSize(res) > maxSize) {
+            if(xmlSecBufferGetSize(res) > maxSize) {
                 xmlSecInvalidNodeContentError3(objNodeChild, NULL,
                     "context string length=" XMLSEC_SIZE_FMT " exceeds max expected length=" XMLSEC_SIZE_FMT,
                     xmlSecBufferGetSize(res), maxSize);
@@ -1278,7 +1414,7 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
 
     /* try to read the context string from the first child of the SignatureMethod element */
     cur = xmlSecGetNextElementNode(signatureMethodNode->children);
-    if ((cur != NULL) && xmlSecCheckNodeName(cur, name, ns)) {
+    if((cur != NULL) && xmlSecCheckNodeName(cur, name, ns)) {
         contextStringsFound = 1;
         contentLen = xmlSecTransformGetNodeContentLength(cur);
         if(contentLen > maxEncodedLen) {
@@ -1288,13 +1424,13 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
             return(-1);
         }
         ret = xmlSecBufferBase64NodeContentRead(res, cur);
-        if (ret < 0) {
+        if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
             return(-1);
         }
 
         /* ensure length is not exceeded */
-        if (xmlSecBufferGetSize(res) > maxSize) {
+        if(xmlSecBufferGetSize(res) > maxSize) {
             xmlSecInvalidNodeContentError3(cur, NULL,
                 "context string length=" XMLSEC_SIZE_FMT " exceeds max expected length=" XMLSEC_SIZE_FMT,
                 xmlSecBufferGetSize(res), maxSize);
@@ -1305,7 +1441,7 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
     }
 
     /* no other nodes expected */
-    if (cur != NULL) {
+    if(cur != NULL) {
         xmlSecUnexpectedNodeError(cur, NULL);
         return(-1);
     }
@@ -1314,7 +1450,7 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
      * containing <ds:Signature>; not more than one context string element
      * is allowed per signature */
     ret = xmlSecTransformReadContextStringFromObject(signatureMethodNode, name, ns, maxSize, res, contextStringsFound);
-    if (ret < 0) {
+    if(ret < 0) {
         xmlSecInternalError("xmlSecTransformReadContextStringFromObject", NULL);
         return(-1);
     }
@@ -1364,11 +1500,10 @@ xmlSecTransformMLDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
         XMLSEC_MLDSA_MAX_SIZE,
         res
     );
-    if (ret < 0) {
+    if(ret < 0) {
         xmlSecInternalError("xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes", NULL);
         return(-1);
     }
-
 
     /* done */
     return(0);
@@ -1414,7 +1549,7 @@ xmlSecTransformSLHDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
         XMLSEC_SLHDSA_MAX_SIZE,
         res
     );
-    if (ret < 0) {
+    if(ret < 0) {
         xmlSecInternalError("xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes", NULL);
         return(-1);
     }
@@ -1463,11 +1598,10 @@ xmlSecTransformEdDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
         XMLSEC_EDDSA_MAX_SIZE,
         res
     );
-    if (ret < 0) {
+    if(ret < 0) {
         xmlSecInternalError("xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes", NULL);
         return(-1);
     }
-
 
     /* done */
     return(0);
@@ -1920,7 +2054,7 @@ xmlSecTransformChaCha20ParamsWrite(xmlNodePtr node, const xmlSecByte *iv, xmlSec
         xmlNodePtr nonceNode;
 
         /* add nonce node */
-        if (cur != NULL) {
+        if(cur != NULL) {
             nonceNode = xmlSecAddPrevSibling(cur, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs);
         } else {
             nonceNode = xmlSecAddChild(node, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs);
@@ -1947,7 +2081,7 @@ xmlSecTransformChaCha20ParamsWrite(xmlNodePtr node, const xmlSecByte *iv, xmlSec
         xmlNodePtr counterNode;
 
         /* add counter node */
-        if (cur != NULL) {
+        if(cur != NULL) {
             counterNode = xmlSecAddPrevSibling(cur, xmlSecNodeChaCha20Counter, xmlSecDSig2021MoreNs);
         } else {
             counterNode = xmlSecAddChild(node, xmlSecNodeChaCha20Counter, xmlSecDSig2021MoreNs);
@@ -2120,7 +2254,7 @@ xmlSecTransformChaCha20Poly1305ParamsWrite(xmlNodePtr node, const xmlSecByte *iv
         xmlNodePtr nonceNode;
 
         /* add nonce node */
-        if (cur != NULL) {
+        if(cur != NULL) {
             nonceNode = xmlSecAddPrevSibling(cur, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs);
         } else {
             nonceNode = xmlSecAddChild(node, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs);
@@ -2141,7 +2275,7 @@ xmlSecTransformChaCha20Poly1305ParamsWrite(xmlNodePtr node, const xmlSecByte *iv
         return(-1);
     }
 
-    /* next is optional AAD node (plain text string) */
+    /* next is optional AAD node (plain text string): keep as-is */
     cur = xmlSecGetNextElementNode(cur->next);
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeChaCha20Poly1305AAD, xmlSecDSig2021MoreNs))) {
         cur = xmlSecGetNextElementNode(cur->next);

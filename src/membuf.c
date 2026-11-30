@@ -11,8 +11,6 @@
  */
 #include "globals.h"
 
-#include <libxml/tree.h>
-
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/transforms.h>
@@ -78,6 +76,10 @@ xmlSecTransformMemBufGetKlass(void) {
  * @param transform the pointer to memory buffer transform.
  *
  * @return pointer to the transform's xmlSecBuffer.
+ *
+ * @details The returned buffer is owned by the transform and freed when the
+ * transform is destroyed, so the pointer becomes invalid after
+ * #xmlSecTransformDestroy.
  */
 xmlSecBufferPtr
 xmlSecTransformMemBufGetBuffer(xmlSecTransformPtr transform) {
@@ -151,25 +153,22 @@ xmlSecTransformMemBufExecute(xmlSecTransformPtr transform, int last, xmlSecTrans
         /* just copy everything from in to our buffer and out */
         ret = xmlSecBufferAppend(buffer, xmlSecBufferGetData(in), inSize);
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecBufferAppend",
-                                 xmlSecTransformGetName(transform),
-                                 "size=" XMLSEC_SIZE_FMT, inSize);
+            xmlSecInternalError2("xmlSecBufferAppend", xmlSecTransformGetName(transform),
+                "failed to store data in the transform buffer: size=" XMLSEC_SIZE_FMT, inSize);
             return(-1);
         }
 
         ret = xmlSecBufferAppend(out, xmlSecBufferGetData(in), inSize);
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecBufferAppend",
-                                 xmlSecTransformGetName(transform),
-                                 "size=" XMLSEC_SIZE_FMT, inSize);
+            xmlSecInternalError2("xmlSecBufferAppend", xmlSecTransformGetName(transform),
+                "failed to copy data to the output buffer: size=" XMLSEC_SIZE_FMT, inSize);
             return(-1);
         }
 
         ret = xmlSecBufferRemoveHead(in, inSize);
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecBufferRemoveHead",
-                                 xmlSecTransformGetName(transform),
-                                 "size=" XMLSEC_SIZE_FMT, inSize);
+            xmlSecInternalError2("xmlSecBufferRemoveHead", xmlSecTransformGetName(transform),
+                "size=" XMLSEC_SIZE_FMT, inSize);
             return(-1);
         }
 

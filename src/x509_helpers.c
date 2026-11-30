@@ -644,6 +644,7 @@ xmlSecKeyX509DataValueXmlReadIssuerSerial(xmlSecKeyX509DataValuePtr x509Value, x
         xmlSecInvalidNodeError(cur, xmlSecNodeX509SerialNumber, NULL);
         return(-1);
     }
+    /* parsing and validation of the serial number is done in the XMLSec crypto backends */
     x509Value->issuerSerial = xmlSecGetNodeContentAndTrim(cur);
     if(x509Value->issuerSerial == NULL) {
         xmlSecInternalError("xmlSecGetNodeContentAndTrim", NULL);
@@ -753,7 +754,7 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(xmlSecBufferPtr buf, xmlNodePtr node,
                                     const xmlChar* nodeName, const xmlChar* nodeNs,
                                     int base64LineSize, int addLineBreaks) {
     xmlNodePtr child = NULL;
-    xmlChar *content;
+    xmlChar *content = NULL;
 
     xmlSecAssert2(buf != NULL, NULL);
     xmlSecAssert2(node != NULL, NULL);
@@ -972,8 +973,8 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
  * part of the value it has to be escaped), so such spaces can be ignored while
  * parsing. Any other whitespace (a tab, a carriage return, a line feed, a
  * vertical tab or a form feed) must be escaped, so it is always significant
- * and must not be skipped or trimmed. Unlike the C library isspace(), this
- * function does not depend on the current locale.
+ * and must not be skipped or trimmed.
+ *
  * @param ch the character to check.
  * @return 1 if the character is an ignorable space or 0 otherwise.
  */
@@ -1048,7 +1049,11 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
                 state = XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH2;
                 ++ii;
             } else {
-                /* just remove the backslash */
+                /* just remove the backslash: per RFC 4514 section 3 a backslash
+                 * may only escape an escapeme character or two hex digits, but
+                 * any other escaped character is accepted here for backwards
+                 * compatibility (this leniency predates 1.3.13); note that
+                 * this makes "\q" and "q" parse to the same value */
                 state = XMLSEC_X509_NAME_READ_STATE_NORMAL;
 
                 /* copy char and move to next */
@@ -1103,7 +1108,7 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
     /* reject an incomplete trailing escape sequence (a trailing backslash or a backslash
      * followed by a single hex digit) */
     if((state == XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH1) || (state == XMLSEC_X509_NAME_READ_STATE_AFTER_SLASH2)) {
-        xmlSecInvalidDataError("incomplete escape sequence at the end of the string", NULL);
+        xmlSecInvalidDataError("Incomplete escape sequence at the end of the string", NULL);
         return(-1);
     }
 
@@ -1389,7 +1394,7 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
                 scan += 2;
                 scanSize -= 2;
             } else if(*scan == '+') {
-                xmlSecInvalidDataError("an unescaped '+' is not allowed in the value of a name/value pair since multi-valued RDNs are not supported", NULL);
+                xmlSecInvalidDataError("An unescaped '+' is not allowed in the value of a name/value pair since multi-valued RDNs are not supported", NULL);
                 return(-1);
             } else {
                 ++scan;

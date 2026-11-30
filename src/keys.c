@@ -557,6 +557,7 @@ xmlSecKeyEmpty(xmlSecKeyPtr key) {
     }
 
     memset(key, 0, sizeof(xmlSecKey));
+    key->usage = xmlSecKeyUsageAny;
 }
 
 /**
@@ -577,7 +578,9 @@ xmlSecKeyDestroy(xmlSecKeyPtr key) {
  * @param keyDst the destination key.
  * @param keySrc the source key.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure
+ * @p keyDst is left partially populated but in a consistent state: it can be
+ * safely destroyed with #xmlSecKeyDestroy or reused as a destination).
  */
 int
 xmlSecKeyCopy(xmlSecKeyPtr keyDst, xmlSecKeyPtr keySrc) {
@@ -745,20 +748,24 @@ xmlSecKeyGetName(xmlSecKeyPtr key) {
  */
 int
 xmlSecKeySetName(xmlSecKeyPtr key, const xmlChar* name) {
+    xmlChar* newName = NULL;
+
     xmlSecAssert2(key != NULL, -1);
 
-    if(key->name != NULL) {
-        xmlFree(key->name);
-        key->name = NULL;
-    }
-
+    /* duplicate the new name first so that a failure leaves the old name intact */
     if(name != NULL) {
-        key->name = xmlStrdup(name);
-        if(key->name == NULL) {
+        newName = xmlStrdup(name);
+        if(newName == NULL) {
             xmlSecStrdupError(name, NULL);
             return(-1);
         }
     }
+
+    /* all can-fail steps have succeeded, commit the new name now */
+    if(key->name != NULL) {
+        xmlFree(key->name);
+    }
+    key->name = newName;
 
     return(0);
 }
@@ -1021,9 +1028,9 @@ xmlSecKeyDebugDump(xmlSecKeyPtr key, FILE *output) {
         fprintf(output, "=== key name: %s\n", (const char*)key->name);
     }
     fprintf(output, "=== key usage: %u\n", key->usage);
-    fprintf(output, "=== key not valid before: %.lf\n",
+    fprintf(output, "=== key not valid before: %.6f\n",
         difftime(key->notValidBefore, (time_t)0));
-    fprintf(output, "=== key not valid after: %.lf\n",
+    fprintf(output, "=== key not valid after: %.6f\n",
         difftime(key->notValidAfter, (time_t)0));
     if(key->value != NULL) {
         xmlSecKeyDataDebugDump(key->value, output);
@@ -1068,7 +1075,7 @@ xmlSecKeyDebugXmlDump(xmlSecKeyPtr key, FILE *output) {
     xmlSecPrintXmlString(output, key->name);
     fprintf(output, "</KeyName>\n");
 
-    fprintf(output, "<KeyValidity notValidBefore=\"%.lf\" notValidAfter=\"%.lf\"/>\n",
+    fprintf(output, "<KeyValidity notValidBefore=\"%.6f\" notValidAfter=\"%.6f\"/>\n",
         difftime(key->notValidBefore, (time_t)0),
         difftime(key->notValidAfter, (time_t)0));
 

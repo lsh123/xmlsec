@@ -961,6 +961,34 @@ test_xmlSecTmplEncDataEnsureCipherReference_idempotent(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecTmplEncDataEnsureCipherReference_null_uri(void) {
+    xmlNodePtr encNode = NULL;
+    xmlNodePtr refNode;
+
+    testStart("xmlSecTmplEncDataEnsureCipherReference: NULL URI is rejected");
+
+    encNode = xmlSecTmplEncDataCreate(NULL, xmlSecTransformExclC14NId,
+        NULL, NULL, NULL, NULL);
+    if(encNode == NULL) {
+        testLog("Error: xmlSecTmplEncDataCreate returned NULL\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* the URI attribute is required: a NULL uri must be rejected */
+    refNode = xmlSecTmplEncDataEnsureCipherReference(encNode, NULL);
+    if(refNode != NULL) {
+        testLog("Error: xmlSecTmplEncDataEnsureCipherReference accepted a NULL URI\n");
+        xmlFreeNode(encNode);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeNode(encNode);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * helper to build a <dsig:Transform> node attached to a real document
  *****************************************************************************/
@@ -2726,6 +2754,60 @@ test_xmlSecTmplReferenceListAdd_insertion_order(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecTmplReferenceListAdd_null_uri_rejected(void) {
+    xmlDocPtr doc = NULL;
+    xmlNodePtr encKeyNode = NULL;
+    xmlNodePtr refNode;
+    xmlNsPtr ns;
+
+    testStart("xmlSecTmplReferenceListAdd*: NULL URI is rejected");
+
+    doc = xmlNewDoc(BAD_CAST "1.0");
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    encKeyNode = xmlNewDocNode(doc, NULL, xmlSecNodeEncryptedKey, NULL);
+    if(encKeyNode == NULL) {
+        testLog("Error: failed to create EncryptedKey node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    ns = xmlNewNs(encKeyNode, xmlSecEncNs, NULL);
+    if(ns == NULL) {
+        testLog("Error: failed to create namespace\n");
+        xmlFreeNode(encKeyNode);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlSetNs(encKeyNode, ns);
+    xmlDocSetRootElement(doc, encKeyNode);
+
+    /* the URI attribute is required: a NULL uri must be rejected */
+    refNode = xmlSecTmplReferenceListAddDataReference(encKeyNode, NULL);
+    if(refNode != NULL) {
+        testLog("Error: xmlSecTmplReferenceListAddDataReference accepted a NULL URI\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    refNode = xmlSecTmplReferenceListAddKeyReference(encKeyNode, NULL);
+    if(refNode != NULL) {
+        testLog("Error: xmlSecTmplReferenceListAddKeyReference accepted a NULL URI\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * xmlSecTmplKeyInfoAddKeyValue / xmlSecTmplKeyInfoAddRetrievalMethod /
  * xmlSecTmplKeyInfoAddEncryptedKey / xmlSecTmplX509DataAdd*
@@ -3710,6 +3792,7 @@ test_templates(void) {
     testGroupStart("xmlSecTmplEncDataEnsureCipherReference");
     test_xmlSecTmplEncDataEnsureCipherReference_with_uri();
     test_xmlSecTmplEncDataEnsureCipherReference_idempotent();
+    test_xmlSecTmplEncDataEnsureCipherReference_null_uri();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTmplTransformAddC14NInclNamespaces");
@@ -3771,6 +3854,7 @@ test_templates(void) {
     testGroupStart("xmlSecTmplReferenceListAdd");
     test_xmlSecTmplReferenceListAddDataReference_and_KeyReference();
     test_xmlSecTmplReferenceListAdd_insertion_order();
+    test_xmlSecTmplReferenceListAdd_null_uri_rejected();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTmplKeyInfoAddKeyValue");

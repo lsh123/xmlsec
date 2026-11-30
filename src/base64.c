@@ -268,7 +268,11 @@ xmlSecBase64CtxUpdate_ex(xmlSecBase64CtxPtr ctx, const xmlSecByte *in, xmlSecSiz
             xmlSecInternalError("xmlSecBase64CtxDecode", NULL);
             return(-1);
         } else if(inRead != inSize) {
-            xmlSecInvalidSizeOtherError("input base64 buffer size is too large", NULL);
+            /* xmlSecBase64CtxDecode() stops early only when xmlSecBase64CtxDecodeByte()
+             * reported the end of the base64 data (the padded quad is complete), so
+             * anything left in the input is trailing garbage; a too-small output
+             * buffer is reported separately inside xmlSecBase64CtxDecode(). */
+            xmlSecInvalidSizeOtherError("unconsumed data after end of base64 data", NULL);
             return(-1);
         }
     }
@@ -286,6 +290,9 @@ xmlSecBase64CtxDecodeIsFinished(xmlSecBase64CtxPtr ctx) {
  * @brief Finishes encoding or decoding and returns the result.
  * @details Encodes or decodes the last piece of data stored in the context
  * and finalizes the result.
+ * @note When there is room, a terminating '\0' is also stored at
+ * out[*outWritten]; that byte is not counted in the returned @p outWritten
+ * value.
  * @param ctx the pointer to xmlSecBase64Ctx structure
  * @param out the output buffer
  * @param outSize the output buffer size
@@ -323,7 +330,7 @@ xmlSecBase64CtxFinal_ex(xmlSecBase64CtxPtr ctx, xmlSecByte *out, xmlSecSize outS
         (*outWritten) = 0;
     }
 
-    /* add \0 just in case (if we can) */
+    /* add \0 just in case (if we can); this byte is not counted in (*outWritten) */
     if((*outWritten) < outSize) {
         out[(*outWritten)] = '\0';
     }
@@ -439,6 +446,23 @@ xmlSecBase64CtxDecodeByte(xmlSecBase64CtxPtr ctx, xmlSecByte inByte, xmlSecByte*
         inByte = (xmlSecByte)63;
     }
 
+    /* XMLDSig spec cites RFC 2045 for base64 encoding/decoding
+     * which doesn't reject non-zero leftover bits as RFC 4648 §3.5
+     * recommends. As an example, both `"QR=="` and `"QQ=="` decode
+     * to `0x41` successfully.
+     *
+     * This lenient behavior is intentional: XMLDSIG 1.1 §6.6.2
+     * (https://www.w3.org/TR/xmldsig-core1/) makes RFC 2045 §6.8
+     * (http://www.ietf.org/rfc/rfc2045.txt) normative for the base64
+     * transform whose output is fed to the digest, and RFC 2045 only
+     * tells encoders to pad with zero bits; it never requires decoders
+     * to reject non-zero leftover bits. RFC 4648 §3.5
+     * (http://www.ietf.org/rfc/rfc4648.txt) likewise merely permits
+     * decoders to reject such input ("decoders MAY chose to reject").
+     * Rejecting it here would make documents that other XMLDSig
+     * implementations decode and digest identically to us today fail
+     * verification, so treat any change as a deliberate wire-format
+     * decision, not a drive-by "tightening". */
     if(ctx->inPos == 0) {
         ctx->inByte = inByte;
         ++ctx->inPos;
@@ -544,7 +568,7 @@ xmlSecBase64CtxEncodeFinal(xmlSecBase64CtxPtr ctx, xmlSecByte* outBuf, xmlSecSiz
         return(-1);
     }
     if(outPos < outBufSize) {
-        outBuf[outPos] = '\0'; /* just in case */
+        outBuf[outPos] = '\0'; /* just in case (xmlSecBase64CtxFinal_ex() will store the same '\0' again) */
     }
 
     (*outBufResSize) = outPos;

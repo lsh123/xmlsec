@@ -26,12 +26,18 @@
  * Global xmlSecKeyDataIds list functions
  *
  *****************************************************************************/
+/* These lists hold raw pointers to key data klass structs owned by xmlsec
+ * itself and by dynamically loaded crypto backends. When a backend module is unloaded,
+ * the pointeres become dangling. */
 static xmlSecPtrList xmlSecAllKeyDataIds;
 static xmlSecPtrList xmlSecEnabledKeyDataIds;
 static int xmlSecImportPersistKey = 0;
 
 /**
  * @brief Gets global registered key data klasses list.
+ *
+ * Note: the returned list is owned by the library and is intended for read-only
+ * access; adding, replacing or removing items can corrupt the key data registry.
  *
  * @return the pointer to list of all registered key data klasses.
  */
@@ -42,6 +48,9 @@ xmlSecKeyDataIdsGet(void) {
 
 /**
  * @brief Gets global enabled key data klasses list.
+ *
+ * Note: the returned list is owned by the library and is intended for read-only
+ * access; adding, replacing or removing items can corrupt the key data registry.
  *
  * @return the pointer to list of all enabled key data klasses.
  */
@@ -100,12 +109,10 @@ xmlSecKeyDataIdsShutdown(void) {
 /**
  * @brief Registers a key data klass in the global list (enabled).
  * @details Registers @p id in the global list of key data klasses and enables this key data.
- * @param id the key data klass.
+ * The registration doesn't check for duplicates in the "all" list; it is the caller's responsibility
+ * to avoid registering the same klass multiple times.
  *
- * Note: if adding to the enabled list fails after the add to the "all" list
- * succeeded, the klass is removed from the "all" list to keep the registration
- * atomic; if that rollback fails too, the klass may be left half-registered
- * (present in the "all" list but not in the "enabled" list).
+ * @param id the key data klass.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -114,6 +121,9 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
     int ret;
 
     xmlSecAssert2(id != xmlSecKeyDataIdUnknown, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecKeyDataKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecKeyData), -1);
+    xmlSecAssert2(id->name != NULL, -1);
 
     ret = xmlSecPtrListAdd(&xmlSecAllKeyDataIds, (xmlSecPtr)id);
     if(ret < 0) {
@@ -140,6 +150,9 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
 /**
  * @brief Registers a key data klass in the global list (disabled).
  * @details Registers @p id in the global list of key data klasses but does NOT enable this key data.
+ * The registration doesn't check for duplicates in the "all" list; it is the caller's responsibility
+ * to avoid registering the same klass multiple times.
+ *
  * @param id the key data klass.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -149,6 +162,9 @@ xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id) {
     int ret;
 
     xmlSecAssert2(id != xmlSecKeyDataIdUnknown, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecKeyDataKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecKeyData), -1);
+    xmlSecAssert2(id->name != NULL, -1);
 
     ret = xmlSecPtrListAdd(&xmlSecAllKeyDataIds, (xmlSecPtr)id);
     if(ret < 0) {
@@ -320,11 +336,17 @@ xmlSecKeyDataDestroy(xmlSecKeyDataPtr data) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecKeyDataXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataXmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecAssert2(id != NULL, -1);
     xmlSecAssert2(id->xmlRead != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     return((id->xmlRead)(id, key, node, keyInfoCtx));
 }
@@ -340,11 +362,17 @@ xmlSecKeyDataXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlS
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecKeyDataXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataXmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecAssert2(id != NULL, -1);
     xmlSecAssert2(id->xmlWrite != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     return((id->xmlWrite)(id, key, node, keyInfoCtx));
 }
@@ -361,13 +389,18 @@ xmlSecKeyDataXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xml
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                    const xmlSecByte* buf, xmlSecSize bufSize,
-                    xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataBinRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    const xmlSecByte* buf,
+    xmlSecSize bufSize,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecAssert2(id != NULL, -1);
     xmlSecAssert2(id->binRead != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     return((id->binRead)(id, key, buf, bufSize, keyInfoCtx));
 }
@@ -385,14 +418,19 @@ xmlSecKeyDataBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataBinWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                    xmlSecByte** buf, xmlSecSize* bufSize,
-                    xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataBinWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlSecByte** buf,
+    xmlSecSize* bufSize,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecAssert2(id != NULL, -1);
     xmlSecAssert2(id->binWrite != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     return((id->binWrite)(id, key, buf, bufSize, keyInfoCtx));
 }
@@ -406,8 +444,11 @@ xmlSecKeyDataBinWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecKeyDataGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits,
-                      xmlSecKeyDataType type) {
+xmlSecKeyDataGenerate(
+    xmlSecKeyDataPtr data,
+    xmlSecSize sizeBits,
+    xmlSecKeyDataType type
+) {
     int ret;
 
     xmlSecAssert2(xmlSecKeyDataIsValid(data), -1);
@@ -449,9 +490,11 @@ xmlSecKeyDataGetSize(xmlSecKeyDataPtr data) {
 
 /**
  * @brief DEPRECATED. Gets key data identifier string.
+ * @details The key data identifier method is deprecated and never called: this
+ * function always logs a "feature is not implemented" error and returns NULL.
  * @param data the pointer to key data.
  *
- * @return key data id string.
+ * @return NULL always.
  */
 const xmlChar*
 xmlSecKeyDataGetIdentifier(xmlSecKeyDataPtr data) {
@@ -462,30 +505,42 @@ xmlSecKeyDataGetIdentifier(xmlSecKeyDataPtr data) {
 
 /**
  * @brief Prints key data debug info.
+ * @details The klass debugDump method is optional: if the klass does not provide
+ * one, a placeholder message is printed instead of aborting.
  * @param data the pointer to key data.
  * @param output the pointer to output FILE.
  */
 void
 xmlSecKeyDataDebugDump(xmlSecKeyDataPtr data, FILE *output) {
     xmlSecAssert(xmlSecKeyDataIsValid(data));
-    xmlSecAssert(data->id->debugDump != NULL);
     xmlSecAssert(output != NULL);
 
-    data->id->debugDump(data, output);
+    if(data->id->debugDump != NULL) {
+        data->id->debugDump(data, output);
+    } else {
+        fprintf(output, "=== key data \"%s\": debug dump is not available\n",
+            (const char*)((data->id->name != NULL) ? data->id->name : BAD_CAST "unknown"));
+    }
 }
 
 /**
  * @brief Prints key data debug info in XML format.
+ * @details The klass debugXmlDump method is optional: if the klass does not provide
+ * one, a placeholder message is printed instead of aborting.
  * @param data the pointer to key data.
  * @param output the pointer to output FILE.
  */
 void
 xmlSecKeyDataDebugXmlDump(xmlSecKeyDataPtr data, FILE *output) {
     xmlSecAssert(xmlSecKeyDataIsValid(data));
-    xmlSecAssert(data->id->debugXmlDump != NULL);
     xmlSecAssert(output != NULL);
 
-    data->id->debugXmlDump(data, output);
+    if(data->id->debugXmlDump != NULL) {
+        data->id->debugXmlDump(data, output);
+    } else {
+        fprintf(output, "<!-- key data \"%s\": debug xml dump is not available -->\n",
+            (const char*)((data->id->name != NULL) ? data->id->name : BAD_CAST "unknown"));
+    }
 }
 
 /******************************************************************************
@@ -493,7 +548,8 @@ xmlSecKeyDataDebugXmlDump(xmlSecKeyDataPtr data, FILE *output) {
  * Keys Data list
  *
  *****************************************************************************/
-/* the list calls these through the xmlSecPtr*ItemMethod types, see xmlSecKeyDataListDestroyItem() */
+/* the list calls these through the xmlSecPtr*ItemMethod types, see xmlSecKeyDataListDuplicateItem()
+ * and xmlSecKeyDataListDestroyItem() */
 static xmlSecPtr
 xmlSecKeyDataListDuplicateItem(xmlSecPtr ptr) {
     return(xmlSecKeyDataDuplicate((xmlSecKeyDataPtr)ptr));
@@ -604,6 +660,7 @@ xmlSecKeyDataIdListFindByNode(xmlSecPtrListPtr list, const xmlChar* nodeName,
     size = xmlSecPtrListGetSize(list);
     for(i = 0; i < size; ++i) {
         dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, i);
+        /* a NULL entry means the ids list is corrupte */
         xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, xmlSecKeyDataIdUnknown);
 
         if(((usage & dataId->usage) != 0) &&
@@ -826,7 +883,7 @@ xmlSecKeyDataStoreDestroy(xmlSecKeyDataStorePtr store) {
 static void             xmlSecKeyDataStorePtrListDestroyItem    (xmlSecPtr ptr);
 
 static xmlSecPtrListKlass xmlSecKeyDataStorePtrListKlass = {
-    BAD_CAST "keys-data-store-list",
+    BAD_CAST "key-data-store-list",
     NULL,                                                       /* xmlSecPtrDuplicateItemMethod duplicateItem; */
     xmlSecKeyDataStorePtrListDestroyItem,                       /* xmlSecPtrDestroyItemMethod destroyItem; */
     NULL,                                                       /* xmlSecPtrDebugDumpItemMethod debugDumpItem; */

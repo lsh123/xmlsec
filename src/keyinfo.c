@@ -754,30 +754,21 @@ xmlSecKeyDataNameXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, 
 
         tmpKey = xmlSecKeysMngrFindKey(keyInfoCtx->keysMngr, newName, keyInfoCtx);
         if(tmpKey != NULL) {
-            /* erase any current information in the key */
-            xmlSecKeyEmpty(key);
-
-            /* TODO: since we will destroy tmpKey anyway, we can easily
-             * just re-assign key data values. It'll save us some memory
-             * malloc/free
-             */
-
-            /* and copy what we've found */
-            ret = xmlSecKeyCopy(key, tmpKey);
+            /* set results */
+            ret = xmlSecKeySwap(key, tmpKey);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecKeyCopy",
-                                    xmlSecKeyDataKlassGetName(id));
+                xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
                 xmlSecKeyDestroy(tmpKey);
                 xmlFree(newName);
                 return(-1);
             }
             xmlSecKeyDestroy(tmpKey);
+            tmpKey = NULL;
 
             /* and set the key name */
             ret = xmlSecKeySetName(key, newName);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecKeySetName",
-                                    xmlSecKeyDataKlassGetName(id));
+                xmlSecInternalError("xmlSecKeySetName", xmlSecKeyDataKlassGetName(id));
                 xmlFree(newName);
                 return(-1);
             }

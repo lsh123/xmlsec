@@ -37,6 +37,10 @@ see the Copyright file in the distribution for details.
   - (xmlsec-core, **not backward compatible**) Added `--xpath-ops-limit` option and `xmlSecTransformCtxSetDefaultXpathOpsLimit`
     helper function to control the limit on the number of XPath operations performed by XPath, XPath2 and XPointer transforms
     (default: `1000000`; `0` disables the limit).
+  - (xmlsec-core, **not backward compatible**) Added `--uri-read-bytes-limit` option and `xmlSecTransformCtxSetDefaultUriReadBytesLimit`
+    helper function to control the limit on the total number of bytes read from a data source uri
+    (default: `0`, meaning the limit is disabled). Additionally, all callbacks for custom URI
+    handlers are now required.
   - (xmlsec-core, **not backward compatible**) Added the `--max-key-info-children` option (and the `maxKeyInfoChildren`
     field in the `xmlSecKeyInfoCtx` struct) to limit the number of <dsig:KeyInfo /> child elements
     processed when reading (default: `10`; `0` disables the limit).

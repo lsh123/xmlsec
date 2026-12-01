@@ -72,6 +72,9 @@ xmlSecIOCallbackCreate(xmlInputMatchCallback matchFunc, xmlInputOpenCallback ope
     xmlSecIOCallbackPtr callbacks;
 
     xmlSecAssert2(matchFunc != NULL, NULL);
+    xmlSecAssert2(openFunc != NULL, NULL);
+    xmlSecAssert2(readFunc != NULL, NULL);
+    xmlSecAssert2(closeFunc != NULL, NULL);
 
     /* Allocate a new xmlSecIOCallback and fill the fields. */
     callbacks = (xmlSecIOCallbackPtr)xmlMalloc(sizeof(xmlSecIOCallback));
@@ -231,10 +234,10 @@ xmlSecIOCleanupCallbacks(void) {
  * If an open callback is provided, the read and close callbacks should be
  * provided as well; otherwise a successfully opened resource will never
  * be read from or closed.
- * @param matchFunc the protocol match callback.
- * @param openFunc the open stream callback.
- * @param readFunc the read from stream callback.
- * @param closeFunc the close stream callback.
+ * @param matchFunc the protocol match callback (required).
+ * @param openFunc the open stream callback (required).
+ * @param readFunc the read from stream callback (required).
+ * @param closeFunc the close stream callback (required).
  *
  * Note: this function is not thread safe: it appends to the global callback
  * table and must not be called while another thread is looking up a handler
@@ -243,13 +246,19 @@ xmlSecIOCleanupCallbacks(void) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecIORegisterCallbacks(xmlInputMatchCallback matchFunc,
-        xmlInputOpenCallback openFunc, xmlInputReadCallback readFunc,
-        xmlInputCloseCallback closeFunc) {
+xmlSecIORegisterCallbacks(
+    xmlInputMatchCallback matchFunc,
+    xmlInputOpenCallback openFunc,
+    xmlInputReadCallback readFunc,
+    xmlInputCloseCallback closeFunc
+) {
     xmlSecIOCallbackPtr callbacks;
     int ret;
 
     xmlSecAssert2(matchFunc != NULL, -1);
+    xmlSecAssert2(openFunc != NULL, -1);
+    xmlSecAssert2(readFunc != NULL, -1);
+    xmlSecAssert2(closeFunc != NULL, -1);
 
     callbacks = xmlSecIOCallbackCreate(matchFunc, openFunc, readFunc, closeFunc);
     if(callbacks == NULL) {
@@ -574,7 +583,12 @@ xmlSecIORegisterDefaultCallbacks(void) {
 #endif /* XMLSEC_NO_FILES */
 
 #ifndef XMLSEC_NO_HTTP
-    ret = xmlSecIORegisterCallbacks(xmlIOHTTPMatch, xmlIOHTTPOpen, xmlIOHTTPRead, xmlIOHTTPClose);
+    ret = xmlSecIORegisterCallbacks(
+        xmlIOHTTPMatch,
+        xmlIOHTTPOpen,
+        xmlIOHTTPRead,
+        xmlIOHTTPClose
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecIORegisterCallbacks(http)", NULL);
         return(-1);
@@ -582,7 +596,12 @@ xmlSecIORegisterDefaultCallbacks(void) {
 #endif /* XMLSEC_NO_HTTP */
 
 #ifndef XMLSEC_NO_FTP
-    ret = xmlSecIORegisterCallbacks(xmlIOFTPMatch, xmlIOFTPOpen, xmlIOFTPRead, xmlIOFTPClose);
+    ret = xmlSecIORegisterCallbacks(
+        xmlIOFTPMatch,
+        xmlIOFTPOpen,
+        xmlIOFTPRead,
+        xmlIOFTPClose
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecIORegisterCallbacks(ftp)", NULL);
         return(-1);
@@ -608,6 +627,7 @@ typedef struct _xmlSecInputURICtx                               xmlSecInputURICt
 struct _xmlSecInputURICtx {
     xmlSecIOCallbackPtr         clbks;
     void*                       clbksCtx;
+    xmlSecSize                  totalReadSize;    /* the total number of bytes read from the uri so far */
 };
 
 XMLSEC_TRANSFORM_DECLARE(InputUri, xmlSecInputURICtx)
@@ -721,11 +741,7 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
             "no matching handler for URI='%s'", xmlSecErrorsSafeString(uri));
         return(-1);
     }
-    if(callbacks->opencallback == NULL) {
-        xmlSecOtherError2(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
-            "no open callback for URI='%s'", xmlSecErrorsSafeString(uri));
-        return(-1);
-    }
+    xmlSecAssert2(callbacks->opencallback != NULL, -1);
 
     /* The xmlSecAllIOCallbacks list owns the original struct (it can be freed
      * by xmlSecIOCleanupCallbacks or xmlSecIOShutdown at any time), so the transform
@@ -745,6 +761,9 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
         ctx->clbks = NULL;
         return(-1);
     }
+
+    /* start counting the bytes read from this uri */
+    ctx->totalReadSize = 0;
 
     /* success */
     return(0);
@@ -775,7 +794,9 @@ xmlSecTransformInputURIClose(xmlSecTransformPtr transform) {
     xmlSecAssert2(ctx != NULL, -1);
 
     /* close if still open and mark as closed */
-    if((ctx->clbksCtx != NULL) && (ctx->clbks != NULL) && (ctx->clbks->closecallback != NULL)) {
+    if((ctx->clbksCtx != NULL) && (ctx->clbks != NULL)) {
+        xmlSecAssert2(ctx->clbks->closecallback != NULL, -1);
+
         ret = (ctx->clbks->closecallback)(ctx->clbksCtx);
         if(ret != 0) {
             xmlSecIOError("ctx->clbks->closecallback", xmlSecTransformGetName(transform), NULL);
@@ -784,6 +805,7 @@ xmlSecTransformInputURIClose(xmlSecTransformPtr transform) {
         }
     }
     ctx->clbksCtx = NULL;
+    ctx->totalReadSize = 0;
 
     /* free the copy of the callback set owned by the transform */
     if(ctx->clbks != NULL) {
@@ -839,11 +861,12 @@ xmlSecTransformInputURIFinalize(xmlSecTransformPtr transform) {
     return;
 }
 
-/* There is no limit on the total number of bytes read from a uri: xmlSecTransformPump()
- * keeps calling this method until a read returns 0 ("end of data"), so a uri naming
- * an endless or blocking source ("/dev/zero", "/dev/urandom", a fifo with no writer,
- * a chunked or never-ending http response) makes verification or decryption spin or block
- * forever. */
+/* Note: the total number of bytes read from a uri is limited by
+ * xmlSecTransformCtx::uriReadBytesLimit (see #xmlSecTransformCtxSetDefaultUriReadBytesLimit,
+ * disabled by default) because xmlSecTransformPump() keeps calling this method until a read
+ * returns 0 ("end of data"), so a uri naming an endless or blocking source ("/dev/zero",
+ * "/dev/urandom", a fifo with no writer, a chunked or never-ending http response) would
+ * otherwise make verification or decryption spin or block forever. */
 static int
 xmlSecTransformInputURIPopBin(
     xmlSecTransformPtr transform,
@@ -864,18 +887,38 @@ xmlSecTransformInputURIPopBin(
     ctx = xmlSecInputUriGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
 
-    if((ctx->clbksCtx != NULL) && (ctx->clbks != NULL) && (ctx->clbks->readcallback != NULL)) {
-        XMLSEC_SAFE_CAST_SIZE_TO_INT(maxDataSize, maxDataLen, return(-1), xmlSecTransformGetName(transform));
-        ret = (ctx->clbks->readcallback)(ctx->clbksCtx, (char*)data, maxDataLen);
-        if(ret < 0) {
-            xmlSecInternalError("ctx->clbks->readcallback", xmlSecTransformGetName(transform));
-            return(-1);
-        }
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, (*dataSize), return(-1), NULL);
-        return(0);
-    } else {
-        xmlSecInternalError("URI was not open or has no read callback", xmlSecTransformGetName(transform));
+    if((ctx->clbksCtx == NULL) || (ctx->clbks == NULL)) {
+        xmlSecInternalError("URI was not open", xmlSecTransformGetName(transform));
         (*dataSize) = 0;
         return(-1);
     }
+    xmlSecAssert2(ctx->clbks->readcallback != NULL, -1);
+
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(maxDataSize, maxDataLen, return(-1), xmlSecTransformGetName(transform));
+    ret = (ctx->clbks->readcallback)(ctx->clbksCtx, (char*)data, maxDataLen);
+    if(ret < 0) {
+        xmlSecInternalError("ctx->clbks->readcallback", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, (*dataSize), return(-1), NULL);
+
+    /* update the total number of bytes read from the uri; saturate the counter at
+     * XMLSEC_SIZE_MAX (an overflow would require reading more than XMLSEC_SIZE_MAX bytes)
+     * because the value is used for the limit check only */
+    if((*dataSize) > (XMLSEC_SIZE_MAX - ctx->totalReadSize)) {
+        ctx->totalReadSize = XMLSEC_SIZE_MAX;
+    } else {
+        ctx->totalReadSize += (*dataSize);
+    }
+
+    /* check the limit (if it is enabled); use >= to catch limit=XMLSEC_SIZE_MAX case */
+    if((transformCtx->uriReadBytesLimit != 0) && (ctx->totalReadSize >= transformCtx->uriReadBytesLimit)) {
+        xmlSecOtherError3(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
+            "number of bytes read from uri=" XMLSEC_SIZE_FMT " at or above limit=" XMLSEC_SIZE_FMT,
+            ctx->totalReadSize, transformCtx->uriReadBytesLimit);
+        return(-1);
+    }
+
+    /* done */
+    return(0);
 }

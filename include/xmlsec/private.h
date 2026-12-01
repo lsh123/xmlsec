@@ -682,6 +682,17 @@ struct _xmlSecCryptoDLFunctions {
 #endif /* !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_DEPTH) */
 
 /**
+ * @brief The default limit on the total number of bytes read from a uri for transform contexts.
+ * @details By default the limit is disabled (0) because many applications read large documents
+ * from a uri. It can be changed at compile time or at runtime using the
+ * #xmlSecTransformCtxSetDefaultUriReadBytesLimit function.
+ * Note: 0 means unlimited.
+ */
+#if !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_URI_READ_BYTES_LIMIT)
+#define XMLSEC_TRANSFORM_CTX_DEFAULT_URI_READ_BYTES_LIMIT       ((xmlSecSize)0)
+#endif /* !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_URI_READ_BYTES_LIMIT) */
+
+/**
  * @brief The default XPath operations limit for transform contexts.
  * @details The default XPath operations limit is 1000000 but it can be changed at compile
  * time or at runtime using the #xmlSecTransformCtxSetDefaultXpathOpsLimit function.

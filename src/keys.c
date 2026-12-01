@@ -318,19 +318,10 @@ xmlSecKeyUseWithPtrListGetKlass(void) {
  */
 int
 xmlSecKeyReqInitialize(xmlSecKeyReqPtr keyReq) {
-    int ret;
-
     xmlSecAssert2(keyReq != NULL, -1);
 
     memset(keyReq, 0, sizeof(xmlSecKeyReq));
-
-    keyReq->keyUsage    = xmlSecKeyUsageAny;    /* by default you can do whatever you want with the key */
-    ret = xmlSecPtrListInitialize(&keyReq->keyUseWithList, xmlSecKeyUseWithPtrListId);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize", NULL);
-        return(-1);
-    }
-
+    keyReq->keyUsage = xmlSecKeyUsageAny;    /* by default you can do whatever you want with the key */
     return(0);
 }
 
@@ -343,8 +334,6 @@ xmlSecKeyReqInitialize(xmlSecKeyReqPtr keyReq) {
 void
 xmlSecKeyReqFinalize(xmlSecKeyReqPtr keyReq) {
     xmlSecAssert(keyReq != NULL);
-
-    xmlSecPtrListFinalize(&keyReq->keyUseWithList);
     memset(keyReq, 0, sizeof(xmlSecKeyReq));
 }
 
@@ -357,7 +346,6 @@ void
 xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
     xmlSecAssert(keyReq != NULL);
 
-    xmlSecPtrListEmpty(&keyReq->keyUseWithList);
     keyReq->keyId       = NULL;
     keyReq->keyType     = xmlSecKeyDataTypeUnknown;
     keyReq->keyUsage    = xmlSecKeyUsageAny;
@@ -375,8 +363,6 @@ xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
  */
 int
 xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
-    int ret;
-
     xmlSecAssert2(dst != NULL, -1);
     xmlSecAssert2(src != NULL, -1);
 
@@ -388,13 +374,6 @@ xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
     dst->keyType        = src->keyType;
     dst->keyUsage       = src->keyUsage;
     dst->keyBitsSize    = src->keyBitsSize;
-
-    xmlSecPtrListEmpty(&dst->keyUseWithList);
-    ret = xmlSecPtrListCopy(&dst->keyUseWithList, &src->keyUseWithList);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopy", NULL);
-        return(-1);
-    }
 
     return(0);
 }
@@ -482,7 +461,6 @@ xmlSecKeyReqDebugDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "==== keyType: 0x%08x\n", keyReq->keyType);
     fprintf(output, "==== keyUsage: 0x%08x\n", keyReq->keyUsage);
     fprintf(output, "==== keyBitsSize: " XMLSEC_SIZE_FMT "\n", keyReq->keyBitsSize);
-    xmlSecPtrListDebugDump(&(keyReq->keyUseWithList), output);
 }
 
 /**
@@ -505,7 +483,6 @@ xmlSecKeyReqDebugXmlDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "<KeyType>0x%08x</KeyType>\n", keyReq->keyType);
     fprintf(output, "<KeyUsage>0x%08x</KeyUsage>\n", keyReq->keyUsage);
     fprintf(output, "<KeyBitsSize>" XMLSEC_SIZE_FMT "</KeyBitsSize>\n", keyReq->keyBitsSize);
-    xmlSecPtrListDebugXmlDump(&(keyReq->keyUseWithList), output);
     fprintf(output, "</KeyReq>\n");
 }
 

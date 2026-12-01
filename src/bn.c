@@ -158,9 +158,8 @@ xmlSecBnZero(xmlSecBnPtr bn) {
  * intentional because pretty-printed or indented XML element content (e.g. a
  * number split across several indented lines) legitimately contains whitespace
  * inside the value, so rejecting embedded whitespace would break valid
- * documents. The input string length is
- * hard-limited to XMLSEC_BN_FROM_STRING_MAX_LEN characters (64 by default);
- * a longer string is rejected with an error.
+ * documents. The input string length is hard-limited to XMLSEC_BN_FROM_STRING_MAX_LEN
+ * characters; a longer string is rejected with an error.
  * An empty or whitespace-only @p str is accepted and produces the canonical
  * zero value: a single 0x00 byte. Note that this differs from the
  * #xmlSecBnBase64 format of #xmlSecBnGetNodeValue, where empty node content
@@ -209,10 +208,7 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
     /* bound the input length: the parsing loop below is quadratic in the
      * number of digits, so the length is capped to keep the CPU cost bounded
      * for untrusted input (e.g. document content). This is a deliberate DoS
-     * bound: XMLSEC_BN_FROM_STRING_MAX_LEN (64 chars) limits the parsed
-     * value to about 256 bits (in base 16, 64 digits = 32 bytes; other bases
-     * allow even less). Raising the cap requires auditing all callers for
-     * the increased CPU cost and buffer sizes. */
+     * bound: XMLSEC_BN_FROM_STRING_MAX_LEN. */
     if(strSize > XMLSEC_BN_FROM_STRING_MAX_LEN) {
         xmlSecInvalidSizeMoreThanError("input string length", strSize,
             XMLSEC_BN_FROM_STRING_MAX_LEN, NULL);
@@ -284,9 +280,8 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
  * @details Writes @p bn to string with base @p base. The value is always treated as
  * an unsigned magnitude, so the result never carries a sign. Caller is responsible
  * for freeing returned string with xmlFree.
- * The buffer size is hard-limited to XMLSEC_BN_TO_STRING_MAX_SIZE bytes
- * (32 by default, see include/xmlsec/private.h); a larger buffer is rejected
- * with an error. Note that the #xmlSecBnBase64 format of #xmlSecBnSetNodeValue
+ * The buffer size is hard-limited to XMLSEC_BN_TO_STRING_MAX_SIZE bytes; a larger
+ * buffer is rejected with an error. Note that the #xmlSecBnBase64 format of #xmlSecBnSetNodeValue
  * and #xmlSecBnGetNodeValue has no such limit (it delegates to
  * #xmlSecBufferBase64NodeContentRead / #xmlSecBufferBase64NodeContentWrite).
  * @param bn the pointer to BN.
@@ -314,9 +309,7 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
     /* bound the input size: the conversion loop below is quadratic in the
      * number of bytes, so the size is capped to keep the CPU cost bounded
      * for untrusted input (e.g. document content). This is a deliberate DoS
-     * bound: XMLSEC_BN_TO_STRING_MAX_SIZE (32 bytes) limits the value to
-     * about 256 bits. Raising the cap requires auditing all callers for the
-     * increased CPU cost and output string sizes. */
+     * bound: XMLSEC_BN_TO_STRING_MAX_SIZE. */
     if(size > XMLSEC_BN_TO_STRING_MAX_SIZE) {
         xmlSecInvalidSizeMoreThanError("size", size, XMLSEC_BN_TO_STRING_MAX_SIZE, NULL);
         return (NULL);

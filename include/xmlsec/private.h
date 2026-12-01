@@ -587,11 +587,10 @@ struct _xmlSecCryptoDLFunctions {
  * @details The BN string parsing routines process the input digit by digit and
  * the total cost grows with the square of the string length. The actual
  * usage in the XMLSec library is limited to parsing X509 serial numbers,
- * whose length is limited to 20 octets (160 bits) by RFC 5280, which is
- * less than 50 dec/hex digits.
+ * whose length is limited to 20 octets (160 bits) by RFC 5280.
  */
 #ifndef XMLSEC_BN_FROM_STRING_MAX_LEN
-#define XMLSEC_BN_FROM_STRING_MAX_LEN                            ((xmlSecSize)64)
+#define XMLSEC_BN_FROM_STRING_MAX_LEN                            ((xmlSecSize)2048)
 #endif /* XMLSEC_BN_FROM_STRING_MAX_LEN */
 
 /**
@@ -603,7 +602,7 @@ struct _xmlSecCryptoDLFunctions {
  * length is limited to 20 octets (160 bits) by RFC 5280.
  */
 #ifndef XMLSEC_BN_TO_STRING_MAX_SIZE
-#define XMLSEC_BN_TO_STRING_MAX_SIZE                            ((xmlSecSize)32)
+#define XMLSEC_BN_TO_STRING_MAX_SIZE                            ((xmlSecSize)1024)
 #endif /* XMLSEC_BN_TO_STRING_MAX_SIZE */
 
 /**

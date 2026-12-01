@@ -258,6 +258,12 @@ xmlSecXsltFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecXsltCtx));
 }
 
+/** Namespace declarations inherited from ancestor elements (e.g. `xmlns:xsl` declared on `<dsig:Transform>` or the document root, which is legal XML) are
+ * dropped by xmlNodeDump method (libxml2's `xmlNsListDumpOutputCtxt` writes only `cur->nsDef`); such a stylesheet re-parse fails. As the result,
+ * reparsing a stylesheet that relies on such inherited namespaces will fail (e.g. "<xsl:value-of select=\"//r:name\"/>").
+ * LibXML2 doesn't have built-in support for preserving inherited namespace declarations when dumping and reparsing XML nodes so this limitation must be
+ * taken into account when working with XSLT stylesheets that rely on such namespaces.
+ */
 static int
 xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {
     xmlSecXsltCtxPtr ctx;

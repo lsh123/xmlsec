@@ -1234,6 +1234,34 @@ xmlSecTransformRelationshipExecute(xmlSecTransformPtr transform, xmlOutputBuffer
     return(0);
 }
 
+/* This is a basic check and doesn't cover all possible types of node sets.
+ * Returns 1 if the node set covers the whole document or whole document without
+ * comments, 0 otherwise */
+static int
+xmlSecTransformRelationshipIsFullDocument(xmlSecNodeSetPtr nodes) {
+    xmlSecAssert2(nodes != NULL, 0);
+
+    /* doc must exist */
+    if(nodes->doc == NULL) {
+        return(0);
+    }
+
+    /* nodes must be empty and self-referential for a full document node set */
+    if((nodes->nodes != NULL) || (nodes->next != nodes)) {
+        return(0);
+    }
+
+    /* only support specific type of node sets */
+    switch(nodes->type) {
+    case xmlSecNodeSetNormal:
+    case xmlSecNodeSetTree:
+    case xmlSecNodeSetTreeWithoutComments:
+        return(1);
+    default:
+        return(0);
+    }
+}
+
 static int
 xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes, xmlSecTransformCtxPtr transformCtx)
 {
@@ -1243,7 +1271,6 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
 
     xmlSecAssert2(transform != NULL, -1);
     xmlSecAssert2(nodes != NULL, -1);
-    xmlSecAssert2(nodes->doc != NULL, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
     ctx = xmlSecRelationshipGetCtx(transform);
@@ -1268,6 +1295,15 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
     }
     xmlSecAssert2(transform->status == xmlSecTransformStatusWorking, -1);
 
+    /* The transform serializes the whole document and we expect to have
+     * the whole documents as the input. */
+    if(xmlSecTransformRelationshipIsFullDocument(nodes) != 1) {
+        xmlSecInvalidNodeContentError((xmlNodePtr)NULL, xmlSecTransformGetName(transform),
+            "the input node set does not cover the whole document");
+        transform->status = xmlSecTransformStatusFail;
+        return(-1);
+    }
+
     /* prepare output buffer: next transform or ourselves */
     if(transform->next != NULL) {
         buf = xmlSecTransformCreateOutputBuffer(transform->next, transformCtx);
@@ -1285,11 +1321,7 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
         }
     }
 
-    /* TODO: The whole document (nodes->doc) is serialized regardless of
-     * what the @p nodes node set actually selects: a subset produced by a
-     * preceding XML->XML transform (e.g. XPath2) or a "#xpointer(...)" fragment
-     * would be silently discarded and the whole document digested instead.
-     * Add a a check to verify that nodes is covering the whole document. */
+    /* execute the relationship transform on the whole document */
     ret = xmlSecTransformRelationshipExecute(transform, buf, nodes->doc, transformCtx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformRelationshipExecute", xmlSecTransformGetName(transform));

@@ -157,7 +157,12 @@ xmlSecKeyDataBinaryValueFinalize(xmlSecKeyDataPtr data) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecKeyDataBinaryValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataBinaryValueXmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlChar* str = NULL;
     xmlSecKeyDataPtr data = NULL;
     xmlSecSize decodedSize;
@@ -168,8 +173,8 @@ xmlSecKeyDataBinaryValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr
     xmlSecAssert2(id != xmlSecKeyDataIdUnknown, -1);
     xmlSecAssert2(key != NULL, -1);
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key already has a value");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
+            "key already has a value");
         goto done;
     }
     xmlSecAssert2(node != NULL, -1);
@@ -208,6 +213,7 @@ xmlSecKeyDataBinaryValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr
         goto done;
     }
 
+    /* check if the key value matches the key requirements. */
     if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
         xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
         goto done;
@@ -249,11 +255,16 @@ done:
  * @param node the pointer to an XML node.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  *
- * @return 0 on success or a negative value otherwise.
+ * @return 0 on success or a negative value otherwise (on failure, the state of
+ * the XML node is undefined).
  */
 int
-xmlSecKeyDataBinaryValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                            xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataBinaryValueXmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecBufferPtr buffer;
     xmlSecKeyDataPtr value;
     xmlChar* str;
@@ -323,17 +334,21 @@ xmlSecKeyDataBinaryValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecKeyDataBinaryValueBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                                const xmlSecByte* buf, xmlSecSize bufSize,
-                                xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataBinaryValueBinRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    const xmlSecByte* buf,
+    xmlSecSize bufSize,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecKeyDataPtr data;
     int ret;
 
     xmlSecAssert2(id != xmlSecKeyDataIdUnknown, -1);
     xmlSecAssert2(key != NULL, -1);
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key already has a value");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
+            "key already has a value");
         return(-1);
     }
     xmlSecAssert2(buf != NULL, -1);
@@ -348,24 +363,22 @@ xmlSecKeyDataBinaryValueBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     ret = xmlSecKeyDataBinaryValueSetBuffer(data, buf, bufSize);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecKeyDataBinaryValueSetBuffer",
-            xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecKeyDataBinaryValueSetBuffer", xmlSecKeyDataKlassGetName(id),
             "size=" XMLSEC_SIZE_FMT, bufSize);
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
 
+    /* check if the key value matches the key requirements. */
     if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
 
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
@@ -568,8 +581,11 @@ static int                      xmlSecKeyValueEcXmlWrite                (xmlSecK
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataEcXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-    xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
+xmlSecKeyDataEcXmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     xmlSecKeyDataEcRead readFunc)
 {
     xmlSecKeyDataPtr data = NULL;
@@ -585,38 +601,40 @@ xmlSecKeyDataEcXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(readFunc != NULL, -1);
 
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key already has a value");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
+            "key already has a value");
         goto done;
     }
 
     ret = xmlSecKeyValueEcInitialize(&ecValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueEcInitialize",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueEcInitialize", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ecDataInitialized = 1;
 
     ret = xmlSecKeyValueEcXmlRead(&ecValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueEcXmlRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueEcXmlRead", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
     data = readFunc(id, &ecValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataEcRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataEcRead", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
+    /* check if the key value matches the key requirements. */
+    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
+        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
     /* set key value */
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue",
-                            xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
         goto done;
     }
     data = NULL; /* data is owned by key now */
@@ -643,16 +661,21 @@ done:
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @param base64LineSize the base64 max line size.
  * @param addLineBreaks the flag indicating if we need to add line breaks around base64 output.
- * @param writeFunc the pointer to the function that converts
- *                      xmlSecKeyData to xmlSecKeyValueEc.
+ * @param writeFunc the pointer to the function that converts xmlSecKeyData to xmlSecKeyValueEc.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the state of
+ * the XML node is undefined).
  */
 int
-xmlSecKeyDataEcXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        int base64LineSize, int addLineBreaks,
-                        xmlSecKeyDataEcWrite writeFunc) {
+xmlSecKeyDataEcXmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    int base64LineSize,
+    int addLineBreaks,
+    xmlSecKeyDataEcWrite writeFunc
+) {
     xmlSecKeyDataPtr data;
     xmlSecKeyValueEc ecValue;
     int ecDataInitialized = 0;
@@ -944,6 +967,12 @@ xmlSecKeyValueEcXmlRead(xmlSecKeyValueEcPtr data, xmlNodePtr node) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(pubkey)", NULL);
         return(-1);
     }
+    /* the base64 node reader accepts empty node content, so an empty
+     * <dsig11:PublicKey> element reaches here as a zero size buffer */
+    if(xmlSecBufferGetSize(&(data->pubkey)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
+        return(-1);
+    }
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* we are done, any other node is not expected */
@@ -992,8 +1021,14 @@ xmlSecKeyValueEcAddOidPrefix(const xmlChar * curve) {
     return(res);
 }
 
+/** on failure, the state of the XML node is undefined */
 static int
-xmlSecKeyValueEcXmlWrite(xmlSecKeyValueEcPtr data, xmlNodePtr node, int base64LineSize, int addLineBreaks) {
+xmlSecKeyValueEcXmlWrite(
+    xmlSecKeyValueEcPtr data,
+    xmlNodePtr node,
+    int base64LineSize,
+    int addLineBreaks
+) {
     xmlNodePtr cur;
     int ret;
 
@@ -1014,15 +1049,11 @@ xmlSecKeyValueEcXmlWrite(xmlSecKeyValueEcPtr data, xmlNodePtr node, int base64Li
         curve = xmlSecKeyValueEcAddOidPrefix(data->curve);
         if(curve == NULL) {
             xmlSecInternalError("xmlSecKeyValueEcAddOidPrefix", NULL);
-            xmlUnlinkNode(cur);
-            xmlFreeNode(cur);
             return(-1);
         }
 
         if(xmlSetProp(cur, xmlSecAttrURI, curve) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            xmlUnlinkNode(cur);
-            xmlFreeNode(cur);
             xmlFree(curve);
             return(-1);
         }
@@ -1031,8 +1062,6 @@ xmlSecKeyValueEcXmlWrite(xmlSecKeyValueEcPtr data, xmlNodePtr node, int base64Li
     } else {
         if(xmlSetProp(cur, xmlSecAttrURI, data->curve) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            xmlUnlinkNode(cur);
-            xmlFreeNode(cur);
             return(-1);
         }
     }
@@ -1132,9 +1161,12 @@ static int                      xmlSecKeyValueDhXmlWrite               (xmlSecKe
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataDhXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        xmlSecKeyDataDhRead readFunc
+xmlSecKeyDataDhXmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    xmlSecKeyDataDhRead readFunc
 ) {
     xmlSecKeyDataPtr data = NULL;
     xmlSecKeyValueDh dhValue;
@@ -1149,23 +1181,21 @@ xmlSecKeyDataDhXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(readFunc != NULL, -1);
 
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key already has a value");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
+            "key already has a value");
         goto done;
     }
 
     ret = xmlSecKeyValueDhInitialize(&dhValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDhInitialize",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDhInitialize", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     dhDataInitialized = 1;
 
     ret = xmlSecKeyValueDhXmlRead(&dhValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDhXmlRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDhXmlRead", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
@@ -1176,11 +1206,16 @@ xmlSecKeyDataDhXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         goto done;
     }
 
+    /* check if the key value matches the key requirements. */
+    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
+        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
     /* set key value */
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue",
-                            xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
         goto done;
     }
     data = NULL; /* data is owned by key now */
@@ -1207,16 +1242,20 @@ done:
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @param base64LineSize the base64 max line size.
  * @param addLineBreaks the flag indicating if we need to add line breaks around base64 output.
- * @param writeFunc the pointer to the function that converts
- *                      xmlSecKeyData to xmlSecKeyValueDh.
+ * @param writeFunc the pointer to the function that converts xmlSecKeyData to xmlSecKeyValueDh.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the state of
+ * the XML node is undefined).
  */
 int
-xmlSecKeyDataDhXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        int base64LineSize, int addLineBreaks,
-                        xmlSecKeyDataDhWrite writeFunc
+xmlSecKeyDataDhXmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    int base64LineSize,
+    int addLineBreaks,
+    xmlSecKeyDataDhWrite writeFunc
 ) {
     xmlSecKeyDataPtr data;
     xmlSecKeyValueDh dhValue;
@@ -1366,6 +1405,10 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(p)", NULL);
             return(-1);
         }
+        if(xmlSecBufferGetSize(&(data->p)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
+            return(-1);
+        }
         pPresent = 1;
         cur = xmlSecGetNextElementNode(cur->next);
     }
@@ -1376,6 +1419,10 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(q)", NULL);
             return(-1);
         }
+        if(xmlSecBufferGetSize(&(data->q)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
+            return(-1);
+        }
         cur = xmlSecGetNextElementNode(cur->next);
     }
     /* next is Generator node. It is OPTIONAL */
@@ -1383,6 +1430,10 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->generator), cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(generator)", NULL);
+            return(-1);
+        }
+        if(xmlSecBufferGetSize(&(data->generator)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
             return(-1);
         }
         genPresent = 1;
@@ -1399,6 +1450,12 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(pub)", NULL);
         return(-1);
     }
+    /* the base64 node reader accepts empty node content, so an empty
+     * <enc:Public> element reaches here as a zero size buffer */
+    if(xmlSecBufferGetSize(&(data->pub)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
+        return(-1);
+    }
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* next is seed node. It is OPTIONAL */
@@ -1406,6 +1463,10 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->seed), cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(seed)", NULL);
+            return(-1);
+        }
+        if(xmlSecBufferGetSize(&(data->seed)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
             return(-1);
         }
         seedPresent = 1;
@@ -1417,6 +1478,10 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->pgenCounter), cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(pgenCounter)", NULL);
+            return(-1);
+        }
+        if(xmlSecBufferGetSize(&(data->pgenCounter)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
             return(-1);
         }
         pgenCounterPresent = 1;
@@ -1453,8 +1518,14 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
     return(0);
 }
 
+/** on failure, the state of the XML node is undefined */
 static int
-xmlSecKeyValueDhXmlWrite(xmlSecKeyValueDhPtr data, xmlNodePtr node, int base64LineSize, int addLineBreaks) {
+xmlSecKeyValueDhXmlWrite(
+    xmlSecKeyValueDhPtr data,
+    xmlNodePtr node,
+    int base64LineSize,
+    int addLineBreaks
+) {
     xmlNodePtr cur;
     int ret;
 
@@ -1844,9 +1915,13 @@ static int                      xmlSecKeyValueDsaXmlWrite               (xmlSecK
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataDsaXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        xmlSecKeyDataDsaRead readFunc) {
+xmlSecKeyDataDsaXmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    xmlSecKeyDataDsaRead readFunc
+) {
     xmlSecKeyDataPtr data = NULL;
     xmlSecKeyValueDsa dsaValue;
     int dsaDataInitialized = 0;
@@ -1860,38 +1935,40 @@ xmlSecKeyDataDsaXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(readFunc != NULL, -1);
 
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key already has a value");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
+            "key already has a value");
         goto done;
     }
 
     ret = xmlSecKeyValueDsaInitialize(&dsaValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDsaInitialize",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDsaInitialize", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     dsaDataInitialized = 1;
 
     ret = xmlSecKeyValueDsaXmlRead(&dsaValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDsaXmlRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDsaXmlRead", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
     data = readFunc(id, &dsaValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataDsaRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataDsaRead", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
+    /* check if the key value matches the key requirements. */
+    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
+        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
     /* set key value */
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue",
-                            xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
         goto done;
     }
     data = NULL; /* data is owned by key now */
@@ -1921,13 +1998,19 @@ done:
  * @param writeFunc the pointer to the function that converts
  *                      xmlSecKeyData to xmlSecKeyValueDsa.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the state of
+ * the XML node is undefined).
  */
 int
-xmlSecKeyDataDsaXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        int base64LineSize, int addLineBreaks,
-                        xmlSecKeyDataDsaWrite writeFunc) {
+xmlSecKeyDataDsaXmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    int base64LineSize,
+    int addLineBreaks,
+    xmlSecKeyDataDsaWrite writeFunc
+) {
     xmlSecKeyDataPtr data;
     xmlSecKeyValueDsa dsaValue;
     int dsaDataInitialized = 0;
@@ -2081,6 +2164,12 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(p)", NULL);
         return(-1);
     }
+    /* the base64 node reader accepts empty node content, so an empty
+     * <dsig:P> element reaches here as a zero size buffer */
+    if(xmlSecBufferGetSize(&(data->p)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
+        return(-1);
+    }
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* next is Q node. REQUIRED together with P (see the comment for P above). */
@@ -2091,6 +2180,10 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
     ret = xmlSecBufferBase64NodeContentRead(&(data->q), cur);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(q)", NULL);
+        return(-1);
+    }
+    if(xmlSecBufferGetSize(&(data->q)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
         return(-1);
     }
     cur = xmlSecGetNextElementNode(cur->next);
@@ -2106,6 +2199,10 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(g)", NULL);
         return(-1);
     }
+    if(xmlSecBufferGetSize(&(data->g)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
+        return(-1);
+    }
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* DSA X node is a proprietary extension by XMLSec library and uses xmlSecNs namespace.
@@ -2116,6 +2213,10 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->x), cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(x)", NULL);
+            return(-1);
+        }
+        if(xmlSecBufferGetSize(&(data->x)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
             return(-1);
         }
         cur = xmlSecGetNextElementNode(cur->next);
@@ -2136,6 +2237,10 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
     ret = xmlSecBufferBase64NodeContentRead(&(data->y), cur);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(y)", NULL);
+        return(-1);
+    }
+    if(xmlSecBufferGetSize(&(data->y)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
         return(-1);
     }
     cur = xmlSecGetNextElementNode(cur->next);
@@ -2167,9 +2272,15 @@ xmlSecKeyValueDsaXmlRead(xmlSecKeyValueDsaPtr data, xmlNodePtr node) {
     return(0);
 }
 
+/** on failure, the state of the XML node is undefined */
 static int
-xmlSecKeyValueDsaXmlWrite(xmlSecKeyValueDsaPtr data, xmlNodePtr node,
-                      int writePrivateKey, int base64LineSize, int addLineBreaks) {
+xmlSecKeyValueDsaXmlWrite(
+    xmlSecKeyValueDsaPtr data,
+    xmlNodePtr node,
+    int writePrivateKey,
+    int base64LineSize,
+    int addLineBreaks
+) {
     xmlNodePtr cur;
     int ret;
 
@@ -2476,9 +2587,13 @@ static int                      xmlSecKeyValueRsaXmlWrite               (xmlSecK
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataRsaXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        xmlSecKeyDataRsaRead readFunc) {
+xmlSecKeyDataRsaXmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    xmlSecKeyDataRsaRead readFunc
+) {
     xmlSecKeyDataPtr data = NULL;
     xmlSecKeyValueRsa rsaValue;
     int rsaDataInitialized = 0;
@@ -2492,38 +2607,40 @@ xmlSecKeyDataRsaXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(readFunc != NULL, -1);
 
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key already has a value");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
+            "key already has a value");
         goto done;
     }
 
     ret = xmlSecKeyValueRsaInitialize(&rsaValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueRsaInitialize",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueRsaInitialize", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     rsaDataInitialized = 1;
 
     ret = xmlSecKeyValueRsaXmlRead(&rsaValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueRsaXmlRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueRsaXmlRead", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
     data = readFunc(id, &rsaValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataRsaRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataRsaRead", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
+    /* check if the key value matches the key requirements. */
+    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
+        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
     /* set key value */
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue",
-                            xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
         goto done;
     }
     data = NULL; /* data is owned by key now */
@@ -2550,16 +2667,21 @@ done:
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @param base64LineSize the base64 max line size.
  * @param addLineBreaks the flag indicating if we need to add line breaks around base64 output.
- * @param writeFunc the pointer to the function that converts
- *                      xmlSecKeyData to xmlSecKeyValueRsa.
+ * @param writeFunc the pointer to the function that converts xmlSecKeyData to xmlSecKeyValueRsa.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the state of
+ * the XML node is undefined).
  */
 int
-xmlSecKeyDataRsaXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                        xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx,
-                        int base64LineSize, int addLineBreaks,
-                        xmlSecKeyDataRsaWrite writeFunc) {
+xmlSecKeyDataRsaXmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    int base64LineSize,
+    int addLineBreaks,
+    xmlSecKeyDataRsaWrite writeFunc
+) {
     xmlSecKeyDataPtr data;
     xmlSecKeyValueRsa rsaValue;
     int rsaDataInitialized = 0;
@@ -2695,6 +2817,12 @@ xmlSecKeyValueRsaXmlRead(xmlSecKeyValueRsaPtr data, xmlNodePtr node) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(modulus)", NULL);
         return(-1);
     }
+    /* the base64 node reader accepts empty node content, so an empty
+     * <dsig:Modulus> element reaches here as a zero size buffer */
+    if(xmlSecBufferGetSize(&(data->modulus)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
+        return(-1);
+    }
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* next is REQUIRED Exponent node. */
@@ -2707,6 +2835,10 @@ xmlSecKeyValueRsaXmlRead(xmlSecKeyValueRsaPtr data, xmlNodePtr node) {
         xmlSecInternalError("xmlSecBufferBase64NodeContentRead(exponent)", NULL);
         return(-1);
     }
+    if(xmlSecBufferGetSize(&(data->publicExponent)) == 0) {
+        xmlSecInvalidNodeContentError(cur, NULL, "empty");
+        return(-1);
+    }
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* next is PrivateExponent node. It is REQUIRED for private key but
@@ -2717,6 +2849,10 @@ xmlSecKeyValueRsaXmlRead(xmlSecKeyValueRsaPtr data, xmlNodePtr node) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->privateExponent), cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(privateExponent)", NULL);
+            return(-1);
+        }
+        if(xmlSecBufferGetSize(&(data->privateExponent)) == 0) {
+            xmlSecInvalidNodeContentError(cur, NULL, "empty");
             return(-1);
         }
         cur = xmlSecGetNextElementNode(cur->next);
@@ -2738,9 +2874,15 @@ xmlSecKeyValueRsaXmlRead(xmlSecKeyValueRsaPtr data, xmlNodePtr node) {
     return(0);
 }
 
+/** on failure, the state of the XML node is undefined */
 static int
-xmlSecKeyValueRsaXmlWrite(xmlSecKeyValueRsaPtr data, xmlNodePtr node,
-                      int writePrivateKey, int base64LineSize, int addLineBreaks) {
+xmlSecKeyValueRsaXmlWrite(
+    xmlSecKeyValueRsaPtr data,
+    xmlNodePtr node,
+    int writePrivateKey,
+    int base64LineSize,
+    int addLineBreaks
+) {
     xmlNodePtr cur;
     int ret;
 

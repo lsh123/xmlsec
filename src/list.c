@@ -461,7 +461,7 @@ xmlSecPtrListRemoveAndReturn(xmlSecPtrListPtr list, xmlSecSize pos) {
 /**
  * @brief Removes and returns the last item from the list.
  * @param list the pointer to list.
- * @return the pointer to the last list item, or NULL if the list is empty. The caller is
+ * @return the pointer to the last list item, or NULL if the list is empty or an error occurs. The caller is
  * responsible for destroying the returned item.
  */
 xmlSecPtr

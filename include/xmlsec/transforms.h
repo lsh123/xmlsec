@@ -287,6 +287,7 @@ struct _xmlSecTransformCtx {
     unsigned int                                flags;  /**< the bit mask flags to control transforms execution. */
     unsigned int                                maxDepth;  /**< the maximum depth for transforms (eg Relationship Transform) execution (if 0 then depth check is disabled). */
     xmlSecSize                                  binaryChunkSize;  /**< the chunk size for binary transforms processing. */
+    xmlSecSize                                  uriReadBytesLimit;  /**< the limit on the total number of bytes read from a data source uri (if 0 then the limit is disabled). */
     xmlSecSize                                  xpathOpsLimit;  /**< the limit on the number of XPath operations per XPath expression performed by XPath, XPath2 and XPointer transforms (if 0 then the limit is disabled). */
     xmlSecTransformUriType                      enabledUris;  /**< the allowed transform data source uri types. By default only the Empty and SameDocument URI types are enabled; dereferencing local or remote URIs requires explicit opt-in. */
     xmlSecPtrList                               enabledTransforms;  /**< the list of enabled transforms; if the list is empty (default) then all registered transforms are enabled. */
@@ -354,6 +355,9 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultBinaryChunkS
 
 XMLSEC_EXPORT unsigned int              xmlSecTransformCtxGetDefaultMaxDepth(void);
 XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultMaxDepth(unsigned int maxDepth);
+
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetDefaultUriReadBytesLimit(void);
+XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultUriReadBytesLimit(xmlSecSize uriReadBytesLimit);
 
 XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetDefaultXpathOpsLimit(void);
 XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultXpathOpsLimit(xmlSecSize xpathOpsLimit);

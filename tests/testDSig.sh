@@ -3779,6 +3779,14 @@ execDSigTest $res_success \
     "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
     "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161"
 
+extra_message="Negative test: detached signature should fail for low uri read bytes limit"
+execDSigTest $res_fail \
+    "phaos-xmldsig-three.modern" \
+    "signature-hmac-sha256-exclusive-c14n-comments-detached" \
+    "exc-c14n-with-comments sha256 hmac-sha256" \
+    "hmac" \
+    "--uri-read-bytes-limit 100 --lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161"
+
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
     "signature-hmac-sha256-exclusive-c14n-enveloped" \

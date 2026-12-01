@@ -232,6 +232,18 @@ static xmlSecAppCmdLineParam transformMaxDepthParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam uriReadBytesLimitParam = {
+    xmlSecAppCmdLineTopicCryptoConfig,
+    "--uri-read-bytes-limit",
+    NULL,
+    "--uri-read-bytes-limit <limit>"
+    "\n\tsets the limit on the total number of bytes read from a data source uri to <limit>; "
+    "\n\tset to 0 to disable the limit (default)",
+    xmlSecAppCmdLineParamTypeNumber,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 static xmlSecAppCmdLineParam xpathOpsLimitParam = {
     xmlSecAppCmdLineTopicCryptoConfig,
     "--xpath-ops-limit",
@@ -1278,6 +1290,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &base64LineSizeParam,
     &transformBinChunkSizeParam,
     &transformMaxDepthParam,
+    &uriReadBytesLimitParam,
     &xpathOpsLimitParam,
     &xxeParam,
     &urlMapParam,
@@ -1683,6 +1696,17 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
             goto done;
         }
         xmlSecTransformCtxSetDefaultMaxDepth((unsigned int)maxDepth);
+    }
+
+    /* uri read bytes limit */
+    if(xmlSecAppCmdLineParamIsSet(&uriReadBytesLimitParam)) {
+        int limit = xmlSecAppCmdLineParamGetInt(&uriReadBytesLimitParam, 0);
+        if(limit < 0) {
+            fprintf(stderr, "Error: uri read bytes limit should be greater than or equal to zero\n");
+            xmlSecAppPrintUsage();
+            goto done;
+        }
+        xmlSecTransformCtxSetDefaultUriReadBytesLimit((xmlSecSize)limit);
     }
 
     /* xpath operations limit */

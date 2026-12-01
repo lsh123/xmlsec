@@ -285,6 +285,7 @@ xmlSecTransformUriTypeCheck(xmlSecTransformUriType type, const xmlChar* uri) {
 
 static xmlSecSize g_xmlSecTransformCtxDefaultBinaryChunkSize = XMLSEC_TRANSFORM_CTX_DEFAULT_BINARY_CHUNK_SIZE;
 static unsigned int g_xmlSecTransformCtxDefaultMaxDepth = XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_DEPTH;
+static xmlSecSize g_xmlSecTransformCtxDefaultUriReadBytesLimit = XMLSEC_TRANSFORM_CTX_DEFAULT_URI_READ_BYTES_LIMIT; /* 0 means unlimited */
 static xmlSecSize g_xmlSecTransformCtxDefaultXpathOpsLimit = XMLSEC_TRANSFORM_CTX_DEFAULT_XPATH_OPS_LIMIT; /* 0 means unlimited */
 
 
@@ -342,6 +343,33 @@ xmlSecTransformCtxGetDefaultMaxDepth(void) {
 void
 xmlSecTransformCtxSetDefaultMaxDepth(unsigned int maxDepth) {
     g_xmlSecTransformCtxDefaultMaxDepth = maxDepth;
+}
+
+/**
+ * @brief Gets the default limit on the total number of bytes read from a uri.
+ * @details Gets the default limit on the total number of bytes read from a data source uri
+ * while the data is processed.
+ *
+ * @return the current default uri read bytes limit value (0 means unlimited).
+ */
+xmlSecSize
+xmlSecTransformCtxGetDefaultUriReadBytesLimit(void) {
+    return(g_xmlSecTransformCtxDefaultUriReadBytesLimit);
+}
+
+
+/**
+ * @brief Sets the default limit on the total number of bytes read from a uri.
+ * @details Sets the default limit on the total number of bytes read from a data source uri
+ * while the data is processed. The limit allows an application to protect itself from the
+ * data sources that are too large or that never end (for example, "/dev/zero" or a
+ * never-ending HTTP response). If set to 0, the limit is disabled.
+ * This function is not thread safe and should only be called during initialization.
+ * @param uriReadBytesLimit the new default uri read bytes limit value.
+ */
+void
+xmlSecTransformCtxSetDefaultUriReadBytesLimit(xmlSecSize uriReadBytesLimit) {
+    g_xmlSecTransformCtxDefaultUriReadBytesLimit = uriReadBytesLimit;
 }
 
 /**
@@ -577,6 +605,7 @@ xmlSecTransformCtxInitialize(xmlSecTransformCtxPtr ctx) {
     ctx->enabledUris = xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
     ctx->binaryChunkSize = xmlSecTransformCtxGetDefaultBinaryChunkSize();
     ctx->maxDepth = xmlSecTransformCtxGetDefaultMaxDepth();
+    ctx->uriReadBytesLimit = xmlSecTransformCtxGetDefaultUriReadBytesLimit();
     ctx->xpathOpsLimit = xmlSecTransformCtxGetDefaultXpathOpsLimit();
 
     /* done */
@@ -653,13 +682,14 @@ xmlSecTransformCtxCopyUserPref(xmlSecTransformCtxPtr dst, xmlSecTransformCtxPtr 
     xmlSecAssert2(dst != NULL, -1);
     xmlSecAssert2(src != NULL, -1);
 
-    dst->userData        = src->userData;
-    dst->flags           = src->flags;
-    dst->maxDepth        = src->maxDepth;
-    dst->binaryChunkSize = src->binaryChunkSize;
-    dst->xpathOpsLimit   = src->xpathOpsLimit;
-    dst->enabledUris     = src->enabledUris;
-    dst->preExecCallback = src->preExecCallback;
+    dst->userData          = src->userData;
+    dst->flags             = src->flags;
+    dst->maxDepth          = src->maxDepth;
+    dst->binaryChunkSize   = src->binaryChunkSize;
+    dst->uriReadBytesLimit = src->uriReadBytesLimit;
+    dst->xpathOpsLimit     = src->xpathOpsLimit;
+    dst->enabledUris       = src->enabledUris;
+    dst->preExecCallback   = src->preExecCallback;
 
     xmlSecPtrListEmpty(&(dst->enabledTransforms));
     ret = xmlSecPtrListCopy(&(dst->enabledTransforms), &(src->enabledTransforms));

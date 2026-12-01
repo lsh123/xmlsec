@@ -224,6 +224,8 @@ xmlSecXPathDataNodeRead(xmlSecXPathDataPtr data, xmlNodePtr node) {
     return(0);
 }
 
+/* this function can be run only once per xmlSecXPathDataPtr; an attempt to run it multiple times
+ * on the same xmlSecXPathDataPtr object will result in undefined behavior */
 static xmlSecNodeSetPtr
 xmlSecXPathDataExecute(
     xmlSecXPathDataPtr data,
@@ -263,7 +265,7 @@ xmlSecXPathDataExecute(
     data->ctx->contextSize = 1;
     data->ctx->proximityPosition = 1;
 
-    /* always register here(); not all libxml2 versions support unregistering with NULL. */
+    /* register here(); not all libxml2 versions support unregistering with NULL. */
     if(xmlXPathRegisterFunc(data->ctx, (xmlChar *)"here", xmlSecXPathHereFunction) < 0) {
         xmlSecXmlError("xmlXPathRegisterFunc", NULL);
         return(NULL);

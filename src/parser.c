@@ -357,7 +357,8 @@ xmlSecParserPopXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr* nodes, xmlSec
     ctxt->myDoc = NULL;
     xmlFreeParserCtxt(ctxt);
 
-    /* return result to the caller */
+    /* return result to the caller; note that xmlSecTransformRelationshipPushXml() expects
+     * exactly this format for the whole document nodeset */
     (*nodes) = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTree);
     if((*nodes) == NULL) {
         xmlSecInternalError("xmlSecNodeSetCreate", xmlSecTransformGetName(transform));

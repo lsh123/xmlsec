@@ -36,8 +36,8 @@ typedef struct _xmlSecNodeSet   xmlSecNodeSet, *xmlSecNodeSetPtr;
 typedef enum {
     xmlSecNodeSetNormal = 0,  /**< node set = nodes in the list. */
     xmlSecNodeSetInvert,  /**< node set = all document nodes minus nodes in the list. */
-    xmlSecNodeSetTree,  /**< node set = nodes in the list and all their subtrees. */
-    xmlSecNodeSetTreeWithoutComments,  /**< node set = nodes in the list and all their subtrees but no comment nodes. */
+    xmlSecNodeSetTree,  /**< node set = nodes in the list and all their subtrees; a document node in the list stands for the whole document. */
+    xmlSecNodeSetTreeWithoutComments,  /**< node set = nodes in the list and all their subtrees but no comment nodes; a document node in the list stands for the whole document. */
     xmlSecNodeSetTreeInvert,  /**< node set = all document nodes minus nodes in the list and all their subtrees. */
     xmlSecNodeSetTreeWithoutCommentsInvert,  /**< node set = all document nodes minus (nodes in the list and all their subtrees plus all comment nodes). */
     xmlSecNodeSetList  /**< DEPRECATED: node set = all nodes in the children list of node sets. */

@@ -25,7 +25,7 @@
 #include <xmlsec/nss/pkikeys.h>
 
 #include "../cast_helpers.h"
-
+#include "../keysdata_helpers.h"
 
 /******************************************************************************
  *
@@ -127,7 +127,7 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, 
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
 
-    ret = xmlSecBufferInitialize(&buffer, 256);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
         return(-1);

@@ -31,6 +31,7 @@
 #include <xmlsec/mscng/x509.h>
 
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 #include "private.h"
 
 /* config info for the mscng keysstore */
@@ -231,7 +232,7 @@ xmlSecMSCngAppKeyLoadEx(const char *filename, xmlSecKeyDataType type, xmlSecKeyD
         break;
 #endif /* XMLSEC_NO_X509 */
     case xmlSecKeyDataFormatCertDer:
-        ret = xmlSecBufferInitialize(&buffer, 0);
+        ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferInitialize", NULL);
             return(NULL);
@@ -265,7 +266,7 @@ xmlSecMSCngAppKeyLoadEx(const char *filename, xmlSecKeyDataType type, xmlSecKeyD
     case xmlSecKeyDataFormatDer: {
         xmlSecKeyDataPtr keyData = NULL;
 
-        ret = xmlSecBufferInitialize(&buffer, 0);
+        ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferInitialize(DER)", NULL);
             return(NULL);
@@ -484,7 +485,7 @@ xmlSecMSCngAppKeyCertLoad(
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(-1);
@@ -635,7 +636,7 @@ xmlSecMSCngAppPkcs12Load(
         return(NULL);
     }
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(NULL);
@@ -940,7 +941,7 @@ xmlSecMSCngAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(-1);
@@ -1056,7 +1057,7 @@ xmlSecMSCngAppKeysMngrCrlLoad(xmlSecKeysMngrPtr mngr, const char *filename, xmlS
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(-1);
@@ -1159,7 +1160,7 @@ xmlSecMSCngAppKeysMngrCrlLoadAndVerify(
         return(-1);
     }
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(-1);

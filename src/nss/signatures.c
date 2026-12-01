@@ -52,7 +52,7 @@ struct _xmlSecNssSignatureCtx {
 
     /* ML-DSA and EdDSA use PK11 APIs directly without streaming contexts
      * and require the complete signed data in a buffer */
-    xmlSecBuffer        dataBuffer;
+    xmlSecBuffer        preSignBuffer;
 
     int                 isEdDSA;
     int                 isMlDsa;
@@ -433,13 +433,14 @@ xmlSecNssSignatureInitialize(xmlSecTransformPtr transform) {
      * call; for large documents this doubles peak memory compared to the
      * streaming SGN/VFY contexts used for the other algorithms */
     if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
-        ret = xmlSecBufferInitialize(&(ctx->dataBuffer), 0);
+        ret = xmlSecBufferInitialize(&(ctx->preSignBuffer), 0);
         if (ret < 0) {
             xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
             PORT_FreeArena(ctx->arena, PR_FALSE);
             ctx->arena = NULL;
             return(-1);
         }
+        ctx->preSignBuffer.allocMode = xmlSecAllocModeDouble; /* this buffer accumulates the whole message and might need to grow */
     }
 
     return(0);
@@ -483,7 +484,7 @@ xmlSecNssSignatureFinalize(xmlSecTransformPtr transform) {
     }
 
     if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
-        xmlSecBufferFinalize(&(ctx->dataBuffer));
+        xmlSecBufferFinalize(&(ctx->preSignBuffer));
     }
     if (ctx->contextString != NULL) {
         xmlSecBufferDestroy(ctx->contextString);
@@ -835,10 +836,10 @@ xmlSecNssSignatureVerify(xmlSecTransformPtr transform,
             return(0);
         }
 
-        eddsaDataSize = xmlSecBufferGetSize(&(ctx->dataBuffer));
+        eddsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
         XMLSEC_SAFE_CAST_SIZE_TO_UINT(eddsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
 
-        dataItem.data = xmlSecBufferGetData(&(ctx->dataBuffer));
+        dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
         if((dataItem.len == 0) && (dataItem.data == NULL)) {
             /* empty message: use a valid empty buffer to avoid passing a NULL
              * data pointer to NSS */
@@ -877,10 +878,10 @@ xmlSecNssSignatureVerify(xmlSecTransformPtr transform,
             return(0);
         }
 
-        mldsaDataSize = xmlSecBufferGetSize(&(ctx->dataBuffer));
+        mldsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
         XMLSEC_SAFE_CAST_SIZE_TO_UINT(mldsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
 
-        dataItem.data = xmlSecBufferGetData(&(ctx->dataBuffer));
+        dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
         if((dataItem.len == 0) && (dataItem.data == NULL)) {
             /* empty message: use a valid empty buffer to avoid passing a NULL
              * data pointer to NSS */
@@ -1073,7 +1074,7 @@ xmlSecNssSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTransfor
         XMLSEC_SAFE_CAST_SIZE_TO_UINT(inSize, inLen, return(-1), xmlSecTransformGetName(transform));
         if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
             /* accumulate data in buffer */
-            ret = xmlSecBufferAppend(&(ctx->dataBuffer), xmlSecBufferGetData(in), inSize);
+            ret = xmlSecBufferAppend(&(ctx->preSignBuffer), xmlSecBufferGetData(in), inSize);
             if (ret < 0) {
                 xmlSecInternalError("xmlSecBufferAppend",
                                    xmlSecTransformGetName(transform));
@@ -1113,10 +1114,10 @@ xmlSecNssSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTransfor
                 unsigned int sigLen = 0;
                 int signatureLen;
 
-                eddsaDataSize = xmlSecBufferGetSize(&(ctx->dataBuffer));
+                eddsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
                 XMLSEC_SAFE_CAST_SIZE_TO_UINT(eddsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
 
-                dataItem.data = xmlSecBufferGetData(&(ctx->dataBuffer));
+                dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
                 if((dataItem.len == 0) && (dataItem.data == NULL)) {
                     /* empty message: use a valid empty buffer to avoid passing a
                      * NULL data pointer to NSS */
@@ -1172,10 +1173,10 @@ xmlSecNssSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTransfor
                 unsigned int sigLen = 0;
                 int signatureLen;
 
-                mldsaDataSize = xmlSecBufferGetSize(&(ctx->dataBuffer));
+                mldsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
                 XMLSEC_SAFE_CAST_SIZE_TO_UINT(mldsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
 
-                dataItem.data = xmlSecBufferGetData(&(ctx->dataBuffer));
+                dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
                 if((dataItem.len == 0) && (dataItem.data == NULL)) {
                     /* empty message: use a valid empty buffer to avoid passing a
                      * NULL data pointer to NSS */

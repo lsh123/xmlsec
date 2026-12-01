@@ -472,6 +472,7 @@ static int xmlSecMSCngSignatureInitialize(xmlSecTransformPtr transform) {
             xmlSecInternalError("xmlSecBufferInitialize(preSignBuffer)", xmlSecTransformGetName(transform));
             return(-1);
         }
+        ctx->preSignBuffer.allocMode = xmlSecAllocModeDouble; /* this buffer accumulates the whole message and might need to grow */
     }
 #endif /* XMLSEC_NO_MLDSA */
 

@@ -549,6 +549,7 @@ xmlSecGnuTLSSignatureInitialize(xmlSecTransformPtr transform) {
         xmlSecInternalError("xmlSecBufferInitialize(preSignBuffer)", xmlSecTransformGetName(transform));
         return(-1);
     }
+    ctx->preSignBuffer.allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to hold the whole message for algorithms without a separate digest */
 
     /* create hash (skip for algorithms that don't use a separate digest, like ML-DSA and EdDSA) */
     if(ctx->dgstAlgo != GNUTLS_DIG_UNKNOWN) {

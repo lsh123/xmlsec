@@ -53,7 +53,7 @@ struct _xmlSecBuffer {
     xmlSecByte*         data;  /**< the pointer to buffer data. */
     xmlSecSize          size;  /**< the current data size. */
     xmlSecSize          maxSize;  /**< the max data size (allocated buffer size). */
-    xmlSecAllocMode     allocMode;  /**< the memory allocation mode. */
+    xmlSecAllocMode     allocMode;  /**< the memory allocation mode, default xmlSecAllocModeExact. */
     int                 flags;  /**< the buffer behavior flags. */
 };
 

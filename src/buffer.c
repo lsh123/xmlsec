@@ -56,7 +56,7 @@
  * xmlSecBuffer
  *
  *****************************************************************************/
-static xmlSecAllocMode gAllocMode = xmlSecAllocModeDouble;
+static xmlSecAllocMode gAllocMode = xmlSecAllocModeExact;
 static xmlSecSize gInitialSize = 1024;
 
 static void
@@ -510,27 +510,27 @@ int
 xmlSecBufferRemoveHead(xmlSecBufferPtr buf, xmlSecSize size) {
     xmlSecAssert2(buf != NULL, -1);
 
+    /* do we have anything to do? */
+    if(size == 0) {
+        return(0);
+    }
+
     if(size < buf->size) {
         xmlSecAssert2(buf->data != NULL, -1);
 
         buf->size -= size;
         memmove(buf->data, buf->data + size, buf->size);
-    } else {
+
+        xmlSecBufferWipe(buf, buf->data + buf->size, size);
+    } else if(buf->data != NULL) {
+        xmlSecBufferWipe(buf, buf->data, buf->size);
         buf->size = 0;
+    } else {
+        /* if buf->data is NULL, the buffer should already be empty */
+        xmlSecAssert2(buf->size == 0, -1);
     }
-    if(buf->size < buf->maxSize) {
-        xmlSecAssert2(buf->data != NULL, -1);
-        /* swiping the whole unused tail [buf->size, maxSize) costs
-         * O(maxSize) per call (~2x the data size in the default
-         * xmlSecAllocModeDouble) instead of O(size removed), so loops removing
-         * small increments from a large buffer become quadratic (e.g. the
-         * leading-zero trim in src/bn.c). Narrowing the wipe to the stale bytes
-         * left behind by the shift would restore O(size removed) but would rely
-         * on the invariant that the unused capacity is always zero; that is a
-         * secure-memory behavior change, so the conservative full-tail wipe is
-         * kept on purpose. */
-        xmlSecBufferWipe(buf, buf->data + buf->size, buf->maxSize - buf->size);
-    }
+
+    /* done */
     return(0);
 }
 
@@ -549,16 +549,25 @@ int
 xmlSecBufferRemoveTail(xmlSecBufferPtr buf, xmlSecSize size) {
     xmlSecAssert2(buf != NULL, -1);
 
+    /* do we have anything to do? */
+    if(size == 0) {
+        return(0);
+    }
+
     if(size < buf->size) {
-        buf->size -= size;
-    } else {
-        buf->size = 0;
-    }
-    if(buf->size < buf->maxSize) {
         xmlSecAssert2(buf->data != NULL, -1);
-        /* The full unused-tail wipe is kept on purpose instead of wiping only the removed bytes. */
-        xmlSecBufferWipe(buf, buf->data + buf->size, buf->maxSize - buf->size);
+
+        buf->size -= size;
+        xmlSecBufferWipe(buf, buf->data + buf->size, size);
+    } else if(buf->data != NULL) {
+        xmlSecBufferWipe(buf, buf->data, buf->size);
+        buf->size = 0;
+    } else {
+        /* if buf->data is NULL, the buffer should already be empty */
+        xmlSecAssert2(buf->size == 0, -1);
     }
+
+    /* done */
     return(0);
 }
 
@@ -617,6 +626,9 @@ xmlSecBufferReadFile(xmlSecBufferPtr buf, const char* filename) {
 
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(filename != NULL, -1);
+
+    /* we plan to append to the buffer so make sure it's fast */
+    buf->allocMode = xmlSecAllocModeDouble;
 
 #ifndef _MSC_VER
     f = fopen(filename, "rb");
@@ -699,11 +711,7 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
     }
 
     /* base64 decode size is less than input size: the decoded payload size is derived
-     * from attacker-controlled text and the buffer layer has no maximum-size cap; in
-     * the default xmlSecAllocModeDouble mode xmlSecBufferSetMaxSize() allocates
-     * 2 * contentLen + 32 bytes and the xmlSecBufferSetSize() call below never
-     * shrinks the capacity back, so large base64 blobs carry a persistent
-     * ~2x memory multiplier. */
+     * from attacker-controlled text and the buffer layer has no maximum-size cap. */
     ret = xmlSecBufferSetMaxSize(buf, contentLen);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferSetMaxSize", NULL);
@@ -888,10 +896,15 @@ xmlOutputBufferPtr
 xmlSecBufferCreateOutputBuffer(xmlSecBufferPtr buf) {
     xmlSecAssert2(buf != NULL, NULL);
 
-    return(xmlOutputBufferCreateIO((xmlOutputWriteCallback)xmlSecBufferIOWrite,
-                                     (xmlOutputCloseCallback)xmlSecBufferIOClose,
-                                     buf,
-                                     NULL));
+    /* we plan to append to the buffer so make sure it's fast */
+    buf->allocMode = xmlSecAllocModeDouble;
+
+    return(xmlOutputBufferCreateIO(
+        (xmlOutputWriteCallback)xmlSecBufferIOWrite,
+        (xmlOutputCloseCallback)xmlSecBufferIOClose,
+        buf,
+        NULL)
+    );
 }
 
 static int

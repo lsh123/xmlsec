@@ -2452,7 +2452,7 @@ xmlSecKeyValueDsaXmlWrite(xmlSecKeyValueDsaPtr data, xmlNodePtr node,
  * <!ELEMENT Exponent (#PCDATA) >
  *
  *****************************************************************************/
-#define XMLSEC_KEY_DATA_RSA_INIT_BUF_SIZE     512
+#define XMLSEC_KEY_DATA_RSA_INIT_BUF_SIZE     1024
 
 static int                      xmlSecKeyValueRsaInitialize             (xmlSecKeyValueRsaPtr data);
 static void                     xmlSecKeyValueRsaFinalize               (xmlSecKeyValueRsaPtr data);
@@ -3037,7 +3037,7 @@ xmlSecKeyDataKAMGetKlass(void) {
  *
  *****************************************************************************/
 
-#define XMLSEC_KEY_DATA_KEM_CIPHER_VALUE_INIT_BUF_SIZE  256
+#define XMLSEC_KEY_DATA_KEM_CIPHER_VALUE_INIT_BUF_SIZE  2048
 
 #define xmlSecKeyDataKEMSize     (sizeof(xmlSecKeyDataKEM))
 

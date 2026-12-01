@@ -929,6 +929,7 @@ xmlSecOpenSSLEvpSignatureInitialize(xmlSecTransformPtr transform) {
         xmlSecOpenSSLEvpSignatureFinalize(transform);
         return(-1);
     }
+    ctx->preSignBuffer.allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to hold the whole message for algorithms without a built-in digest */
 
     /* done */
     return(0);

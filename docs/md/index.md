@@ -49,6 +49,11 @@ see the Copyright file in the distribution for details.
   - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
     `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the
     `--enable-visa3d-hack` option) is deprecated and will be removed in the future.
+  - (xmlsec-core, **not backward compatible**) The default buffer allocation mode was changed from
+    `xmlSecAllocModeDouble` to `xmlSecAllocModeExact` to reduce the memory used by buffers sized from
+    untrusted input. Buffers that grow incrementally inside the library (e.g. reading from files)
+    still use the doubling allocation mode internally. To restore the old behaviour, call
+    `xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeDouble, 1024)` in the application startup code.
   - (xmlsec-openssl, **not backward compatible**) Bumped the minimum supported version of LibreSSL to 4.0.0
     and BoringSSL to later than Oct 2024.
   - (xmlsec-openssl) Refactored RSA-OAEP implementation and added support for AWS-LC and BoringSSL.

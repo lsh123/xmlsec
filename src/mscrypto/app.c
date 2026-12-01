@@ -30,6 +30,7 @@
 #include <xmlsec/mscrypto/x509.h>
 
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 #include "private.h"
 
 #ifndef PKCS12_NO_PERSIST_KEY
@@ -146,7 +147,7 @@ xmlSecMSCryptoAppKeyLoadEx(const char *filename, xmlSecKeyDataType type XMLSEC_A
         break;
 #endif /* XMLSEC_NO_X509 */
     case xmlSecKeyDataFormatCertDer:
-        ret = xmlSecBufferInitialize(&buffer, 0);
+        ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferInitialize", NULL);
             return(NULL);
@@ -349,7 +350,7 @@ xmlSecMSCryptoAppKeyCertLoad(xmlSecKeyPtr key, const char* filename,
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(-1);
@@ -498,7 +499,7 @@ xmlSecMSCryptoAppPkcs12Load(const char *filename,
         return(NULL);
     }
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(NULL);
@@ -763,7 +764,7 @@ xmlSecMSCryptoAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    ret = xmlSecBufferInitialize(&buffer, 0);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(-1);

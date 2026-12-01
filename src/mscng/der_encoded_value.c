@@ -21,6 +21,8 @@
 
 #include <xmlsec/mscng/crypto.h>
 
+
+#include "../keysdata_helpers.h"
 #include "private.h"
 
 
@@ -158,7 +160,7 @@ xmlSecMSCngKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
-    ret = xmlSecBufferInitialize(&buffer, 256);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
         return(-1);

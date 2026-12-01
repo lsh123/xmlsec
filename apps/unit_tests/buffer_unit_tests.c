@@ -33,7 +33,7 @@
 static void
 test_buffer_reset_default_alloc_mode(void) {
     /* restore the library-wide default so subsequent tests are unaffected */
-    xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeDouble, 1024);
+    xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeExact, 1024);
 }
 
 #ifdef _MSC_VER

@@ -41,15 +41,14 @@
 
 #ifndef XMLSEC_NO_CONCATKDF
 
-#define XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE       64
 
 /* The max size in bytes of a decoded ConcatKDFParams bit string attribute
  * (AlgorithmID / PartyUInfo / PartyVInfo / SuppPubInfo / SuppPrivInfo). These are
  * small identifiers, so the decoded size is bounded to keep the allocation done for
  * untrusted content and the resulting "FixedInfo" value used by the KDF bounded. */
-#ifndef XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE
-#define XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE     ((xmlSecSize)1024)
-#endif  /* XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE */
+#ifndef XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE
+#define XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE     ((xmlSecSize)1024)
+#endif  /* XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE */
 
 /* reads optional attribute and decodes it as bit string (https://www.w3.org/TR/xmlenc-core1/#sec-ConcatKDF):
  *
@@ -89,9 +88,9 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
      * xmlSecBufferHexRead() allocates memory for the decoded value (the decoded
      * size is additionally checked after the decode) */
     attrLen = (xmlSecSize)xmlStrlen(attrValue);
-    if(attrLen > XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE * 2) {
+    if(attrLen > XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE * 2) {
         xmlSecInvalidSizeMoreThanError("ConcatKDF bits attribute length",
-            attrLen, XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE * 2, NULL);
+            attrLen, XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE * 2, NULL);
         xmlFree(attrValue);
         return(-1);
     }
@@ -110,9 +109,9 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
         /* empty bits attributes are allowed and simply do not contribute any data to the KDF */
         return(0);
     }
-    if(size > XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE) {
+    if(size > XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE) {
         xmlSecInvalidSizeMoreThanError("decoded ConcatKDF bits attribute size",
-            size, XMLSEC_TRANSFORM_CONCATKDF_MAX_BITS_ATTR_SIZE, NULL);
+            size, XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE, NULL);
         return(-1);
     }
 
@@ -140,35 +139,35 @@ xmlSecTransformConcatKdfParamsInitialize(xmlSecTransformConcatKdfParamsPtr param
     xmlSecAssert2(params != NULL, -1);
     memset(params, 0, sizeof(*params));
 
-    ret = xmlSecBufferInitialize(&(params->bufAlgorithmID), XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE);
+    ret = xmlSecBufferInitialize(&(params->bufAlgorithmID), XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize(bufAlgorithmID)", NULL);
         xmlSecTransformConcatKdfParamsFinalize(params);
         return(-1);
     }
 
-    ret = xmlSecBufferInitialize(&(params->bufPartyUInfo), XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE);
+    ret = xmlSecBufferInitialize(&(params->bufPartyUInfo), XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize(bufPartyUInfo)", NULL);
         xmlSecTransformConcatKdfParamsFinalize(params);
         return(-1);
     }
 
-    ret = xmlSecBufferInitialize(&(params->bufPartyVInfo), XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE);
+    ret = xmlSecBufferInitialize(&(params->bufPartyVInfo), XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize(bufPartyVInfo)", NULL);
         xmlSecTransformConcatKdfParamsFinalize(params);
         return(-1);
     }
 
-    ret = xmlSecBufferInitialize(&(params->bufSuppPubInfo), XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE);
+    ret = xmlSecBufferInitialize(&(params->bufSuppPubInfo), XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize(bufSuppPubInfo)", NULL);
         xmlSecTransformConcatKdfParamsFinalize(params);
         return(-1);
     }
 
-    ret = xmlSecBufferInitialize(&(params->bufSuppPrivInfo), XMLSEC_TRANSFORM_CONCATKDF_DEFAULT_BUF_SIZE);
+    ret = xmlSecBufferInitialize(&(params->bufSuppPrivInfo), XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize(bufSuppPrivInfo)", NULL);
         xmlSecTransformConcatKdfParamsFinalize(params);

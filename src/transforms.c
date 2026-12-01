@@ -1587,8 +1587,7 @@ xmlSecTransformCreate(xmlSecTransformId id) {
     if(id->initialize != NULL) {
         ret = (id->initialize)(transform);
         if(ret < 0) {
-            xmlSecInternalError("id->initialize",
-                                xmlSecTransformGetName(transform));
+            xmlSecInternalError("id->initialize", xmlSecTransformGetName(transform));
             xmlSecTransformDestroy(transform);
             return(NULL);
         }
@@ -1596,19 +1595,19 @@ xmlSecTransformCreate(xmlSecTransformId id) {
 
     ret = xmlSecBufferInitialize(&(transform->inBuf), 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
+    transform->inBuf.allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate input data */
 
     ret = xmlSecBufferInitialize(&(transform->outBuf), 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
+    transform->outBuf.allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate output data */
 
     if(((transform->id->usage & xmlSecTransformUsageKeyDerivationMethod) != 0) ||
        ((transform->id->usage & xmlSecTransformUsageAgreementMethod) != 0)

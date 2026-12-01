@@ -24,6 +24,7 @@
 
 #include "asn1.h"
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 
 /* the flag that indicates whether the secure memory was initialized
    (GCRYCTL_INIT_SECMEM can fail; the error is ignored because of
@@ -174,7 +175,7 @@ xmlSecGCryptAppKeyLoadEx(const char *filename, xmlSecKeyDataType type XMLSEC_ATT
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, NULL);
     XMLSEC_UNREFERENCED(type);
 
-    ret = xmlSecBufferInitialize(&buffer, 4*1024);
+    ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", NULL);
         return(NULL);

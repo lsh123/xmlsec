@@ -105,10 +105,12 @@ xmlSecTransformMemBufInitialize(xmlSecTransformPtr transform) {
 
     ret = xmlSecBufferInitialize(buffer, 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         return(-1);
     }
+    buffer->allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate output data */
+
+    /* done */
     return(0);
 }
 

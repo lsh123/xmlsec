@@ -20,6 +20,19 @@
 #include <xmlsec/keysdata.h>
 
 
+/******************************************************************************
+ *
+ * Reading keys/certificates/CRLs from files
+ *
+ *****************************************************************************/
+
+/**
+ * @brief The initial size (in bytes) of a buffer used to read a key, certificate
+ * or CRL file into memory.
+ */
+#define XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE             4096
+
+
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
@@ -87,6 +100,12 @@ XMLSEC_EXPORT void              xmlSecKeyDataBinaryValueDebugDump       (xmlSecK
 XMLSEC_EXPORT void              xmlSecKeyDataBinaryValueDebugXmlDump    (xmlSecKeyDataPtr data,
                                                                          FILE* output);
 
+/******************************************************************************
+ *
+ * DER Encoded value helpers
+ *
+ *****************************************************************************/
+#define XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE 2048
 
 #if !defined(XMLSEC_NO_EC)
 /******************************************************************************

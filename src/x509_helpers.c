@@ -119,7 +119,7 @@
  * ]]></programlisting>
  *
  *****************************************************************************/
-#define XMLSEC_KEY_DATA_X509_INIT_BUF_SIZE     512
+#define XMLSEC_KEY_DATA_X509_INIT_BUF_SIZE     2048
 
 static int                      xmlSecKeyX509DataValueInitialize            (xmlSecKeyX509DataValuePtr x509Value);
 static void                     xmlSecKeyX509DataValueFinalize              (xmlSecKeyX509DataValuePtr x509Value);

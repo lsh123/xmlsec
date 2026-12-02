@@ -271,9 +271,13 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
 
     if(attr->children != NULL) {
         value = xmlNodeListGetString(attr->doc, attr->children, 1);
-        if(value != NULL) {
-            return(value);
+        if(value == NULL) {
+            /* xmlNodeListGetString() fails on an out-of-memory condition only:
+             * report it instead of silently turning it into an empty value */
+            xmlSecInternalError("xmlNodeListGetString", NULL);
+            return(NULL);
         }
+        return(value);
     }
     return(xmlStrdup(BAD_CAST ""));
 }
@@ -700,9 +704,14 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
 }
 
 /*
- * Writes an attribute value, escaping the XML special characters (&, <, >, ") so that the
- * generated document stays well-formed. Without this, a Target value containing e.g. '&' or '"'
- * would produce invalid XML that fails to re-parse ("EntityRef: expecting ';'").
+ * Writes an attribute value, escaping the XML special characters (&, <, >, ") and
+ * the newline characters (LF, CR) so that the generated document stays well-formed
+ * and keeps the original value when it gets re-parsed. Without escaping the
+ * special characters, a Target value containing e.g. '&' or '"' would produce
+ * invalid XML that fails to re-parse ("EntityRef: expecting ';'"). Without
+ * escaping LF/CR, XML attribute value normalization would turn them into a space
+ * on the next parse, silently changing the value (and so the digest of the
+ * transformed document).
  * Returns 0 on success and a negative value otherwise.
  */
 static int
@@ -746,6 +755,14 @@ xmlSecTransformRelationshipWriteEscapedValue(xmlOutputBufferPtr buf, const xmlCh
         case '"':
             memcpy(dst, "&quot;", 6);
             dst += 6;
+            break;
+        case '\n':
+            memcpy(dst, "&#10;", 5);
+            dst += 5;
+            break;
+        case '\r':
+            memcpy(dst, "&#13;", 5);
+            dst += 5;
             break;
         default:
             *dst++ = *src;

@@ -231,9 +231,7 @@ xmlSecIOCleanupCallbacks(void) {
 /**
  * @brief Registers I/O callbacks for parser input.
  * @details Registers a new set of I/O callbacks for handling parser input.
- * If an open callback is provided, the read and close callbacks should be
- * provided as well; otherwise a successfully opened resource will never
- * be read from or closed.
+ * All four callbacks are required: the call fails if any of them is NULL.
  * @param matchFunc the protocol match callback (required).
  * @param openFunc the open stream callback (required).
  * @param readFunc the read from stream callback (required).
@@ -403,6 +401,7 @@ static int
 xmlSecIOFileExtractFilename(const char * filename, char** out) {
     const xmlChar* escaped = NULL;
     char* unescaped = NULL;
+    int ii;
 
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
@@ -426,6 +425,19 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
     }
 #endif /* XMLSEC_WINDOWS */
 
+    /* A percent encoded NULL ("%00") makes the decoded path shorter than the path
+     * that was requested: fopen() stops at the embedded NULL and a different file
+     * would be opened. Reject such a uri instead. Note that the escaped path is a
+     * NULL terminated string, so "%00" is the only way the decoded path can get an
+     * embedded NULL character. */
+    for(ii = 0; escaped[ii] != '\0'; ++ii) {
+        if((escaped[ii] == '%') && (escaped[ii + 1] == '0') && (escaped[ii + 2] == '0')) {
+            xmlSecInvalidDataError("file uri contains a percent encoded NULL character", NULL);
+            (*out) = NULL;
+            return(-1);
+        }
+    }
+
     unescaped = xmlURIUnescapeString((const char*)escaped, 0, NULL);
     if (unescaped == NULL) {
         xmlSecXmlError("xmlURIUnescapeString", NULL);
@@ -439,13 +451,19 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
 }
 
 
-/* This handler is a catch-all consulted last, so any uri no other handler matched is
- * passed to fopen() verbatim. Hence the need to check if this is local file URIs. */
+/*
+ * This handler is consulted last, so if it matched everything then any uri that was
+ * not handled by a more specific handler would be passed to fopen() verbatim. This is
+ * why the handler matches local file uris and plain paths only: a uri with a scheme
+ * that has no handler is rejected instead of being opened.
+ *
+ * Returns 1 if the handler can handle the given filename, 0 otherwise.
+ */
 static int
 xmlSecIOFileMatch(char const* filename) {
     const xmlChar* localPath = NULL;
 
-    xmlSecAssert2(filename != NULL, -1);
+    xmlSecAssert2(filename != NULL, 0);
 
     if(xmlSecIOFileIsLocalUri(BAD_CAST filename, &localPath) == 0) {
         return(0);

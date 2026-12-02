@@ -514,7 +514,8 @@ static xmlSecAppCmdLineParam hmacMinOutputLenParam = {
     "--hmac-min-out-len",
     NULL,
     "--hmac-min-out-len <bits>"
-    "\n\tsets minimum HMAC output length to <bits>",
+    "\n\tsets minimum HMAC output length to <bits> (0 disables the check,"
+    "\n\ta value above 1024 is capped at 1024)",
     xmlSecAppCmdLineParamTypeNumber,
     xmlSecAppCmdLineParamFlagNone,
     NULL

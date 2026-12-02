@@ -184,6 +184,9 @@ int main(int argc, const char **argv) {
     if (test_xmlSecKeyDataX509XmlRead() != 1) {
         success = 0;
     }
+    if (test_xmlSecX509DataGetNodeContent() != 1) {
+        success = 0;
+    }
 #endif /* XMLSEC_NO_X509 */
     if (test_nodeset() != 1) {
         success = 0;

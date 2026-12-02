@@ -102,7 +102,16 @@ static xsltSecurityPrefsPtr g_xslt_default_security_prefs = NULL;
 static xsltSecurityPrefsPtr g_xslt_saved_default_security_prefs = NULL;
 
 /** This function is not thread safe and it should be called only once during application
- * initialization. */
+ * initialization.
+ *
+ * Note that this function installs the xmlsec "forbid everything" policy as the PROCESS
+ * GLOBAL libxslt security preferences (xsltSetDefaultSecurityPrefs()); the previous value
+ * is saved and restored by xmlSecTransformXsltShutdown(). Because libxslt uses the global
+ * preferences when parsing stylesheets (including "xsl:import" and "xsl:include"), the
+ * application must not call xsltSetDefaultSecurityPrefs() while xmlsec is initialized:
+ * use xmlSecTransformXsltSetDefaultSecurityPrefs() to change the policy instead
+ * (see also the "Initialization and shutdown" tutorial).
+ */
 int xmlSecTransformXsltInitialize(void) {
     xsltSecurityPrefsPtr sec;
 
@@ -160,6 +169,17 @@ xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSe
  * @details Sets the new default security preferences. The xmlsec default security policy is
  * to disable everything.
  *
+ * Note the merge semantics: only the non-NULL check functions of @p sec are copied
+ * into the xmlsec default security preferences object. In libxslt a NULL check
+ * function means "unrestricted", so a category left NULL in @p sec stays forbidden
+ * in the effective policy; use a non-NULL "allow" check (e.g. xsltSecurityAllow)
+ * to permit a category.
+ *
+ * Also note that the security preferences apply to the whole process while xmlsec
+ * is initialized (see xmlSecTransformXsltInitialize() and the "Initialization and
+ * shutdown" tutorial): the application must not call xsltSetDefaultSecurityPrefs()
+ * directly while xmlsec is initialized, use this function instead.
+ *
  * Thread-safety: this function modifies the library-wide (process-global) default
  * security preferences object in place, updating each security category separately
  * because libxslt provides no atomic multi-category preferences update. Therefore
@@ -211,6 +231,12 @@ xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec) {
  * to ensure interoperability of the resulting signatures among applications
  * that support the XSLT transform. Note that if the output is actually HTML,
  * then the result of these steps is logically equivalent [XHTML].
+ *
+ * Note that the size of the transformation output is not limited by xmlsec:
+ * a stylesheet or a document from an untrusted source may result in an
+ * arbitrarily large output. Applications processing untrusted data must
+ * enforce their own limits or be built without XSLT support
+ * (--without-xslt, XMLSEC_NO_XSLT) to remove this transform completely.
  * @return pointer to XSLT transform klass.
  */
 xmlSecTransformId
@@ -259,7 +285,7 @@ xmlSecXsltFinalize(xmlSecTransformPtr transform) {
 }
 
 /** Namespace declarations inherited from ancestor elements (e.g. `xmlns:xsl` declared on `<dsig:Transform>` or the document root, which is legal XML) are
- * dropped by xmlNodeDump method (libxml2's `xmlNsListDumpOutputCtxt` writes only `cur->nsDef`); such a stylesheet re-parse fails. As the result,
+ * dropped by the xmlNodeDump method (libxml2's `xmlNsListDumpOutputCtxt` writes only `cur->nsDef`); such a stylesheet re-parse fails. As a result,
  * reparsing a stylesheet that relies on such inherited namespaces will fail (e.g. "<xsl:value-of select=\"//r:name\"/>").
  * LibXML2 doesn't have built-in support for preserving inherited namespace declarations when dumping and reparsing XML nodes so this limitation must be
  * taken into account when working with XSLT stylesheets that rely on such namespaces.

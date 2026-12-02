@@ -46,6 +46,47 @@ xmlSecUnitTestParseNode(const char* xml, xmlDocPtr* doc) {
 }
 #endif /* !defined(XMLSEC_NO_CHACHA20) || !defined(XMLSEC_NO_HMAC) || !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA) || !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF) */
 
+#if !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF)
+/*
+ * Fills @p out with the base64 representation of @p numBytes zero bytes ('A' encodes
+ * six zero bits and a whole number of 3 byte groups needs no padding).
+ * @p outSize must be at least (numBytes / 3) * 4 + 1 bytes.
+ */
+static int
+xmlSecUnitTestBuildBase64Zeros(char* out, size_t outSize, size_t numBytes) {
+    size_t ii;
+    size_t jj;
+
+    if((out == NULL) || (outSize == 0) || ((numBytes % 3) != 0)) {
+        return(-1);
+    }
+    if(outSize < ((numBytes / 3) * 4) + 1) {
+        return(-1);
+    }
+    for(ii = 0, jj = 0; ii < numBytes; ii += 3) {
+        out[jj++] = 'A'; out[jj++] = 'A'; out[jj++] = 'A'; out[jj++] = 'A';
+    }
+    out[jj] = '\0';
+    return(0);
+}
+
+/* finds the first child element of @p node with the given name and namespace */
+static xmlNodePtr
+xmlSecUnitTestFindChildElement(xmlNodePtr node, const xmlChar* name, const xmlChar* ns) {
+    xmlNodePtr cur;
+
+    if((node == NULL) || (name == NULL) || (ns == NULL)) {
+        return(NULL);
+    }
+    for(cur = xmlSecGetNextElementNode(node->children); cur != NULL; cur = xmlSecGetNextElementNode(cur->next)) {
+        if(xmlSecCheckNodeName(cur, name, ns)) {
+            return(cur);
+        }
+    }
+    return(NULL);
+}
+#endif /* !XMLSEC_NO_PBKDF2 || !XMLSEC_NO_HKDF */
+
 #ifndef XMLSEC_NO_CHACHA20
 
 static xmlNodePtr
@@ -1000,6 +1041,43 @@ test_xmlSecTransformHmacWriteOutput_prefilled_full_bytes(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecTransformHmacWriteOutput_requested_size_above_buffer_errors(void) {
+    static const xmlSecByte hmac[2] = { 0x12, 0x34 };
+    xmlSecBuffer buf;
+    int ret;
+
+    testStart("xmlSecTransformHmacWriteOutput: requested size above the available MAC data is an error");
+
+    ret = xmlSecBufferInitialize(&buf, 16);
+    if(ret < 0) {
+        testLog("Error: failed to initialize buffer\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* the requested size comes from the untrusted document: asking for 3 bytes
+     * out of a 2 byte MAC must be reported as an error instead of reading past
+     * the end of the MAC */
+    ret = xmlSecTransformHmacWriteOutput(hmac, 24, sizeof(hmac), &buf);
+    if(ret >= 0) {
+        testLog("Error: an over-long HMAC was not reported as an error (ret=%d)\n", ret);
+        xmlSecBufferFinalize(&buf);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecBufferGetSize(&buf) != 0) {
+        testLog("Error: nothing must be appended on failure, got size %u\n",
+                (unsigned)xmlSecBufferGetSize(&buf));
+        xmlSecBufferFinalize(&buf);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBufferFinalize(&buf);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * xmlSecTransformHmacVerify
  *****************************************************************************/
@@ -1041,17 +1119,61 @@ test_xmlSecTransformHmacVerify_full_bytes_mismatch(void) {
 
 static void
 test_xmlSecTransformHmacVerify_partial_bytes_match_masked_low_bits(void) {
-    static const xmlSecByte data[3] = { 0x12, 0x34, 0xAB };
+    static const xmlSecByte data[3] = { 0x12, 0x34, 0xA0 };
     static const xmlSecByte hmac[3] = { 0x12, 0x34, 0xAF };
     int ret;
 
     testStart("xmlSecTransformHmacVerify: truncated length, masked low bits differ");
 
     /* 20 bits => 3 bytes with the last byte masked with 0xF0, so the low
-     * 4 bits (0xAB vs 0xAF) must be ignored */
+     * 4 bits (0xA0 vs 0xAF) must be ignored; the document value uses the
+     * canonical form with the trailing bits set to zero (see
+     * test_xmlSecTransformHmacVerify_partial_bytes_non_zero_trailing_bits_rejected) */
     ret = xmlSecTransformHmacVerify(data, sizeof(data), hmac, 20, 3);
     if(ret != 1) {
         testLog("Error: matching truncated digests were not verified (ret=%d)\n", ret);
+        testFinishedFailure();
+        return;
+    }
+
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformHmacVerify_partial_bytes_non_zero_trailing_bits_rejected(void) {
+    static const xmlSecByte data[3] = { 0x12, 0x34, 0xAB };
+    static const xmlSecByte hmac[3] = { 0x12, 0x34, 0xAF };
+    int ret;
+
+    testStart("xmlSecTransformHmacVerify: truncated length, non zero trailing bits in the document are rejected");
+
+    /* 20 bits => only the high nibble of the last byte belongs to the MAC, so
+     * xmlSecTransformHmacWriteOutput() always emits zero there: accepting 0xB
+     * would make the stored signature value malleable */
+    ret = xmlSecTransformHmacVerify(data, sizeof(data), hmac, 20, 3);
+    if(ret != 0) {
+        testLog("Error: a non canonical truncated digest was verified (ret=%d)\n", ret);
+        testFinishedFailure();
+        return;
+    }
+
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformHmacVerify_requested_size_above_buffer_errors(void) {
+    static const xmlSecByte data[3] = { 0x12, 0x34, 0xAB };
+    static const xmlSecByte hmac[1] = { 0x12 };
+    int ret;
+
+    testStart("xmlSecTransformHmacVerify: requested size above the available MAC data is an error");
+
+    /* the requested size comes from the untrusted document: asking for more bytes
+     * than the backend computed must be reported as an error instead of reading
+     * past the end of the MAC */
+    ret = xmlSecTransformHmacVerify(data, sizeof(data), hmac, 24, sizeof(hmac));
+    if(ret >= 0) {
+        testLog("Error: an over-long digest was not reported as an error (ret=%d)\n", ret);
         testFinishedFailure();
         return;
     }
@@ -1259,6 +1381,132 @@ test_xmlSecTransformHmacReadOutputBitsSize_unexpected_sibling(void) {
     }
 
     xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformHmacReadOutputBitsSize_rejected_value_does_not_update_res(void) {
+    static const char xmlAboveMax[] =
+        "<SignatureMethod xmlns=\"http://www.w3.org/2000/09/xmldsig#\" "
+        "Algorithm=\"http://www.w3.org/2000/09/xmldsig#hmac-sha1\">"
+        "<HMACOutputLength>2048</HMACOutputLength>"
+        "</SignatureMethod>";
+    static const char xmlBelowMin[] =
+        "<SignatureMethod xmlns=\"http://www.w3.org/2000/09/xmldsig#\" "
+        "Algorithm=\"http://www.w3.org/2000/09/xmldsig#hmac-sha1\">"
+        "<HMACOutputLength>64</HMACOutputLength>"
+        "</SignatureMethod>";
+    xmlDocPtr doc = NULL;
+    xmlNodePtr node;
+    xmlSecSize size;
+    int ret;
+
+    testStart("xmlSecTransformHmacReadOutputBitsSize: a rejected value does not reach the caller");
+
+    /* every in-tree caller passes the same transform field as the default size and
+     * as the result, so a rejected document value must not be stored there */
+    node = xmlSecUnitTestParseNode(xmlAboveMax, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    size = 160;
+    ret = xmlSecTransformHmacReadOutputBitsSize(node, size, &size);
+    if((ret >= 0) || (size != 160)) {
+        testLog("Error: expected a failure with the size left at 160, got ret=%d size=%u\n",
+                ret, (unsigned)size);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFreeDoc(doc);
+    doc = NULL;
+
+    node = xmlSecUnitTestParseNode(xmlBelowMin, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    size = 160;
+    ret = xmlSecTransformHmacReadOutputBitsSize(node, size, &size);
+    if((ret >= 0) || (size != 160)) {
+        testLog("Error: expected a failure with the size left at 160, got ret=%d size=%u\n",
+                ret, (unsigned)size);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFreeDoc(doc);
+
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformHmacReadOutputBitsSize_zero_default_is_sentinel(void) {
+    static const char xml[] =
+        "<SignatureMethod xmlns=\"http://www.w3.org/2000/09/xmldsig#\" "
+        "Algorithm=\"http://www.w3.org/2000/09/xmldsig#hmac-sha1\"/>";
+    xmlDocPtr doc = NULL;
+    xmlNodePtr node;
+    xmlSecSize res = 999;
+    int ret;
+
+    testStart("xmlSecTransformHmacReadOutputBitsSize: a zero default size is a sentinel for \"unknown\"");
+
+    node = xmlSecUnitTestParseNode(xml, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* a backend that does not know the digest output size yet passes 0: the value
+     * is reported back as 0 and the backend fills it in when the transform runs */
+    ret = xmlSecTransformHmacReadOutputBitsSize(node, 0, &res);
+    if((ret < 0) || (res != 0)) {
+        testLog("Error: expected the sentinel size 0, got %u (ret=%d)\n", (unsigned)res, ret);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformHmacSetMinOutputBitsSize_caps_value(void) {
+    xmlSecSize original;
+    xmlSecSize actual;
+
+    testStart("xmlSecTransformHmacSetMinOutputBitsSize: an unusable minimum is capped");
+
+    /* the value is a process wide global: restore it when done */
+    original = xmlSecTransformHmacGetMinOutputBitsSize();
+
+    /* a minimum bigger than the largest HMAC output the library accepts would make
+     * every document fail, so it is capped at that limit */
+    xmlSecTransformHmacSetMinOutputBitsSize((xmlSecSize)-1);
+    actual = xmlSecTransformHmacGetMinOutputBitsSize();
+    if(actual != (XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE * 8)) {
+        testLog("Error: expected the minimum to be capped at " XMLSEC_SIZE_FMT ", got " XMLSEC_SIZE_FMT "\n",
+                XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE * 8, actual);
+        xmlSecTransformHmacSetMinOutputBitsSize(original);
+        testFinishedFailure();
+        return;
+    }
+
+    /* short MAC lengths remain allowed on purpose (documents with truncated HMACs
+     * exist in the wild, see tests/testDSig.sh using 40 bits) */
+    xmlSecTransformHmacSetMinOutputBitsSize(40);
+    actual = xmlSecTransformHmacGetMinOutputBitsSize();
+    if(actual != 40) {
+        testLog("Error: expected the minimum 40, got " XMLSEC_SIZE_FMT "\n", actual);
+        xmlSecTransformHmacSetMinOutputBitsSize(original);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecTransformHmacSetMinOutputBitsSize(original);
     testFinishedSuccess();
 }
 
@@ -2668,6 +2916,141 @@ test_xmlSecTransformPbkdf2ParamsRead_key_length_too_big_fails(void) {
 }
 
 static void
+test_xmlSecTransformPbkdf2ParamsRead_salt_too_big_fails(void) {
+    static const char xml[] =
+        "<PBKDF2-params xmlns=\"http://www.w3.org/2009/xmlenc11#\">"
+        "<Salt><Specified>AQIDBAUGBwg=</Specified></Salt>"
+        "<IterationCount>1000</IterationCount>"
+        "<KeyLength>32</KeyLength>"
+        "<PRF Algorithm=\"http://www.w3.org/2009/xmlenc11#hmac-sha256\"/>"
+        "</PBKDF2-params>";
+    /* big enough for the base64 form of a few bytes more than the salt limit */
+    static char salt[8192];
+    xmlNodePtr saltNode;
+    xmlNodePtr specifiedNode;
+    size_t saltBytes;
+    xmlDocPtr doc = NULL;
+    xmlNodePtr node;
+    xmlSecTransformPbkdf2Params params;
+    int ret;
+
+    testStart("PBKDF2 params read salt above the limit is rejected");
+
+    /* a whole number of 3 byte groups just above the limit */
+    saltBytes = ((XMLSEC_PBKDF2_MAX_SALT_LENGTH / 3) + 1) * 3;
+    if(xmlSecUnitTestBuildBase64Zeros(salt, sizeof(salt), saltBytes) < 0) {
+        testLog("Error: failed to build the oversized salt\n");
+        testFinishedFailure();
+        return;
+    }
+
+    node = xmlSecUnitTestParseNode(xml, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    saltNode = xmlSecUnitTestFindChildElement(node, xmlSecNodePbkdf2Salt, xmlSecEnc11Ns);
+    specifiedNode = (saltNode != NULL) ?
+        xmlSecUnitTestFindChildElement(saltNode, xmlSecNodePbkdf2SaltSpecified, xmlSecEnc11Ns) : NULL;
+    if(specifiedNode == NULL) {
+        testLog("Error: failed to find the Salt/Specified node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlNodeSetContent(specifiedNode, BAD_CAST salt);
+
+    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
+    if(ret < 0) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    if(ret >= 0) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a " XMLSEC_SIZE_FMT " bytes salt\n",
+                saltBytes);
+        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformPbkdf2ParamsRead_salt_at_limit_ok(void) {
+    static const char xml[] =
+        "<PBKDF2-params xmlns=\"http://www.w3.org/2009/xmlenc11#\">"
+        "<Salt><Specified>AQIDBAUGBwg=</Specified></Salt>"
+        "<IterationCount>1000</IterationCount>"
+        "<KeyLength>32</KeyLength>"
+        "<PRF Algorithm=\"http://www.w3.org/2009/xmlenc11#hmac-sha256\"/>"
+        "</PBKDF2-params>";
+    static char salt[8192];
+    xmlNodePtr saltNode;
+    xmlNodePtr specifiedNode;
+    size_t saltBytes;
+    xmlDocPtr doc = NULL;
+    xmlNodePtr node;
+    xmlSecTransformPbkdf2Params params;
+    int ret;
+
+    testStart("PBKDF2 params read salt at the limit is accepted");
+
+    /* the largest whole number of 3 byte groups not exceeding the limit */
+    saltBytes = (XMLSEC_PBKDF2_MAX_SALT_LENGTH / 3) * 3;
+    if(xmlSecUnitTestBuildBase64Zeros(salt, sizeof(salt), saltBytes) < 0) {
+        testLog("Error: failed to build the salt\n");
+        testFinishedFailure();
+        return;
+    }
+
+    node = xmlSecUnitTestParseNode(xml, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    saltNode = xmlSecUnitTestFindChildElement(node, xmlSecNodePbkdf2Salt, xmlSecEnc11Ns);
+    specifiedNode = (saltNode != NULL) ?
+        xmlSecUnitTestFindChildElement(saltNode, xmlSecNodePbkdf2SaltSpecified, xmlSecEnc11Ns) : NULL;
+    if(specifiedNode == NULL) {
+        testLog("Error: failed to find the Salt/Specified node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlNodeSetContent(specifiedNode, BAD_CAST salt);
+
+    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
+    if(ret < 0) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    if((ret < 0) || (xmlSecBufferGetSize(&(params.salt)) != saltBytes)) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsRead rejected a " XMLSEC_SIZE_FMT " bytes salt (ret=%d)\n",
+                saltBytes, ret);
+        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecTransformPbkdf2ParamsRead_unexpected_trailing_node_fails(void) {
     static const char xml[] =
         "<PBKDF2-params xmlns=\"http://www.w3.org/2009/xmlenc11#\">"
@@ -3082,6 +3465,128 @@ test_xmlSecTransformHkdfParamsRead_key_length_too_big_fails(void) {
 }
 
 static void
+test_xmlSecTransformHkdfParamsRead_salt_too_big_fails(void) {
+    static const char xml[] =
+        "<HKDFParams xmlns=\"http://www.w3.org/2021/04/xmldsig-more#\">"
+        "<PRF Algorithm=\"http://www.w3.org/2021/04/xmldsig-more#hmac-sha256\"/>"
+        "<Salt>AQID</Salt>"
+        "</HKDFParams>";
+    /* big enough for the base64 form of a few bytes more than the salt limit */
+    static char salt[8192];
+    size_t saltBytes;
+    xmlDocPtr doc = NULL;
+    xmlNodePtr node;
+    xmlNodePtr saltNode;
+    xmlSecTransformHkdfParams params;
+    int ret;
+
+    testStart("HKDF params read salt above the limit is rejected");
+
+    /* a whole number of 3 byte groups just above the limit */
+    saltBytes = ((XMLSEC_HKDF_MAX_SALT_LENGTH / 3) + 1) * 3;
+    if(xmlSecUnitTestBuildBase64Zeros(salt, sizeof(salt), saltBytes) < 0) {
+        testLog("Error: failed to build the oversized salt\n");
+        testFinishedFailure();
+        return;
+    }
+
+    node = xmlSecUnitTestParseNode(xml, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    saltNode = xmlSecUnitTestFindChildElement(node, xmlSecNodeHkdfSalt, xmlSecDSig2021MoreNs);
+    if(saltNode == NULL) {
+        testLog("Error: failed to find the Salt node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlNodeSetContent(saltNode, BAD_CAST salt);
+
+    ret = xmlSecTransformHkdfParamsInitialize(&params);
+    if(ret < 0) {
+        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    if(ret >= 0) {
+        testLog("Error: xmlSecTransformHkdfParamsRead accepted a " XMLSEC_SIZE_FMT " bytes salt\n", saltBytes);
+        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformHkdfParamsRead_info_too_big_fails(void) {
+    static const char xml[] =
+        "<HKDFParams xmlns=\"http://www.w3.org/2021/04/xmldsig-more#\">"
+        "<PRF Algorithm=\"http://www.w3.org/2021/04/xmldsig-more#hmac-sha256\"/>"
+        "<Info>AQID</Info>"
+        "</HKDFParams>";
+    static char info[8192];
+    size_t infoBytes;
+    xmlDocPtr doc = NULL;
+    xmlNodePtr node;
+    xmlNodePtr infoNode;
+    xmlSecTransformHkdfParams params;
+    int ret;
+
+    testStart("HKDF params read info above the limit is rejected");
+
+    infoBytes = ((XMLSEC_HKDF_MAX_INFO_LENGTH / 3) + 1) * 3;
+    if(xmlSecUnitTestBuildBase64Zeros(info, sizeof(info), infoBytes) < 0) {
+        testLog("Error: failed to build the oversized info\n");
+        testFinishedFailure();
+        return;
+    }
+
+    node = xmlSecUnitTestParseNode(xml, &doc);
+    if(node == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    infoNode = xmlSecUnitTestFindChildElement(node, xmlSecNodeHkdfInfo, xmlSecDSig2021MoreNs);
+    if(infoNode == NULL) {
+        testLog("Error: failed to find the Info node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlNodeSetContent(infoNode, BAD_CAST info);
+
+    ret = xmlSecTransformHkdfParamsInitialize(&params);
+    if(ret < 0) {
+        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    if(ret >= 0) {
+        testLog("Error: xmlSecTransformHkdfParamsRead accepted a " XMLSEC_SIZE_FMT " bytes info\n", infoBytes);
+        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecTransformHkdfParamsRead_unexpected_trailing_node_fails(void) {
     static const char xml[] =
         "<HKDFParams xmlns=\"http://www.w3.org/2021/04/xmldsig-more#\">"
@@ -3160,16 +3665,22 @@ test_transform_helpers(void) {
     test_xmlSecTransformHmacWriteOutput_empty_partial_bytes();
     test_xmlSecTransformHmacWriteOutput_prefilled_partial_bytes();
     test_xmlSecTransformHmacWriteOutput_prefilled_full_bytes();
+    test_xmlSecTransformHmacWriteOutput_requested_size_above_buffer_errors();
     test_xmlSecTransformHmacVerify_full_bytes_match();
     test_xmlSecTransformHmacVerify_full_bytes_mismatch();
     test_xmlSecTransformHmacVerify_partial_bytes_match_masked_low_bits();
+    test_xmlSecTransformHmacVerify_partial_bytes_non_zero_trailing_bits_rejected();
     test_xmlSecTransformHmacVerify_partial_bytes_mismatch();
     test_xmlSecTransformHmacVerify_size_mismatch();
+    test_xmlSecTransformHmacVerify_requested_size_above_buffer_errors();
     test_xmlSecTransformHmacReadOutputBitsSize_no_child_uses_default();
     test_xmlSecTransformHmacReadOutputBitsSize_valid();
     test_xmlSecTransformHmacReadOutputBitsSize_below_min();
     test_xmlSecTransformHmacReadOutputBitsSize_above_max();
     test_xmlSecTransformHmacReadOutputBitsSize_unexpected_sibling();
+    test_xmlSecTransformHmacReadOutputBitsSize_rejected_value_does_not_update_res();
+    test_xmlSecTransformHmacReadOutputBitsSize_zero_default_is_sentinel();
+    test_xmlSecTransformHmacSetMinOutputBitsSize_caps_value();
 
     if(testGroupFinished() != 1) { success = 0; }
 #endif /* XMLSEC_NO_HMAC */
@@ -3277,6 +3788,8 @@ test_transform_helpers(void) {
     test_xmlSecTransformPbkdf2ParamsRead_iteration_count_zero_fails();
     test_xmlSecTransformPbkdf2ParamsRead_iteration_count_too_big_fails();
     test_xmlSecTransformPbkdf2ParamsRead_key_length_too_big_fails();
+    test_xmlSecTransformPbkdf2ParamsRead_salt_too_big_fails();
+    test_xmlSecTransformPbkdf2ParamsRead_salt_at_limit_ok();
     test_xmlSecTransformPbkdf2ParamsRead_unexpected_trailing_node_fails();
 
     if(testGroupFinished() != 1) { success = 0; }
@@ -3292,6 +3805,8 @@ test_transform_helpers(void) {
     test_xmlSecTransformHkdfParamsRead_missing_prf_fails();
     test_xmlSecTransformHkdfParamsRead_key_length_zero_fails();
     test_xmlSecTransformHkdfParamsRead_key_length_too_big_fails();
+    test_xmlSecTransformHkdfParamsRead_salt_too_big_fails();
+    test_xmlSecTransformHkdfParamsRead_info_too_big_fails();
     test_xmlSecTransformHkdfParamsRead_unexpected_trailing_node_fails();
 
     if(testGroupFinished() != 1) { success = 0; }

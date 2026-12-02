@@ -45,6 +45,15 @@ xmlSecCryptoGetFunctions_gcrypt(void) {
 
     /******************************************************************************
      *
+     * Version information
+     *
+     *****************************************************************************/
+    gXmlSecGCryptFunctions->versionMajor                = XMLSEC_VERSION_MAJOR;
+    gXmlSecGCryptFunctions->versionMinor                = XMLSEC_VERSION_MINOR;
+    gXmlSecGCryptFunctions->versionSubminor             = XMLSEC_VERSION_SUBMINOR;
+
+    /******************************************************************************
+     *
      * Crypto Init/shutdown
      *
      *****************************************************************************/

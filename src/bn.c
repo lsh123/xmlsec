@@ -159,7 +159,9 @@ xmlSecBnZero(xmlSecBnPtr bn) {
  * number split across several indented lines) legitimately contains whitespace
  * inside the value, so rejecting embedded whitespace would break valid
  * documents. The input string length is hard-limited to XMLSEC_BN_FROM_STRING_MAX_LEN
- * characters; a longer string is rejected with an error.
+ * characters; a longer string is rejected with an error. That limit is the base 2
+ * worst case of the XMLSEC_BN_TO_STRING_MAX_SIZE bound used by #xmlSecBnToString,
+ * so a string written by the library can always be read back.
  * An empty or whitespace-only @p str is accepted and produces the canonical
  * zero value: a single 0x00 byte. Note that this differs from the
  * #xmlSecBnBase64 format of #xmlSecBnGetNodeValue, where empty node content
@@ -691,17 +693,20 @@ xmlSecBnAdd(xmlSecBnPtr bn, int delta) {
             return (-1);
         }
 
-        /* trim leading zeros to keep the canonical form, keeping at least one byte */
+        /* trim leading zeros to keep the canonical form, keeping at least one byte;
+         * count them first and remove them in one call because every
+         * xmlSecBufferRemoveHead() shifts the whole remaining buffer */
         size = xmlSecBufferGetSize(bn);
         data = xmlSecBufferGetData(bn);
-        while((size > 1) && (data != NULL) && (data[0] == 0x00)) {
-            ret = xmlSecBufferRemoveHead(bn, 1);
+        for(ii = 0; (size > 1) && (data != NULL) && (ii + 1 < size) && (data[ii] == 0x00); ++ii) {
+            /* empty */
+        }
+        if(ii > 0) {
+            ret = xmlSecBufferRemoveHead(bn, ii);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecBufferRemoveHead(1)", NULL);
+                xmlSecInternalError2("xmlSecBufferRemoveHead", NULL, "size=" XMLSEC_SIZE_FMT, ii);
                 return (-1);
             }
-            size = xmlSecBufferGetSize(bn);
-            data = xmlSecBufferGetData(bn);
         }
     }
     return(0);

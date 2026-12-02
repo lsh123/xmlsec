@@ -121,6 +121,9 @@ XMLSEC_EXPORT int       xmlSecX509SerialNumberRead       (const xmlChar *str,
                                                          xmlSecSize resSize,
                                                          xmlSecSize *written);
 
+XMLSEC_EXPORT int       xmlSecX509DataGetNodeContent    (xmlNodePtr node,
+                                                         xmlChar** digestAlgorithm);
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

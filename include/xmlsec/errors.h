@@ -317,6 +317,11 @@ extern "C" {
 #define XMLSEC_ERRORS_R_CAST_IMPOSSIBLE                 101
 
 /**
+ * @brief Dynamic loading of a crypto library failed.
+ */
+#define XMLSEC_ERRORS_R_DL_FAILED                       102
+
+/**
  * @brief Impossible to cast from one type to another.
  * DEPRECATED. Use #XMLSEC_ERRORS_R_CAST_IMPOSSIBLE instead.
  */

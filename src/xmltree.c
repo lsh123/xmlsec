@@ -950,10 +950,16 @@ xmlSecReplaceContentAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr *r
     /*
      * Keep the document's children list consistent if newNode is the document
      * element but has no ->parent link (an inconsistent tree); for a
-     * consistent tree xmlUnlinkNode() performs this fixup itself.
+     * consistent tree xmlUnlinkNode() performs this fixup itself. Mirror what
+     * xmlUnlinkNode() does and fix up the 'last' pointer too, otherwise the
+     * source document would keep pointing at a node that just moved into the
+     * target tree and any later append to the source document would corrupt it.
      */
     if((newNode->doc != NULL) && (newNode->doc->children == newNode)) {
         newNode->doc->children = newNode->next;
+        if(newNode->next == NULL) {
+            newNode->doc->last = newNode->prev;
+        }
     }
     xmlUnlinkNode(newNode);
 
@@ -990,7 +996,9 @@ xmlSecReplaceNodeBuffer(xmlNodePtr node, const xmlSecByte *buffer, xmlSecSize si
 /**
  * @brief Replaces a node with parsed XML data from a buffer, optionally returning the replaced node.
  * @details Swaps the @p node and the parsed XML data from the @p buffer in the XML tree. If @p buffer
- * is empty then the old node is simply removed without replacement.
+ * is empty then the old node is simply removed without replacement. If @p node is the document root
+ * element then the buffer must contain exactly one element and this element becomes the new document
+ * root element; otherwise the resulting document would not be well formed.
  * @param node the current node.
  * @param buffer the XML data.
  * @param size the XML data size.
@@ -1034,26 +1042,54 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         }
     }
 
-    /* add new nodes */
-    while (results != NULL) {
-        next = results->next;
-        if(xmlAddPrevSibling(node, results) == NULL) {
-            xmlSecXmlError("xmlAddPrevSibling", NULL);
-            /* release the current node and all remaining parsed nodes */
-            xmlFreeNode(results);
-            results = next;
-            while(results != NULL) {
-                next = results->next;
-                xmlFreeNode(results);
-                results = next;
-            }
+    /* The document root element needs a special handling: libxml2 stores the root
+     * element's parent as the document itself, so the assert above does not exclude
+     * it. Adding siblings to the root element (or replacing it with a text node)
+     * would leave the document with several top level nodes or with a non element
+     * root, i.e. with a document that is not well formed. Detect the root element
+     * by its parent and not by its position in the document children list: the
+     * document may also contain comments or processing instructions at the top
+     * level, before or after the root element. */
+    if((results != NULL) && (node->type == XML_ELEMENT_NODE) && (node->parent == (xmlNodePtr)node->doc)) {
+        xmlNodePtr oldRoot;
+
+        /* the replacement must be exactly one element node */
+        if((results->next != NULL) || (results->type != XML_ELEMENT_NODE)) {
+            xmlSecInvalidDataError("cannot replace the document root element with a non element fragment",
+                                   xmlSecNodeGetName(node));
+            xmlFreeNodeList(results);
             return(-1);
         }
-        results = next;
-    }
 
-    /* remove old node */
-    xmlUnlinkNode(node);
+        /* this unlinks the old root element and returns it to us */
+        oldRoot = xmlDocSetRootElement(node->doc, results);
+        if(oldRoot == NULL) {
+            xmlSecXmlError("xmlDocSetRootElement", xmlSecNodeGetName(node));
+            xmlFreeNodeList(results);
+            return(-1);
+        }
+    } else {
+        /* add new nodes */
+        while (results != NULL) {
+            next = results->next;
+            if(xmlAddPrevSibling(node, results) == NULL) {
+                xmlSecXmlError("xmlAddPrevSibling", NULL);
+                /* release the current node and all remaining parsed nodes */
+                xmlFreeNode(results);
+                results = next;
+                while(results != NULL) {
+                    next = results->next;
+                    xmlFreeNode(results);
+                    results = next;
+                }
+                return(-1);
+            }
+            results = next;
+        }
+
+        /* remove old node */
+        xmlUnlinkNode(node);
+    }
 
     /* return the old node if requested */
     if(replaced != NULL) {
@@ -1115,6 +1151,8 @@ typedef struct {
     const xmlChar** ids;
 } xmlSecAddIDsCtx;
 
+/* fail on any error during ID registration except duplicate IDs, the caller is
+ * responsible for providing correct ID attributes (e.g. non-empty)*/
 static int
 xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
     xmlSecAddIDsCtx* ctx = (xmlSecAddIDsCtx*)data;
@@ -1160,7 +1198,8 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
 /**
  * @brief Registers ID attributes from a node subtree in the document's ID table.
  * @details Walks thru all children of the @p node and adds all attributes
- * from the @p ids list to the @p doc document IDs attributes hash.
+ * from the @p ids list to the @p doc document IDs attributes hash. Attributes
+ * with a value already registered for another attribute are skipped.
  * Note that @p doc must be the document @p node belongs to; the behavior
  * is unspecified if it is not.
  * @param doc the pointer to an XML document.

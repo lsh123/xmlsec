@@ -212,14 +212,12 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
     xmlSecAssert2(nodes->doc != NULL, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
-    /* check/update current transform status */
+    /* check/update current transform status: the canonicalization is a one shot
+     * operation, so a second node set cannot be pushed into the same transform. */
     switch(transform->status) {
     case xmlSecTransformStatusNone:
         transform->status = xmlSecTransformStatusWorking;
         break;
-    case xmlSecTransformStatusWorking:
-    case xmlSecTransformStatusFinished:
-        return(0);
     default:
         xmlSecInvalidTransformStatusError(transform);
         return(-1);
@@ -251,11 +249,6 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
          * into the next transform, which is harmless here: the whole
          * operation is aborted and the produced data is discarded */
         (void)xmlOutputBufferClose(buf);
-        /* clear the partial output in the local buffer so it cannot be
-         * picked up by a later operation (the data may have already been
-         * pushed into the next transform by the close callback, but the
-         * whole operation is aborted, so it is of no use) and mark the
-         * transform as failed */
         xmlSecBufferEmpty(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
@@ -264,6 +257,7 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
     ret = xmlOutputBufferClose(buf);
     if(ret < 0) {
         xmlSecXmlError("xmlOutputBufferClose", xmlSecTransformGetName(transform));
+        xmlSecBufferEmpty(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }

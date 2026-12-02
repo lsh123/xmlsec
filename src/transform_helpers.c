@@ -954,12 +954,22 @@ done:
 
 #ifndef XMLSEC_NO_HMAC
 
+/*
+ * The highest allowed value for the min HMAC output size in bits: it makes no
+ * sense to require more than the largest HMAC output the library accepts
+ * (see XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE), because such a value would
+ * reject every document.
+ */
+#define XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE      (XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE * 8)
+
 /* min output for hmac transform in bits */
 static xmlSecSize g_xmlsec_transform_hmac_min_output_bits_size = 80;
 
 
 /**
  * @brief Gets the minimum size in bits for HMAC output.
+ * @details The value is a process wide global shared by all threads (see
+ * #xmlSecTransformHmacSetMinOutputBitsSize).
  *
  * @return the min HMAC output size in bits.
  */
@@ -971,10 +981,23 @@ xmlSecTransformHmacGetMinOutputBitsSize(void) {
 /**
  * @brief Sets the min HMAC output size in bits.
  * @details Sets the min HMAC output size in bits. Low value for min output size
- * might create a security vulnerability and is not recommended.
+ * might create a security vulnerability and is not recommended: a value of 0
+ * disables the minimum output length check altogether, allowing a document to
+ * ask for a one bit MAC. The library default is 80 bits.
+ *
+ * The value is capped at #XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE (the
+ * largest HMAC output the library accepts), because a bigger value would reject
+ * every document.
+ *
+ * Note that this is a single process wide global: it is not thread safe (it
+ * must not be changed while another thread verifies a document) and it affects
+ * every verification in the process, not just the caller's one.
  * @param val the new min hmac output size in bits.
  */
 void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
+    if(val > XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE) {
+        val = XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE;
+    }
     g_xmlsec_transform_hmac_min_output_bits_size = val;
 }
 
@@ -1004,9 +1027,14 @@ void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
  * \<!ELEMENT HMACOutputLength (\#PCDATA)\>
  *
  * @param node the HMAC transform node.
- * @param defaultSize the digest output size in bits (used when the node does not
- *        carry an &lt;dsig:HMACOutputLength/&gt; element and as the upper bound for
- *        the requested output length).
+ * @param defaultSize the HMAC output size to use when the node does not carry an
+ *        &lt;dsig:HMACOutputLength/&gt; element; backends pass the digest output size
+ *        in bits here, which is also the upper bound for a requested output length.
+ *        Pass 0 when the digest output size is not known yet (the digest size is
+ *        often only discovered while the transform executes): the requested length
+ *        is then bounded by #XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE only, and the
+ *        digest size itself is checked by #xmlSecTransformHmacWriteOutput and
+ *        #xmlSecTransformHmacVerify when the real digest becomes available.
  * @param res on return, the HMAC output size in bits.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -1014,6 +1042,7 @@ void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
 int
 xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, xmlSecSize* res) {
     xmlNodePtr cur;
+    xmlSecSize size;
 
     xmlSecAssert2(node != NULL, -1);
     xmlSecAssert2(res != NULL, -1);
@@ -1024,8 +1053,14 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
         xmlSecSize maxSize;
         int ret;
 
-        ret = xmlSecGetNodeContentAsSize(cur, 0, res);
-        if((ret != 0) || (*res == 0)) {
+        /* Read the (untrusted) value into a local variable and only store it in
+         * @p res once every check passes: every in-tree caller passes the same
+         * transform field as @p defaultSize and @p res, so an early write would
+         * leave an attacker chosen MAC length in the transform's state when this
+         * function fails.
+         */
+        ret = xmlSecGetNodeContentAsSize(cur, 0, &size);
+        if((ret != 0) || (size == 0)) {
             xmlSecInternalError("xmlSecGetNodeContentAsSize(HMACOutputLength)", NULL);
             return(-1);
         }
@@ -1035,10 +1070,10 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
            small value
         */
         minSize = xmlSecTransformHmacGetMinOutputBitsSize();
-        if((*res) < minSize) {
+        if(size < minSize) {
             xmlSecInvalidNodeContentError3(cur, NULL,
                 "HMAC output length=" XMLSEC_SIZE_FMT "; HMAC min output length=" XMLSEC_SIZE_FMT,
-                (*res), minSize);
+                size, minSize);
             return(-1);
         }
 
@@ -1047,27 +1082,35 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
            out-of-bounds reads when the truncated digest is accessed.
         */
         maxSize = XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE * 8;
-        if((*res) > maxSize) {
+        if(size > maxSize) {
             xmlSecInvalidNodeContentError3(cur, NULL,
                 "HMAC output length=" XMLSEC_SIZE_FMT "; HMAC max output length=" XMLSEC_SIZE_FMT,
-                (*res), maxSize);
+                size, maxSize);
             return(-1);
         }
 
         /* HMAC output can only be truncated, never extended past the digest output
-         * (RFC 2104): reject a length bigger than the digest size here instead of
-         *  relying on the backends to check it later.
+         * (RFC 2104): when the caller provided the digest size, reject a length
+         * bigger than the digest size here instead of relying on the backends to
+         * check it later. When the digest size is not known yet (@p defaultSize is
+         * 0) then #xmlSecTransformHmacWriteOutput and #xmlSecTransformHmacVerify
+         * do this check against the real digest size.
          */
-        if((defaultSize > 0) && ((*res) > defaultSize)) {
+        if((defaultSize > 0) && (size > defaultSize)) {
             xmlSecInvalidNodeContentError3(cur, NULL,
                 "HMAC output length=" XMLSEC_SIZE_FMT "; digest output length=" XMLSEC_SIZE_FMT,
-                (*res), defaultSize);
+                size, defaultSize);
             return(-1);
         }
 
         cur = xmlSecGetNextElementNode(cur->next);
     } else {
-        (*res) = defaultSize;
+        /* No <dsig:HMACOutputLength/> element: use @p defaultSize. A value of 0 is a
+         * sentinel meaning "the backend does not know the digest output size yet";
+         * such a backend fills the value in when the transform executes (see
+         * src/openssl/hmac.c and src/nss/hmac.c).
+         */
+        size = defaultSize;
     }
 
     /* no other nodes expected */
@@ -1075,6 +1118,7 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
         xmlSecUnexpectedNodeError(cur, NULL);
         return(-1);
     }
+    (*res) = size;
     return(0);
 }
 
@@ -1082,11 +1126,16 @@ static const xmlSecByte g_hmac_last_byte_masks[] = { 0xFF, 0x80, 0xC0, 0xE0, 0xF
 
 /**
  * @brief Writes the (possibly truncated) HMAC value to the output buffer.
+ * @details Writes the first @p hmacSizeInBits bits of @p hmac to @p out; the unused
+ * trailing bits of the last byte are zeroed, so a truncated MAC always has a single
+ * canonical encoding.
  * @param hmac the computed HMAC value.
- * @param hmacSizeInBits the requested HMAC output size in bits.
- * @param hmacMaxSizeInBytes the size of the computed HMAC value in bytes, i.e. the
- *        digest output size; the backend must pass the real size of the digest it
- *        computed because @p hmacSizeInBits comes from the (untrusted) document.
+ * @param hmacSizeInBits the requested HMAC output size in bits; it comes from the
+ *        (untrusted) document.
+ * @param hmacMaxSizeInBytes the maximum number of bytes that may be read from
+ *        @p hmac: the number of bytes the backend computed, or the capacity of the
+ *        buffer holding them. This bounds memory access only: the caller is still
+ *        responsible for rejecting an output length bigger than the MAC it computed.
  * @param out the output buffer.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -1106,7 +1155,15 @@ xmlSecTransformHmacWriteOutput(const xmlSecByte * hmac, xmlSecSize hmacSizeInBit
 
     hmacSize = XMLSEC_BITS_TO_BYTES(hmacSizeInBits);
     xmlSecAssert2(hmacSize > 0, -1);
-    xmlSecAssert2(hmacSize <= hmacMaxSizeInBytes, -1);
+
+    /* @p hmacSizeInBits comes from the untrusted document: reading that many bytes
+     * past a shorter digest would be an out-of-bounds read, so fail gracefully
+     * instead of trusting the caller to have checked it already.
+     */
+    if(hmacSize > hmacMaxSizeInBytes) {
+        xmlSecInvalidSizeMoreThanError("HMAC output size", hmacSize, hmacMaxSizeInBytes, NULL);
+        return(-1);
+    }
 
     ret = xmlSecBufferAppend(out, hmac, hmacSize);
     if(ret < 0) {
@@ -1130,13 +1187,19 @@ xmlSecTransformHmacWriteOutput(const xmlSecByte * hmac, xmlSecSize hmacSizeInBit
 
 /**
  * @brief Compares the computed HMAC value with the expected (possibly truncated) one.
+ * @details Besides the @p hmacSizeInBits bits of the MAC, the trailing (unused) bits
+ * of the last byte of @p data are required to be zero: this is the only form produced
+ * by #xmlSecTransformHmacWriteOutput and accepting anything else would make the
+ * stored signature value malleable.
  * @param data the HMAC value from the document.
  * @param dataSize the size of @p data in bytes.
  * @param hmac the computed HMAC value.
- * @param hmacSizeInBits the requested HMAC output size in bits.
- * @param hmacMaxSizeInBytes the size of the computed HMAC value in bytes, i.e. the
- *        digest output size; the backend must pass the real size of the digest it
- *        computed because @p hmacSizeInBits comes from the (untrusted) document.
+ * @param hmacSizeInBits the requested HMAC output size in bits; it comes from the
+ *        (untrusted) document.
+ * @param hmacMaxSizeInBytes the maximum number of bytes that may be read from
+ *        @p hmac: the number of bytes the backend computed, or the capacity of the
+ *        buffer holding them. This bounds memory access only: the caller is still
+ *        responsible for rejecting an output length bigger than the MAC it computed.
  *
  * @return 1 for a match, 0 for no match or a negative value if an error occurs.
  */
@@ -1156,7 +1219,15 @@ xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
 
     hmacSize = XMLSEC_BITS_TO_BYTES(hmacSizeInBits);
     xmlSecAssert2(hmacSize > 0, -1);
-    xmlSecAssert2(hmacSize <= hmacMaxSizeInBytes, -1);
+
+    /* @p hmacSizeInBits comes from the untrusted document: reading that many bytes
+     * past a shorter digest would be an out-of-bounds read, so fail gracefully
+     * instead of trusting the caller to have checked it already.
+     */
+    if(hmacSize > hmacMaxSizeInBytes) {
+        xmlSecInvalidSizeMoreThanError("HMAC output size", hmacSize, hmacMaxSizeInBytes, NULL);
+        return(-1);
+    }
 
     if(dataSize != hmacSize) {
         xmlSecInvalidSizeError("HMAC digest", dataSize, hmacSize, NULL);
@@ -1164,9 +1235,19 @@ xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
     }
 
     /* compare in constant time so the number of matching leading bytes is not
-     * leaked through timing; the last byte is masked for truncated HMAC output */
+     * leaked through timing; the last byte is masked for truncated HMAC output.
+     *
+     * The trailing (unused) bits of the last byte are required to be zero as well:
+     * xmlSecTransformHmacWriteOutput() only ever produces that canonical form, so
+     * accepting a document with those bits set would make the stored signature
+     * value malleable (two different <dsig:SignatureValue/> strings verifying for
+     * the same key and data) without adding any interoperability benefit.
+     */
     lastByteMask = g_hmac_last_byte_masks[hmacSizeInBits % 8];
-    lastByteDiff = (xmlSecByte)((hmac[hmacSize - 1] & lastByteMask) ^ (data[dataSize - 1] & lastByteMask));
+    lastByteDiff = (xmlSecByte)(
+        ((hmac[hmacSize - 1] ^ data[dataSize - 1]) & lastByteMask) |
+        (data[dataSize - 1] & (xmlSecByte)(~lastByteMask))
+    );
 
     ret = xmlSecMemEqual(hmac, data, hmacSize - 1);
     if(ret < 0) {
@@ -1183,84 +1264,6 @@ xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
 }
 
 #endif /* XMLSEC_NO_HMAC */
-
-
-#if !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA) || !defined(XMLSEC_NO_CHACHA20) || !defined(XMLSEC_NO_RSA_OAEP)
-
-/*
- * Returns the total length of all text content under @p node, i.e. the
- * length of the string that xmlNodeGetContent() would allocate for @p node
- * (before the trimming performed by xmlSecGetNodeContentAndTrim()). Used to
- * bound the allocation performed by xmlSecBufferBase64NodeContentRead()
- * before decoding untrusted content. Note: the content of entity
- * references (only present in the tree if the caller disables
- * XML_PARSE_NOENT) is not counted; in that case the allocation remains
- * bounded by the document/DTD size.
- */
-static xmlSecSize
-xmlSecTransformGetNodeContentLength(xmlNodePtr node) {
-    xmlNodePtr cur;
-    xmlSecSize len = 0;
-    xmlSecSize curLen;
-
-    xmlSecAssert2(node != NULL, 0);
-
-    for(cur = node->children; cur != NULL; cur = cur->next) {
-        if((cur->type == XML_TEXT_NODE) || (cur->type == XML_CDATA_SECTION_NODE)) {
-            curLen = (xmlSecSize)xmlStrlen(cur->content);
-            if(len > XMLSEC_SIZE_MAX - curLen) {
-                return(XMLSEC_SIZE_MAX);
-            }
-            len += curLen;
-        } else if((cur->type == XML_ELEMENT_NODE) && (cur->children != NULL)) {
-            curLen = xmlSecTransformGetNodeContentLength(cur);
-            if(len > XMLSEC_SIZE_MAX - curLen) {
-                return(XMLSEC_SIZE_MAX);
-            }
-            len += curLen;
-        }
-    }
-
-    return(len);
-}
-
-/*
- * Returns an upper bound on the length of the base64 content (the raw text
- * as stored in the node, including any line breaks) that can decode to at
- * most @p maxSize bytes. A payload of @p maxSize bytes encodes to at most
- * 4 * ((maxSize + 2) / 3) base64 characters; since the decoder skips
- * whitespace, line-wrapped content is accepted as well. To keep the bound
- * finite (and thus bound the allocation performed by
- * xmlSecBufferBase64NodeContentRead() on untrusted content) we allow at
- * most two whitespace characters (eg \r\n) per base64 character, i.e. the raw content
- * length is bounded by 3x the encoded length. Content with more
- * whitespace than that is rejected.
- */
-static xmlSecSize
-xmlSecTransformBase64MaxEncodedLength(xmlSecSize maxSize) {
-    xmlSecSize blocks;
-    xmlSecSize encodedLen;
-
-    /* ceil(maxSize / 3) with overflow check */
-    if(maxSize > XMLSEC_SIZE_MAX - 2) {
-        return(XMLSEC_SIZE_MAX);
-    }
-    blocks = (maxSize + 2) / 3;
-
-    /* 4 * blocks with overflow check */
-    if(blocks > XMLSEC_SIZE_MAX / 4) {
-        return(XMLSEC_SIZE_MAX);
-    }
-    encodedLen = 4 * blocks;
-
-    /* 3 * encodedLen with overflow check (see the comment above) */
-    if(encodedLen > XMLSEC_SIZE_MAX / 3) {
-        return(XMLSEC_SIZE_MAX);
-    }
-    return(3 * encodedLen);
-}
-
-#endif /* !XMLSEC_NO_MLDSA || !XMLSEC_NO_SLHDSA || !XMLSEC_NO_EDDSA || !XMLSEC_NO_CHACHA20 || !XMLSEC_NO_RSA_OAEP */
 
 
 #if !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA)
@@ -1317,8 +1320,6 @@ xmlSecTransformReadContextStringFromObject(
     xmlNodePtr signatureNode;
     xmlNodePtr objectNode;
     xmlNodePtr objNodeChild;
-    xmlSecSize contentLen;
-    xmlSecSize maxEncodedLen;
     int ret;
 
     xmlSecAssert2(signatureMethodNode != NULL, -1);
@@ -1326,12 +1327,6 @@ xmlSecTransformReadContextStringFromObject(
     xmlSecAssert2(ns != NULL, -1);
     xmlSecAssert2(maxSize > 0, -1);
     xmlSecAssert2(res != NULL, -1);
-
-    /* the max encoded (base64) content length that can decode to at most
-     * maxSize bytes; checked before the base64 decode to bound the
-     * allocation performed on untrusted content (the decoded size is
-     * additionally checked after the decode) */
-    maxEncodedLen = xmlSecTransformBase64MaxEncodedLength(maxSize);
 
 
     /* get <ds:Signature> node */
@@ -1361,13 +1356,7 @@ xmlSecTransformReadContextStringFromObject(
                 return(-1);
             }
             contextStringsFound = 1;
-            contentLen = xmlSecTransformGetNodeContentLength(objNodeChild);
-            if(contentLen > maxEncodedLen) {
-                xmlSecInvalidNodeContentError3(objNodeChild, NULL,
-                    "context string content length=" XMLSEC_SIZE_FMT " exceeds max allowed content length=" XMLSEC_SIZE_FMT,
-                    contentLen, maxEncodedLen);
-                return(-1);
-            }
+
             ret = xmlSecBufferBase64NodeContentRead(res, objNodeChild);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
@@ -1396,8 +1385,6 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
     xmlSecBufferPtr res
 ) {
     xmlNodePtr cur;
-    xmlSecSize contentLen;
-    xmlSecSize maxEncodedLen;
     int contextStringsFound = 0;
     int ret;
 
@@ -1405,23 +1392,10 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
     xmlSecAssert2(res != NULL, -1);
     xmlSecAssert2(xmlSecBufferIsEmpty(res), -1);
 
-    /* the max encoded (base64) content length that can decode to at most
-     * maxSize bytes; checked before the base64 decode to bound the
-     * allocation performed on untrusted content (the decoded size is
-     * additionally checked after the decode) */
-    maxEncodedLen = xmlSecTransformBase64MaxEncodedLength(maxSize);
 
     /* try to read the context string from the first child of the SignatureMethod element */
     cur = xmlSecGetNextElementNode(signatureMethodNode->children);
     if((cur != NULL) && xmlSecCheckNodeName(cur, name, ns)) {
-        contextStringsFound = 1;
-        contentLen = xmlSecTransformGetNodeContentLength(cur);
-        if(contentLen > maxEncodedLen) {
-            xmlSecInvalidNodeContentError3(cur, NULL,
-                "context string content length=" XMLSEC_SIZE_FMT " exceeds max allowed content length=" XMLSEC_SIZE_FMT,
-                contentLen, maxEncodedLen);
-            return(-1);
-        }
         ret = xmlSecBufferBase64NodeContentRead(res, cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
@@ -1435,6 +1409,7 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
                 xmlSecBufferGetSize(res), maxSize);
             return(-1);
         }
+        contextStringsFound = 1;
 
         cur = xmlSecGetNextElementNode(cur->next);
     }
@@ -1609,7 +1584,6 @@ xmlSecTransformEdDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
 
 
 /* PBKDF2 */
-
 #ifndef XMLSEC_NO_PBKDF2
 
 #define XMLSEC_TRANSFORM_PBKDF2_DEFAULT_BUF_SIZE       64
@@ -1738,6 +1712,11 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
     ret = xmlSecTransformPbkdf2ParamsReadSalt(params, cur);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformPbkdf2ParamsReadSalt", NULL);
+        return(-1);
+    }
+    if(xmlSecBufferGetSize(&(params->salt)) > XMLSEC_PBKDF2_MAX_SALT_LENGTH) {
+        xmlSecInvalidSizeMoreThanError("Salt", xmlSecBufferGetSize(&(params->salt)),
+            XMLSEC_PBKDF2_MAX_SALT_LENGTH, NULL);
         return(-1);
     }
 
@@ -1897,6 +1876,11 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
         }
         cur = xmlSecGetNextElementNode(cur->next);
     }
+    if(xmlSecBufferGetSize(&(params->salt)) > XMLSEC_HKDF_MAX_SALT_LENGTH) {
+        xmlSecInvalidSizeMoreThanError("Salt", xmlSecBufferGetSize(&(params->salt)),
+            XMLSEC_HKDF_MAX_SALT_LENGTH, NULL);
+        return(-1);
+    }
 
     /* optional: Info */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeHkdfInfo, xmlSecDSig2021MoreNs))) {
@@ -1906,6 +1890,11 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
             return(-1);
         }
         cur = xmlSecGetNextElementNode(cur->next);
+    }
+    if(xmlSecBufferGetSize(&(params->info)) > XMLSEC_HKDF_MAX_INFO_LENGTH) {
+        xmlSecInvalidSizeMoreThanError("Info", xmlSecBufferGetSize(&(params->info)),
+            XMLSEC_HKDF_MAX_INFO_LENGTH, NULL);
+        return(-1);
     }
 
     /* optional: KeyLength */
@@ -2175,43 +2164,32 @@ xmlSecTransformChaCha20Poly1305ParamsRead(xmlNodePtr node, xmlSecBufferPtr aad,
 
     /* second optional AAD node (plain text string) */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeChaCha20Poly1305AAD, xmlSecDSig2021MoreNs))) {
-        xmlSecSize contentLen;
         int aadContentLen;
         xmlChar* aadContent;
-
-        /* bound the content length before xmlNodeGetContent() allocates the
-         * full content for untrusted input */
-        contentLen = xmlSecTransformGetNodeContentLength(cur);
-        if(contentLen > XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE) {
-            xmlSecInvalidNodeContentError3(cur, NULL,
-                "AAD content length=" XMLSEC_SIZE_FMT " exceeds max allowed content length=" XMLSEC_SIZE_FMT,
-                contentLen, XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE);
-            xmlSecBufferFinalize(&buf);
-            return(-1);
-        }
 
         /* xmlNodeGetContent returns NULL only on allocation failure
          * (an empty element yields an empty string) */
         aadContent = xmlNodeGetContent(cur);
         if(aadContent == NULL) {
             xmlSecError(XMLSEC_ERRORS_HERE, NULL, "xmlNodeGetContent",
-                        XMLSEC_ERRORS_R_MALLOC_FAILED, NULL);
+                XMLSEC_ERRORS_R_MALLOC_FAILED, NULL);
             xmlSecBufferFinalize(&buf);
             return(-1);
         }
 
         aadContentLen = xmlStrlen(aadContent);
-        if((xmlSecSize)aadContentLen > XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE) {
-            /* entity references (only present in the tree if the caller
-             * disables XML_PARSE_NOENT) can grow the content beyond the
-             * pre-check above */
-            xmlSecInvalidSizeMoreThanError("AAD content length", (xmlSecSize)aadContentLen,
-                XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE, NULL);
-            xmlFree(aadContent);
-            xmlSecBufferFinalize(&buf);
-            return(-1);
-        }
         if(aadContentLen > 0) {
+            if((xmlSecSize)aadContentLen > XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE) {
+                /* entity references (only present in the tree if the caller
+                * disables XML_PARSE_NOENT) can grow the content beyond the
+                * pre-check above */
+                xmlSecInvalidSizeMoreThanError("AAD content length", (xmlSecSize)aadContentLen,
+                    XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE, NULL);
+                xmlFree(aadContent);
+                xmlSecBufferFinalize(&buf);
+                return(-1);
+            }
+
             ret = xmlSecBufferSetData(aad, aadContent, (xmlSecSize)aadContentLen);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecBufferSetData(aad)", NULL);
@@ -2337,8 +2315,6 @@ xmlSecTransformRsaOaepParamsFinalize(xmlSecTransformRsaOaepParamsPtr oaepParams)
  */
 int
 xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xmlNodePtr node) {
-    xmlSecSize contentLen;
-    xmlSecSize maxEncodedLen;
     xmlNodePtr cur;
     int ret;
     int oaepParamsPresent = 0;
@@ -2349,12 +2325,6 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
     xmlSecAssert2(oaepParams->mgf1DigestAlgorithm == NULL, -1);
     xmlSecAssert2(node != NULL, -1);
 
-    /* the max encoded (base64) content length that can decode to at most
-     * XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE bytes; checked before the base64 decode
-     * to bound the allocation performed on untrusted content (the decoded
-     * size is additionally checked after the decode) */
-    maxEncodedLen = xmlSecTransformBase64MaxEncodedLength(XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE);
-
     /* the optional OAEPparams, MGF and DigestMethod elements are accepted
      * in any order; each of them is allowed at most once */
     cur = xmlSecGetNextElementNode(node->children);
@@ -2362,13 +2332,6 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
         if(xmlSecCheckNodeName(cur, xmlSecNodeRsaOAEPparams, xmlSecEncNs)) {
             if(oaepParamsPresent != 0) {
                 xmlSecNodeAlreadyPresentError(node, xmlSecNodeRsaOAEPparams, NULL);
-                return(-1);
-            }
-            contentLen = xmlSecTransformGetNodeContentLength(cur);
-            if(contentLen > maxEncodedLen) {
-                xmlSecInvalidNodeContentError3(cur, NULL,
-                    "OAEPparams content length=" XMLSEC_SIZE_FMT " exceeds max allowed content length=" XMLSEC_SIZE_FMT,
-                    contentLen, maxEncodedLen);
                 return(-1);
             }
             ret = xmlSecBufferBase64NodeContentRead(&(oaepParams->oaepParams), cur);

@@ -82,6 +82,16 @@ xmlSecCryptoGetFunctions_openssl(void) {
     memset(&functions, 0, sizeof(functions));
     gXmlSecOpenSSLFunctions = &functions;
 
+
+    /******************************************************************************
+     *
+     * Version information
+     *
+     *****************************************************************************/
+    gXmlSecOpenSSLFunctions->versionMajor              = XMLSEC_VERSION_MAJOR;
+    gXmlSecOpenSSLFunctions->versionMinor              = XMLSEC_VERSION_MINOR;
+    gXmlSecOpenSSLFunctions->versionSubminor           = XMLSEC_VERSION_SUBMINOR;
+
     /******************************************************************************
      *
      * Crypto Init/shutdown

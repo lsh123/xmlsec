@@ -90,6 +90,7 @@ static const xmlSecErrorDescription xmlSecErrorsTable[] = {
   { XMLSEC_ERRORS_R_DSIG_INVALID_REFERENCE,     "reference verification failed" },
   { XMLSEC_ERRORS_R_ASSERTION,                  "assertion" },
   { XMLSEC_ERRORS_R_CAST_IMPOSSIBLE,            "cast from one type to another is impossible" },
+  { XMLSEC_ERRORS_R_DL_FAILED,                  "dynamic library loading failed" },
 };
 
 /* We have a system callback that can be set by the xmlsec-crypto library and the user callback

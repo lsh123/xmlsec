@@ -40,6 +40,11 @@
 #endif /* defined(WINAPI_FAMILY) && (WINAPI_FAMILY != WINAPI_FAMILY_DESKTOP_APP) */
 #endif /* defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32) */
 
+/* exactly one dynamic loading backend (libltdl or win32) must be selected */
+#if defined(XMLSEC_DL_LIBLTDL) && defined(XMLSEC_DL_WIN32)
+#error "XMLSEC_DL_LIBLTDL and XMLSEC_DL_WIN32 are mutually exclusive: exactly one dynamic loading backend must be enabled"
+#endif /* defined(XMLSEC_DL_LIBLTDL) && defined(XMLSEC_DL_WIN32) */
+
 #include "cast_helpers.h"
 
 /******************************************************************************
@@ -55,8 +60,8 @@ struct _xmlSecCryptoDLLibrary {
     xmlChar*    getFunctionsName;
     xmlSecCryptoDLFunctionsPtr functions;
 
-    /* Only one of the handles will be enabled depending on the platform; if both are enabled,
-     * the library is not configured correctly */
+    /* only one of the handles is enabled depending on the platform: exactly one
+     * dynamic loading backend must be selected (see the compile time check above) */
 #ifdef XMLSEC_DL_LIBLTDL
     lt_dlhandle handle;
 #endif /* XMLSEC_DL_LIBLTDL */
@@ -68,17 +73,11 @@ struct _xmlSecCryptoDLLibrary {
 
 static xmlSecCryptoDLLibraryPtr xmlSecCryptoDLLibraryCreate             (const xmlChar* name);
 static void                     xmlSecCryptoDLLibraryDestroy            (xmlSecCryptoDLLibraryPtr lib);
-static xmlSecCryptoDLLibraryPtr xmlSecCryptoDLLibraryDuplicate          (xmlSecCryptoDLLibraryPtr lib);
 static xmlChar*                 xmlSecCryptoDLLibraryConstructFilename  (const xmlChar* name);
 static xmlChar*                 xmlSecCryptoDLLibraryConstructGetFunctionsName  (const xmlChar* name);
 
 
-/* the list calls these through the xmlSecPtr*ItemMethod types, see xmlSecKeyPtrListDestroyItem() */
-static xmlSecPtr
-xmlSecCryptoDLLibrariesListDuplicateItem(xmlSecPtr ptr) {
-    return(xmlSecCryptoDLLibraryDuplicate((xmlSecCryptoDLLibraryPtr)ptr));
-}
-
+/* the list calls this through the xmlSecPtr*ItemMethod types, see xmlSecKeyPtrListDestroyItem() */
 static void
 xmlSecCryptoDLLibrariesListDestroyItem(xmlSecPtr ptr) {
     xmlSecCryptoDLLibraryDestroy((xmlSecCryptoDLLibraryPtr)ptr);
@@ -86,7 +85,7 @@ xmlSecCryptoDLLibrariesListDestroyItem(xmlSecPtr ptr) {
 
 static xmlSecPtrListKlass xmlSecCryptoDLLibrariesListKlass = {
     BAD_CAST "dl-libraries-list",
-    xmlSecCryptoDLLibrariesListDuplicateItem,                    /* xmlSecPtrDuplicateItemMethod duplicateItem; */
+    NULL,                                                       /* xmlSecPtrDuplicateItemMethod duplicateItem; */
     xmlSecCryptoDLLibrariesListDestroyItem,                     /* xmlSecPtrDestroyItemMethod destroyItem; */
     NULL,                                                       /* xmlSecPtrDebugDumpItemMethod debugDumpItem; */
     NULL,                                                       /* xmlSecPtrDebugDumpItemMethod debugXmlDumpItem; */
@@ -115,7 +114,7 @@ XMLSEC_PTR_TO_FUNC_IMPL(xmlSecCryptoGetFunctionsCallback)
         xmlSecError(XMLSEC_ERRORS_HERE,           \
                     NULL,                        \
                     (errorFunction),             \
-                    XMLSEC_ERRORS_R_IO_FAILED,   \
+                    XMLSEC_ERRORS_R_DL_FAILED,   \
                     "name=\"%s\"; lt_dlerror: %s", \
                     xmlSecErrorsSafeString(name), \
                     xmlSecErrorsSafeString(_xmlsec_ltDlError)); \
@@ -148,6 +147,13 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
 #endif /* XMLSEC_DL_LIBLTDL */
 
 #if defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32)
+
+/* the default flags for LoadLibraryExW, can be overridden by defining XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS
+ * at compile time */
+#if !defined(XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS)
+#define XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS       0
+#endif /* !defined(XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS) */
+
 /**
  * @brief Macro. Reports a Win32 error.
  * @details Macro. Reports a dynamic library loading error on Windows platforms,
@@ -161,7 +167,7 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
         xmlSecError(XMLSEC_ERRORS_HERE,         \
                     NULL,                      \
                     (errorFunction),           \
-                    XMLSEC_ERRORS_R_IO_FAILED, \
+                    XMLSEC_ERRORS_R_DL_FAILED, \
                     "name=\"%s\"; lasterror=0x%08lx", \
                     xmlSecErrorsSafeString(name), \
                     (unsigned long)(_xmlsec_lastError)); \
@@ -184,9 +190,9 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
     }
 
 #if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-    /* load library from the current directory is disabled in the initialize method 
+    /* load library from the current directory is disabled in the initialize method
      * to prevent DLL preloading attacks */
-    lib->handle = LoadLibraryExW(wcLibFilename, NULL,  0);
+    lib->handle = LoadLibraryExW(wcLibFilename, NULL,  XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS);
     if(lib->handle == NULL) {
         xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);
         xmlFree(wcLibFilename);
@@ -221,6 +227,7 @@ xmlSecCryptoDLLibraryCreate(const xmlChar* name) {
     xmlSecCryptoDLLibraryPtr lib;
     xmlSecCryptoGetFunctionsCallback * getFunctions = NULL;
     const xmlChar* p;
+    int ret;
 
     xmlSecAssert2(name != NULL, NULL);
 
@@ -281,6 +288,20 @@ xmlSecCryptoDLLibraryCreate(const xmlChar* name) {
         return(NULL);
     }
 
+    /* verify version compatibility */
+    ret = xmlSecCheckVersionExt(
+        lib->functions->versionMajor,
+        lib->functions->versionMinor,
+        lib->functions->versionSubminor,
+        xmlSecCheckVersionExactMatch
+    );
+    if(ret != 1) {
+        xmlSecInternalError("xmlSecCheckVersionExt", NULL);
+        xmlSecCryptoDLLibraryDestroy(lib);
+        return(NULL);
+    }
+
+    /* done */
     return(lib);
 }
 
@@ -327,14 +348,6 @@ xmlSecCryptoDLLibraryDestroy(xmlSecCryptoDLLibraryPtr lib) {
     }
 
     xmlFree(lib);
-}
-
-static xmlSecCryptoDLLibraryPtr
-xmlSecCryptoDLLibraryDuplicate(xmlSecCryptoDLLibraryPtr lib) {
-    xmlSecAssert2(lib != NULL, NULL);
-    xmlSecAssert2(lib->name != NULL, NULL);
-
-    return(xmlSecCryptoDLLibraryCreate(lib->name));
 }
 
 #define XMLSEC_CRYPTO_DL_LIB_TMPL   "lib%s-%s"
@@ -453,19 +466,19 @@ static int gXmlSecCryptoDLEngineInitialized = 0;
  * @brief Initializes the dynamic library loading engine.
  * @details Initializes the dynamic library loading engine. This function is
  * normally called by xmlSecInit() and should not be called by the
- * application directly.
- *
- * Note: in case of failure the dynamic library loading engine is left
- * partially initialized. The state is recoverable: call #xmlSecCryptoDLShutdown
- * and then retry #xmlSecCryptoDLInit (the library list is empty at this point,
- * so re-initialization is safe). With the libltdl backend the internal
- * libltdl reference counter is reset on failure, so a direct retry of
- * #xmlSecCryptoDLInit is safe as well.
+ * application directly. This function MUST be called no more than once per process.
+ * In  case of failure the dynamic library loading engine is left
+ * in undefined state. This is a critical error and the process should terminate.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecCryptoDLInit(void) {
     int ret;
+
+    /* prevent double initialization */
+    if(xmlSecPtrListIsValid(&gXmlSecCryptoDLLibraries)) {
+        return(-1);
+    }
 
     ret = xmlSecPtrListInitialize(&gXmlSecCryptoDLLibraries, xmlSecCryptoDLLibrariesListGetKlass());
     if(ret < 0) {
@@ -477,24 +490,16 @@ xmlSecCryptoDLInit(void) {
 #ifdef XMLSEC_DL_LIBLTDL
     ret = lt_dlinit();
     if(ret != 0) {
+        /* critical failure, do not attempt to recover */
         xmlSecDLErrorLibLTDL("lt_dlinit", NULL);
-
-        /* lt_dlinit() has already incremented the internal libltdl reference
-         * counter; reset it with lt_dlexit() so that a retry of this function
-         * performs a fresh initialization instead of seeing the counter as
-         * already greater than zero and skipping the initialization */
-        ret = lt_dlexit();
-        if(ret != 0) {
-            xmlSecDLErrorLibLTDL("lt_dlexit", NULL);
-        }
         return(-1);
     }
     gXmlSecCryptoDLEngineInitialized = 1;
 #endif /* XMLSEC_DL_LIBLTDL */
 
 #if defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32)
-    /* disable loading the DLL from the current directory to prevent malicious attacks if the 
-     * app is executed from a directory controlled by the attacker. use PATH environment variable 
+    /* disable loading the DLL from the current directory to prevent malicious attacks if the
+     * app is executed from a directory controlled by the attacker. use PATH environment variable
      * to include the current directory if needed. */
     if(!SetDllDirectoryW(L"")) {
         xmlSecDLErrorWin32("SetDllDirectoryW", NULL);
@@ -511,6 +516,8 @@ xmlSecCryptoDLInit(void) {
  * @details Shuts down the dynamic library loading engine. This function is
  * normally called by xmlSecShutdown() and should not be called by the
  * application directly.
+ * In  case of failure the dynamic library loading engine is left
+ * in undefined state. This is a critical error and the process should terminate.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -530,9 +537,6 @@ xmlSecCryptoDLShutdown(void) {
     gXmlSecCryptoDLFunctions = NULL;
 
 #ifdef XMLSEC_DL_LIBLTDL
-    /* the libltdl engine is shut down only if it was actually initialized:
-     * after a failed xmlSecCryptoDLInit() the reference counter has already
-     * been reset to zero and calling lt_dlexit() would report an error */
     if(gXmlSecCryptoDLEngineInitialized != 0) {
         ret = lt_dlexit();
         if(ret != 0) {
@@ -551,9 +555,13 @@ xmlSecCryptoDLShutdown(void) {
  * @brief Loads a crypto library and sets it as the global crypto engine.
  * @details Loads the xmlsec-$crypto library and sets its functions table as
  * the global crypto functions table. If @p crypto is NULL then the default
- * crypto engine is used. This function is NOT thread safe; the application
- * MUST NOT call #xmlSecCryptoDLLoadLibrary, #xmlSecCryptoDLGetLibraryFunctions,
- * and #xmlSecCryptoDLUnloadLibrary from multiple threads.
+ * crypto engine is used. This function checks that the loaded module was compiled
+ * against exactly the same XMLSec library version as the one used to build the
+ * core library.
+ *
+ * This function is NOT thread safe; the application MUST NOT call #xmlSecCryptoDLLoadLibrary,
+ * #xmlSecCryptoDLGetLibraryFunctions, and #xmlSecCryptoDLUnloadLibrary from multiple threads.
+ *
  * @param crypto the desired crypto library name ("openssl", "nss", ...). If NULL
  *               then the default crypto engine will be used.
  * @return 0 on success or a negative value if an error occurs.
@@ -584,9 +592,14 @@ xmlSecCryptoDLLoadLibrary(const xmlChar* crypto) {
  * @details Loads the xmlsec-$crypto library and returns its global crypto
  * functions/transforms/keys data/keys store table. The returned table pointer
  * becomes invalid after #xmlSecCryptoDLUnloadLibrary is called for the same
- * library. This function is NOT thread safe; the application MUST NOT call
- * #xmlSecCryptoDLLoadLibrary, #xmlSecCryptoDLGetLibraryFunctions, and
- * #xmlSecCryptoDLUnloadLibrary from multiple threads.
+ * library or after #xmlSecCryptoDLShutdown or #xmlSecShutdown is called (all
+ * the loaded libraries are unloaded). This function checks that the loaded module
+ * was compiled against exactly the same XMLSec library version as the one used
+ * to build the core library.
+ *
+ * This function is NOT thread safe; the application MUST NOT call #xmlSecCryptoDLLoadLibrary,
+ * #xmlSecCryptoDLGetLibraryFunctions, and #xmlSecCryptoDLUnloadLibrary from multiple threads.
+ *
  * @param crypto the desired crypto library name ("openssl", "nss", ...).
  * @return the table or NULL if an error occurs.
  */
@@ -599,7 +612,8 @@ xmlSecCryptoDLGetLibraryFunctions(const xmlChar* crypto) {
     xmlSecAssert2(crypto != NULL, NULL);
 
     if(!xmlSecPtrListIsValid(&gXmlSecCryptoDLLibraries)) {
-        xmlSecInternalError("xmlSecCryptoDLGetLibraryFunctions", NULL);
+        xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
+            "the dynamic loading engine is not initialized (xmlSecInit() was not called)");
         return(NULL);
     }
 
@@ -649,7 +663,8 @@ xmlSecCryptoDLUnloadLibrary(const xmlChar* crypto) {
     xmlSecAssert2(crypto != NULL, -1);
 
     if(!xmlSecPtrListIsValid(&gXmlSecCryptoDLLibraries)) {
-        xmlSecInternalError("xmlSecCryptoDLUnloadLibrary", NULL);
+        xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
+            "the dynamic loading engine is not initialized (xmlSecInit() was not called)");
         return(-1);
     }
 

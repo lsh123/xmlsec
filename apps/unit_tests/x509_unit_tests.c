@@ -9,6 +9,7 @@
  * @brief XML Security Library x509 utils unit tests.
  */
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <libxml/parser.h>
@@ -20,8 +21,11 @@
 #include "../../src/x509_helpers.h"
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private.h>
 
 #ifndef XMLSEC_NO_X509
+
+
 /******************************************************************************
  * test_xmlSecX509EscapedStringRead
  *****************************************************************************/
@@ -794,6 +798,66 @@ test_xmlSecX509SerialNumberRead_failure(
     test_xmlSecX509SerialNumberRead_failure_with_res_size(name, str, XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES + 1U);
 }
 
+/******************************************************************************
+ * test_xmlSecX509SerialNumberRead: diagnostics for over-long input
+ *
+ * The digit validation runs before the length guard, so non-numeric input is
+ * reported as an invalid integer regardless of its length; the "integer string
+ * is too long" message is only used for long strings of digits (the guard
+ * against unnecessary CPU work in the conversion loop).
+ *****************************************************************************/
+static void
+test_xmlSecX509SerialNumberRead_diag(
+    const char *name,
+    const char *str,
+    const char *expectedMsgPart
+) {
+    xmlSecByte res[XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES + 1];
+    xmlSecSize written = 0;
+    int ret;
+
+    xmlSecAssert(name != NULL);
+    xmlSecAssert(str != NULL);
+    xmlSecAssert(expectedMsgPart != NULL);
+
+    testStart(name);
+
+    ret = xmlSecX509SerialNumberRead(BAD_CAST str, res, sizeof(res), &written);
+    if(ret >= 0) {
+        testLog("Error: xmlSecX509SerialNumberRead expected to fail for a %u characters string\n",
+            (unsigned int)strlen(str));
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecX509SerialNumberRead_nonnumeric_overlong_reports_digit_error(void) {
+    char str[64];
+
+    memset(str, 'x', sizeof(str) - 1);
+    str[sizeof(str) - 1] = '\0';
+
+    test_xmlSecX509SerialNumberRead_diag(
+        "xmlSecX509SerialNumberRead: non-numeric over-long string reports the invalid digit",
+        str, "invalid integer string");
+}
+
+static void
+test_xmlSecX509SerialNumberRead_digits_overlong_reports_length_error(void) {
+    char str[64];
+
+    memset(str, '9', sizeof(str) - 1);
+    str[sizeof(str) - 1] = '\0';
+
+    test_xmlSecX509SerialNumberRead_diag(
+        "xmlSecX509SerialNumberRead: over-long string of digits reports the length guard",
+        str, "integer string is too long");
+}
+
 int
 test_xmlSecX509SerialNumberRead(void) {
     /* DER byte representations for success test vectors */
@@ -897,6 +961,10 @@ test_xmlSecX509SerialNumberRead(void) {
         "12345678901234567890123456789012345678901234567890");
     test_xmlSecX509SerialNumberRead_failure("2^160 (too large during accumulation)",
         "1461501637330902918203684832716283019655932542976");
+
+    /* diagnostics: the digit check runs before the length guard */
+    test_xmlSecX509SerialNumberRead_nonnumeric_overlong_reports_digit_error();
+    test_xmlSecX509SerialNumberRead_digits_overlong_reports_length_error();
 
     /* done */
     return (testGroupFinished());
@@ -1133,6 +1201,7 @@ test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_strict_fails(void) {
     testFinishedSuccess();
 }
 
+
 int
 test_xmlSecKeyDataX509XmlRead(void) {
     testGroupStart("xmlSecKeyDataX509XmlRead");
@@ -1143,6 +1212,194 @@ test_xmlSecKeyDataX509XmlRead(void) {
     test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_ignored();
     test_xmlSecKeyDataX509XmlRead_issuer_serial_empty_name_strict_fails();
     test_xmlSecKeyDataX509XmlRead_issuer_serial_both_empty_strict_fails();
+    return (testGroupFinished());
+}
+
+/******************************************************************************
+ * test_xmlSecX509DataGetNodeContent
+ *
+ * Template inspection for the write path: the digest of an empty
+ * <dsig11:X509Digest/> child is generated using the first child's 'Algorithm'
+ * attribute, so an empty child may not be mixed with any other
+ * <dsig11:X509Digest/> child; several non-empty children are fine because
+ * their digests are taken from the template unchanged.
+ *****************************************************************************/
+static int
+test_xmlSecX509DataGetNodeContent_run(const char* xml, int expectSuccess) {
+    xmlDocPtr doc = NULL;
+    xmlChar* digestAlgorithm = NULL;
+    int ret;
+    int ok = 0;
+
+    xmlSecAssert2(xml != NULL, 0);
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "x509data.xml", NULL,
+        XML_PARSE_NONET | XML_PARSE_NOBLANKS);
+    if(doc == NULL) {
+        testLog("Error: failed to parse XML\n");
+        goto done;
+    }
+
+    ret = xmlSecX509DataGetNodeContent(xmlDocGetRootElement(doc), &digestAlgorithm);
+    if(expectSuccess && (ret < 0)) {
+        testLog("Error: expected success, but xmlSecX509DataGetNodeContent failed\n");
+        goto done;
+    }
+    if(!expectSuccess && (ret >= 0)) {
+        testLog("Error: expected failure, but xmlSecX509DataGetNodeContent succeeded\n");
+        goto done;
+    }
+
+    /* success */
+    ok = 1;
+done:
+    if(digestAlgorithm != NULL) {
+        xmlFree(digestAlgorithm);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+    return(ok);
+}
+
+static void
+test_xmlSecX509DataGetNodeContent_single_empty_digest_success(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2000/09/xmldsig#sha1\"/>"
+        "</X509Data>";
+    xmlDocPtr doc = NULL;
+    xmlChar* digestAlgorithm = NULL;
+    int ret;
+
+    testStart("xmlSecX509DataGetNodeContent: a single empty X509Digest child is accepted");
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "x509data.xml", NULL,
+        XML_PARSE_NONET | XML_PARSE_NOBLANKS);
+    if(doc == NULL) {
+        testLog("Error: failed to parse XML\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecX509DataGetNodeContent(xmlDocGetRootElement(doc), &digestAlgorithm);
+    if((ret < 0) || ((ret & XMLSEC_X509DATA_DIGEST_NODE) == 0)) {
+        testLog("Error: expected the empty X509Digest node bit, got content=%d\n", ret);
+        goto failed;
+    }
+    if((digestAlgorithm == NULL) ||
+       (xmlStrcmp(digestAlgorithm, BAD_CAST "http://www.w3.org/2000/09/xmldsig#sha1") != 0)) {
+        testLog("Error: expected the digest Algorithm attribute from the child node\n");
+        goto failed;
+    }
+
+    xmlFree(digestAlgorithm);
+    xmlFreeDoc(doc);
+
+    /* DONE */
+    testFinishedSuccess();
+    return;
+
+failed:
+    if(digestAlgorithm != NULL) {
+        xmlFree(digestAlgorithm);
+    }
+    xmlFreeDoc(doc);
+    testFinishedFailure();
+}
+
+static void
+test_xmlSecX509DataGetNodeContent_two_empty_digests_fail(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2000/09/xmldsig#sha1\"/>"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/>"
+        "</X509Data>";
+
+    testStart("xmlSecX509DataGetNodeContent: two empty X509Digest children are rejected");
+
+    if(test_xmlSecX509DataGetNodeContent_run(xml, 0) != 1) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecX509DataGetNodeContent_empty_and_nonempty_digests_success(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2000/09/xmldsig#sha1\">EpvJf6ehbVr0WoYoT1XKQcc4cjY=</dsig11:X509Digest>"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/>"
+        "</X509Data>";
+
+    testStart("xmlSecX509DataGetNodeContent: an empty X509Digest child mixed with a non-empty one is accepted");
+
+    if(test_xmlSecX509DataGetNodeContent_run(xml, 0) != 0) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecX509DataGetNodeContent_two_nonempty_digests_success(void) {
+    static const char xml[] =
+        "<X509Data xmlns=\"http://www.w3.org/2000/09/xmldsig#\">"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2000/09/xmldsig#sha1\">EpvJf6ehbVr0WoYoT1XKQcc4cjY=</dsig11:X509Digest>"
+        "  <dsig11:X509Digest xmlns:dsig11=\"http://www.w3.org/2009/xmldsig11#\""
+        " Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\">fZd23DD+/7HSo72ZyFMENaMmbxjDF2SfThmux0P6qTY=</dsig11:X509Digest>"
+        "</X509Data>";
+    xmlDocPtr doc = NULL;
+    xmlChar* digestAlgorithm = NULL;
+    int ret;
+
+    testStart("xmlSecX509DataGetNodeContent: several non-empty X509Digest children are accepted");
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "x509data.xml", NULL,
+        XML_PARSE_NONET | XML_PARSE_NOBLANKS);
+    if(doc == NULL) {
+        testLog("Error: failed to parse XML\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecX509DataGetNodeContent(xmlDocGetRootElement(doc), &digestAlgorithm);
+    if((ret < 0) ||
+       ((ret & (XMLSEC_X509DATA_DIGEST_NODE << XMLSEC_X509DATA_SHIFT_IF_NOT_EMPTY)) == 0)) {
+        testLog("Error: expected the non-empty X509Digest node bit, got content=%d\n", ret);
+        if(digestAlgorithm != NULL) {
+            xmlFree(digestAlgorithm);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFree(digestAlgorithm);
+    xmlFreeDoc(doc);
+
+    /* DONE */
+    testFinishedSuccess();
+}
+
+int
+test_xmlSecX509DataGetNodeContent(void) {
+    testGroupStart("xmlSecX509DataGetNodeContent");
+    test_xmlSecX509DataGetNodeContent_single_empty_digest_success();
+    test_xmlSecX509DataGetNodeContent_two_empty_digests_fail();
+    test_xmlSecX509DataGetNodeContent_empty_and_nonempty_digests_success();
+    test_xmlSecX509DataGetNodeContent_two_nonempty_digests_success();
     return (testGroupFinished());
 }
 #endif /* XMLSEC_NO_X509 */

@@ -702,6 +702,38 @@ xmlSecTransformCtxCopyUserPref(xmlSecTransformCtxPtr dst, xmlSecTransformCtxPtr 
 }
 
 /**
+ * @brief Checks that @p transform can be added to the transforms chain in @p ctx.
+ * @details A transform can be a part of one transforms chain only: connecting a
+ * transform that is already linked would drop an existing link or create a loop
+ * and corrupt the transforms teardown.
+ * @param ctx the pointer to transforms chain context.
+ * @param transform the pointer to transform to check.
+ * @return 0 if the transform can be added to the chain, or a negative value if
+ * an error occurs.
+ */
+static int
+xmlSecTransformCtxCheckFreeTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformPtr transform) {
+    xmlSecTransformPtr cur;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
+
+    if((transform->next != NULL) || (transform->prev != NULL)) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(transform),
+            "transform is already connected to a transforms chain");
+        return(-1);
+    }
+    for(cur = ctx->first; cur != NULL; cur = cur->next) {
+        if(cur == transform) {
+            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(transform),
+                "transform is already connected to this transforms chain");
+            return(-1);
+        }
+    }
+    return(0);
+}
+
+/**
  * @brief Connects a transform to the end of the chain in @p ctx.
  * @details Connects the @p transform to the end of the chain of transforms in the @p ctx
  * (see #xmlSecTransformConnect function for details).
@@ -717,6 +749,13 @@ xmlSecTransformCtxAppend(xmlSecTransformCtxPtr ctx, xmlSecTransformPtr transform
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->status == xmlSecTransformStatusNone, -1);
     xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
+
+    /* a transform can be a part of one chain only */
+    ret = xmlSecTransformCtxCheckFreeTransform(ctx, transform);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformCtxCheckFreeTransform", xmlSecTransformGetName(transform));
+        return(-1);
+    }
 
     if(ctx->last != NULL) {
         ret = xmlSecTransformConnect(ctx->last, transform, ctx);
@@ -750,6 +789,13 @@ xmlSecTransformCtxPrepend(xmlSecTransformCtxPtr ctx, xmlSecTransformPtr transfor
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->status == xmlSecTransformStatusNone, -1);
     xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
+
+    /* a transform can be a part of one chain only */
+    ret = xmlSecTransformCtxCheckFreeTransform(ctx, transform);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformCtxCheckFreeTransform", xmlSecTransformGetName(transform));
+        return(-1);
+    }
 
     if(ctx->first != NULL) {
         ret = xmlSecTransformConnect(transform, ctx->first, ctx);
@@ -1110,13 +1156,11 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         /* check with enabled transforms list */
         ret = xmlSecTransformCtxCheckIfEnabled(ctx, xmlSecTransformXPointerId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled",
-                                xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
+            xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled", xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
             goto done;
         } else if(ret == 0) {
-            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                              xmlSecTransformKlassGetName(xmlSecTransformXPointerId),
-                              "uri=%s", xmlSecErrorsSafeString(uri));
+            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED, xmlSecTransformKlassGetName(xmlSecTransformXPointerId),
+                "uri=%s", xmlSecErrorsSafeString(uri));
             goto done;
         }
 
@@ -1144,13 +1188,11 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         /* check with enabled transforms list */
         ret = xmlSecTransformCtxCheckIfEnabled(ctx, xmlSecTransformVisa3DHackId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled",
-                                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
+            xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled", xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
             goto done;
         } else if(ret == 0) {
-            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                              xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId),
-                              "uri=%s", xmlSecErrorsSafeString(uri));
+            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED, xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId),
+                "uri=%s", xmlSecErrorsSafeString(uri));
             goto done;
         }
 
@@ -2256,6 +2298,21 @@ xmlSecTransformConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
     xmlSecAssert2(xmlSecTransformIsValid(right), -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
+    /* both transforms must be free: connecting a transform that already has a
+     * neighbour would drop that link and corrupt the chains, and connecting a
+     * transform to itself creates a loop the teardown cannot walk out of */
+    if(left == right) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(left),
+            "transform cannot be connected to itself");
+        return(-1);
+    }
+    if((left->next != NULL) || (right->prev != NULL)) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(right),
+            "transform already has a neighbour, left=\"%s\"",
+            xmlSecErrorsSafeString(xmlSecTransformGetName(left)));
+        return(-1);
+    }
+
     leftType = xmlSecTransformGetDataType(left, xmlSecTransformModePop, transformCtx);
     rightType = xmlSecTransformGetDataType(right, xmlSecTransformModePush, transformCtx);
 
@@ -2923,7 +2980,7 @@ xmlSecTransformCreateOutputBuffer(xmlSecTransformPtr transform, xmlSecTransformC
     xmlSecAssert2(transformCtx != NULL, NULL);
 
     /* check that we have binary push method for this transform */
-    type = xmlSecTransformDefaultGetDataType(transform, xmlSecTransformModePush, transformCtx);
+    type = xmlSecTransformGetDataType(transform, xmlSecTransformModePush, transformCtx);
     if((type & xmlSecTransformDataTypeBin) == 0) {
         xmlSecInvalidTransformError2(transform,
             "push binary data not supported, type=\"" XMLSEC_ENUM_FMT "\"",
@@ -2969,7 +3026,7 @@ xmlSecTransformCreateInputBuffer(xmlSecTransformPtr transform, xmlSecTransformCt
     xmlSecAssert2(transformCtx != NULL, NULL);
 
     /* check that we have binary pop method for this transform */
-    type = xmlSecTransformDefaultGetDataType(transform, xmlSecTransformModePop, transformCtx);
+    type = xmlSecTransformGetDataType(transform, xmlSecTransformModePop, transformCtx);
     if((type & xmlSecTransformDataTypeBin) == 0) {
         xmlSecInvalidTransformError2(transform,
             "pop binary data not supported, type=\"" XMLSEC_ENUM_FMT "\"",

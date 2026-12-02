@@ -634,25 +634,22 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
  */
 void
 xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
-#if (LIBXML_VERSION < 21300)
     int ret;
 
     xmlSecAssert(ctxt != NULL);
 
-    /* required for c14n! */
-    ctxt->loadsubset = XML_DETECT_IDS | XML_COMPLETE_ATTRS;
-    ctxt->replaceEntities = 1;
+#if (LIBXML_VERSION < 21300)
     ret = xmlCtxtUseOptions(ctxt, xmlSecParserGetDefaultOptions());
     if(ret != 0) {
         /* libxml2 ignores the unknown options and returns their mask */
         xmlSecXmlError2("xmlCtxtUseOptions", NULL,
             "unknown options mask=0x%lx", (unsigned long)ret);
     }
+
+    /* required for c14n! */
+    ctxt->loadsubset |= XML_DETECT_IDS | XML_COMPLETE_ATTRS;
+    ctxt->replaceEntities = 1;
 #else  /* (LIBXML_VERSION < 21300) */
-    int ret;
-
-    xmlSecAssert(ctxt != NULL);
-
     ret = xmlCtxtSetOptions(ctxt, xmlSecParserGetDefaultOptions());
     if(ret != 0) {
         /* libxml2 ignores the unknown options and returns their mask */
@@ -660,7 +657,6 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
             "unknown options mask=0x%lx", (unsigned long)ret);
     }
 #endif /* (LIBXML_VERSION < 21300) */
-
 }
 
 

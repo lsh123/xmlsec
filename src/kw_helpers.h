@@ -145,7 +145,6 @@ XMLSEC_EXPORT int      xmlSecTransformKWDes3Execute             (xmlSecTransform
  * (the 128-bit register passed to the encrypt/decrypt callbacks), not the
  * RFC 3394 data block size */
 #define XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE               ((xmlSecSize)8)
-#define XMLSEC_KW_RFC3394_MAGIC_BLOCK_SIZE              XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE
 #define XMLSEC_KW_RFC3394_BLOCK_SIZE                    ((xmlSecSize)16)
 
 typedef int  (*xmlSecKWRfc3394BlockEncryptMethod)       (xmlSecTransformPtr transform,

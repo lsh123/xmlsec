@@ -153,12 +153,15 @@ xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
  * calling this function: the saved loader would be NULL and loading documents
  * from a URL or a file name would fail.
  *
- * Note: The application SHOULD NOT initialize the XML Security Library
- * more than once per process. Re-initialization is not supported: a second
- * call re-runs the sub-initialization routines, which re-initialize the
- * global lists (IO callbacks, key data, transforms) and orphan the
- * first-generation data (the dynamically allocated xmlSecIOCallback
- * structs are never freed), resulting in a bounded one-time memory leak.
+ * Calling this function more than once per process is allowed only when
+ * the previous call succeeded: a second call after a successful initialization
+ * does nothing and returns 0. Calling this function again after an earlier call
+ * failed is not supported: the library is left partially initialized by the
+ * failed call (see the note above) and the retry re-runs the sub-initialization
+ * routines over the still valid global lists (IO callbacks, key data,
+ * transforms), orphaning the first-generation data (the dynamically allocated
+ * xmlSecIOCallback structs are never freed) and resulting in a bounded
+ * one-time memory leak.
  *
  * Note: in case of failure the library is left partially
  * initialized and this state is not recoverable.

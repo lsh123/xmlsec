@@ -358,8 +358,7 @@ xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
  * @param dst the pointer to destination object.
  * @param src the pointer to source object.
  *
- * @return 0 on success or a negative value if an error occurs (on failure the
- * state of @p dst is undefined and the object should not be used).
+ * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {

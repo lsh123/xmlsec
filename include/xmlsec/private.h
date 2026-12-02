@@ -370,6 +370,11 @@ typedef int                     (*xmlSecCryptoAppKeyCertLoadMemoryMethod)(xmlSec
  * @details The list of crypto engine functions, key data and transform classes.
  */
 struct _xmlSecCryptoDLFunctions {
+    /* Version information */
+    int                                         versionMajor;  /**< the major version number. */
+    int                                         versionMinor;  /**< the minor version number. */
+    int                                         versionSubminor;  /**< the subminor version number. */
+
     /* Crypto Init/shutdown */
     xmlSecCryptoInitMethod                       cryptoInit;  /**< the xmlsec-crypto library initialization method. */
     xmlSecCryptoShutdownMethod                   cryptoShutdown;  /**< the xmlsec-crypto library shutdown method. */
@@ -583,17 +588,6 @@ struct _xmlSecCryptoDLFunctions {
  *****************************************************************************/
 
 /**
- * @brief The maximum length of the input string for the #xmlSecBnFromString function.
- * @details The BN string parsing routines process the input digit by digit and
- * the total cost grows with the square of the string length. The actual
- * usage in the XMLSec library is limited to parsing X509 serial numbers,
- * whose length is limited to 20 octets (160 bits) by RFC 5280.
- */
-#ifndef XMLSEC_BN_FROM_STRING_MAX_LEN
-#define XMLSEC_BN_FROM_STRING_MAX_LEN                            ((xmlSecSize)2048)
-#endif /* XMLSEC_BN_FROM_STRING_MAX_LEN */
-
-/**
  * @brief The maximum size (in bytes) of a BN value converted to a string
  * for the #xmlSecBnToString function.
  * @details The BN string conversion routines process the input byte by byte
@@ -602,8 +596,27 @@ struct _xmlSecCryptoDLFunctions {
  * length is limited to 20 octets (160 bits) by RFC 5280.
  */
 #ifndef XMLSEC_BN_TO_STRING_MAX_SIZE
-#define XMLSEC_BN_TO_STRING_MAX_SIZE                            ((xmlSecSize)1024)
+#define XMLSEC_BN_TO_STRING_MAX_SIZE                            ((xmlSecSize)256)
 #endif /* XMLSEC_BN_TO_STRING_MAX_SIZE */
+
+/**
+ * @brief The maximum length of the input string for the #xmlSecBnFromString function.
+ * @details The BN string parsing routines process the input digit by digit and
+ * the total cost grows with the square of the string length. The actual
+ * usage in the XMLSec library is limited to parsing X509 serial numbers,
+ * whose length is limited to 20 octets (160 bits) by RFC 5280.
+ *
+ * The default value is the number of characters of the longest string
+ * #xmlSecBnToString produces for a BN of #XMLSEC_BN_TO_STRING_MAX_SIZE bytes
+ * (the smallest supported base, 2, needs 8 characters per byte), so that every
+ * string the library writes can be read back in any supported base. Note that
+ * the reverse is not true: a string of this length in a base greater than 2 can
+ * describe a value that needs more than #XMLSEC_BN_TO_STRING_MAX_SIZE bytes and
+ * #xmlSecBnToString will reject such a value.
+ */
+#ifndef XMLSEC_BN_FROM_STRING_MAX_LEN
+#define XMLSEC_BN_FROM_STRING_MAX_LEN                            (XMLSEC_BN_TO_STRING_MAX_SIZE * 8)
+#endif /* XMLSEC_BN_FROM_STRING_MAX_LEN */
 
 /**
  * @brief The default max number of &lt;dsig:KeyInfo/&gt; child elements.

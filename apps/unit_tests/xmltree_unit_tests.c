@@ -2802,6 +2802,383 @@ test_xmlSecReplaceNodeBufferAndReturn_null_buffer_zero_size(void) {
     testFinishedSuccess();
 }
 
+/*
+ * The document root element is a special case for the buffer replacement
+ * helpers: libxml2 stores the root element's parent as the document, so it
+ * passes the "node must have a parent" check while adding siblings to it (or
+ * making a text node its replacement) would leave the document without a
+ * single element root.
+ */
+static void
+test_xmlSecReplaceNodeBuffer_root_element_replaced_by_element(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    const xmlChar* buf = BAD_CAST "<new attr=\"1\"><child/></new>";
+    xmlAttrPtr attr;
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: the document root element is replaced by the parsed element");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "old", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBuffer(xmlDocGetRootElement(doc), buf, (xmlSecSize)xmlStrlen(buf));
+    if(ret < 0) {
+        testLog("Error: xmlSecReplaceNodeBuffer returned %d\n", ret);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    if((root == NULL) || (xmlSecCheckNodeName(root, BAD_CAST "new", NULL) != 1)) {
+        testLog("Error: the document root is not the parsed element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if((root->next != NULL) || (doc->last != root) || (root->parent != (xmlNodePtr)doc)) {
+        testLog("Error: the document does not have exactly one root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    attr = root->properties;
+    if((attr == NULL) || (xmlSecCheckNodeName((xmlNodePtr)attr, BAD_CAST "attr", NULL) != 1)) {
+        testLog("Error: the attributes of the new root element are lost\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if((root->children == NULL) || (xmlSecCheckNodeName(root->children, BAD_CAST "child", NULL) != 1)) {
+        testLog("Error: the content of the new root element is lost\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecReplaceNodeBuffer_root_element_replaced_with_element_list(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    const xmlChar* buf = BAD_CAST "<a/><b/>";
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: the document root element cannot be replaced with several elements");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "old", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBuffer(xmlDocGetRootElement(doc), buf, (xmlSecSize)xmlStrlen(buf));
+    if(ret == 0) {
+        testLog("Error: a multi element fragment was accepted as the new document root\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the document must be left alone */
+    root = xmlDocGetRootElement(doc);
+    if((root == NULL) || (xmlSecCheckNodeName(root, BAD_CAST "old", NULL) != 1) || (root->next != NULL)) {
+        testLog("Error: the document was modified by the failed replacement\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecReplaceNodeBuffer_root_element_replaced_with_text(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: the document root element cannot be replaced with a text node");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "old", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBuffer(xmlDocGetRootElement(doc), BAD_CAST "hello", 5);
+    if(ret == 0) {
+        testLog("Error: a text node was accepted as the new document root\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the document must be left alone */
+    root = xmlDocGetRootElement(doc);
+    if((root == NULL) || (root->type != XML_ELEMENT_NODE) ||
+       (xmlSecCheckNodeName(root, BAD_CAST "old", NULL) != 1) || (root->next != NULL)) {
+        testLog("Error: the document was modified by the failed replacement\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/*
+ * Creates a document with an &lt;old/&gt; root element and a comment before and
+ * after it. Documents with comments or processing instructions around the root
+ * element are common and must not prevent the detection of the root element.
+ */
+static xmlDocPtr
+xmltreeTestCreateDocWithSiblingComments(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr comment;
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "old", NULL);
+    if(doc == NULL) { return(NULL); }
+
+    root = xmlDocGetRootElement(doc);
+    comment = xmlNewDocComment(doc, BAD_CAST " leading ");
+    if((comment == NULL) || (xmlAddPrevSibling(root, comment) == NULL)) {
+        xmlFreeDoc(doc);
+        return(NULL);
+    }
+    comment = xmlNewDocComment(doc, BAD_CAST " trailing ");
+    if((comment == NULL) || (xmlAddNextSibling(root, comment) == NULL)) {
+        xmlFreeDoc(doc);
+        return(NULL);
+    }
+    return(doc);
+}
+
+static void
+test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments(void) {
+    xmlDocPtr doc;
+    xmlNodePtr cur;
+    xmlNodePtr root;
+    const xmlChar* buf = BAD_CAST "<new><child/></new>";
+    int numElements = 0;
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: the root element with sibling comments is replaced by the parsed element");
+
+    doc = xmltreeTestCreateDocWithSiblingComments();
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBuffer(xmlDocGetRootElement(doc), buf, (xmlSecSize)xmlStrlen(buf));
+    if(ret < 0) {
+        testLog("Error: xmlSecReplaceNodeBuffer returned %d\n", ret);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* note: the root element may legitimately have comment siblings */
+    root = xmlDocGetRootElement(doc);
+    if((root == NULL) || (xmlSecCheckNodeName(root, BAD_CAST "new", NULL) != 1) ||
+       (root->parent != (xmlNodePtr)doc)) {
+        testLog("Error: the document root is not the parsed element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if((root->children == NULL) || (xmlSecCheckNodeName(root->children, BAD_CAST "child", NULL) != 1)) {
+        testLog("Error: the content of the new root element is lost\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* the comments must survive and the document must still have exactly one element */
+    for(cur = doc->children; cur != NULL; cur = cur->next) {
+        if(cur->type == XML_ELEMENT_NODE) {
+            ++numElements;
+        } else if(cur->type != XML_COMMENT_NODE) {
+            testLog("Error: unexpected top level node type %d\n", (int)cur->type);
+            xmlFreeDoc(doc);
+            testFinishedFailure();
+            return;
+        }
+    }
+    if(numElements != 1) {
+        testLog("Error: the document does not have exactly one root element (found %d)\n", numElements);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments_rejects_element_list(void) {
+    xmlDocPtr doc;
+    xmlNodePtr cur;
+    xmlNodePtr root;
+    const xmlChar* buf = BAD_CAST "<a/><b/>";
+    int numElements = 0;
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: the root element with sibling comments cannot be replaced with several elements");
+
+    doc = xmltreeTestCreateDocWithSiblingComments();
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBuffer(xmlDocGetRootElement(doc), buf, (xmlSecSize)xmlStrlen(buf));
+    if(ret == 0) {
+        testLog("Error: a multi element fragment was accepted as the new document root\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the document must be left alone: the old root (with its comment siblings) must stay */
+    root = xmlDocGetRootElement(doc);
+    if((root == NULL) || (xmlSecCheckNodeName(root, BAD_CAST "old", NULL) != 1) ||
+       (root->parent != (xmlNodePtr)doc)) {
+        testLog("Error: the document was modified by the failed replacement\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    for(cur = doc->children; cur != NULL; cur = cur->next) {
+        if(cur->type == XML_ELEMENT_NODE) {
+            ++numElements;
+        }
+    }
+    if(numElements != 1) {
+        testLog("Error: the document does not have exactly one root element (found %d)\n", numElements);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ * xmlSecAddIDs
+ *****************************************************************************/
+static void
+test_xmlSecAddIDs_registers_ids(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDs: the id attributes of the subtree are registered");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    if((xmlNewProp(root, BAD_CAST "Id", BAD_CAST "root-id") == NULL) || (child == NULL) ||
+       (xmlNewProp(child, BAD_CAST "Id", BAD_CAST "child-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecAddIDs(doc, root, ids);
+
+    if(xmlGetID(doc, BAD_CAST "root-id") == NULL) {
+        testLog("Error: the root element id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlGetID(doc, BAD_CAST "child-id") == NULL) {
+        testLog("Error: the child element id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecAddIDs_duplicate_id_does_not_stop_registration(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child1;
+    xmlNodePtr child2;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDs: a duplicate id value does not stop the registration of the other ids");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child1 = xmlNewDocNode(doc, NULL, BAD_CAST "child1", NULL);
+    child2 = xmlNewDocNode(doc, NULL, BAD_CAST "child2", NULL);
+    if((xmlNewProp(root, BAD_CAST "Id", BAD_CAST "dup-id") == NULL) || (child1 == NULL) ||
+       (xmlNewProp(child1, BAD_CAST "Id", BAD_CAST "dup-id") == NULL) ||
+       (xmlAddChild(root, child1) == NULL) || (child2 == NULL) ||
+       (xmlNewProp(child2, BAD_CAST "Id", BAD_CAST "last-id") == NULL) ||
+       (xmlAddChild(root, child2) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecAddIDs(doc, root, ids);
+
+    /* the first attribute keeps the id and the rest of the subtree is still processed */
+    if(xmlGetID(doc, BAD_CAST "dup-id") != root->properties) {
+        testLog("Error: the duplicate id handling changed the registered attribute\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlGetID(doc, BAD_CAST "last-id") == NULL) {
+        testLog("Error: the id following the duplicate id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * xmlSecReplaceContent / xmlSecReplaceContentAndReturn
  *****************************************************************************/
@@ -3445,6 +3822,89 @@ test_xmlSecGetNodeContentAsSize_vertTab_fails(void) {
     testFinishedSuccess();
 }
 
+/*
+ * When the node moved into the target tree is the document element of another
+ * document that has no ->parent link (an inconsistent tree), the fixup in
+ * xmlSecReplaceContentAndReturn() must clear both 'children' and 'last' of the
+ * source document, just like xmlUnlinkNode() does for a consistent tree.
+ */
+static void
+test_xmlSecReplaceContentAndReturn_inconsistent_tree_doc_last(void) {
+    xmlDocPtr doc;
+    xmlDocPtr extDoc;
+    xmlNodePtr node;
+    xmlNodePtr newNode;
+    int ret;
+
+    testStart("xmlSecReplaceContent: moving a parent-less document element clears 'children' and 'last'");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    node = xmlNewChild(xmlDocGetRootElement(doc), NULL, BAD_CAST "node", NULL);
+    if(node == NULL) {
+        testLog("Error: failed to create node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    extDoc = xmlNewDoc(BAD_CAST "1.0");
+    newNode = (extDoc != NULL) ? xmlNewDocNode(extDoc, NULL, BAD_CAST "imported", NULL) : NULL;
+    if((extDoc == NULL) || (newNode == NULL)) {
+        testLog("Error: failed to create the external doc\n");
+        xmlFreeDoc(extDoc);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlDocSetRootElement(extDoc, newNode);
+
+    /* make the source tree inconsistent on purpose: a document element without
+     * the parent link back to the document */
+    newNode->parent = NULL;
+
+    ret = xmlSecReplaceContent(node, newNode);
+    if(ret < 0) {
+        testLog("Error: xmlSecReplaceContent returned %d\n", ret);
+        xmlUnlinkNode(newNode);
+        xmlFreeNode(newNode);
+        xmlFreeDoc(extDoc);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(node->children != newNode) {
+        testLog("Error: the external node was not placed into the node\n");
+        xmlFreeDoc(extDoc);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(extDoc->children != NULL) {
+        testLog("Error: the source document still points at the moved node via 'children'\n");
+        xmlFreeDoc(extDoc);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(extDoc->last != NULL) {
+        testLog("Error: the source document still points at the moved node via 'last'\n");
+        xmlFreeDoc(extDoc);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(extDoc);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * exported entry point
  *****************************************************************************/
@@ -3560,12 +4020,22 @@ test_xmltree(void) {
     test_xmlSecDepthFirstTreeWalk_skips_siblings();
     if(testGroupFinished() != 1) { success = 0; }
 
+    testGroupStart("xmlSecAddIDs");
+    test_xmlSecAddIDs_registers_ids();
+    test_xmlSecAddIDs_duplicate_id_does_not_stop_registration();
+    if(testGroupFinished() != 1) { success = 0; }
+
     testGroupStart("xmlSecReplaceNodeBuffer");
     test_xmlSecReplaceNodeBuffer_empty_buffer_removes_node();
     test_xmlSecReplaceNodeBuffer_nonempty_buffer_replaces_node();
     test_xmlSecReplaceNodeBuffer_plain_text_replaces_with_text_node();
     test_xmlSecReplaceNodeBufferAndReturn_empty_buffer_returns_node();
     test_xmlSecReplaceNodeBufferAndReturn_null_buffer_zero_size();
+    test_xmlSecReplaceNodeBuffer_root_element_replaced_by_element();
+    test_xmlSecReplaceNodeBuffer_root_element_replaced_with_element_list();
+    test_xmlSecReplaceNodeBuffer_root_element_replaced_with_text();
+    test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments();
+    test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments_rejects_element_list();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecReplaceContent");
@@ -3579,6 +4049,7 @@ test_xmltree(void) {
     testGroupStart("xmlSecReplaceContentAndReturn");
     test_xmlSecReplaceContentAndReturn_returns_old_content_in_order();
     test_xmlSecReplaceContentAndReturn_empty_node_returns_null();
+    test_xmlSecReplaceContentAndReturn_inconsistent_tree_doc_last();
     if(testGroupFinished() != 1) { success = 0; }
 
     return(success);

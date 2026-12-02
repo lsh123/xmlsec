@@ -132,6 +132,7 @@ static int                      xmlSecKeyX509DataValueXmlWrite              (xml
                                                                              xmlNodePtr node,
                                                                              int base64LineSize,
                                                                              int addLineBreaks);
+static int                      xmlSecKeyX509DataValueIsEmpty               (xmlSecKeyX509DataValuePtr x509Value);
 
 /**
  * @brief X509 Key data method for reading XML node.
@@ -157,10 +158,6 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
     xmlSecAssert2(data != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
-    /* note: keyInfoCtx->keysMngr is optional (see xmlSecKeyInfoCtxCreate);
-     * without it the key lookup and the readFunc fallback are skipped below
-     * and the key is left empty (unlike the KeyName path, which still sets
-     * the key name via xmlSecKeySetName) */
 
     ret = xmlSecKeyX509DataValueInitialize(&x509Value);
     if(ret < 0) {
@@ -170,10 +167,23 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
     x509ValueInitialized = 1;
 
     for(cur = xmlSecGetNextElementNode(node->children); cur != NULL; cur = xmlSecGetNextElementNode(cur->next)) {
+        /* cleanup for the next node: each child node is processed with its own
+         * data only */
+        xmlSecKeyX509DataValueReset(&x509Value, 0);
+
         ret = xmlSecKeyX509DataValueXmlRead(&x509Value, cur, keyInfoCtx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyX509DataValueXmlRead", NULL);
             goto done;
+        }
+
+        /* if the child node did not contribute any data (an unknown child node
+         * or an empty node skipped by the lax processing flags), then skip the
+         * key lookup and the read function below: searching for a key with an
+         * all-empty selector would effectively ask the backends to match any
+         * certificate */
+        if(xmlSecKeyX509DataValueIsEmpty(&x509Value) != 0) {
+            continue;
         }
 
         /* first try to lookup key in keys manager using x509 data; the found
@@ -194,9 +204,6 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
                 goto done;
             }
         }
-
-        /* cleanup for the next node */
-        xmlSecKeyX509DataValueReset(&x509Value, 0);
     }
 
     /* the whole X509Data node has been read and is valid (the key was found
@@ -227,7 +234,21 @@ done:
     return(res);
 }
 
-static int
+/**
+ * @brief Inspects the template &lt;dsig:X509Data/&gt; node before writing.
+ * @details Returns the bitmask of the child node kinds present in @p node
+ * (empty children set the plain XMLSEC_X509DATA_*_NODE bits, meaning "the
+ * backend must generate this element"; non-empty children set the shifted
+ * bits, meaning "the element is provided by the template as-is") or a
+ * negative value if the template cannot be written as specified: at most one
+ * empty &lt;dsig11:X509Digest/&gt; child is allowed.
+ * @param node the template &lt;dsig:X509Data/&gt; node.
+ * @param digestAlgorithm the output pointer to the 'Algorithm' attribute of
+ * the first &lt;dsig11:X509Digest/&gt; child (only set when such a child exists;
+ * the caller owns the returned string).
+ * @return the content bitmask on success or a negative value if an error occurs.
+ */
+int
 xmlSecX509DataGetNodeContent(xmlNodePtr node, xmlChar** digestAlgorithm) {
     xmlNodePtr cur;
     int ret;
@@ -282,22 +303,28 @@ xmlSecX509DataGetNodeContent(xmlNodePtr node, xmlChar** digestAlgorithm) {
                 content |= (XMLSEC_X509DATA_SKI_NODE << XMLSEC_X509DATA_SHIFT_IF_NOT_EMPTY);
             }
         } else if(xmlSecCheckNodeName(cur, xmlSecNodeX509Digest, xmlSecDSig11Ns)) {
+
             ret = xmlSecIsEmptyNode(cur);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecIsEmptyNode", NULL);
                 return(-1);
             } else if(ret == 1) {
+                /* not more than a single empty digest child is allowed */
+                if((content & XMLSEC_X509DATA_DIGEST_NODE) != 0) {
+                    xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_NODE_CONTENT, NULL,
+                        "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
+                    return(-1);
+                }
+                xmlSecAssert2((*digestAlgorithm) == NULL, -1);
+
                 content |= XMLSEC_X509DATA_DIGEST_NODE;
-            } else {
-                content |= (XMLSEC_X509DATA_DIGEST_NODE << XMLSEC_X509DATA_SHIFT_IF_NOT_EMPTY);
-            }
-            /* only read the first digestAlgorithm */
-            if((*digestAlgorithm) == NULL) {
                 (*digestAlgorithm) = xmlGetProp(cur, xmlSecAttrAlgorithm);
                 if((*digestAlgorithm) == NULL) {
                     xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
                     return(-1);
                 }
+            } else {
+                content |= (XMLSEC_X509DATA_DIGEST_NODE << XMLSEC_X509DATA_SHIFT_IF_NOT_EMPTY);
             }
         } else if(xmlSecCheckNodeName(cur, xmlSecNodeX509CRL, xmlSecDSigNs)) {
             ret = xmlSecIsEmptyNode(cur);
@@ -494,6 +521,20 @@ xmlSecKeyX509DataValueReset(xmlSecKeyX509DataValuePtr x509Value, int writeMode) 
     }
     xmlSecBufferEmpty(&(x509Value->digest));
 
+}
+
+static int
+xmlSecKeyX509DataValueIsEmpty(xmlSecKeyX509DataValuePtr x509Value) {
+    xmlSecAssert2(x509Value != NULL, -1);
+
+    return((xmlSecBufferIsEmpty(&(x509Value->cert)) == 1) &&
+           (xmlSecBufferIsEmpty(&(x509Value->crl)) == 1) &&
+           (xmlSecBufferIsEmpty(&(x509Value->ski)) == 1) &&
+           (xmlSecBufferIsEmpty(&(x509Value->digest)) == 1) &&
+           (x509Value->subject == NULL) &&
+           (x509Value->issuerName == NULL) &&
+           (x509Value->issuerSerial == NULL) &&
+           (x509Value->digestAlgorithm == NULL));
 }
 
 static int
@@ -749,10 +790,17 @@ xmlSecKeyX509DataValueXmlRead(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr no
     return(0);
 }
 
+/** returns the newly created node on success or NULL otherwise, in case of failure the state of the
+ * XML tree is undefined */
 static xmlNodePtr
-xmlSecKeyX509DataValueXmlWriteBase64Blob(xmlSecBufferPtr buf, xmlNodePtr node,
-                                    const xmlChar* nodeName, const xmlChar* nodeNs,
-                                    int base64LineSize, int addLineBreaks) {
+xmlSecKeyX509DataValueXmlWriteBase64Blob(
+    xmlSecBufferPtr buf,
+    xmlNodePtr node,
+    const xmlChar* nodeName,
+    const xmlChar* nodeNs,
+    int base64LineSize,
+    int addLineBreaks
+) {
     xmlNodePtr child = NULL;
     xmlChar *content = NULL;
 
@@ -780,8 +828,7 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(xmlSecBufferPtr buf, xmlNodePtr node,
 #if LIBXML_VERSION >= 21300
         if(xmlNodeSetContent(child, xmlSecGetDefaultLineFeed()) < 0) {
             xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(child));
-            xmlUnlinkNode(child);
-            xmlFreeNode(child);
+
             child = NULL;
             goto done;
         }
@@ -794,8 +841,7 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(xmlSecBufferPtr buf, xmlNodePtr node,
 #if LIBXML_VERSION >= 21300
     if(xmlNodeAddContent(child, content) < 0) {
         xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(child));
-        xmlUnlinkNode(child);
-        xmlFreeNode(child);
+
         child = NULL;
         goto done;
     }
@@ -808,8 +854,6 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(xmlSecBufferPtr buf, xmlNodePtr node,
 #if LIBXML_VERSION >= 21300
         if(xmlNodeAddContent(child, xmlSecGetDefaultLineFeed()) < 0) {
             xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(child));
-            xmlUnlinkNode(child);
-            xmlFreeNode(child);
             child = NULL;
             goto done;
         }
@@ -830,6 +874,8 @@ done:
 }
 
 
+/** returns 0 on success or a negative value otherwise, in case of failure the state of the
+ * XML tree is undefined */
 static int
 xmlSecKeyX509DataValueXmlWriteString(const xmlChar* content, xmlNodePtr node,
                                  const xmlChar* nodeName, const xmlChar* nodeNs) {
@@ -848,8 +894,6 @@ xmlSecKeyX509DataValueXmlWriteString(const xmlChar* content, xmlNodePtr node,
 #if LIBXML_VERSION >= 21300
     if(xmlNodeSetContent(cur, content) < 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
-        xmlUnlinkNode(cur);
-        xmlFreeNode(cur);
         return(-1);
     }
 #else /* LIBXML_VERSION >= 21300 */
@@ -861,9 +905,15 @@ xmlSecKeyX509DataValueXmlWriteString(const xmlChar* content, xmlNodePtr node,
     return(0);
 }
 
+/** returns 0 on success or a negative value otherwise, in case of failure the state of the
+ * XML tree is undefined */
 static int
-xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr node,
-                           int base64LineSize, int addLineBreaks) {
+xmlSecKeyX509DataValueXmlWrite(
+    xmlSecKeyX509DataValuePtr x509Value,
+    xmlNodePtr node,
+    int base64LineSize,
+    int addLineBreaks
+) {
     xmlSecAssert2(x509Value != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
 
@@ -929,8 +979,6 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
         if(ret < 0) {
             xmlSecInternalError2("xmlSecKeyX509DataValueXmlWriteString", NULL,
                 "issuerName=%s", xmlSecErrorsSafeString(x509Value->issuerName));
-            xmlUnlinkNode(issuerSerial);
-            xmlFreeNode(issuerSerial);
             return(-1);
         }
 
@@ -939,8 +987,6 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
         if(ret < 0) {
             xmlSecInternalError2("xmlSecKeyX509DataValueXmlWriteString", NULL,
                 "issuerSerial=%s", xmlSecErrorsSafeString(x509Value->issuerSerial));
-            xmlUnlinkNode(issuerSerial);
-            xmlFreeNode(issuerSerial);
             return(-1);
         }
     }
@@ -957,8 +1003,6 @@ xmlSecKeyX509DataValueXmlWrite(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr n
 
         if(xmlSetProp(child, xmlSecAttrAlgorithm, x509Value->digestAlgorithm) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-            xmlUnlinkNode(child);
-            xmlFreeNode(child);
             return(-1);
         }
     }

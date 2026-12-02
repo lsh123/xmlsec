@@ -545,6 +545,8 @@ xmlSecSimpleKeysStoreLoad_ex(
             return(-1);
         }
 
+        /* do NOT pass keysMngr to key info context, as the keys should be read from URI directly
+         * and not be searched for in the keys manager */
         ret = xmlSecKeyInfoCtxInitialize(&keyInfoCtx, NULL);
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyInfoCtxInitialize", xmlSecKeyStoreGetName(store));
@@ -713,7 +715,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
                 return(-1);
             }
 
-            if(dataId->dataNodeName == NULL) {
+            if((dataId->dataNodeName == NULL) || (dataId->xmlWrite == NULL)) {
                 continue;
             }
 

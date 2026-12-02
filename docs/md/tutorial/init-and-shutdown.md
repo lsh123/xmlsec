@@ -18,6 +18,29 @@ initializing and shutting down the following dependencies:
     [xmlSecCryptoInit](../api/xmlsec_core_app.md#xmlseccryptoinit), and
     [xmlSecCryptoShutdown](../api/xmlsec_core_app.md#xmlseccryptoshutdown)).
 
+## XSLT security preferences
+
+Unless the library is built without XSLT support (`--without-xslt`,
+`XMLSEC_NO_XSLT`), `xmlSecInit()` registers the XSLT transform and installs xmlsec's
+own "forbid everything" policy as the **process global** libxslt security preferences;
+the previous value is restored by `xmlSecShutdown()`. Please keep the following in mind:
+
+- Other libxslt code in the same process is subject to this policy while xmlsec
+    is initialized.
+- Do not call the native `xsltSetDefaultSecurityPrefs()` function while xmlsec
+    is initialized: stylesheets are parsed (and `xsl:import` / `xsl:include`
+    documents are resolved) through the global default preferences, so relaxing
+    it also removes xmlsec's parse time lockdown. Use
+    [xmlSecTransformXsltSetDefaultSecurityPrefs](../api/xmlsec_core_transforms.md#xmlsectransformxsltsetdefaultsecurityprefs)
+    to change the policy used by the XSLT transform. Note that this function
+    only copies the non `NULL` check functions of the provided preferences
+    object: a preference left `NULL` in that object stays forbidden.
+- The size of the transformation output is not limited by xmlsec. A stylesheet
+    or a document that comes from an untrusted source can make the library
+    allocate an arbitrarily large result, so applications processing such data
+    must enforce their own limits or be built with `--without-xslt` to remove
+    the transform completely.
+
 ## Example: Initializing an application
 
 ```c

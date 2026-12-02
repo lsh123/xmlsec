@@ -155,6 +155,9 @@ xmlSecPtrListEmpty(xmlSecPtrListPtr list) {
  * errors. If duplicateItem method is NULL then we just copy pointers to
  * items, unless destroyItem is also provided, in which case the copy is
  * rejected because finalizing both lists would free each shared item twice.
+ * Note that the items are appended to the end of the @p dst list, after the
+ * items @p dst already holds: callers who want @p dst to become a copy of
+ * @p src must call #xmlSecPtrListEmpty on @p dst first.
  * @param dst the pointer to destination list.
  * @param src the pointer to source list.
  * @return 0 on success or a negative value if an error occurs.

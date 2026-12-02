@@ -11,6 +11,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <time.h>
+
+#ifdef _MSC_VER
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
@@ -182,6 +189,9 @@ int main(int argc, const char **argv) {
         success = 0;
     }
     if (test_xmlSecKeyDataX509XmlRead() != 1) {
+        success = 0;
+    }
+    if (test_xmlSecX509DataGetNodeContent() != 1) {
         success = 0;
     }
 #endif /* XMLSEC_NO_X509 */
@@ -403,6 +413,178 @@ void testFinishedFailure(void) {
     testLogFlush();
     testsFinishedFailed += 1;
     testsName = NULL;
+}
+
+
+
+
+#ifdef _MSC_VER
+static int
+testGetEnv(const char* name, char* out, size_t outSize) {
+    char* value = NULL;
+    size_t required = 0;
+    errno_t err;
+
+    xmlSecAssert2(name != NULL, -1);
+    xmlSecAssert2(out != NULL, -1);
+    xmlSecAssert2(outSize > 0, -1);
+
+    out[0] = '\0';
+    err = _dupenv_s(&value, &required, name);
+    if((err != 0) || (value == NULL) || (required == 0) || (value[0] == '\0')) {
+        if(value != NULL) {
+            free(value);
+        }
+        return(-1);
+    }
+
+    /* MSVC sprintf_s() invokes the invalid parameter handler (which aborts
+     * by default) when the value does not fit; fail instead of truncating */
+    if(strlen(value) >= outSize) {
+        free(value);
+        return(-1);
+    }
+    if(sprintf_s(out, outSize, "%s", value) < 0) {
+        free(value);
+        return(-1);
+    }
+
+    free(value);
+    return(0);
+}
+#endif
+
+/* gets temp directory */
+const char*
+testGetTempDir(void) {
+#ifdef _MSC_VER
+    static char tmpPath[512];
+#else
+    const char* value;
+#endif
+
+    /* Prefer OS-provided temp locations; CI working directories may be read-only. */
+#ifndef _MSC_VER
+    value = getenv("TMPDIR");
+    if((value != NULL) && (value[0] != '\0')) {
+        return(value);
+    }
+#endif
+
+#ifdef _MSC_VER
+    if(testGetEnv("TMP", tmpPath, sizeof(tmpPath)) == 0) {
+        return(tmpPath);
+    }
+
+    if(testGetEnv("TEMP", tmpPath, sizeof(tmpPath)) == 0) {
+        return(tmpPath);
+    }
+
+    if(testGetEnv("USERPROFILE", tmpPath, sizeof(tmpPath)) == 0) {
+        return(tmpPath);
+    }
+#else
+    value = getenv("TMP");
+    if((value != NULL) && (value[0] != '\0')) {
+        return(value);
+    }
+
+    value = getenv("TEMP");
+    if((value != NULL) && (value[0] != '\0')) {
+        return(value);
+    }
+
+#ifdef P_tmpdir
+    if((P_tmpdir != NULL) && (P_tmpdir[0] != '\0')) {
+        return(P_tmpdir);
+    }
+#endif
+
+    /* Common writable fallback on Unix-like CI runners. */
+    if(access("/tmp", W_OK) == 0) {
+        return("/tmp");
+    }
+
+    if(access("/var/tmp", W_OK) == 0) {
+        return("/var/tmp");
+    }
+#endif
+
+    return(".");
+}
+
+
+/* Builds "<temp dir>/xmlsec-unit-test_<now>_<pid>_<ticks>_<suffix>" into @p tmpName. */
+int
+testMakeTempFileName(char* tmpName, size_t tmpNameSize, const char* suffix) {
+    const char* tmpDir;
+    size_t tmpDirLen;
+    const char* sep;
+    long now;
+    clock_t ticks;
+    int pid;
+    int ret;
+
+    xmlSecAssert2(tmpName != NULL, -1);
+    xmlSecAssert2(tmpNameSize > 0, -1);
+    xmlSecAssert2(suffix != NULL, -1);
+
+#ifdef _MSC_VER
+    pid = _getpid();
+#else
+    pid = getpid();
+#endif
+    if(pid < 0) {
+        return(-1);
+    }
+
+    tmpDir = testGetTempDir();
+    xmlSecAssert2(tmpDir != NULL, -1);
+    tmpDirLen = strlen(tmpDir);
+
+#ifdef _MSC_VER
+    sep = ((tmpDirLen > 0) && (tmpDir[tmpDirLen - 1] != '\\') && (tmpDir[tmpDirLen - 1] != '/')) ? "\\" : "";
+#else
+    sep = ((tmpDirLen > 0) && (tmpDir[tmpDirLen - 1] != '/')) ? "/" : "";
+#endif
+
+    now = (long)time(NULL);
+    if(now < 0) {
+        return(-1);
+    }
+    ticks = clock();
+    if(ticks == (clock_t)-1) {
+        return(-1);
+    }
+
+#ifdef _MSC_VER
+    /* MSVC sprintf_s() invokes the invalid parameter handler (which aborts
+     * by default) when the name does not fit instead of reporting it, so
+     * check the required length up front with snprintf() (which truncates
+     * safely and returns the would-be length) -- the same behavior as the
+     * POSIX branch below. */
+    ret = snprintf(NULL, 0, "%s%sxmlsec_unit_tests_%ld_%d_%ld_%s",
+        tmpDir, sep, now, pid, (long)ticks, suffix);
+    if((ret < 0) || ((size_t)ret >= tmpNameSize)) {
+        return(-1);
+    }
+    /* sprintf_s() returns the number of characters written on success and -1
+     * on failure, unlike snprintf() which returns the would-be length. */
+    ret = sprintf_s(tmpName, tmpNameSize, "%s%sxmlsec_unit_tests_%ld_%d_%ld_%s",
+        tmpDir, sep, now, pid, (long)ticks, suffix);
+    if(ret < 0) {
+        return(-1);
+    }
+#else /* _MSC_VER */
+    ret = snprintf(tmpName, tmpNameSize, "%s%sxmlsec_unit_tests_%ld_%d_%ld_%s",
+        tmpDir, sep, now, pid, (long)ticks, suffix);
+    if((ret < 0) || ((size_t)ret >= tmpNameSize)) {
+        return(-1);
+    }
+#endif /* _MSC_VER */
+
+    /* success */
+    return(0);
 }
 
 

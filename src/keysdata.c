@@ -28,7 +28,7 @@
  *****************************************************************************/
 /* These lists hold raw pointers to key data klass structs owned by xmlsec
  * itself and by dynamically loaded crypto backends. When a backend module is unloaded,
- * the pointeres become dangling. */
+ * the pointers become dangling. */
 static xmlSecPtrList xmlSecAllKeyDataIds;
 static xmlSecPtrList xmlSecEnabledKeyDataIds;
 static int xmlSecImportPersistKey = 0;
@@ -660,7 +660,7 @@ xmlSecKeyDataIdListFindByNode(xmlSecPtrListPtr list, const xmlChar* nodeName,
     size = xmlSecPtrListGetSize(list);
     for(i = 0; i < size; ++i) {
         dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, i);
-        /* a NULL entry means the ids list is corrupte */
+        /* a NULL entry means the ids list is corrupted */
         xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, xmlSecKeyDataIdUnknown);
 
         if(((usage & dataId->usage) != 0) &&

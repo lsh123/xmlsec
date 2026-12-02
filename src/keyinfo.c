@@ -142,10 +142,10 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
         } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
             /* there is a lax schema validation but application may
              * wish to disable unknown nodes*/
-            xmlSecUnexpectedNodeError(cur, NULL);
+            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
             return(-1);
         } else {
-            xmlSecUnexpectedNodeError(cur, NULL);
+            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
         }
     }
 
@@ -155,6 +155,9 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
 /**
  * @brief Writes a key into a KeyInfo node template.
  * @details Writes the @p key into the &lt;dsig:KeyInfo/&gt; element template @p keyInfoNode.
+ * Reference style key data (&lt;dsig:RetrievalMethod/&gt; and
+ * &lt;dsig11:KeyInfoReference/&gt;) is not generated: the mandatory attributes
+ * (e.g. the 'URI' attribute) must already be present in the template.
  * @param keyInfoNode the pointer to &lt;dsig:KeyInfo/&gt; node.
  * @param key the pointer to key object.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
@@ -205,10 +208,13 @@ xmlSecKeyInfoNodeWrite(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCt
             }
         } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
             /* lax schema validation but application can disable it */
-            xmlSecUnexpectedNodeError(cur, NULL);
+            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
             return(-1);
         } else {
-            /* unknown child node; silently skip it and continue with the next node */
+            /* unknown child node; log it and skip, continuing with the next node
+             * (same lax policy and diagnostics as the read path, see
+             * xmlSecKeyInfoNodeRead()) */
+            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
         }
     }
 
@@ -1119,6 +1125,8 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     xmlChar *retrType = NULL;
     xmlChar *uri = NULL;
     xmlNodePtr cur;
+    xmlSecBuffer resultBuffer;
+    int resultBufferInitialized = 0;
     int res = -1;
     int ret;
 
@@ -1137,15 +1145,28 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     }
     ++keyInfoCtx->curRetrievalMethodLevel;
 
+    ret = xmlSecBufferInitialize(&resultBuffer, 0);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+    resultBufferInitialized = 1;
+
     retrType = xmlGetProp(node, xmlSecAttrType);
     if(retrType != NULL) {
         /* use global enabled list only if we don't have a local one */
         if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-            dataId = xmlSecKeyDataIdListFindByHref(&(keyInfoCtx->enabledKeyData),
-                            retrType, xmlSecKeyDataUsageRetrievalMethodNode);
+            dataId = xmlSecKeyDataIdListFindByHref(
+                &(keyInfoCtx->enabledKeyData),
+                retrType,
+                xmlSecKeyDataUsageRetrievalMethodNode
+            );
         } else {
-            dataId = xmlSecKeyDataIdListFindByHref(xmlSecKeyDataIdsGetEnabled(),
-                            retrType, xmlSecKeyDataUsageRetrievalMethodNode);
+            dataId = xmlSecKeyDataIdListFindByHref(
+                xmlSecKeyDataIdsGetEnabled(),
+                retrType,
+                xmlSecKeyDataUsageRetrievalMethodNode
+            );
         }
     }
 
@@ -1163,29 +1184,30 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     /* uri attribute is required */
     uri = xmlGetProp(node, xmlSecAttrURI);
     if(uri == NULL) {
-        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id), "missing");
+        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id),
+            "missing");
         goto done;
     }
 
     /* set start URI and check that it is enabled */
     ret = xmlSecTransformCtxSetUri(&(keyInfoCtx->retrievalMethodCtx), uri, node);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecTransformCtxSetUri",
-                             xmlSecKeyDataKlassGetName(id),
-                             "uri=%s", xmlSecErrorsSafeString(uri));
+        xmlSecInternalError2("xmlSecTransformCtxSetUri", xmlSecKeyDataKlassGetName(id),
+            "uri=%s", xmlSecErrorsSafeString(uri));
         goto done;
     }
 
     /* the only child node is the optional Transforms node */
     cur = xmlSecGetNextElementNode(node->children);
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeTransforms, xmlSecDSigNs))) {
-        ret = xmlSecTransformCtxNodesListRead(&(keyInfoCtx->retrievalMethodCtx),
-                                            cur, xmlSecTransformUsageDSigTransform);
+        ret = xmlSecTransformCtxNodesListRead(
+            &(keyInfoCtx->retrievalMethodCtx),
+            cur,
+            xmlSecTransformUsageDSigTransform
+        );
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecTransformCtxNodesListRead",
-                                 xmlSecKeyDataKlassGetName(id),
-                                 "node=%s",
-                                 xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
+            xmlSecInternalError2("xmlSecTransformCtxNodesListRead", xmlSecKeyDataKlassGetName(id),
+                "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
             goto done;
         }
         cur = xmlSecGetNextElementNode(cur->next);
@@ -1204,32 +1226,50 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     }
     if((keyInfoCtx->retrievalMethodCtx.result == NULL) ||
        (xmlSecBufferGetData(keyInfoCtx->retrievalMethodCtx.result) == NULL)) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataKlassGetName(id), "transform result is empty");
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataKlassGetName(id),
+            "transform result is empty");
         goto done;
     }
 
+    /* copy the transform result and reset the transforms context right away:
+     * the result buffer is owned by the transforms chain, the nested handlers
+     * below may re-enter this klass with the same @p keyInfoCtx and reset
+     * (destroying) the context, so the bytes must not be referenced after
+     * this point */
+    ret = xmlSecBufferSetData(
+        &resultBuffer,
+        xmlSecBufferGetData(keyInfoCtx->retrievalMethodCtx.result),
+        xmlSecBufferGetSize(keyInfoCtx->retrievalMethodCtx.result)
+    );
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBufferSetData", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+    xmlSecTransformCtxReset(&(keyInfoCtx->retrievalMethodCtx));
 
     /* assume that the data is in XML if we could not find id */
-    if((dataId == xmlSecKeyDataIdUnknown) ||
-       ((dataId->usage & xmlSecKeyDataUsageRetrievalMethodNodeXml) != 0)) {
+    if((dataId == xmlSecKeyDataIdUnknown) || ((dataId->usage & xmlSecKeyDataUsageRetrievalMethodNodeXml) != 0)) {
 
-        ret = xmlSecKeyDataRetrievalMethodReadXmlResult(dataId, key,
-                    xmlSecBufferGetData(keyInfoCtx->retrievalMethodCtx.result),
-                    xmlSecBufferGetSize(keyInfoCtx->retrievalMethodCtx.result),
-                    keyInfoCtx);
+        ret = xmlSecKeyDataRetrievalMethodReadXmlResult(
+                dataId,
+                key,
+                xmlSecBufferGetData(&resultBuffer),
+                xmlSecBufferGetSize(&resultBuffer),
+                keyInfoCtx
+        );
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataRetrievalMethodReadXmlResult",
-                                xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataRetrievalMethodReadXmlResult", xmlSecKeyDataKlassGetName(id));
             goto done;
         }
     } else {
-        ret = xmlSecKeyDataBinRead(dataId, key,
-                    xmlSecBufferGetData(keyInfoCtx->retrievalMethodCtx.result),
-                    xmlSecBufferGetSize(keyInfoCtx->retrievalMethodCtx.result),
-                    keyInfoCtx);
+        ret = xmlSecKeyDataBinRead(
+                dataId, key,
+                xmlSecBufferGetData(&resultBuffer),
+                xmlSecBufferGetSize(&resultBuffer),
+                keyInfoCtx
+        );
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataBinRead",
-                                xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataBinRead", xmlSecKeyDataKlassGetName(id));
             goto done;
         }
     }
@@ -1237,6 +1277,10 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     res = 0;
 done:
     --keyInfoCtx->curRetrievalMethodLevel;
+
+    if(resultBufferInitialized != 0) {
+        xmlSecBufferFinalize(&resultBuffer);
+    }
     if(uri != NULL) {
         xmlFree(uri);
     }
@@ -1254,7 +1298,11 @@ xmlSecKeyDataRetrievalMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeWrite, -1);
 
-    /* just do nothing */
+    /* do nothing: <dsig:RetrievalMethod/> is a reference to key data located
+     * elsewhere (identified by the mandatory 'URI' attribute and optionally
+     * transformed by the &lt;dsig:Transforms/&gt; child list and typed by the
+     * optional 'Type' attribute), so the application's &lt;dsig:KeyInfo/&gt;
+     * template must already contain all that data */
     return(0);
 }
 
@@ -1323,10 +1371,8 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr k
     /* read data node */
     ret = xmlSecKeyDataXmlRead(dataId, key, cur, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecKeyDataXmlRead",
-                             xmlSecKeyDataKlassGetName(typeId),
-                             "node=%s",
-                             xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
+        xmlSecInternalError2("xmlSecKeyDataXmlRead", xmlSecKeyDataKlassGetName(dataId),
+            "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
         xmlFreeDoc(doc);
         return(-1);
     }
@@ -1485,10 +1531,13 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
 
     /* The result of dereferencing a KeyInfoReference MUST be a KeyInfo element,
      * or an XML document with a KeyInfo element as the root */
-    ret = xmlSecKeyDataKeyInfoReferenceReadXmlResult(id, key,
-                    xmlSecBufferGetData(keyInfoCtx->keyInfoReferenceCtx.result),
-                    xmlSecBufferGetSize(keyInfoCtx->keyInfoReferenceCtx.result),
-                    keyInfoCtx);
+    ret = xmlSecKeyDataKeyInfoReferenceReadXmlResult(
+            id,
+            key,
+            xmlSecBufferGetData(keyInfoCtx->keyInfoReferenceCtx.result),
+            xmlSecBufferGetSize(keyInfoCtx->keyInfoReferenceCtx.result),
+            keyInfoCtx
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataKeyInfoReferenceReadXmlResult", xmlSecKeyDataKlassGetName(id));
         goto done;
@@ -1512,7 +1561,10 @@ xmlSecKeyDataKeyInfoReferenceXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlN
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeWrite, -1);
 
-    /* just do nothing */
+    /* do nothing: <dsig11:KeyInfoReference/> is a reference to another
+     * &lt;dsig:KeyInfo/&gt; element located elsewhere (identified by the
+     * mandatory 'URI' attribute), so the application's &lt;dsig:KeyInfo/&gt;
+     * template must already contain that attribute */
     return(0);
 }
 
@@ -1676,6 +1728,9 @@ xmlSecKeyDataEncryptedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePt
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
 
+    /* double check the recursion level */
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
+
     /* keep a pointer to the parent key info context so that the key transport
      * transforms (e.g. ML-KEM) can derive the expected CEK size from the
      * up-level key requirements and trim the shared secret to match it */
@@ -1717,6 +1772,9 @@ xmlSecKeyDataEncryptedKeyXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodeP
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
+
+    /* double check the recursion level */
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
 
     /* write the EncryptedKey node */
     ret = xmlSecEncCtxEncryptedKeyXmlWrite(keyInfoCtx->encCtx, node, key, keyInfoCtx);
@@ -1839,6 +1897,9 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
 
+    /* double check the recursion level */
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
+
     /* generate derived key */
     generatedKey = xmlSecEncCtxDerivedKeyGenerate(keyInfoCtx->encCtx, keyInfoCtx->keyReq.keyId, node, keyInfoCtx);
     if(generatedKey == NULL) {
@@ -1870,9 +1931,10 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
         return(0);
     }
 
-    ret = xmlSecKeyCopy(key, generatedKey);
+    /* set the result key */
+    ret = xmlSecKeySwap(key, generatedKey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCopy", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
@@ -2003,6 +2065,9 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
 
+    /* double check the recursion level */
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
+
     /* generate key agreement key */
     generatedKey = xmlSecEncCtxAgreementMethodGenerate(keyInfoCtx->encCtx, keyInfoCtx->keyReq.keyId, node, keyInfoCtx);
     if(generatedKey == NULL) {
@@ -2029,9 +2094,10 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         return(0);
     }
 
-    ret = xmlSecKeyCopy(key, generatedKey);
+    /* set the result key */
+    ret = xmlSecKeySwap(key, generatedKey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCopy", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
@@ -2086,6 +2152,9 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
+
+    /* double check the recursion level */
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
 
     /* if the key has cached KAM data, pre-populate transformCtx so NodeRead can skip XML parsing */
     kamKeyData = xmlSecKeyGetData(key, xmlSecKeyDataKAMId);

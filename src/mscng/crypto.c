@@ -177,6 +177,15 @@ xmlSecCryptoGetFunctions_mscng(void) {
 
     /******************************************************************************
      *
+     * Version information
+     *
+     *****************************************************************************/
+    gXmlSecMSCngFunctions->versionMajor                 = XMLSEC_VERSION_MAJOR;
+    gXmlSecMSCngFunctions->versionMinor                 = XMLSEC_VERSION_MINOR;
+    gXmlSecMSCngFunctions->versionSubminor              = XMLSEC_VERSION_SUBMINOR;
+
+    /******************************************************************************
+     *
      * Crypto Init/shutdown
      *
      *****************************************************************************/

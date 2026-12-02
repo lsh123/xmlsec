@@ -591,6 +591,70 @@ test_xmlSecBnFromString_oversizedStringRejected(void) {
 }
 
 static void
+test_xmlSecBn_maxSizeRoundTrip_allBases(void) {
+    static xmlSecByte data[XMLSEC_BN_TO_STRING_MAX_SIZE];
+    static const xmlSecSize bases[] = { 2, 10, 16 };
+    xmlSecBn bn;
+    xmlChar* str;
+    size_t ii;
+    size_t kk;
+    int ret;
+
+    testStart("xmlSecBnToString / xmlSecBnFromString: the largest supported BN round trips in every base");
+
+    /* the biggest BN the serializer accepts */
+    for(ii = 0; ii < sizeof(data); ++ii) {
+        data[ii] = 0xff;
+    }
+
+    ret = xmlSecBnInitialize(&bn, 0);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBnSetData(&bn, data, sizeof(data));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnSetData failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the parse limit must accept every string the serializer produces, in
+     * particular the long binary and decimal representations */
+    for(kk = 0; kk < sizeof(bases) / sizeof(bases[0]); ++kk) {
+        str = xmlSecBnToString(&bn, bases[kk]);
+        if(str == NULL) {
+            testLog("Error: xmlSecBnToString failed for base " XMLSEC_SIZE_FMT "\n", bases[kk]);
+            xmlSecBnFinalize(&bn);
+            testFinishedFailure();
+            return;
+        }
+
+        ret = xmlSecBnFromString(&bn, str, bases[kk]);
+        xmlFree(str);
+        if(ret < 0) {
+            testLog("Error: the base " XMLSEC_SIZE_FMT " representation of a "
+                    XMLSEC_SIZE_FMT " bytes BN was rejected by xmlSecBnFromString\n",
+                    bases[kk], sizeof(data));
+            xmlSecBnFinalize(&bn);
+            testFinishedFailure();
+            return;
+        }
+        if(!bnTestCheckData(&bn, data, sizeof(data))) {
+            testLog("Error: the base " XMLSEC_SIZE_FMT " round trip did not reproduce the value\n", bases[kk]);
+            xmlSecBnFinalize(&bn);
+            testFinishedFailure();
+            return;
+        }
+    }
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecBnToString_largeMultiByte_roundTrip(void) {
     static const xmlSecByte expected[] = { 0x01, 0x23, 0x45, 0x67, 0x89 };
     xmlSecBn bn;
@@ -986,6 +1050,84 @@ test_xmlSecBnAdd_bnValueUndefinedAfterUnderflow(void) {
     /* After underflow error, bn value is undefined - we only verify the function
      * returned an error as documented. Do NOT use bn after this point as its
      * state is indeterminate. */
+
+    xmlSecBnFinalize(&bn);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecBnAdd_trimsManyLeadingZeros(void) {
+    static xmlSecByte data[300];
+    xmlSecBn bn;
+    size_t ii;
+    int ret;
+
+    testStart("xmlSecBnAdd: many leading zero bytes are trimmed, at least one byte remains");
+
+    /* the subtraction result is trimmed to the canonical form: a value that
+     * collapses to a single byte through a long chain of borrows must end up
+     * with exactly one byte */
+    for(ii = 0; ii < sizeof(data); ++ii) {
+        data[ii] = 0x00;
+    }
+    data[sizeof(data) - 1] = 0x10;
+
+    ret = xmlSecBnInitialize(&bn, 0);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBnSetData(&bn, data, sizeof(data));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnSetData failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    /* 0x...0010 - 0x10 == 0 */
+    ret = xmlSecBnAdd(&bn, -16);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnAdd(-16) failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    if(!bnTestCheckData(&bn, (const xmlSecByte*)"\x00", 1)) {
+        testLog("Error: expected a single zero byte, got " XMLSEC_SIZE_FMT " bytes\n",
+                xmlSecBnGetSize(&bn));
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+
+    /* 0x...0100 - 0xFF == 1: the trim must stop at the first non zero byte */
+    for(ii = 0; ii < sizeof(data); ++ii) {
+        data[ii] = 0x00;
+    }
+    data[sizeof(data) - 2] = 0x01;
+    ret = xmlSecBnSetData(&bn, data, sizeof(data));
+    if(ret < 0) {
+        testLog("Error: xmlSecBnSetData failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBnAdd(&bn, -255);
+    if(ret < 0) {
+        testLog("Error: xmlSecBnAdd(-255) failed\n");
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
+    if(!bnTestCheckData(&bn, (const xmlSecByte*)"\x01", 1)) {
+        testLog("Error: expected a single byte 0x01, got " XMLSEC_SIZE_FMT " bytes\n",
+                xmlSecBnGetSize(&bn));
+        xmlSecBnFinalize(&bn);
+        testFinishedFailure();
+        return;
+    }
 
     xmlSecBnFinalize(&bn);
     testFinishedSuccess();
@@ -2682,6 +2824,7 @@ test_bn(void) {
     test_xmlSecBnFromString_base2AndBase8_roundTrip();
     test_xmlSecBnFromString_baseBoundsRejected();
     test_xmlSecBnFromString_oversizedStringRejected();
+    test_xmlSecBn_maxSizeRoundTrip_allBases();
     test_xmlSecBnToString_largeMultiByte_roundTrip();
     test_xmlSecBnToString_zeroBnProducesZero();
     test_xmlSecBnAdd_updatesValue();
@@ -2689,6 +2832,7 @@ test_bn(void) {
     test_xmlSecBnAdd_toEmptyBn();
     test_xmlSecBnAdd_underflowReturnsError();
     test_xmlSecBnAdd_zeroResultAndTrimBoundaries();
+    test_xmlSecBnAdd_trimsManyLeadingZeros();
     test_xmlSecBnAdd_bnValueUndefinedAfterUnderflow();
     test_xmlSecBnAdd_intMinDelta();
     test_xmlSecBnAdd_zeroDeltaIsNoop();

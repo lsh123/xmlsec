@@ -209,6 +209,17 @@ XMLSEC_EXPORT int   xmlSecTransformEdDSAReadContextString (xmlNodePtr node,
 #define XMLSEC_PBKDF2_MAX_KEY_LENGTH  ((xmlSecSize)4096)
 #endif /* !defined(XMLSEC_PBKDF2_MAX_KEY_LENGTH) */
 
+/*
+ * The maximum salt length (in bytes) accepted by
+ * xmlSecTransformPbkdf2ParamsRead(). Salt lengths above this limit are
+ * rejected to protect against oversized buffer allocations (denial of
+ * service) when processing untrusted documents. The limit matches the
+ * one for the derived key length.
+ */
+#if !defined(XMLSEC_PBKDF2_MAX_SALT_LENGTH)
+#define XMLSEC_PBKDF2_MAX_SALT_LENGTH  ((xmlSecSize)4096)
+#endif /* !defined(XMLSEC_PBKDF2_MAX_SALT_LENGTH) */
+
 struct _xmlSecTransformPbkdf2Params {
     xmlSecBuffer salt;
     xmlSecSize iterationCount;
@@ -239,6 +250,22 @@ XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsRead          (xmlSecTransformPbk
 #if !defined(XMLSEC_HKDF_MAX_KEY_LENGTH)
 #define XMLSEC_HKDF_MAX_KEY_LENGTH  ((xmlSecSize)16320)
 #endif /* !defined(XMLSEC_HKDF_MAX_KEY_LENGTH) */
+
+/*
+ * The maximum salt and info lengths (in bytes) accepted by
+ * xmlSecTransformHkdfParamsRead(). Longer values are rejected to protect
+ * against oversized buffer allocations (denial of service) when processing
+ * untrusted documents. RFC 5869 recommends a salt no longer than the hash
+ * output size and the info value is a context string, so these limits are
+ * well above any legitimate use.
+ */
+#if !defined(XMLSEC_HKDF_MAX_SALT_LENGTH)
+#define XMLSEC_HKDF_MAX_SALT_LENGTH  ((xmlSecSize)4096)
+#endif /* !defined(XMLSEC_HKDF_MAX_SALT_LENGTH) */
+
+#if !defined(XMLSEC_HKDF_MAX_INFO_LENGTH)
+#define XMLSEC_HKDF_MAX_INFO_LENGTH  ((xmlSecSize)4096)
+#endif /* !defined(XMLSEC_HKDF_MAX_INFO_LENGTH) */
 
 struct _xmlSecTransformHkdfParams {
     xmlChar*        prfAlgorithmHref;

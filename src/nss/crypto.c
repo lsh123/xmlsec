@@ -109,6 +109,16 @@ xmlSecCryptoGetFunctions_nss(void) {
     memset(&functions, 0, sizeof(functions));
     gXmlSecNssFunctions = &functions;
 
+
+    /******************************************************************************
+     *
+     * Version information
+     *
+     *****************************************************************************/
+    gXmlSecNssFunctions->versionMajor                   = XMLSEC_VERSION_MAJOR;
+    gXmlSecNssFunctions->versionMinor                   = XMLSEC_VERSION_MINOR;
+    gXmlSecNssFunctions->versionSubminor                = XMLSEC_VERSION_SUBMINOR;
+
     /******************************************************************************
      *
      * Crypto Init/shutdown

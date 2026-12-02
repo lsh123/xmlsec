@@ -82,6 +82,15 @@ xmlSecCryptoGetFunctions_gnutls(void) {
 
     /******************************************************************************
      *
+     * Version information
+     *
+     *****************************************************************************/
+    gXmlSecGnuTLSFunctions->versionMajor                = XMLSEC_VERSION_MAJOR;
+    gXmlSecGnuTLSFunctions->versionMinor                = XMLSEC_VERSION_MINOR;
+    gXmlSecGnuTLSFunctions->versionSubminor             = XMLSEC_VERSION_SUBMINOR;
+
+    /******************************************************************************
+     *
      * Crypto Init/shutdown
      *
      *****************************************************************************/

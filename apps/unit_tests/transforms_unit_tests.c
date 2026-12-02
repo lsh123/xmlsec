@@ -9,12 +9,20 @@
  * @brief XML Security Library transforms unit tests.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef _MSC_VER
+#include <process.h>
+#else  /* _MSC_VER */
+#include <unistd.h>
+#endif /* _MSC_VER */
 
 #include <libxml/parser.h>
 #include <libxml/tree.h>
 
 #include "xmlsec_unit_tests.h"
+#include <xmlsec/io.h>
 #include <xmlsec/transforms.h>
 
 /******************************************************************************
@@ -981,7 +989,6 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled(void) {
     testFinishedSuccess();
 }
 
-
 /******************************************************************************
  * xmlSecTransformUriTypeCheck
  *****************************************************************************/
@@ -1092,6 +1099,142 @@ test_xmlSecTransformUriTypeCheck_empty_and_same_document(void) {
         "#chapter1", xmlSecTransformUriTypeSameDocument);
 }
 
+
+#ifndef XMLSEC_NO_FILES
+/******************************************************************************
+ * xmlSecTransformInputURIOpen (built-in local files handler)
+ *
+ * Note: the unit tests do not call xmlSecInit(), so the built-in io callbacks
+ * have to be registered before the file uris can be opened.
+ *****************************************************************************/
+static int g_transformsTestIOInitialized = 0;
+
+static int
+transformsTestIOInit(void) {
+    if(g_transformsTestIOInitialized == 0) {
+        if(xmlSecIOInit() < 0) {
+            return(-1);
+        }
+        g_transformsTestIOInitialized = 1;
+    }
+    return(0);
+}
+
+static int
+transformsTestCreateTempFile(const char* path) {
+    FILE* f = NULL;
+
+#ifndef _MSC_VER
+    f = fopen(path, "wb");
+#else  /* _MSC_VER */
+    if(fopen_s(&f, path, "wb") != 0) {
+        f = NULL;
+    }
+#endif /* _MSC_VER */
+    if(f == NULL) {
+        return(-1);
+    }
+    if((fwrite("test", 1, 4, f) != 4) || (fclose(f) != 0)) {
+        return(-1);
+    }
+    return(0);
+}
+
+static void
+test_xmlSecTransformInputURIOpen_file_uri(void) {
+    char path[512];
+    char uri[600];
+    xmlSecTransformPtr transform;
+    int ret;
+
+    testStart("xmlSecTransformInputURIOpen: a file uri is opened with the path decoded exactly once");
+
+    if((transformsTestIOInit() < 0) ||
+       (testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
+       (transformsTestCreateTempFile(path) < 0)) {
+        testLog("Error: failed to create the temp test file\n");
+        testFinishedFailure();
+        return;
+    }
+#ifndef _MSC_VER
+    if(snprintf(uri, sizeof(uri), "file://%s", path) < 0) {
+#else  /* _MSC_VER */
+    if(sprintf_s(uri, sizeof(uri), "file://%s", path) < 0) {
+#endif /* _MSC_VER */
+        testLog("Error: failed to build the file uri\n");
+        testFinishedFailure();
+        return;
+    }
+
+    transform = xmlSecTransformCreate(xmlSecTransformInputURIGetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the input uri transform\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecTransformInputURIOpen(transform, BAD_CAST uri);
+    if(ret < 0) {
+        testLog("Error: failed to open uri '%s'\n", uri);
+        xmlSecTransformDestroy(transform);
+        testFinishedFailure();
+        return;
+    }
+    (void)xmlSecTransformInputURIClose(transform);
+    xmlSecTransformDestroy(transform);
+
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
+    char path[512];
+    char uri[600];
+    xmlSecTransformPtr transform;
+    int ret;
+
+    testStart("xmlSecTransformInputURIOpen: a file uri with a percent encoded NULL is rejected");
+
+    /* the truncated path (everything before "%00") does point at an existing file:
+     * without the check the file would be opened for a uri that asks for a different
+     * file than the one the application (or its uri policy) selected */
+    if((transformsTestIOInit() < 0) ||
+       (testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
+       (transformsTestCreateTempFile(path) < 0)) {
+        testLog("Error: failed to create the temp test file\n");
+        testFinishedFailure();
+        return;
+    }
+#ifndef _MSC_VER
+    if(snprintf(uri, sizeof(uri), "file://%s%%00.png", path) < 0) {
+#else  /* _MSC_VER */
+    if(sprintf_s(uri, sizeof(uri), "file://%s%%00.png", path) < 0) {
+#endif /* _MSC_VER */
+        testLog("Error: failed to build the file uri\n");
+        testFinishedFailure();
+        return;
+    }
+
+    transform = xmlSecTransformCreate(xmlSecTransformInputURIGetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the input uri transform\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecTransformInputURIOpen(transform, BAD_CAST uri);
+    if(ret == 0) {
+        testLog("Error: uri '%s' was accepted\n", uri);
+        (void)xmlSecTransformInputURIClose(transform);
+        xmlSecTransformDestroy(transform);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecTransformDestroy(transform);
+
+    testFinishedSuccess();
+}
+#endif /* XMLSEC_NO_FILES */
 
 /******************************************************************************
  * exported entry point
@@ -1273,6 +1416,171 @@ test_xmlSecTransformVerifyNodeContent_valid_content_passed_to_verify(void) {
     testFinishedSuccess();
 }
 
+/******************************************************************************
+ * xmlSecTransformPushXml (c14n)
+ *****************************************************************************/
+static void
+test_xmlSecTransformC14NPushXml_secondPushFails(void) {
+    xmlDocPtr doc;
+    xmlSecNodeSetPtr nodes;
+    xmlSecTransformPtr transform;
+    xmlSecTransformCtxPtr transformCtx;
+    int ret;
+
+    testStart("xmlSecTransformC14NPushXml: a second node set is rejected");
+
+    doc = transformsTestCreateDoc();
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    transform = xmlSecTransformCreate(xmlSecTransformExclC14NGetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the c14n transform\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    transformCtx = xmlSecTransformCtxCreate();
+    if(transformCtx == NULL) {
+        testLog("Error: failed to create the transforms ctx\n");
+        xmlSecTransformDestroy(transform);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    nodes = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTree);
+    if(nodes == NULL) {
+        testLog("Error: failed to create the node set\n");
+        xmlSecTransformCtxDestroy(transformCtx);
+        xmlSecTransformDestroy(transform);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the first push canonicalizes the whole document */
+    ret = xmlSecTransformPushXml(transform, nodes, transformCtx);
+    if(ret < 0) {
+        testLog("Error: the first push of a node set failed\n");
+        xmlSecNodeSetDestroy(nodes);
+        xmlSecTransformCtxDestroy(transformCtx);
+        xmlSecTransformDestroy(transform);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecBufferGetSize(&(transform->outBuf)) == 0) {
+        testLog("Error: the first push produced no output\n");
+        xmlSecNodeSetDestroy(nodes);
+        xmlSecTransformCtxDestroy(transformCtx);
+        xmlSecTransformDestroy(transform);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the canonicalization is a one shot operation: a second node set cannot be
+     * appended, so it must be rejected instead of being silently dropped */
+    ret = xmlSecTransformPushXml(transform, nodes, transformCtx);
+    if(ret >= 0) {
+        testLog("Error: a node set pushed to a finished transform was accepted\n");
+        xmlSecNodeSetDestroy(nodes);
+        xmlSecTransformCtxDestroy(transformCtx);
+        xmlSecTransformDestroy(transform);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(nodes);
+    xmlSecTransformCtxDestroy(transformCtx);
+    xmlSecTransformDestroy(transform);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ * xmlSecTransformCtxAppend / xmlSecTransformCtxPrepend
+ *****************************************************************************/
+static void
+test_xmlSecTransformCtxAppend_transformAlreadyInChainFails(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr first;
+    xmlSecTransformPtr second;
+    int ret;
+
+    testStart("Append/Prepend: a transform that is already in the chain is rejected");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* a single transform chain: prev and next are both NULL, so the transform
+     * has to be found by walking the chain */
+    first = xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformBase64Id);
+    if(!xmlSecTransformIsValid(first)) {
+        testLog("Error: failed to append the first transform\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecTransformCtxAppend(ctx, first);
+    if(ret >= 0) {
+        testLog("Error: appending the last transform of the chain to itself was accepted\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecTransformCtxPrepend(ctx, first);
+    if(ret >= 0) {
+        testLog("Error: prepending the first transform of the chain to itself was accepted\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a two transforms chain: the second transform is already linked */
+    second = xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformBase64Id);
+    if(!xmlSecTransformIsValid(second)) {
+        testLog("Error: failed to append the second transform\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecTransformCtxAppend(ctx, second);
+    if(ret >= 0) {
+        testLog("Error: appending an already connected transform was accepted\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecTransformCtxPrepend(ctx, second);
+    if(ret >= 0) {
+        testLog("Error: prepending an already connected transform was accepted\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the rejected operations must not have damaged the chain */
+    if((ctx->first != first) || (ctx->last != second) ||
+       (first->next != second) || (second->prev != first) ||
+       (second->next != NULL) || (first->prev != NULL)) {
+        testLog("Error: the transforms chain was damaged by a rejected Append/Prepend\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
 int
 test_transforms(void) {
     int success = 1;
@@ -1307,6 +1615,21 @@ test_transforms(void) {
     test_xmlSecTransformVerifyNodeContent_empty_content_rejected();
     test_xmlSecTransformVerifyNodeContent_whitespace_only_content_rejected();
     test_xmlSecTransformVerifyNodeContent_valid_content_passed_to_verify();
+    if(testGroupFinished() != 1) { success = 0; }
+
+#ifndef XMLSEC_NO_FILES
+    testGroupStart("xmlSecTransformInputURIOpen");
+    test_xmlSecTransformInputURIOpen_file_uri();
+    test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null();
+    if(testGroupFinished() != 1) { success = 0; }
+#endif /* XMLSEC_NO_FILES */
+
+    testGroupStart("xmlSecTransformCtxAppend");
+    test_xmlSecTransformCtxAppend_transformAlreadyInChainFails();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformPushXml");
+    test_xmlSecTransformC14NPushXml_secondPushFails();
     if(testGroupFinished() != 1) { success = 0; }
 
     return(success);

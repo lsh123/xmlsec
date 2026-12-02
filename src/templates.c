@@ -1926,6 +1926,8 @@ xmlSecTmplTransformAddRsaDigest(xmlNodePtr transformNode, const xmlChar *algorit
 /**
  * @brief Writes an XSLT transform expression to the &lt;dsig:Transform/&gt; node.
  * @details Writes the XSLT transform expression to the @p transformNode.
+ * The expression is parsed with the standard xmlSecParserGetDefaultOptions()
+ * parser options; malformed expressions are still rejected by the parser itself.
  * @param transformNode the pointer to &lt;dsig:Transform/&gt; node.
  * @param xslt the XSLT transform expression.
  *

@@ -56,6 +56,16 @@ xmlSecCryptoGetFunctions_mscrypto(void) {
     memset(&functions, 0, sizeof(functions));
     gXmlSecMSCryptoFunctions = &functions;
 
+
+    /******************************************************************************
+     *
+     * Version information
+     *
+     *****************************************************************************/
+    gXmlSecMSCryptoFunctions->versionMajor                      = XMLSEC_VERSION_MAJOR;
+    gXmlSecMSCryptoFunctions->versionMinor                      = XMLSEC_VERSION_MINOR;
+    gXmlSecMSCryptoFunctions->versionSubminor                   = XMLSEC_VERSION_SUBMINOR;
+
     /******************************************************************************
      *
      * Crypto Init/shutdown

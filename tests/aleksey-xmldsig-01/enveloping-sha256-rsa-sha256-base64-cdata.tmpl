@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Signature xmlns="http://www.w3.org/2000/09/xmldsig#">
+  <SignedInfo>
+    <CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315" />
+    <SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>
+    <Reference URI="#xpointer(id('cdata-object'))">
+      <Transforms>
+        <Transform Algorithm="http://www.w3.org/2000/09/xmldsig#base64"/>
+      </Transforms>
+      <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+      <DigestValue></DigestValue>
+    </Reference>
+  </SignedInfo>
+  <SignatureValue>
+  </SignatureValue>
+  <KeyInfo>
+    <KeyName>TestKeyName-rsa-2048</KeyName>
+    <X509Data/>
+  </KeyInfo>
+  <!-- The Base64 transform feeds on the "remove xml tags" text dump of the
+       node set, so the combined plain text and CDATA content below must form
+       one valid base64 string (it decodes to "HelloXmlLibrary!"). The CDATA
+       content is part of that string, so dropping it from the digest input
+       changes the reference digest (see xmlSecNodeSetDumpTextNodes()). -->
+  <Object Id="cdata-object">SGVsbG9X<![CDATA[bWxMaWJy]]>YXJ5IQ==</Object>
+</Signature>

@@ -50,6 +50,7 @@ see the Copyright file in the distribution for details.
     instead of `remote`. The applications or command line tool users that relied on the previous classification
     (for example, using `remote` to allow plain file paths via `--enabled-reference-uris` or
     `--enabled-retrieval-method-uris`) should now use `local` instead.
+  - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.
   - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
     `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the
     `--enable-visa3d-hack` option) is deprecated and will be removed in the future.

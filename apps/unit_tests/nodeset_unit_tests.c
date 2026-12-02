@@ -71,6 +71,7 @@ struct nodesetWalkStats {
     int attributes;
     int namespaces;
     int text;
+    int comments;
 };
 
 static int
@@ -99,6 +100,9 @@ nodesetTestWalkStatsCallback(xmlSecNodeSetPtr nset,
         break;
     case XML_TEXT_NODE:
         ++stats->text;
+        break;
+    case XML_COMMENT_NODE:
+        ++stats->comments;
         break;
     default:
         break;
@@ -194,6 +198,225 @@ test_xmlSecNodeSetContains_null_nodeset_allows_node(void) {
         return;
     }
 
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/* Demonstrates a problem in xmlSecNodeSetCheckNodeOrParent() (src/nodeset.c):
+ * a document node in the node list of a Tree node set is documented to stand
+ * for the whole document (see the xmlSecNodeSetTree / xmlSecNodeSetTreeWithoutComments
+ * docs in include/xmlsec/nodeset.h) and the document node itself is reported as
+ * a member, yet the ancestor walk stops at the document node without testing it
+ * as a member, so none of the document's own children ever match and the whole
+ * document becomes invisible. The XPointer transform builds such a set for
+ * expressions that resolve to the root node (e.g. "#xpointer(id("a")/../..)",
+ * see src/transforms.c), which then canonicalizes to an empty node set. */
+static void
+test_xmlSecNodeSetContains_doc_node_in_tree_set_covers_whole_document(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodePtr text;
+    xmlNodePtr comment;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    int retDoc;
+    int retComment;
+    int retRoot;
+    int retChild;
+    int retText;
+
+    testStart("xmlSecNodeSetContains with a doc node in a Tree set covers the whole document");
+
+    /* the doc has a top-level comment in addition to the root element so that
+     * nodes outside the root element's subtree are checked as well */
+    doc = nodesetTestParseDoc("<!--comment--><Root><Child>text</Child></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    /* the document node is represented as the xmlDoc itself, whose first
+     * fields mirror the common part of the xmlNode structure */
+    comment = nodesetTestFindChildByType((xmlNodePtr)doc, XML_COMMENT_NODE);
+    child = nodesetTestFindChild(root, BAD_CAST "Child");
+    text = nodesetTestFindChildByType(child, XML_TEXT_NODE);
+    if((root == NULL) || (comment == NULL) || (child == NULL) || (text == NULL)) {
+        testLog("Error: failed to prepare doc node membership test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a Tree node set whose node list contains nothing but the document node */
+    nodes = xmlXPathNodeSetCreate((xmlNodePtr)doc);
+    if(nodes == NULL) {
+        testLog("Error: failed to create XPath node set\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetTree);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the document node is a member of the set, so its whole subtree (which is
+     * the whole document) must be a member too: the top-level comment, the root
+     * element, the nested element and the text node */
+    retDoc = xmlSecNodeSetContains(nset, (xmlNodePtr)doc, NULL);
+    retComment = xmlSecNodeSetContains(nset, comment, (xmlNodePtr)doc);
+    retRoot = xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc);
+    retChild = xmlSecNodeSetContains(nset, child, root);
+    retText = xmlSecNodeSetContains(nset, text, child);
+    if((retDoc != 1) || (retComment != 1) || (retRoot != 1) ||
+       (retChild != 1) || (retText != 1)) {
+        testLog("Error: a doc node in a Tree set did not make the whole document visible "
+            "(doc=%d comment=%d root=%d child=%d text=%d)\n",
+            retDoc, retComment, retRoot, retChild, retText);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/* xmlSecNodeSetContains()'s contract: "for a namespace node pass the element
+ * the namespace is in scope on, or the attribute node for the namespace of an
+ * attribute". The Tree node set types must accept both forms identically: an
+ * attribute parent must be stepped up to its owning element before the
+ * ancestor walk continues (xmlSecNodeSetCheckNodeOrParent() in src/nodeset.c);
+ * stopping at the attribute makes the namespace invisible in Tree sets and
+ * visible in the inverted Tree types. */
+static void
+test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr deep;
+    xmlNodePtr child;
+    xmlAttrPtr attr;
+    xmlNsPtr ns;
+    xmlNsPtr nsB;
+    xmlSecNodeSetPtr treeSet;
+    xmlSecNodeSetPtr treeNoCommentsSet;
+    xmlSecNodeSetPtr treeInvertSet;
+    xmlSecNodeSetPtr treeNoCommentsInvertSet;
+    int retElem;
+    int retAttr;
+
+    testStart("xmlSecNodeSetContains with a namespace node and an attribute parent matches the element-parent form");
+
+    doc = nodesetTestParseDoc(
+        "<Root><Deep><Child xmlns:b=\"urn:test-b\" x=\"1\">text</Child></Deep></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    deep = nodesetTestFindChild(root, BAD_CAST "Deep");
+    child = (deep != NULL) ? nodesetTestFindChild(deep, BAD_CAST "Child") : NULL;
+    attr = (child != NULL) ? child->properties : NULL;
+    nsB = NULL;
+    for(ns = ((child != NULL) ? child->nsDef : NULL); ns != NULL; ns = ns->next) {
+        if(xmlStrEqual(ns->prefix, BAD_CAST "b")) {
+            nsB = ns;
+            break;
+        }
+    }
+    if((root == NULL) || (deep == NULL) || (child == NULL) ||
+       (attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (nsB == NULL)) {
+        testLog("Error: failed to prepare namespace attribute-parent test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* four sets rooted at <Deep>: the <Child> subtree is inside the Tree sets
+     * and outside the inverted ones */
+    treeSet = xmlSecNodeSetGetChildren(doc, deep, 1, 0);
+    treeNoCommentsSet = xmlSecNodeSetGetChildren(doc, deep, 0, 0);
+    treeInvertSet = xmlSecNodeSetGetChildren(doc, deep, 1, 1);
+    treeNoCommentsInvertSet = xmlSecNodeSetGetChildren(doc, deep, 0, 1);
+    if((treeSet == NULL) || (treeNoCommentsSet == NULL) ||
+       (treeInvertSet == NULL) || (treeNoCommentsInvertSet == NULL)) {
+        testLog("Error: failed to prepare namespace attribute-parent node sets\n");
+        if(treeSet != NULL) { xmlSecNodeSetDestroy(treeSet); }
+        if(treeNoCommentsSet != NULL) { xmlSecNodeSetDestroy(treeNoCommentsSet); }
+        if(treeInvertSet != NULL) { xmlSecNodeSetDestroy(treeInvertSet); }
+        if(treeNoCommentsInvertSet != NULL) { xmlSecNodeSetDestroy(treeNoCommentsInvertSet); }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* Tree sets: the namespace declared on <Child> is inside the <Deep>
+     * subtree and must be a member via either parent form */
+    retElem = xmlSecNodeSetContains(treeSet, (xmlNodePtr)nsB, child);
+    retAttr = xmlSecNodeSetContains(treeSet, (xmlNodePtr)nsB, (xmlNodePtr)attr);
+    if((retElem != 1) || (retAttr != 1)) {
+        testLog("Error: Tree set rejected the namespace (elem=%d attr=%d)\n", retElem, retAttr);
+        xmlSecNodeSetDestroy(treeSet);
+        xmlSecNodeSetDestroy(treeNoCommentsSet);
+        xmlSecNodeSetDestroy(treeInvertSet);
+        xmlSecNodeSetDestroy(treeNoCommentsInvertSet);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    retElem = xmlSecNodeSetContains(treeNoCommentsSet, (xmlNodePtr)nsB, child);
+    retAttr = xmlSecNodeSetContains(treeNoCommentsSet, (xmlNodePtr)nsB, (xmlNodePtr)attr);
+    if((retElem != 1) || (retAttr != 1)) {
+        testLog("Error: TreeWithoutComments set rejected the namespace (elem=%d attr=%d)\n", retElem, retAttr);
+        xmlSecNodeSetDestroy(treeSet);
+        xmlSecNodeSetDestroy(treeNoCommentsSet);
+        xmlSecNodeSetDestroy(treeInvertSet);
+        xmlSecNodeSetDestroy(treeNoCommentsInvertSet);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* inverted Tree sets: the <Child> subtree is excluded, so the namespace
+     * must not be a member via either parent form */
+    retElem = xmlSecNodeSetContains(treeInvertSet, (xmlNodePtr)nsB, child);
+    retAttr = xmlSecNodeSetContains(treeInvertSet, (xmlNodePtr)nsB, (xmlNodePtr)attr);
+    if((retElem != 0) || (retAttr != 0)) {
+        testLog("Error: TreeInvert set wrongly accepted the namespace (elem=%d attr=%d)\n", retElem, retAttr);
+        xmlSecNodeSetDestroy(treeSet);
+        xmlSecNodeSetDestroy(treeNoCommentsSet);
+        xmlSecNodeSetDestroy(treeInvertSet);
+        xmlSecNodeSetDestroy(treeNoCommentsInvertSet);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    retElem = xmlSecNodeSetContains(treeNoCommentsInvertSet, (xmlNodePtr)nsB, child);
+    retAttr = xmlSecNodeSetContains(treeNoCommentsInvertSet, (xmlNodePtr)nsB, (xmlNodePtr)attr);
+    if((retElem != 0) || (retAttr != 0)) {
+        testLog("Error: TreeWithoutCommentsInvert set wrongly accepted the namespace (elem=%d attr=%d)\n", retElem, retAttr);
+        xmlSecNodeSetDestroy(treeSet);
+        xmlSecNodeSetDestroy(treeNoCommentsSet);
+        xmlSecNodeSetDestroy(treeInvertSet);
+        xmlSecNodeSetDestroy(treeNoCommentsInvertSet);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(treeSet);
+    xmlSecNodeSetDestroy(treeNoCommentsSet);
+    xmlSecNodeSetDestroy(treeInvertSet);
+    xmlSecNodeSetDestroy(treeNoCommentsInvertSet);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -725,6 +948,185 @@ test_xmlSecNodeSetDumpTextNodes_preserves_document_order_tree_set(void) {
     testFinishedSuccess();
 }
 
+/* CDATA sections are character data (the XML Infoset "cdata section") and
+ * must be dumped as text just like xmlNodeGetContent() treats them: the
+ * "remove xml tags" text extraction is the sole implementation of the
+ * XML->Binary bridge inserted before the Base64 transform, so any CDATA text
+ * dropped here would silently stay outside the reference digest. */
+static void
+test_xmlSecNodeSetDumpTextNodes_includes_cdata_sections(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr cdata;
+    xmlSecNodeSetPtr nset;
+    xmlBufferPtr buffer;
+    xmlOutputBufferPtr out;
+    int ret;
+
+    testStart("xmlSecNodeSetDumpTextNodes includes CDATA section content");
+
+    doc = nodesetTestParseDoc(
+        "<Root>plain<![CDATA[CDATA-TEXT]]>tail<A>pre<![CDATA[nested-cdata]]>post</A></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    /* the parser must keep CDATA sections as separate nodes, otherwise the
+     * test data does not exercise the CDATA code path at all */
+    cdata = nodesetTestFindChildByType(root, XML_CDATA_SECTION_NODE);
+    if((root == NULL) || (cdata == NULL) || (cdata->type != XML_CDATA_SECTION_NODE)) {
+        testLog("Error: failed to prepare CDATA test data (no CDATA section node in the tree)\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    nset = xmlSecNodeSetGetChildren(doc, root, 1, 0);
+    buffer = xmlBufferCreate();
+    out = (buffer != NULL) ? xmlOutputBufferCreateBuffer(buffer, NULL) : NULL;
+    if((nset == NULL) || (buffer == NULL) || (out == NULL)) {
+        testLog("Error: failed to prepare CDATA dump text nodes test data\n");
+        if(out != NULL) {
+            (void)xmlOutputBufferClose(out);
+        }
+        /* xmlOutputBufferClose() frees only the output-buffer wrapper, not
+         * the underlying xmlBuffer. */
+        if(buffer != NULL) {
+            xmlBufferFree(buffer);
+        }
+        if(nset != NULL) {
+            xmlSecNodeSetDestroy(nset);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the CDATA text must appear in the output, interleaved with the plain
+     * text nodes in document order */
+    ret = xmlSecNodeSetDumpTextNodes(nset, out);
+    if((ret < 0) || (xmlOutputBufferFlush(out) < 0) ||
+       !xmlStrEqual(xmlBufferContent(buffer), BAD_CAST "plainCDATA-TEXTtailprenested-cdatapost")) {
+        testLog("Error: dump text nodes output dropped CDATA content or changed the order "
+            "(ret=%d, text='%s')\n",
+            ret, (xmlBufferContent(buffer) != NULL) ? (const char*)xmlBufferContent(buffer) : "(null)");
+        xmlOutputBufferClose(out);
+        xmlBufferFree(buffer);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlOutputBufferClose(out);
+    xmlBufferFree(buffer);
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/* The same through a Normal node set whose members are the text and CDATA
+ * nodes themselves: the CDATA member must contribute its content and the
+ * document order must be preserved even when the node list is not in
+ * document order. */
+static void
+test_xmlSecNodeSetDumpTextNodes_includes_cdata_sections_normal_set(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr a;
+    xmlNodePtr text;
+    xmlNodePtr cdata;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    xmlBufferPtr buffer;
+    xmlOutputBufferPtr out;
+    int ret;
+
+    testStart("xmlSecNodeSetDumpTextNodes includes CDATA section content in a Normal set");
+
+    doc = nodesetTestParseDoc("<Root><A>1</A><![CDATA[2]]></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    a = nodesetTestFindChild(root, BAD_CAST "A");
+    text = (a != NULL) ? a->children : NULL;
+    cdata = nodesetTestFindChildByType(root, XML_CDATA_SECTION_NODE);
+    if((root == NULL) || (a == NULL) || (text == NULL) || (cdata == NULL) ||
+       (text->type != XML_TEXT_NODE) || (cdata->type != XML_CDATA_SECTION_NODE)) {
+        testLog("Error: failed to prepare CDATA Normal-set test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* build a Normal node set whose node list is deliberately not in
+       document order: the CDATA node (second in the document) comes first */
+    nodes = xmlXPathNodeSetCreate(cdata);
+    if((nodes == NULL) || (xmlXPathNodeSetAdd(nodes, text) < 0)) {
+        testLog("Error: failed to create XPath node set\n");
+        if(nodes != NULL) {
+            xmlXPathFreeNodeSet(nodes);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if((nodes->nodeNr != 2) || (nodes->nodeTab[0] != cdata) || (nodes->nodeTab[1] != text)) {
+        testLog("Error: XPath node set is not in the expected non-document-order layout\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetNormal);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    buffer = xmlBufferCreate();
+    out = (buffer != NULL) ? xmlOutputBufferCreateBuffer(buffer, NULL) : NULL;
+    if((buffer == NULL) || (out == NULL)) {
+        testLog("Error: failed to allocate output buffer\n");
+        if(buffer != NULL) {
+            xmlBufferFree(buffer);
+        }
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecNodeSetDumpTextNodes(nset, out);
+    if((ret < 0) || (xmlOutputBufferFlush(out) < 0) ||
+       !xmlStrEqual(xmlBufferContent(buffer), BAD_CAST "12")) {
+        testLog("Error: dump text nodes output dropped CDATA content or changed the order "
+            "(ret=%d, text='%s')\n",
+            ret, (xmlBufferContent(buffer) != NULL) ? (const char*)xmlBufferContent(buffer) : "(null)");
+        xmlOutputBufferClose(out);
+        xmlBufferFree(buffer);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlOutputBufferClose(out);
+    xmlBufferFree(buffer);
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 static void
 test_xmlSecNodeSetWalk_deduplicates_overlapping_subtrees(void) {
     xmlDocPtr doc;
@@ -1176,14 +1578,129 @@ test_xmlSecNodeSetWalk_doc_node_in_set_visits_each_node_once(void) {
         return;
     }
 
-    /* Root, Child and the text node must each be visited exactly once; the
-     * top-level comment is not a member of the Tree set */
+    /* the comment, Root, Child and the text node must each be visited exactly
+     * once: the doc node in the list stands for the whole document, so the
+     * top-level comment is a member too */
     memset(&stats, 0, sizeof(stats));
     ret = xmlSecNodeSetWalk(nset, nodesetTestWalkStatsCallback, &stats);
-    if((ret < 0) || (stats.total != 3) || (stats.elements != 2) || (stats.text != 1)) {
+    if((ret < 0) || (stats.total != 4) || (stats.elements != 2) ||
+       (stats.text != 1) || (stats.comments != 1)) {
         testLog("Error: walk did not visit each node exactly once "
-            "(ret=%d total=%d elem=%d text=%d)\n",
-            ret, stats.total, stats.elements, stats.text);
+            "(ret=%d total=%d elem=%d text=%d comments=%d)\n",
+            ret, stats.total, stats.elements, stats.text, stats.comments);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/* Demonstrates the same problem as
+ * test_xmlSecNodeSetContains_doc_node_in_tree_set_covers_whole_document() at
+ * the level of xmlSecNodeSetWalk(): a document node in the node list of a Tree
+ * or TreeWithoutComments node set stands for the whole document (see
+ * include/xmlsec/nodeset.h and the fast path in src/nodeset.c, which walks all
+ * of the doc's top-level children for a doc node walk root), so the walk must
+ * visit every node of the document. Today it visits none of them: both the fast
+ * and the slow path report a node only if xmlSecNodeSetContains() accepts it
+ * and the ancestor walk in xmlSecNodeSetCheckNodeOrParent() never tests the
+ * document node as a member. For comparison, xmlSecNodeSetGetChildren() with
+ * the document node as parent builds the equivalent sets and those do cover the
+ * whole document: that is where the expected numbers below come from. */
+static void
+test_xmlSecNodeSetWalk_doc_node_in_tree_set_covers_whole_document(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    struct nodesetWalkStats stats;
+    int ret;
+
+    testStart("xmlSecNodeSetWalk with a doc node in a Tree set covers the whole document");
+
+    /* the doc has a top-level comment in addition to the root element: the
+     * comment must be visited for a Tree set and skipped for a
+     * TreeWithoutComments set */
+    doc = nodesetTestParseDoc("<!--comment--><Root><Child>text</Child></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    child = nodesetTestFindChild(root, BAD_CAST "Child");
+    if((root == NULL) || (child == NULL)) {
+        testLog("Error: failed to prepare doc node whole document walk test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a Tree node set whose node list contains nothing but the document node */
+    nodes = xmlXPathNodeSetCreate((xmlNodePtr)doc);
+    if(nodes == NULL) {
+        testLog("Error: failed to create XPath node set\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetTree);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the top-level comment, Root, Child and the text node must each be visited
+     * exactly once (the document node itself is never reported) */
+    memset(&stats, 0, sizeof(stats));
+    ret = xmlSecNodeSetWalk(nset, nodesetTestWalkStatsCallback, &stats);
+    if((ret < 0) || (stats.total != 4) || (stats.elements != 2) ||
+       (stats.text != 1) || (stats.comments != 1)) {
+        testLog("Error: a doc node in a Tree set did not cover the whole document "
+            "(ret=%d total=%d elem=%d text=%d comments=%d)\n",
+            ret, stats.total, stats.elements, stats.text, stats.comments);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecNodeSetDestroy(nset);
+
+    /* the same, for a TreeWithoutComments set: the document is still covered,
+     * but the comment node is not */
+    nodes = xmlXPathNodeSetCreate((xmlNodePtr)doc);
+    if(nodes == NULL) {
+        testLog("Error: failed to create XPath node set\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetTreeWithoutComments);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* Root, Child and the text node must each be visited exactly once and the
+     * comment node must not be visited at all */
+    memset(&stats, 0, sizeof(stats));
+    ret = xmlSecNodeSetWalk(nset, nodesetTestWalkStatsCallback, &stats);
+    if((ret < 0) || (stats.total != 3) || (stats.elements != 2) ||
+       (stats.text != 1) || (stats.comments != 0)) {
+        testLog("Error: a doc node in a TreeWithoutComments set did not cover the whole document "
+            "(ret=%d total=%d elem=%d text=%d comments=%d)\n",
+            ret, stats.total, stats.elements, stats.text, stats.comments);
         xmlSecNodeSetDestroy(nset);
         xmlFreeDoc(doc);
         testFinishedFailure();
@@ -1405,6 +1922,356 @@ test_xmlSecNodeSetAdd_union_after_subtraction_keeps_base_set(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecNodeSetDuplicate_normal_set(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    xmlSecNodeSetPtr dup;
+
+    testStart("xmlSecNodeSetDuplicate for a single Normal set");
+
+    doc = nodesetTestParseDoc("<Root><Child/></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    child = nodesetTestFindChild(root, BAD_CAST "Child");
+    if((root == NULL) || (child == NULL)) {
+        testLog("Error: failed to prepare duplicate Normal-set test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    nodes = xmlXPathNodeSetCreate(root);
+    if((nodes == NULL) || (xmlXPathNodeSetAdd(nodes, child) < 0)) {
+        testLog("Error: failed to create XPath node set\n");
+        if(nodes != NULL) {
+            xmlXPathFreeNodeSet(nodes);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetNormal);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    dup = xmlSecNodeSetDuplicate(nset);
+    if(dup == NULL) {
+        testLog("Error: xmlSecNodeSetDuplicate failed\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the duplicate is a single-member list that shares the doc, node type, and
+     * node list of the same size. it never adopts the doc or node list.*/
+    if((dup->next != dup) || (dup->prev != dup) ||
+       (dup->doc != doc) || (dup->type != xmlSecNodeSetNormal) ||
+       (dup->destroyDoc != 0) ||
+       (dup->destroyNodes != 0) ||
+       (dup->nodes != nset->nodes)
+    ) {
+        testLog("Error: xmlSecNodeSetDuplicate did not build an independent single-member set\n");
+        xmlSecNodeSetDestroy(dup);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the same nodes must be members of the duplicate */
+    if((xmlSecNodeSetContains(dup, root, root->parent) != 1) ||
+       (xmlSecNodeSetContains(dup, child, root) != 1)) {
+        testLog("Error: the duplicated set did not preserve node membership\n");
+        xmlSecNodeSetDestroy(dup);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* destroying the duplicate must not affect the source set */
+    xmlSecNodeSetDestroy(dup);
+    if((xmlSecNodeSetContains(nset, root, root->parent) != 1) ||
+       (xmlSecNodeSetContains(nset, child, root) != 1)) {
+        testLog("Error: destroying the duplicate corrupted the source set\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecNodeSetDuplicate_combined_list_preserves_membership(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr keep;
+    xmlNodePtr drop;
+    xmlNodePtr nested;
+    xmlSecNodeSetPtr nset;
+    xmlSecNodeSetPtr removed;
+    xmlSecNodeSetPtr dup;
+    xmlSecNodeSetPtr cur;
+    int members;
+    int dupMembers;
+
+    testStart("xmlSecNodeSetDuplicate preserves a combined list's membership and operations");
+
+    doc = nodesetTestParseDoc("<Root><Keep/><Drop><Nested/></Drop></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    keep = nodesetTestFindChild(root, BAD_CAST "Keep");
+    drop = nodesetTestFindChild(root, BAD_CAST "Drop");
+    nested = nodesetTestFindChild(drop, BAD_CAST "Nested");
+    nset = xmlSecNodeSetGetChildren(doc, root, 1, 0);
+    removed = xmlSecNodeSetGetChildren(doc, drop, 1, 0);
+    if((keep == NULL) || (drop == NULL) || (nested == NULL) ||
+       (nset == NULL) || (removed == NULL)) {
+        testLog("Error: failed to prepare duplicate combined-list test data\n");
+        if(nset != NULL) { xmlSecNodeSetDestroy(nset); }
+        if(removed != NULL) { xmlSecNodeSetDestroy(removed); }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecNodeSetAdd(nset, removed, xmlSecNodeSetSubtraction) != nset) {
+        testLog("Error: failed to combine node sets for the duplicate test\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    dup = xmlSecNodeSetDuplicate(nset);
+    if(dup == NULL) {
+        testLog("Error: xmlSecNodeSetDuplicate failed\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* count the members of both circular lists and verify the duplicate
+     * carries the same operation on its second member */
+    members = 0;
+    cur = nset;
+    do { ++members; cur = cur->next; } while(cur != nset);
+    dupMembers = 0;
+    cur = dup;
+    do { ++dupMembers; cur = cur->next; } while(cur != dup);
+    if((members != 2) || (dupMembers != 2) ||
+       (dup->next->op != xmlSecNodeSetSubtraction) || (dup->doc != doc)) {
+        testLog("Error: the duplicated combined list has the wrong shape "
+            "(members=%d dupMembers=%d dupSecondOp=%d)\n",
+            members, dupMembers, (int)dup->next->op);
+        xmlSecNodeSetDestroy(dup);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the combined membership (all minus Drop subtree) must be reproduced */
+    if((xmlSecNodeSetContains(dup, root, root->parent) != 1) ||
+       (xmlSecNodeSetContains(dup, keep, root) != 1) ||
+       (xmlSecNodeSetContains(dup, drop, root) != 0) ||
+       (xmlSecNodeSetContains(dup, nested, drop) != 0)) {
+        testLog("Error: the duplicated combined set did not preserve membership\n");
+        xmlSecNodeSetDestroy(dup);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* destroying the duplicate must not affect the source set */
+    xmlSecNodeSetDestroy(dup);
+    if((xmlSecNodeSetContains(nset, keep, root) != 1) ||
+       (xmlSecNodeSetContains(nset, drop, root) != 0)) {
+        testLog("Error: destroying the duplicate corrupted the source combined set\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecNodeSetDuplicate_does_not_adopt_doc(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    xmlSecNodeSetPtr dup;
+
+    testStart("xmlSecNodeSetDuplicate does not adopt the parent document");
+
+    doc = nodesetTestParseDoc("<Root><Child/></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    child = nodesetTestFindChild(root, BAD_CAST "Child");
+    if((root == NULL) || (child == NULL)) {
+        testLog("Error: failed to prepare duplicate doc-ownership test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    nodes = xmlXPathNodeSetCreate(root);
+    if((nodes == NULL) || (xmlXPathNodeSetAdd(nodes, child) < 0)) {
+        testLog("Error: failed to create XPath node set\n");
+        if(nodes != NULL) {
+            xmlXPathFreeNodeSet(nodes);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetNormal);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the source set owns the doc: it must free the doc when destroyed */
+    xmlSecNodeSetDocDestroy(nset);
+
+    dup = xmlSecNodeSetDuplicate(nset);
+    if(dup == NULL) {
+        testLog("Error: xmlSecNodeSetDuplicate failed\n");
+        xmlSecNodeSetDestroy(nset);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the duplicate must share the doc pointer but never adopt it */
+    if((dup->doc != doc) || (dup->destroyDoc != 0)) {
+        testLog("Error: the duplicate unexpectedly adopted the parent document\n");
+        xmlSecNodeSetDestroy(dup);
+        xmlSecNodeSetDestroy(nset);
+        testFinishedFailure();
+        return;
+    }
+
+    /* destroying the duplicate must leave the doc alive for the source set */
+    xmlSecNodeSetDestroy(dup);
+    if(xmlSecNodeSetContains(nset, root, root->parent) != 1) {
+        testLog("Error: destroying the duplicate did not leave the source set usable\n");
+        xmlSecNodeSetDestroy(nset);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the source set frees the doc exactly once (no double free) */
+    xmlSecNodeSetDestroy(nset);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecNodeSetDuplicate_walk_matches_original(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlSecNodeSetPtr nset;
+    xmlSecNodeSetPtr dup;
+    struct nodesetWalkStats statsOrig;
+    struct nodesetWalkStats statsDup;
+    int retOrig;
+    int retDup;
+
+    testStart("xmlSecNodeSetDuplicate produces a set that walks identically to the source");
+
+    doc = nodesetTestParseDoc("<Root attr=\"1\"><Child>text</Child></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    nset = xmlSecNodeSetGetChildren(doc, root, 1, 0);
+    if((root == NULL) || (nset == NULL)) {
+        testLog("Error: failed to prepare duplicate walk-equivalence test data\n");
+        if(nset != NULL) { xmlSecNodeSetDestroy(nset); }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    dup = xmlSecNodeSetDuplicate(nset);
+    if(dup == NULL) {
+        testLog("Error: xmlSecNodeSetDuplicate failed\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    memset(&statsOrig, 0, sizeof(statsOrig));
+    memset(&statsDup, 0, sizeof(statsDup));
+    retOrig = xmlSecNodeSetWalk(nset, nodesetTestWalkStatsCallback, &statsOrig);
+    retDup = xmlSecNodeSetWalk(dup, nodesetTestWalkStatsCallback, &statsDup);
+
+    /* the walk of the duplicate must visit exactly the same nodes and the walk
+     * must have visited something (the fast path must work on the copied list) */
+    if((retOrig < 0) || (retDup < 0) || (statsOrig.total == 0) ||
+       (statsDup.total != statsOrig.total) ||
+       (statsDup.elements != statsOrig.elements) ||
+       (statsDup.attributes != statsOrig.attributes) ||
+       (statsDup.namespaces != statsOrig.namespaces) ||
+       (statsDup.text != statsOrig.text) ||
+       (statsDup.comments != statsOrig.comments)) {
+        testLog("Error: the duplicated set did not walk identically to the source "
+            "(orig: total=%d elem=%d attr=%d ns=%d text=%d | dup: total=%d elem=%d attr=%d ns=%d text=%d)\n",
+            statsOrig.total, statsOrig.elements, statsOrig.attributes,
+            statsOrig.namespaces, statsOrig.text,
+            statsDup.total, statsDup.elements, statsDup.attributes,
+            statsDup.namespaces, statsDup.text);
+        xmlSecNodeSetDestroy(dup);
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(dup);
+    xmlSecNodeSetDestroy(nset);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 int
 test_nodeset(void) {
     int success = 1;
@@ -1415,6 +2282,8 @@ test_nodeset(void) {
 
     testGroupStart("xmlSecNodeSetContains");
     test_xmlSecNodeSetContains_null_nodeset_allows_node();
+    test_xmlSecNodeSetContains_doc_node_in_tree_set_covers_whole_document();
+    test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetGetChildren");
@@ -1437,12 +2306,22 @@ test_nodeset(void) {
     test_xmlSecNodeSetWalk_visits_nested_chain_once();
     test_xmlSecNodeSetWalk_combined_intersection_visits_each_node_once();
     test_xmlSecNodeSetWalk_doc_node_in_set_visits_each_node_once();
+    test_xmlSecNodeSetWalk_doc_node_in_tree_set_covers_whole_document();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetDumpTextNodes");
     test_xmlSecNodeSetDumpTextNodes_preserves_document_order();
     test_xmlSecNodeSetDumpTextNodes_preserves_document_order_normal_set();
     test_xmlSecNodeSetDumpTextNodes_preserves_document_order_tree_set();
+    test_xmlSecNodeSetDumpTextNodes_includes_cdata_sections();
+    test_xmlSecNodeSetDumpTextNodes_includes_cdata_sections_normal_set();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecNodeSetDuplicate");
+    test_xmlSecNodeSetDuplicate_normal_set();
+    test_xmlSecNodeSetDuplicate_combined_list_preserves_membership();
+    test_xmlSecNodeSetDuplicate_does_not_adopt_doc();
+    test_xmlSecNodeSetDuplicate_walk_matches_original();
     if(testGroupFinished() != 1) { success = 0; }
 
     return(success);

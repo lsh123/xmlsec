@@ -1460,7 +1460,8 @@ xmlSecTransformCtxExecute(xmlSecTransformCtxPtr ctx, xmlDocPtr doc) {
             }
 
         } else {
-            /* we do not want to have comments for empty URI */
+            /* we do not want to have comments for empty URI see https://www.w3.org/TR/xmldsig-core1/#sec-ReferenceProcessingModel
+             * URI="" Identifies the node-set (minus any comment nodes) of the XML resource containing the signature */
             nodes = xmlSecNodeSetGetChildren(doc, NULL, 0, 0);
             if(nodes == NULL) {
                 xmlSecInternalError("xmlSecNodeSetGetChildren", NULL);

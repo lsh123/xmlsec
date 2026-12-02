@@ -53,6 +53,7 @@ xmlSecNodeSetCreate(xmlDocPtr doc, xmlNodeSetPtr nodes, xmlSecNodeSetType type) 
 
     nset->doc   = doc;
     nset->nodes = nodes;
+    nset->destroyNodes = 1;
     nset->type  = type;
     nset->next  = nset->prev = nset;
     return(nset);
@@ -84,7 +85,7 @@ xmlSecNodeSetDestroy(xmlSecNodeSetPtr nset) {
             nset = NULL;
         }
 
-        if(tmp->nodes != NULL) {
+        if((tmp->nodes != NULL) && (tmp->destroyNodes != 0)) {
             xmlXPathFreeNodeSet(tmp->nodes);
         }
         if((tmp->doc != NULL) && (tmp->destroyDoc != 0)) {
@@ -111,6 +112,67 @@ xmlSecNodeSetDocDestroy(xmlSecNodeSetPtr nset) {
     xmlSecAssert(nset != NULL);
 
     nset->destroyDoc = 1;
+}
+
+/**
+ * @brief Duplicates a node set.
+ * @details Creates a shallow copy of the node set @p nset. The caller must
+ * ensure that the source node set @p nset and its parent document remain valid for
+ * the lifetime of the duplicated set.
+ * @param nset the pointer to node set.
+ * @return pointer to newly allocated node set or NULL if an error occurs.
+ */
+xmlSecNodeSetPtr
+xmlSecNodeSetDuplicate(xmlSecNodeSetPtr nset) {
+    xmlSecNodeSetPtr res = NULL;
+    xmlSecNodeSetPtr tail = NULL;
+    xmlSecNodeSetPtr cur;
+
+    xmlSecAssert2(nset != NULL, NULL);
+
+    /* rebuild the circular list, preserving order, types and operations */
+    cur = nset;
+    do {
+        xmlSecNodeSetPtr newNodeSet;
+
+        newNodeSet = xmlSecNodeSetCreate(cur->doc, cur->nodes, cur->type);
+        if(newNodeSet == NULL) {
+            xmlSecInternalError("xmlSecNodeSetCreate", NULL);
+            if(res != NULL) {
+                xmlSecNodeSetDestroy(res);
+            }
+            return(NULL);
+        }
+        newNodeSet->destroyNodes = 0; /* shallow copy, do not destroy nodes */
+
+        /* preserve the operation; the destroyDoc flag is deliberately not
+         * copied so the duplicate never frees the shared document */
+        newNodeSet->op = cur->op;
+
+        /* append at the tail so the new list keeps the source list order */
+        if(res == NULL) {
+            res  = newNodeSet;
+            tail = newNodeSet;
+        } else {
+            newNodeSet->next = res;
+            newNodeSet->prev = tail;
+            tail->next       = newNodeSet;
+            res->prev        = newNodeSet;
+            tail             = newNodeSet;
+        }
+
+        cur = cur->next;
+        if(cur == NULL) {
+            xmlSecInternalError("Invalid node set", NULL);
+            if(res != NULL) {
+                xmlSecNodeSetDestroy(res);
+            }
+            return(NULL);
+        }
+    } while(cur != nset);
+
+    /* done */
+    return(res);
 }
 
 /* checks node against LibXML2 nodeset */
@@ -183,6 +245,13 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
     }
 }
 
+/* returns 1 if the node is a root node or 0 otherwise  */
+static inline int
+xmlSecNodeSetIsRoot(xmlNodePtr node) {
+    xmlSecAssert2(node != NULL, 0);
+    return(((node->type == XML_DOCUMENT_NODE) || (node->type == XML_HTML_DOCUMENT_NODE)) ? 1 : 0);
+}
+
 /* checks node or parents against LibXML2 nodeset; the ancestors to check are
  * the caller-supplied @p parent and its parents, not @p node's own parent
  * pointers (see xmlSecNodeSetContains for why the parent is passed in) */
@@ -199,11 +268,35 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
             return(1);
         }
 
-        /* Traverse up the tree: only element nodes can have children
-         * (we explicitly do not include the doc itself to avoid duplicates) */
-        if((parent != NULL) && (parent->type == XML_ELEMENT_NODE)) {
+        /* Traverse up the tree: element nodes continue the walk upwards, and
+         * so do attribute nodes: the caller may pass the attribute node as
+         * the parent of a namespace node (see xmlSecNodeSetContains), and the
+         * namespace is hosted on the attribute's owning element, so the walk
+         * steps through the attribute to that element and continues from
+         * there.
+         * The document node is checked as a member too: a document node in the
+         * list stands for the whole document (see the xmlSecNodeSetTree and
+         * xmlSecNodeSetTreeWithoutComments docs in include/xmlsec/nodeset.h),
+         * so when it is in the list every node of the document is a member.
+         * This does not report any node twice: a node is reached through one
+         * ancestor chain only and the document node itself is never reported
+         * to the walk callback (see xmlSecNodeSetWalkFast() and
+         * xmlSecNodeSetWalkSlow(), which both start at the doc's children). */
+        if((parent != NULL) && ((parent->type == XML_ELEMENT_NODE) || (parent->type == XML_ATTRIBUTE_NODE))) {
+            /* Anomalous edge case: if @p parent is an attribute and that exact
+             * attribute node is present in @p nodes while its owning element is
+             * not, then namespace membership can differ between the two
+             * contract-allowed parent forms ("attribute parent" vs "element
+             * parent"), because this walk visits the attribute node first. */
             node = parent;
             parent = parent->parent;
+        } else if((parent != NULL) && (xmlSecNodeSetIsRoot(parent) == 1)) {
+            /* the top of the tree: check the doc node and stop, the doc node is
+             * not a child of any other node (an external parsed entity's
+             * doc->parent points into a different document, which the node set
+             * cannot contain) */
+            node = parent;
+            parent = NULL;
         } else {
             node = NULL;
             parent = NULL;
@@ -520,6 +613,7 @@ xmlSecNodeSetWalkFast(
 
     for(ii = 0; (ret == 0) && (ii < fastPathNodes->nodeNr); ++ii) {
         cur = fastPathNodes->nodeTab[ii];
+        xmlSecAssert2(cur != NULL, -1);
 
         /* skip nodes that are covered by an ancestor walk root: that
          * ancestor's walk covers this node's entire subtree, so
@@ -532,11 +626,14 @@ xmlSecNodeSetWalkFast(
             continue;
         }
 
-        /* the doc node itself is never a match: the slow path starts at
+        /* the doc node itself is never reported: the slow path starts at
          * the doc's children, so the fast path must not report the doc
          * node either (including HTML document nodes); walk all of the
-         * doc's top-level children (mirroring the slow path) */
-        if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
+         * doc's top-level children (mirroring the slow path). Note that
+         * a doc node may well be a member of the set (that stands for
+         * the whole document), it just has no canonical form of its own
+         * to report (see xmlSecNodeSetCheckNodeOrParent) */
+        if(xmlSecNodeSetIsRoot(cur) == 1) {
             xmlNodePtr docChild;
 
             for(docChild = cur->children; (docChild != NULL) && (ret == 0); docChild = docChild->next) {
@@ -841,8 +938,7 @@ xmlSecNodeSetGetChildren(xmlDocPtr doc, const xmlNodePtr parent, int withComment
      * document; treat it the same as a NULL parent (all the document's
      * children) to match the documented semantics */
     curParent = parent;
-    if((curParent != NULL) && ((curParent->type == XML_DOCUMENT_NODE) ||
-            (curParent->type == XML_HTML_DOCUMENT_NODE))) {
+    if((curParent != NULL) && (xmlSecNodeSetIsRoot(curParent) == 1)) {
         curParent = NULL;
     }
 
@@ -908,7 +1004,10 @@ xmlSecNodeSetDumpTextNodesWalkCallback(
 
     XMLSEC_UNREFERENCED(parent);
 
-    if(cur->type != XML_TEXT_NODE) {
+    /* both text and CDATA section nodes carry character data in cur->content;
+     * CDATA sections are XML character data too, so their content must not be
+     * dropped (see the xmlSecNodeSetDumpTextNodes() docs) */
+    if((cur->type != XML_TEXT_NODE) && (cur->type != XML_CDATA_SECTION_NODE)) {
         return(0);
     }
     if(cur->content == NULL) {
@@ -928,6 +1027,11 @@ xmlSecNodeSetDumpTextNodesWalkCallback(
 /**
  * @brief Dumps text node content from a nodes set.
  * @details Dumps content of all the text nodes from @p nset to @p out.
+ * CDATA sections are character data as well and are dumped as plain text
+ * (the same treatment xmlNodeGetContent() gives them). Entity reference
+ * nodes are not traversed: the document is expected to be parsed with
+ * XML_PARSE_NOENT (the xmlsec parsers do that by default), so general
+ * entities are already expanded into text nodes.
  * The text nodes are dumped in document order, regardless of the order of
  * the nodes in the set.
  * @param nset the pointer to node set.
@@ -998,10 +1102,6 @@ xmlSecNodeSetDebugDump(xmlSecNodeSetPtr nset, FILE *output) {
             break;
         case xmlSecNodeSetTreeWithoutCommentsInvert:
             fprintf(output, "  type: (xmlSecNodeSetTreeWithoutCommentsInvert)\n");
-            break;
-        case xmlSecNodeSetList:
-            xmlSecNotImplementedError("xmlSecNodeSetList is deprecated");
-            fprintf(output, "  type: (xmlSecNodeSetList)\n");
             break;
         default:
             xmlSecUnsupportedEnumValueError("node set type", curNset->type, NULL);

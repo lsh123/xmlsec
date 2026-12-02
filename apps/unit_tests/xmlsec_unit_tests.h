@@ -37,6 +37,10 @@ void testLog(const char * fmt, ...);
 #endif /* __GNUC__ */
 
 
+/* variadic helper functions */
+const char* testGetTempDir(void);
+int testMakeTempFileName(char* tmpName, size_t tmpNameSize, const char* suffix);
+
 /* tests */
 int test_xmlsec(void);
 int test_errors(void);

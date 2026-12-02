@@ -1120,45 +1120,6 @@ transformsTestIOInit(void) {
     return(0);
 }
 
-/* Builds "<temp dir>/xmlsec-io-unit-test.<pid><suffix>" into @p out. */
-static int
-transformsTestMakeTempPath(char* out, size_t outSize, const char* suffix) {
-    const char* tmpDir;
-    int pid;
-
-    if((out == NULL) || (outSize == 0) || (suffix == NULL)) {
-        return(-1);
-    }
-#ifdef _MSC_VER
-    pid = _getpid();
-#else  /* _MSC_VER */
-    pid = getpid();
-#endif /* _MSC_VER */
-    if(pid < 0) {
-        return(-1);
-    }
-
-    tmpDir = getenv("TMPDIR");
-    if((tmpDir == NULL) || (tmpDir[0] == '\0')) {
-        tmpDir = getenv("TMP");
-    }
-    if((tmpDir == NULL) || (tmpDir[0] == '\0')) {
-        tmpDir = "/tmp";
-    }
-    if((strlen(tmpDir) + strlen(suffix) + 64) >= outSize) {
-        return(-1);
-    }
-
-#ifndef _MSC_VER
-    if(snprintf(out, outSize, "%s/%s%d%s", tmpDir, "xmlsec-io-unit-test.", pid, suffix) < 0) {
-#else  /* _MSC_VER */
-    if(sprintf_s(out, outSize, "%s/%s%d%s", tmpDir, "xmlsec-io-unit-test.", pid, suffix) < 0) {
-#endif /* _MSC_VER */
-        return(-1);
-    }
-    return(0);
-}
-
 static int
 transformsTestCreateTempFile(const char* path) {
     FILE* f = NULL;
@@ -1189,7 +1150,7 @@ test_xmlSecTransformInputURIOpen_file_uri(void) {
     testStart("xmlSecTransformInputURIOpen: a file uri is opened with the path decoded exactly once");
 
     if((transformsTestIOInit() < 0) ||
-       (transformsTestMakeTempPath(path, sizeof(path), ".txt") < 0) ||
+       (testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
        (transformsTestCreateTempFile(path) < 0)) {
         testLog("Error: failed to create the temp test file\n");
         testFinishedFailure();
@@ -1238,7 +1199,7 @@ test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
      * without the check the file would be opened for a uri that asks for a different
      * file than the one the application (or its uri policy) selected */
     if((transformsTestIOInit() < 0) ||
-       (transformsTestMakeTempPath(path, sizeof(path), ".txt") < 0) ||
+       (testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
        (transformsTestCreateTempFile(path) < 0)) {
         testLog("Error: failed to create the temp test file\n");
         testFinishedFailure();

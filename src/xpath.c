@@ -19,6 +19,7 @@
 #include <libxml/xpointer.h>
 
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/list.h>
 #include <xmlsec/transforms.h>
@@ -370,16 +371,154 @@ xmlSecXPathDataListGetKlass(void) {
     return(&xmlSecXPathDataListKlass);
 }
 
+/* collect-callback context: the materialized node list of a node set */
+typedef struct {
+    xmlNodeSetPtr nodes;
+    int failed;
+} xmlSecXPathNodeSetCollectCtx;
+
+/* the walk callback appends every visited node to the list in @p data; returns
+ * a negative value to stop the walk on an out of memory error */
+static int
+xmlSecXPathNodeSetCollectCb(
+    xmlSecNodeSetPtr nset,
+    xmlNodePtr cur,
+    xmlNodePtr parent XMLSEC_ATTRIBUTE_UNUSED,
+    void* data
+) {
+    xmlSecXPathNodeSetCollectCtx* ctx = (xmlSecXPathNodeSetCollectCtx*)data;
+
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(cur != NULL, -1);
+    xmlSecAssert2(ctx != NULL, -1);
+    XMLSEC_UNREFERENCED(parent);
+
+    if(xmlXPathNodeSetAddUnique(ctx->nodes, cur) < 0) {
+        xmlSecXmlError("xmlXPathNodeSetAddUnique", NULL);
+        ctx->failed = 1;
+        return(-1);
+    }
+    return(0);
+}
+
+/* materializes @p nset into a libxml2 node list containing every node of the
+ * set; returns NULL on error */
+static xmlNodeSetPtr
+xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset) {
+    xmlSecXPathNodeSetCollectCtx ctx;
+    int ret;
+
+    xmlSecAssert2(nset != NULL, NULL);
+
+    ctx.nodes = xmlXPathNodeSetCreate(NULL);
+    if(ctx.nodes == NULL) {
+        xmlSecXmlError("xmlXPathNodeSetCreate", NULL);
+        return(NULL);
+    }
+    ctx.failed = 0;
+
+    ret = xmlSecNodeSetWalk(nset, xmlSecXPathNodeSetCollectCb, &ctx);
+    if((ret < 0) || (ctx.failed != 0)) {
+        xmlXPathFreeNodeSet(ctx.nodes);
+        return(NULL);
+    }
+    return(ctx.nodes);
+}
+
+/** Duplicates a node set for use in the XPath clip operation. */
+static xmlSecNodeSetPtr
+xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset) {
+    xmlSecNodeSetPtr res = NULL;
+
+    xmlSecAssert2(nset != NULL, NULL);
+
+    if(nset->next == nset) {
+        /* if the node set is just a single element, then we can just duplicate it */
+        res = xmlSecNodeSetDuplicate(nset);
+        if(res == NULL) {
+            xmlSecInternalError("xmlSecNodeSetDuplicate", NULL);
+            return(NULL);
+        }
+    } else {
+        xmlNodeSetPtr inputNodes = NULL;
+
+        /* otherwise we need to "calculate" the node set first by collecting its nodes
+         * since the node set may consist of multiple linked "subnodesets" */
+        inputNodes = xmlSecXPathNodeSetCollect(nset);
+        if(inputNodes == NULL) {
+            xmlSecInternalError("xmlSecXPathNodeSetCollect", NULL);
+            return(NULL);
+        }
+
+        res = xmlSecNodeSetCreate(nset->doc, inputNodes, xmlSecNodeSetNormal);
+        if(res == NULL) {
+            xmlSecInternalError("xmlSecNodeSetCreate", NULL);
+            xmlXPathFreeNodeSet(inputNodes);
+            return(NULL);
+        }
+    }
+
+    /* done */
+    return(res);
+}
+
+/* checks if the node set represents the full document (simple cases only),
+ * returns 1 if it is full document, 0 otherwise */
+static int
+xmlSecXPathNodeSetIsFullDocument(xmlSecNodeSetPtr nset) {
+    xmlSecAssert2(nset != NULL, 0);
+
+    /* just a simple case of a single list node set */
+    if((nset->next != nset)) {
+        return(0);
+    }
+
+    /* normal or tree node set without any nodes is considered full document */
+    switch(nset->type) {
+    case xmlSecNodeSetNormal:
+    case xmlSecNodeSetTree:
+        return((nset->nodes == NULL) ? 1 : 0);
+    default:
+        return(0);
+    }
+}
+
+/**
+ * Executes a list of XPath/XPath2/XPointer expressions against a node set.
+ *
+ * The XML Signature XPath Filter 2.0 transform (https://www.w3.org/TR/xmldsig-filter2/
+ * section 3.4, also RFC 3653 section 3.4) computes a filter node set F that
+ * starts as all nodes of the input document, combines each subtree-expanded
+ * expression result into F using intersect/subtract/union, and then outputs
+ * O = I INTERSECT F where I is the transform's input node set; in particular
+ * "An empty input node-set will always result in an empty output node-set."
+ *
+ * The fold below starts with F := I ("res = nodes") which is exact for the
+ * intersect and subtract operations, because I ∩ (F ∩ S') = (I ∩ F) ∩ S' and
+ * I ∩ (F - S') = (I ∩ F) - S'. It is not exact for the union operation though:
+ * the spec's I ∩ (F ∪ S') = (I ∩ F) ∪ (I ∩ S') only re-adds nodes that are
+ * already in I, while a plain union would also add nodes the input never had
+ * (e.g. resurrecting a subtree removed by a preceding transform or subtract).
+ * To restore the spec semantics, when the list contains a union we materialize
+ * I once and append it to the resulting node set chain as an intersection
+ * after the last expression. The chain combines its members left-to-right and
+ * intersecting with I commutes with the other set operations:
+ * (A OP S') ∩ I = (A ∩ I) OP S' for OP being intersection or subtraction, and
+ * (A ∪ S') ∩ I = (A ∩ I) ∪ (S' ∩ I) for union. A single intersection with I at
+ * the end of the chain is therefore equivalent to clipping after every union,
+ * and it makes the chain evaluate to I ∩ F = O per the spec.
+ */
 static xmlSecNodeSetPtr
 xmlSecXPathDataListExecute(
     xmlSecPtrListPtr dataList,
     xmlDocPtr doc,
     xmlNodePtr hereNode,
-    xmlSecNodeSetPtr nodes,
+    xmlSecNodeSetPtr nset,
     xmlSecTransformCtxPtr transformCtx
 ) {
     xmlSecXPathDataPtr data;
     xmlSecNodeSetPtr res, tmp, tmp2;
+    xmlSecNodeSetPtr clipNset = NULL;
     xmlSecSize pos;
 
     xmlSecAssert2(xmlSecPtrListCheckId(dataList, xmlSecXPathDataListId), NULL);
@@ -388,13 +527,32 @@ xmlSecXPathDataListExecute(
     xmlSecAssert2(hereNode != NULL, NULL);
     xmlSecAssert2(transformCtx != NULL, NULL);
 
-    res = nodes;
+    /* if the list has a union operation, materialize the input node set I to
+     * clip the result with at the end (see above); if the input node set is
+     * full document then there is no point in clipping against it */
+    if((nset != NULL) && (xmlSecXPathNodeSetIsFullDocument(nset) != 1)) {
+        for(pos = 0; pos < xmlSecPtrListGetSize(dataList); ++pos) {
+            data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, pos);
+            if((data != NULL) && (data->nodeSetOp == xmlSecNodeSetUnion)) {
+                clipNset = xmlSecXPathNodeSetDuplicateForClip(nset);
+                if(clipNset == NULL) {
+                    xmlSecInternalError("xmlSecXPathNodeSetDuplicateForClip", NULL);
+                    return(NULL);
+                }
+                break;
+            }
+        }
+    }
+    res = nset;
     for(pos = 0; pos < xmlSecPtrListGetSize(dataList); ++pos) {
         data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, pos);
         if(data == NULL) {
             xmlSecInternalError2("xmlSecPtrListGetItem", NULL, "pos=" XMLSEC_SIZE_FMT, pos);
-            if((res != NULL) && (res != nodes)) {
+            if((res != NULL) && (res != nset)) {
                 xmlSecNodeSetDestroy(res);
+            }
+            if(clipNset != NULL) {
+                xmlSecNodeSetDestroy(clipNset);
             }
             return(NULL);
         }
@@ -402,8 +560,11 @@ xmlSecXPathDataListExecute(
         tmp = xmlSecXPathDataExecute(data, doc, hereNode, transformCtx);
         if(tmp == NULL) {
             xmlSecInternalError("xmlSecXPathDataExecute", NULL);
-            if((res != NULL) && (res != nodes)) {
+            if((res != NULL) && (res != nset)) {
                 xmlSecNodeSetDestroy(res);
+            }
+            if(clipNset != NULL) {
+                xmlSecNodeSetDestroy(clipNset);
             }
             return(NULL);
         }
@@ -411,15 +572,33 @@ xmlSecXPathDataListExecute(
         tmp2 = xmlSecNodeSetAdd(res, tmp, data->nodeSetOp);
         if(tmp2 == NULL) {
             xmlSecInternalError2("xmlSecNodeSetAdd", NULL, "nodeSetOp=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(data->nodeSetOp));
-            if((res != NULL) && (res != nodes)) {
+            if((res != NULL) && (res != nset)) {
                 xmlSecNodeSetDestroy(res);
             }
             xmlSecNodeSetDestroy(tmp);
+            if(clipNset != NULL) {
+                xmlSecNodeSetDestroy(clipNset);
+            }
             return(NULL);
         }
         res = tmp2;
     }
 
+    /* clip the result with the input node set (see above) */
+    if(clipNset != NULL) {
+        tmp = xmlSecNodeSetAdd(res, clipNset, xmlSecNodeSetIntersection);
+        if(tmp == NULL) {
+            xmlSecInternalError("xmlSecNodeSetAdd", NULL);
+            if((res != NULL) && (res != nset)) {
+                xmlSecNodeSetDestroy(res);
+            }
+            xmlSecNodeSetDestroy(clipNset);
+            return(NULL);
+        }
+        res = tmp;
+    }
+
+    /* done */
     return(res);
 }
 
@@ -1109,8 +1288,10 @@ xmlSecTransformVisa3DHackFinalize(xmlSecTransformPtr transform) {
 }
 
 static int
-xmlSecTransformVisa3DHackExecute(xmlSecTransformPtr transform, int last,
-                            xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformVisa3DHackExecute(
+    xmlSecTransformPtr transform, int last,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlChar** idPtr;
     xmlDocPtr doc;
     xmlAttrPtr attr;
@@ -1138,21 +1319,22 @@ xmlSecTransformVisa3DHackExecute(xmlSecTransformPtr transform, int last,
     attr = xmlGetID(doc, (*idPtr));
     if((attr == NULL) || (attr->parent == NULL)) {
         xmlSecXmlError2("xmlGetID", xmlSecTransformGetName(transform),
-                        "id=\"%s\"", xmlSecErrorsSafeString(*idPtr));
+            "id=\"%s\"", xmlSecErrorsSafeString(*idPtr));
         return(-1);
     }
 
     nodeSet = xmlXPathNodeSetCreate(attr->parent);
     if(nodeSet == NULL) {
         xmlSecXmlError2("xmlXPathNodeSetCreate", xmlSecTransformGetName(transform),
-                        "id=\"%s\"", xmlSecErrorsSafeString(*idPtr));
+            "id=\"%s\"", xmlSecErrorsSafeString(*idPtr));
         return(-1);
     }
 
+    /* Visa 3D hack: create the output node set as a tree without comments to match Visa's buggy
+     * behavior */
     transform->outNodes = xmlSecNodeSetCreate(doc, nodeSet, xmlSecNodeSetTreeWithoutComments);
     if(transform->outNodes == NULL) {
-        xmlSecInternalError("xmlSecNodeSetCreate",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecNodeSetCreate", xmlSecTransformGetName(transform));
         xmlXPathFreeNodeSet(nodeSet);
         return(-1);
     }

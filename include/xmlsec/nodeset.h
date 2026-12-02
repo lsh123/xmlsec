@@ -65,6 +65,7 @@ typedef enum {
  */
 struct _xmlSecNodeSet {
     xmlNodeSetPtr       nodes;  /**< the nodes list (adopted from the caller; NULL means the whole document). */
+    int                 destroyNodes;  /**< the flag: if set to 1 then @p nodes will be destroyed when the node set is destroyed. */
     xmlDocPtr           doc;  /**< the parent XML document (adopted from the caller only if #xmlSecNodeSetDocDestroy was called). */
     int                 destroyDoc;  /**< the flag: if set to 1 then @p doc will be destroyed when the node set is destroyed. */
     xmlSecNodeSetType   type;  /**< the node set type. */
@@ -100,6 +101,7 @@ XMLSEC_EXPORT xmlSecNodeSetPtr  xmlSecNodeSetCreate     (xmlDocPtr doc,
                                                          xmlSecNodeSetType type);
 XMLSEC_EXPORT void              xmlSecNodeSetDestroy    (xmlSecNodeSetPtr nset);
 XMLSEC_EXPORT void              xmlSecNodeSetDocDestroy (xmlSecNodeSetPtr nset);
+XMLSEC_EXPORT xmlSecNodeSetPtr  xmlSecNodeSetDuplicate  (xmlSecNodeSetPtr nset);
 XMLSEC_EXPORT int               xmlSecNodeSetContains   (xmlSecNodeSetPtr nset,
                                                          xmlNodePtr node,
                                                          xmlNodePtr parent);

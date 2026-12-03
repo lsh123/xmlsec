@@ -810,7 +810,7 @@ XMLSEC_MSCRYPTO_CFLAGS  = /D "XMLSEC_CRYPTO_MSCRYPTO"
 XMLSEC_MSCNG_CFLAGS     = /D "XMLSEC_CRYPTO_MSCNG"
 # The unit tests intentionally exercise deprecated APIs, so do not apply
 # the deprecation attribute when they are compiled.
-UNIT_TESTS_CFLAGS       = /DXMLSEC_DEPRECATED=
+UNIT_TESTS_CFLAGS       = /DXMLSEC_DEPRECATED= /DXMLSEC_DEPRECATED_MEMBER=
 
 # Crypto options
 !if "$(WITH_OPENSSL_VERSION)" == "XMLSEC_OPENSSL_300"

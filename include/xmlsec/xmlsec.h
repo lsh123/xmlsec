@@ -51,6 +51,25 @@ extern "C" {
 #  endif /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
 #endif /* !defined(XMLSEC_DEPRECATED) */
 
+/**
+ * @brief Marks a struct member as deprecated. Not supported on MSVC because
+ * it requires the attribute BEFORE the member declaration, which is not compatible
+ * with the current usage.
+ */
+#ifndef XMLSEC_DEPRECATED_MEMBER
+#  if !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO)
+#   if (__GNUC__ * 100 + __GNUC_MINOR__) >= 301
+#     define XMLSEC_DEPRECATED_MEMBER __attribute__((deprecated))
+#   elif defined(__clang__)
+#     define XMLSEC_DEPRECATED_MEMBER __attribute__((deprecated))
+#   else /* !GNUC && !CLANG*/
+#     define XMLSEC_DEPRECATED_MEMBER
+#   endif /* !GNUC && !CLANG */
+#  else  /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
+#   define XMLSEC_DEPRECATED_MEMBER
+#  endif /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
+#endif /* XMLSEC_DEPRECATED_MEMBER */
+
 /******************************************************************************
  *
  * Basic types to make ports to exotic platforms easier

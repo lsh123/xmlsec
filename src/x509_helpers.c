@@ -24,8 +24,8 @@
 #ifndef XMLSEC_NO_X509
 
 
-#define XMLSEC_X509_NAME_SIZE                       256
-#define XMLSEC_X509_VALUE_SIZE                      1024
+#define XMLSEC_X509_NAME_SIZE                       512
+#define XMLSEC_X509_VALUE_SIZE                      2048
 
 
 #define XMLSEC_X509_NAME_READ_STATE_NORMAL          0
@@ -1527,6 +1527,7 @@ xmlSecX509SerialNumberWrite(const xmlSecByte *data, xmlSecSize dataSize) {
         ++data;
         --dataSize;
     }
+    /* enforce limits size */
     if(dataSize > XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES) {
         xmlSecInvalidDataError("Serial number is longer than supported length", NULL);
         goto done;

@@ -1683,6 +1683,50 @@ execDSigTest $res_success \
     "--enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
 
+# Relationship transform: attribute values containing TAB must be written as a character
+# reference. Literal TAB in an attribute value is normalized to a space on the next parse
+# (same rule as LF/CR), so leaving it unescaped changes the value (and the digest) of the
+# transformed document and makes values containing TAB digest-identical to values containing
+# a space.
+execDSigTest $res_success \
+    "aleksey-xmldsig-01" \
+    "enveloping-sha256-rsa-sha256-relationship-attr-escape-tab" \
+    "sha256 rsa-sha256 relationship" \
+    "rsa x509" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
+    "--enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
+# Relationship transform: the number of SourceId values collected from the
+# <mdssi:RelationshipReference/> elements is capped at compile time by the
+# XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS constant (default 100); as each accepted
+# element contributes exactly one SourceId, this also caps the number of such
+# elements. This vector has exactly 100 references: it must keep signing and
+# verifying successfully, pinning the default limit and its boundary.
+# This test might break if the default limit for XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS is changed.
+execDSigTest $res_success \
+    "aleksey-xmldsig-01" \
+    "enveloping-sha256-rsa-sha256-relationship-max-refs" \
+    "sha256 rsa-sha256 relationship" \
+    "rsa x509" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
+    "--enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
+# Relationship transform: a transform definition with 101 <mdssi:RelationshipReference/>
+# elements exceeds the default compile-time limit and must be rejected. The stored signature
+# is cryptographically valid (it verifies when the limit is raised at compile time), so the
+# failure below is caused by the limit alone. Only the existing signature is verified:
+# signing this template with the default limit is expected to fail too, so the sign and
+# sign+verify steps are skipped. This test might break if the default limit is changed
+# for XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS.
+execDSigTest $res_fail \
+    "aleksey-xmldsig-01" \
+    "enveloping-sha256-rsa-sha256-relationship-too-many-refs" \
+    "sha256 rsa-sha256 relationship" \
+    "rsa x509" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
 # Relationship transform: MCE/versioning attributes and ignorable foreign attributes must be removed.
 execDSigTest $res_success \
     "aleksey-xmldsig-01" \

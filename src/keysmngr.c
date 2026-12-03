@@ -13,7 +13,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 
 #include <libxml/chvalid.h>
 #include <libxml/tree.h>
@@ -490,14 +489,26 @@ xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
  *
  * On failure, the keys that were successfully parsed and adopted before the failing
  * element stay adopted in the store (there is no rollback). Also, a &lt;dsig:KeyInfo/&gt;
- * element whose key data is not recognized or not currently compiled in is silently
- * skipped without an error, so that the same keys file can be shared between builds
- * with different features enabled.
+ * element whose key data is not recognized or not currently compiled in does not
+ * abort the load, so that the same keys file can be shared between builds with
+ * different features enabled; note however that the &lt;dsig:KeyInfo/&gt; reader
+ * still reports each unrecognized child as an unexpected node on the application's
+ * error stack, so applications that treat logged errors as fatal should expect such
+ * entries when loading a keys file produced by a build with a different feature set.
+ *
+ * The klass of @p store is deliberately not checked by this function (it may be a
+ * store of any klass reusing this loader): the check is left to @p adoptKeyFunc,
+ * which typically verifies the store ID. As a consequence, a store of the wrong
+ * klass is detected only when the keys file yields at least one valid key to adopt;
+ * loading a file with no valid keys succeeds without touching @p store. Callers
+ * that need the klass verified unconditionally must check the store ID themselves
+ * before calling this function.
  * @param store the pointer to the keys store.
  * @param uri the filename.
  * @param keysMngr the pointer to associated keys manager; currently not used
  * by the default implementation, kept for backward compatibility only.
- * @param adoptKeyFunc the callback to add the key to the keys store.
+ * @param adoptKeyFunc the callback to add the key to the keys store; the callback
+ * runs only for valid keys and should check the store ID itself (see above).
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -505,7 +516,7 @@ int
 xmlSecSimpleKeysStoreLoad_ex(
     xmlSecKeyStorePtr store,
     const char *uri,
-    xmlSecKeysMngrPtr keysMngr,
+    xmlSecKeysMngrPtr keysMngr XMLSEC_ATTRIBUTE_UNUSED,
     xmlSecSimpleKeysStoreAdoptKeyFunc adoptKeyFunc
 ) {
     xmlDocPtr doc;
@@ -516,16 +527,17 @@ xmlSecSimpleKeysStoreLoad_ex(
     int ret;
 
     /* don't check store ID here because it might not be simple store ID;
-     * we will check for the correct store ID in the adoptKeyFunc instead */
+     * we will check for the correct store ID in the adoptKeyFunc instead
+     * (which only runs for valid keys, so a wrong klass with a file that
+     * yields no valid keys goes unnoticed - see the function docs) */
     xmlSecAssert2(store != NULL, -1);
     xmlSecAssert2(uri != NULL, -1);
-    xmlSecAssert2(keysMngr != NULL, -1);
     xmlSecAssert2(adoptKeyFunc != NULL, -1);
+    XMLSEC_UNREFERENCED(keysMngr);
 
     doc = xmlReadFile(uri, NULL, xmlSecParserGetDefaultOptions());
     if(doc == NULL) {
-        xmlSecXmlError2("xmlReadFile", xmlSecKeyStoreGetName(store),
-                        "uri=%s", xmlSecErrorsSafeString(uri));
+        xmlSecXmlError2("xmlReadFile", xmlSecKeyStoreGetName(store), "uri=%s", xmlSecErrorsSafeString(uri));
         return(-1);
     }
 
@@ -636,10 +648,14 @@ xmlSecSimpleKeysStoreNameIsBlank(const xmlChar* name) {
  * @param store the pointer to simple keys store.
  * @param filename the filename.
  * @param type the type of the keys to save (a bitmask of xmlSecKeyDataType values):
- * a key data klass emits its content only when its key type is selected by @p type;
- * a klass writes private key material only when @p type includes
- * #xmlSecKeyDataTypePrivate and skips writing entirely when @p type does not include
- * #xmlSecKeyDataTypePublic.
+ * a key data klass emits its content only when its own key type is selected by
+ * @p type; an asymmetric klass writes only when @p type includes
+ * #xmlSecKeyDataTypePublic or #xmlSecKeyDataTypePrivate (and private key material
+ * only when @p type includes #xmlSecKeyDataTypePrivate), while a symmetric klass
+ * (e.g. the HMAC or AES key data) writes only when @p type includes
+ * #xmlSecKeyDataTypeSymmetric. A @p type that selects no key type at all
+ * (e.g. #xmlSecKeyDataTypeUnknown) makes every klass skip, silently producing a
+ * keys file with empty &lt;dsig:KeyInfo/&gt; elements.
  *
  * @return 0 on success or a negative value if an error occurs.
  */

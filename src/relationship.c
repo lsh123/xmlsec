@@ -21,6 +21,7 @@
 #include <xmlsec/list.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private.h>
 
 #include "cast_helpers.h"
 
@@ -259,9 +260,12 @@ xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSec
 
 /*
  * Reads the (entity-substituted) value of an attribute found by
- * xmlSecTransformRelationshipFindAttr(). Returns at least the empty string for
- * an attribute without child nodes, matching xmlGetProp() behavior; returns
- * NULL only on an out-of-memory condition.
+ * xmlSecTransformRelationshipFindAttr(). Deliberately differs from
+ * xmlGetProp() (which returns NULL for an attribute without child nodes)
+ * and returns at least the empty string, so that a value-less attribute
+ * counts as an empty Id/SourceId rather than as a missing attribute;
+ * returns NULL on a read failure, letting callers distinguish a failed
+ * read from an absent attribute.
  */
 static xmlChar*
 xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
@@ -272,8 +276,11 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
     if(attr->children != NULL) {
         value = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(value == NULL) {
-            /* xmlNodeListGetString() fails on an out-of-memory condition only:
-             * report it instead of silently turning it into an empty value */
+            /* xmlNodeListGetString() only fails (returns NULL) on an out-of-memory
+             * condition: a child list without any text nodes yields an allocated
+             * empty string instead, and an attribute without child nodes at all is
+             * handled above. Either way, reaching NULL here is a read failure
+             * rather than an empty value, so report it instead of silently continuing */
             xmlSecInternalError("xmlNodeListGetString", NULL);
             return(NULL);
         }
@@ -312,6 +319,20 @@ xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSec
         attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrSourceId, transformCtx);
         if(attr == NULL) {
             xmlSecInvalidNodeAttributeError(cur, xmlSecRelationshipAttrSourceId, NULL, "missing");
+            return(-1);
+        }
+
+        /* Every Relationship element of the document being transformed is looked
+         * up (linearly) in the SourceId list, so an attacker who controls the
+         * transform definition could force excessive processing by requesting a
+         * huge number of RelationshipReference elements. Each accepted element
+         * contributes exactly one SourceId to the list, so capping the list also
+         * caps their number; the reported value is the size the list would reach
+         * by the append we are about to do. */
+        if(xmlSecPtrListGetSize(ctx->sourceIdList) + 1 > XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS) {
+            xmlSecInvalidSizeMoreThanError("SourceId values",
+                xmlSecPtrListGetSize(ctx->sourceIdList) + 1, XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS,
+                xmlSecTransformGetName(transform));
             return(-1);
         }
         sourceId = xmlSecTransformRelationshipGetAttrValue(attr);
@@ -385,16 +406,26 @@ xmlSecRelationshipListItemCreate(xmlNodePtr node, xmlSecSize index, xmlSecTransf
 
     item->node = node;
     item->index = index;
+    item->id = NULL;
+
     /*
      * The Id attribute is looked up with the same namespace rules the
      * serializer applies (see xmlSecTransformRelationshipFindAttr()); a
-     * missing attribute and an out-of-memory condition both leave the item
-     * with no cached Id (the element is dropped later by
-     * xmlSecTransformRelationshipProcessNode, which silently skips nodes
-     * without a usable Id).
+     * missing attribute leaves the item with no cached Id (the element is
+     * dropped later by xmlSecTransformRelationshipProcessNode, which
+     * silently skips nodes without a usable Id). A present attribute can
+     * only fail to produce a value on a read failure (out-of-memory),
+     * which is a real error and fails item creation.
      */
     attr = xmlSecTransformRelationshipFindAttr(node, xmlSecRelationshipAttrId, transformCtx);
-    item->id = (attr != NULL) ? xmlSecTransformRelationshipGetAttrValue(attr) : NULL;
+    if(attr != NULL) {
+        item->id = xmlSecTransformRelationshipGetAttrValue(attr);
+        if(item->id == NULL) {
+            xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue", NULL);
+            xmlFree(item);
+            return(NULL);
+        }
+    }
     return(item);
 }
 
@@ -567,14 +598,19 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
 
     if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
         xmlAttrPtr attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrId, transformCtx);
-        xmlChar* id = (attr != NULL) ? xmlSecTransformRelationshipGetAttrValue(attr) : NULL;
+        xmlChar* id;
 
-        if(id == NULL) {
-            /* A missing Id and an out-of-memory condition both mean "no
-             * usable Id" (matching the xmlGetProp() behavior this replaces),
-             * so per step 2, point 4 the node is dropped instead of failing
-             * the transform. */
+        if(attr == NULL) {
+            /* No Id attribute (matching the xmlGetProp() behavior this
+             * replaces): per step 2, point 4 the node is dropped instead of
+             * failing the transform. */
             return(0);
+        }
+
+        id = xmlSecTransformRelationshipGetAttrValue(attr);
+        if(id == NULL) {
+            xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue", xmlSecTransformGetName(transform));
+            return(-1);
         }
 
         ret = xmlSecRelationshipCtxFindSourceId(ctx, id);
@@ -705,13 +741,13 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
 
 /*
  * Writes an attribute value, escaping the XML special characters (&, <, >, ") and
- * the newline characters (LF, CR) so that the generated document stays well-formed
- * and keeps the original value when it gets re-parsed. Without escaping the
- * special characters, a Target value containing e.g. '&' or '"' would produce
- * invalid XML that fails to re-parse ("EntityRef: expecting ';'"). Without
- * escaping LF/CR, XML attribute value normalization would turn them into a space
- * on the next parse, silently changing the value (and so the digest of the
- * transformed document).
+ * the whitespace characters (TAB, LF, CR) so that the generated document stays
+ * well-formed and keeps the original value when it gets re-parsed. Without escaping
+ * the special characters, a Target value containing e.g. '&' or '"' would produce
+ * invalid XML that fails to re-parse ("EntityRef: expecting ';'"). Without escaping
+ * TAB/LF/CR, XML attribute value normalization would turn them into a space on the
+ * next parse, silently changing the value (and so the digest of the transformed
+ * document); only character references preserve these characters verbatim.
  * Returns 0 on success and a negative value otherwise.
  */
 static int
@@ -764,6 +800,10 @@ xmlSecTransformRelationshipWriteEscapedValue(xmlOutputBufferPtr buf, const xmlCh
             memcpy(dst, "&#13;", 5);
             dst += 5;
             break;
+        case '\t':
+            memcpy(dst, "&#9;", 4);
+            dst += 4;
+            break;
         default:
             *dst++ = *src;
             break;
@@ -783,12 +823,19 @@ xmlSecTransformRelationshipWriteEscapedValue(xmlOutputBufferPtr buf, const xmlCh
     return(0);
 }
 
+/*
+ * Writes a ' name="value"' attribute chunk, escaping @p value for an attribute
+ * value. Every attribute the serializer writes carries a value (callers
+ * substitute an empty string where the source value is missing), so a NULL
+ * @p value would produce not-well-formed output and is rejected.
+ */
 static int
 xmlSecTransformRelationshipWriteProp(xmlOutputBufferPtr buf, const xmlChar * name, const xmlChar * value) {
     int ret;
 
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(name != NULL, -1);
+    xmlSecAssert2(value != NULL, -1);
 
     ret = xmlOutputBufferWriteString(buf, " ");
     if(ret < 0) {
@@ -802,22 +849,20 @@ xmlSecTransformRelationshipWriteProp(xmlOutputBufferPtr buf, const xmlChar * nam
         return(-1);
     }
 
-    if(value != NULL) {
-        ret = xmlOutputBufferWriteString(buf, "=\"");
-        if(ret < 0) {
-            xmlSecXmlError("xmlOutputBufferWriteString", NULL);
-            return(-1);
-        }
-        ret = xmlSecTransformRelationshipWriteEscapedValue(buf, value);
-        if(ret < 0) {
-            xmlSecXmlError("xmlSecTransformRelationshipWriteEscapedValue", NULL);
-            return(-1);
-        }
-        ret = xmlOutputBufferWriteString(buf, "\"");
-        if(ret < 0) {
-            xmlSecXmlError("xmlOutputBufferWriteString", NULL);
-            return(-1);
-        }
+    ret = xmlOutputBufferWriteString(buf, "=\"");
+    if(ret < 0) {
+        xmlSecXmlError("xmlOutputBufferWriteString", NULL);
+        return(-1);
+    }
+    ret = xmlSecTransformRelationshipWriteEscapedValue(buf, value);
+    if(ret < 0) {
+        xmlSecXmlError("xmlSecTransformRelationshipWriteEscapedValue", NULL);
+        return(-1);
+    }
+    ret = xmlOutputBufferWriteString(buf, "\"");
+    if(ret < 0) {
+        xmlSecXmlError("xmlOutputBufferWriteString", NULL);
+        return(-1);
     }
 
     return(0);
@@ -1347,9 +1392,6 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
          * close pushes the partial data into its input buffer, which is
          * harmless here: the whole operation is aborted */
         (void)xmlOutputBufferClose(buf);
-        /* discard any partial output kept in our own output buffer so it
-         * cannot be picked up by a later operation (this only applies when
-         * there is no next transform) and mark the transform as failed */
         xmlSecBufferEmpty(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
@@ -1358,6 +1400,7 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
     ret = xmlOutputBufferClose(buf);
     if(ret < 0) {
         xmlSecXmlError("xmlOutputBufferClose", xmlSecTransformGetName(transform));
+        xmlSecBufferEmpty(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }

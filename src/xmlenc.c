@@ -281,7 +281,13 @@ xmlSecEncCtxCopyUserPref(xmlSecEncCtxPtr dst, xmlSecEncCtxPtr src) {
 /**
  * @brief Encrypts @p data according to template @p tmpl.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node.
+ * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node; it normally contains
+ * an &lt;enc:CipherValue/&gt; node which receives the ciphertext. If the template
+ * contains an &lt;enc:CipherReference/&gt; node instead then the library does not write
+ * to the referenced URI: the encryption still succeeds, the ciphertext is only available
+ * in the @p encCtx result buffer (owned by the context and freed when the context is
+ * reset, finalized or destroyed) and it is the caller's responsibility to store it at
+ * the URI location before the produced document is used by anybody else.
  * @param data the pointer to the binary buffer.
  * @param dataSize the @p data buffer size.
  * @return 0 on success or a negative value if an error occurs.
@@ -343,7 +349,13 @@ xmlSecEncCtxBinaryEncrypt(
  * release it with xmlUnlinkNode(tmpl); xmlFreeNode(tmpl); immediately.
  *
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node.
+ * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node; it normally contains
+ * an &lt;enc:CipherValue/&gt; node which receives the ciphertext. If the template
+ * contains an &lt;enc:CipherReference/&gt; node instead then the library does not write
+ * to the referenced URI: the encryption still succeeds, the ciphertext is only available
+ * in the @p encCtx result buffer (owned by the context and freed when the context is
+ * reset, finalized or destroyed) and it is the caller's responsibility to store it at
+ * the URI location before the produced document is used by anybody else.
  * @param node the pointer to node for encryption.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -477,7 +489,13 @@ xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node)
  * @brief Encrypts data from a URI according to the template.
  * @details Encrypts data from @p uri according to template @p tmpl.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node.
+ * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node; it normally contains
+ * an &lt;enc:CipherValue/&gt; node which receives the ciphertext. If the template
+ * contains an &lt;enc:CipherReference/&gt; node instead then the library does not write
+ * to the referenced URI: the encryption still succeeds, the ciphertext is only available
+ * in the @p encCtx result buffer (owned by the context and freed when the context is
+ * reset, finalized or destroyed) and it is the caller's responsibility to store it at
+ * the URI location before the produced document is used by anybody else.
  * @param uri the URI.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -537,6 +555,23 @@ xmlSecEncCtxUriEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, const xmlChar* u
     return(0);
 }
 
+
+static inline int
+xmlSecEncShouldReplaceOriginalNode(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, 0);
+
+    if(encCtx->type == NULL) {
+        return(0);
+    }
+    if(xmlStrEqual(encCtx->type, xmlSecTypeEncElement)) {
+        return(1);
+    }
+    if(xmlStrEqual(encCtx->type, xmlSecTypeEncContent)) {
+        return(1);
+    }
+    return(0);
+}
+
 /**
  * @brief Decrypts a node, replacing it if necessary.
  * @details Decrypts @p node and if necessary replaces @p node with decrypted data.
@@ -587,28 +622,9 @@ xmlSecEncCtxDecrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
      * The plaintext is not checked against the declared Type: XML-ENC 1.1 section 4.4
      * does not require the decryptor to validate the serialized XML nor the result of
      * the replacement. */
-    if((encCtx->type != NULL) && xmlStrEqual(encCtx->type, xmlSecTypeEncElement)) {
+    if((encCtx->type != NULL) && (xmlSecEncShouldReplaceOriginalNode(encCtx) == 1)) {
         /* check if we need to return the replaced node (the context owns the returned
          * list, see the lifetime note in xmlSecEncCtxXmlEncrypt()) */
-        if((encCtx->flags & XMLSEC_ENC_FLAGS_RETURN_REPLACED_NODE) != 0) {
-            ret = xmlSecReplaceNodeBufferAndReturn(node, bufferData, bufferSize, &(encCtx->replacedNodeList));
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecReplaceNodeBufferAndReturn", xmlSecNodeGetName(node));
-                return(-1);
-            }
-        } else {
-            ret = xmlSecReplaceNodeBuffer(node, bufferData, bufferSize);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecReplaceNodeBuffer", xmlSecNodeGetName(node));
-                return(-1);
-            }
-        }
-
-        encCtx->resultReplaced = 1;
-    } else if((encCtx->type != NULL) && xmlStrEqual(encCtx->type, xmlSecTypeEncContent)) {
-        /* replace the node with the buffer */
-
-        /* check if we need to return the replaced node */
         if((encCtx->flags & XMLSEC_ENC_FLAGS_RETURN_REPLACED_NODE) != 0) {
             ret = xmlSecReplaceNodeBufferAndReturn(node, bufferData, bufferSize, &(encCtx->replacedNodeList));
             if(ret < 0) {
@@ -690,6 +706,12 @@ xmlSecEncCtxEncryptOrDecryptToBuffer(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
 
     /* success */
     res = encCtx->result = encCtx->transformCtx.result;
+
+    /* in the decryption operation mark the buffer as secure so it is wiped
+     * securely */
+    if((res != NULL) && (encCtx->operation == xmlSecTransformOperationDecrypt)) {
+        xmlSecBufferMakeSecure(res);
+    }
 
 done:
     if(data != NULL) {
@@ -841,7 +863,10 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
      * determined by the requirements from the uplevel key info; key transport
      * transforms (e.g. ML-KEM) use it to trim the shared secret to the CEK size */
     if((encCtx->operation == xmlSecTransformOperationDecrypt) && (encCtx->transformCtx.parentKeyInfoCtx != NULL)) {
-        encCtx->encMethod->expectedOutputSize = encCtx->transformCtx.parentKeyInfoCtx->keyReq.keyBitsSize / 8;
+        /* round up: a key bit size that is not a multiple of 8 must still leave
+         * enough space for the full key (all supported algorithms use byte
+         * aligned key sizes today) */
+        encCtx->encMethod->expectedOutputSize = XMLSEC_BITS_TO_BYTES(encCtx->transformCtx.parentKeyInfoCtx->keyReq.keyBitsSize);
     }
 
     if((encCtx->encKey == NULL) && (encCtx->keyInfoReadCtx.keysMngr != NULL) && (encCtx->keyInfoReadCtx.keysMngr->getKey != NULL)) {
@@ -892,6 +917,9 @@ xmlSecEncCtxEncDataNodeWrite(xmlSecEncCtxPtr encCtx) {
     xmlSecAssert2(encCtx->result != NULL, -1);
     xmlSecAssert2(encCtx->encKey != NULL, -1);
 
+    /* if the template did not have an <enc:EncryptionMethod/> node and encCtx->defEncMethodId
+     * was used then we assume that the application is responsible for providing the correct
+     * algorithm ID to the decryptor as well. */
     if((encCtx->encMethodNode != NULL) && (encCtx->encMethod != NULL) && (encCtx->encMethod->id->writeNode != NULL)) {
         ret = encCtx->encMethod->id->writeNode(encCtx->encMethod, encCtx->encMethodNode, &(encCtx->transformCtx));
         if(ret < 0) {
@@ -969,7 +997,6 @@ xmlSecEncCtxCipherDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
         encCtx->cipherValueNode = cur;
         cur = xmlSecGetNextElementNode(cur->next);
     } else if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeCipherReference, xmlSecEncNs))) {
-        /* don't need data from CipherReference node when we are encrypting */
         if(encCtx->operation == xmlSecTransformOperationDecrypt) {
             ret = xmlSecEncCtxCipherReferenceNodeRead(encCtx, cur);
             if(ret < 0) {
@@ -977,6 +1004,12 @@ xmlSecEncCtxCipherDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
                                     xmlSecNodeGetName(cur));
                 return(-1);
             }
+        } else {
+            /* don't need data from CipherReference node when we are encrypting: the
+             * library never writes to the referenced URI, the produced ciphertext is
+             * left in encCtx->result only and the caller is responsible for storing
+             * it at the URI location (see the @p tmpl docs of the encryption entry
+             * points above) */
         }
         cur = xmlSecGetNextElementNode(cur->next);
     } else if(cur == NULL) {
@@ -1290,6 +1323,11 @@ xmlSecEncCtxGenerateKey(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xmlSecKey
     }
     encCtx->result = encCtx->transformCtx.result;
 
+    /* the buffer holds the derived/agreed secret: mark it as secure so it is wiped
+     * with xmlSecMemCleanse() when the transform chain owning it is destroyed, even
+     * if an error path skips the explicit wipe below */
+    xmlSecBufferMakeSecure(encCtx->result);
+
     keyData = xmlSecBufferGetData(encCtx->result);
     keySize = xmlSecBufferGetSize(encCtx->result);
     if((keyData == NULL) || (keySize == 0)) {
@@ -1416,8 +1454,10 @@ xmlSecEncCtxDerivedKeyGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xm
         xmlSecInternalError("xmlSecTransformCtxNodeRead", xmlSecNodeGetName(cur));
         goto done;
     }
-    /* expected key size is determined by the requirements from the uplevel key info */
-    encCtx->encMethod->expectedOutputSize = keyInfoCtx->keyReq.keyBitsSize / 8;
+    /* expected key size is determined by the requirements from the uplevel key info;
+     * round up so that a key bit size that is not a multiple of 8 still leaves enough
+     * space for the full key (all supported algorithms use byte aligned key sizes today) */
+    encCtx->encMethod->expectedOutputSize = XMLSEC_BITS_TO_BYTES(keyInfoCtx->keyReq.keyBitsSize);
     encCtx->encMethod->operation = encCtx->operation;
     encCtx->keyInfoReadCtx.operation = encCtx->operation;
     encCtx->keyInfoWriteCtx.operation = encCtx->operation;
@@ -1559,8 +1599,11 @@ xmlSecEncCtxAgreementMethodGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyI
      * if the uplevel key info does not specify a size (e.g. a KAM used directly in an
      * enveloping signature over encrypted content, with no EncryptedKey or cipher
      * method above it), the KAM falls back to the KDF digest output size when the
-     * KDF is ConcatKDF (see xmlSecTransformKAMExecuteKdf() in src/transform_helpers.c) */
-    encCtx->encMethod->expectedOutputSize = keyInfoCtx->keyReq.keyBitsSize / 8;
+     * KDF is ConcatKDF (see xmlSecTransformKAMExecuteKdf() in src/transform_helpers.c);
+     * the division rounds up so that a key bit size that is not a multiple of 8 still
+     * leaves enough space for the full key (all supported algorithms use byte aligned
+     * key sizes today) */
+    encCtx->encMethod->expectedOutputSize = XMLSEC_BITS_TO_BYTES(keyInfoCtx->keyReq.keyBitsSize);
     encCtx->encMethod->operation = encCtx->operation;
     encCtx->keyInfoReadCtx.operation = encCtx->operation;
     encCtx->keyInfoWriteCtx.operation = encCtx->operation;

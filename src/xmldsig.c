@@ -195,6 +195,7 @@ xmlSecDSigCtxFinalize(xmlSecDSigCtxPtr dsigCtx) {
 /**
  * @brief Enables a transform for dsig:Reference processing.
  * @details Enables @p transformId for &lt;dsig:Reference/&gt; elements processing.
+ * Must be called before #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param transformId the transform klass.
  * @return 0 on success or a negative value if an error occurs.
@@ -204,7 +205,7 @@ xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformI
     int ret;
 
     xmlSecAssert2(dsigCtx != NULL, -1);
-    xmlSecAssert2(dsigCtx->result == NULL, -1);
+    xmlSecAssert2(dsigCtx->status == xmlSecDSigStatusUnknown, -1);
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
     if(dsigCtx->enabledReferenceTransforms == NULL) {
@@ -226,6 +227,7 @@ xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformI
 /**
  * @brief Enables a transform for dsig:SignedInfo processing.
  * @details Enables @p transformId for &lt;dsig:SignedInfo/&gt; element processing.
+ * Must be called before #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param transformId the transform klass.
  * @return 0 on success or a negative value if an error occurs.
@@ -233,7 +235,7 @@ xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformI
 int
 xmlSecDSigCtxEnableSignatureTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
     xmlSecAssert2(dsigCtx != NULL, -1);
-    xmlSecAssert2(dsigCtx->result == NULL, -1);
+    xmlSecAssert2(dsigCtx->status == xmlSecDSigStatusUnknown, -1);
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
     return(xmlSecPtrListAdd(&(dsigCtx->transformCtx.enabledTransforms), (void*)transformId));

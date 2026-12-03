@@ -291,6 +291,8 @@ static xmlSecSize g_xmlSecTransformCtxDefaultXpathOpsLimit = XMLSEC_TRANSFORM_CT
 
 static int      xmlSecTransformCtxCheckIfEnabled        (xmlSecTransformCtxPtr transformCtx,
                                                          xmlSecTransformId id);
+static int      xmlSecTransformCtxCheckFinished         (xmlSecTransformCtxPtr ctx);
+static int      xmlSecTransformCheckFinished            (xmlSecTransformPtr transform);
 
 /**
  * @brief Gets the default binary chunk size.
@@ -1317,8 +1319,11 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecTransformCtxBinaryExecute(xmlSecTransformCtxPtr ctx,
-                                const xmlSecByte* data, xmlSecSize dataSize) {
+xmlSecTransformCtxBinaryExecute(
+    xmlSecTransformCtxPtr ctx,
+    const xmlSecByte* data,
+    xmlSecSize dataSize
+) {
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -1337,7 +1342,14 @@ xmlSecTransformCtxBinaryExecute(xmlSecTransformCtxPtr ctx,
     ret = xmlSecTransformPushBin(ctx->first, data, dataSize, 1, ctx);
     if(ret < 0) {
         xmlSecInternalError2("xmlSecTransformPushBin", NULL,
-                              "dataSize=" XMLSEC_SIZE_FMT, dataSize);
+            "dataSize=" XMLSEC_SIZE_FMT, dataSize);
+        return(-1);
+    }
+
+    /* make sure the whole data stream was processed thru the chain */
+    ret = xmlSecTransformCtxCheckFinished(ctx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformCtxCheckFinished", NULL);
         return(-1);
     }
 
@@ -1391,8 +1403,7 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
      */
     ret = xmlSecTransformPump(uriTransform, uriTransform->next, ctx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformPump",
-                            xmlSecTransformGetName(uriTransform));
+        xmlSecInternalError("xmlSecTransformPump", xmlSecTransformGetName(uriTransform));
         return(-1);
     }
 
@@ -1401,6 +1412,13 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformInputURIClose",
                             xmlSecTransformGetName(uriTransform));
+        return(-1);
+    }
+
+    /* make sure the whole data stream was processed thru the chain */
+    ret = xmlSecTransformCtxCheckFinished(ctx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformCtxCheckFinished", xmlSecTransformGetName(uriTransform));
         return(-1);
     }
 
@@ -1438,8 +1456,14 @@ xmlSecTransformCtxXmlExecute(xmlSecTransformCtxPtr ctx, xmlSecNodeSetPtr nodes) 
      * just don't care and c14n likes push more than pop */
     ret = xmlSecTransformPushXml(ctx->first, nodes, ctx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformPushXml",
-                            xmlSecTransformGetName(ctx->first));
+        xmlSecInternalError("xmlSecTransformPushXml", xmlSecTransformGetName(ctx->first));
+        return(-1);
+    }
+
+    /* make sure the whole data stream was processed thru the chain */
+    ret = xmlSecTransformCtxCheckFinished(ctx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformCtxCheckFinished", xmlSecTransformGetName(ctx->first));
         return(-1);
     }
 
@@ -1528,6 +1552,37 @@ xmlSecTransformCtxExecute(xmlSecTransformCtxPtr ctx, xmlDocPtr doc) {
         }
     }
 
+    return(0);
+}
+
+/**
+ * @brief Verifies that the transforms chain in @p ctx processed the whole data stream.
+ * @details Verifies the end-of-stream invariant of every transform in the chain
+ * in @p ctx (see xmlSecTransformCheckFinished()): all input data is processed,
+ * all output data is pushed to the next transform and every transform that tracks
+ * its status reports a final state. Without this check a transform klass that does
+ * not drain its input or does not flush its output on the last data chunk would
+ * silently truncate the digested, signed, encrypted or decrypted data, exactly like
+ * the empty (0-length) input rejected by #xmlSecTransformExecute.
+ * This is an internal function called by the transforms chain execution functions
+ * (#xmlSecTransformCtxBinaryExecute(), #xmlSecTransformCtxXmlExecute() and
+ * #xmlSecTransformCtxUriExecute()) before the chain is declared successful.
+ * @param ctx the pointer to transforms chain processing context.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+static int
+xmlSecTransformCtxCheckFinished(xmlSecTransformCtxPtr ctx) {
+    xmlSecTransformPtr transform;
+
+    xmlSecAssert2(ctx != NULL, -1);
+
+    for(transform = ctx->first; transform != NULL; transform = transform->next) {
+        if(xmlSecTransformCheckFinished(transform) != 1) {
+            xmlSecInternalError("xmlSecTransformCheckFinished", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    }
     return(0);
 }
 
@@ -1810,8 +1865,12 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
 /**
  * @brief Pops data from left transform and pushes to right transform.
  * @details Pops data from @p left transform and pushes it to @p right transform.
- * For binary data the pop/push cycle is repeated until no more data is available;
- * for XML data exactly one pop/push cycle is performed.
+ * For binary data the pop/push cycle is repeated until @p left reports the end of
+ * the data stream by returning no data; the 0-length result is only accepted when
+ * @p left itself finished the data stream (see xmlSecTransformCheckFinished()),
+ * so that a source transform that stops producing data early fails instead of
+ * silently truncating the data.
+ * For XML data exactly one pop/push cycle is performed.
  * @param left the source pumping transform.
  * @param right the destination pumping transform.
  * @param transformCtx the transform's chain processing context.
@@ -1819,7 +1878,11 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformPump(xmlSecTransformPtr left, xmlSecTransformPtr right, xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformPump(
+    xmlSecTransformPtr left,
+    xmlSecTransformPtr right,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecTransformDataType leftType;
     xmlSecTransformDataType rightType;
     int ret;
@@ -1847,8 +1910,8 @@ xmlSecTransformPump(xmlSecTransformPtr left, xmlSecTransformPtr right, xmlSecTra
         }
         if(nodes == NULL) {
             xmlSecInternalError2("xmlSecTransformPopXml", NULL,
-                                "left transform \"%s\" returned no nodes",
-                                xmlSecErrorsSafeString(xmlSecTransformGetName(left)));
+                "left transform \"%s\" returned no nodes",
+                xmlSecErrorsSafeString(xmlSecTransformGetName(left)));
             return(-1);
         }
 
@@ -1891,7 +1954,21 @@ xmlSecTransformPump(xmlSecTransformPtr left, xmlSecTransformPtr right, xmlSecTra
                 xmlFree(buf);
                 return(-1);
             }
-            final = (bufSize == 0) ? 1 : 0;
+            if(bufSize == 0) {
+                /* The source transform returned no data. Accept this as the end of the data
+                 * stream only if the source itself is done with it: otherwise a klass that
+                 * simply stops producing data (while keeping unprocessed input or unreturned
+                 * output, or while reporting a non final status) would silently truncate
+                 * the data pushed thru the chain (see xmlSecTransformCheckFinished()). */
+                if(xmlSecTransformCheckFinished(left) != 1) {
+                    xmlSecInternalError("xmlSecTransformCheckFinished", xmlSecTransformGetName(left));
+                    xmlFree(buf);
+                    return(-1);
+                }
+                final = 1;
+            } else {
+                final = 0;
+            }
             ret = xmlSecTransformPushBin(right, buf, bufSize, final, transformCtx);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecTransformPushBin", xmlSecTransformGetName(right));
@@ -1903,8 +1980,8 @@ xmlSecTransformPump(xmlSecTransformPtr left, xmlSecTransformPtr right, xmlSecTra
         xmlFree(buf);
     } else {
         xmlSecInvalidTransformError2(left,
-                    "transforms input/output data formats do not match, right transform=\"%s\"",
-                    xmlSecErrorsSafeString(xmlSecTransformGetName(right)));
+            "transforms input/output data formats do not match, right transform=\"%s\"",
+            xmlSecErrorsSafeString(xmlSecTransformGetName(right)));
         return(-1);
     }
     return(0);
@@ -2187,6 +2264,64 @@ xmlSecTransformCheckNonEmptyInput(xmlSecTransformPtr transform, xmlSecTransformC
     return(0);
 }
 
+/*
+ * Returns 1 if the transform finished the data stream, 0 if it did not,
+ * or a negative value if an error occurs.
+ *
+ * This is the end-of-stream part of the transform klass contract (see
+ * xmlSecTransformCtxCheckFinished()): when the end of the data stream is reached
+ * the transform must have consumed everything pushed to (or popped into) it and
+ * must have returned everything it produced, otherwise the produced data is
+ * silently truncated.
+ *
+ * Note: only the data pushed thru the default binary methods is tracked in
+ * "inBuf"/"outBuf" so a klass with custom binary methods is checked for the
+ * data types it actually uses (both buffers are simply empty for the klasses
+ * that don't use them, e.g. the XML parser transform). A klass that does not
+ * track its "status" at all (e.g. the InputURI source transform or the XML only
+ * transforms like Enveloped or XPath) is left with xmlSecTransformStatusNone and
+ * is accepted: there is nothing to verify for such a klass.
+ */
+static int
+xmlSecTransformCheckFinished(xmlSecTransformPtr transform) {
+    xmlSecSize size;
+
+    xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
+
+    /* everything pushed to (or popped into) the transform must be processed */
+    size = xmlSecBufferGetSize(&(transform->inBuf));
+    if(size != 0) {
+        xmlSecInvalidTransformError2(transform,
+            "end of data stream reached with unprocessed input data of size=" XMLSEC_SIZE_FMT, size);
+        return(0);
+    }
+
+    /* everything the transform produced must be pushed to the next transform;
+     * for the last transform in the chain the default push method consumes the
+     * output itself (see xmlSecTransformDefaultPushBin()) */
+    size = xmlSecBufferGetSize(&(transform->outBuf));
+    if(size != 0) {
+        xmlSecInvalidTransformError2(transform,
+            "end of data stream reached with unpushed output data of size=" XMLSEC_SIZE_FMT, size);
+        return(0);
+    }
+
+    /* a klass that tracks its status must reach a final state; "Ok" is set by
+     * the verify method (see xmlSecTransformVerifyMethod) and is final too,
+     * "Working" or "Fail" mean the stream was not processed to the end */
+    switch(transform->status) {
+        case xmlSecTransformStatusNone:
+        case xmlSecTransformStatusOk:
+        case xmlSecTransformStatusFinished:
+            break;
+        default:
+            xmlSecInvalidTransformStatusError2(transform,
+                "end of data stream reached and the transform is not finished");
+            return(0);
+    }
+    return(1);
+}
+
 /**
  * @brief Executes a transform (used by default push/pop methods).
  * @details Executes transform (used by default popBin/pushBin/popXml/pushXml methods).
@@ -2445,6 +2580,13 @@ xmlSecTransformDefaultGetDataType(xmlSecTransformPtr transform, xmlSecTransformM
  * processing loop to terminate. A transform that uses this method as the last one
  * in a chain must therefore store its results elsewhere (e.g. in a dedicated
  * buffer, as the membuf transform does).
+ * The loop keeps calling the execute method until all input data is processed
+ * (@p transform's input buffer is empty) and all produced output is pushed to the
+ * next transform; the execute method is called with @p last set to 1 only once all
+ * the input data is received. The transform klass must produce its final output and
+ * consume its input in that call: a klass that leaves data in its input or output
+ * buffer is rejected by xmlSecTransformCtxCheckFinished() when the chain finishes
+ * (otherwise the data would be silently truncated).
  * @param transform the pointer to transform object.
  * @param data the input binary data.
  * @param dataSize the input data size.
@@ -2455,8 +2597,13 @@ xmlSecTransformDefaultGetDataType(xmlSecTransformPtr transform, xmlSecTransformM
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformDefaultPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
-                        xmlSecSize dataSize, int final, xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformDefaultPushBin(
+    xmlSecTransformPtr transform,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    int final,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecSize inSize = 0;
     xmlSecSize outSize = 0;
     int finalData = 0;
@@ -2549,6 +2696,14 @@ xmlSecTransformDefaultPushBin(xmlSecTransformPtr transform, const xmlSecByte* da
  * @details Pops data from previous transform in the chain, processes data by calling
  * transform's execute method and returns result in the @p data buffer. The
  * size of returned data is placed in the @p dataSize.
+ * The data from the previous transform is pulled until the previous transform
+ * reports the end of the data stream (returns no data); the execute method is
+ * called with @p last set to 1 in the iteration that received no more data.
+ * The transform klass must produce its final output and consume its input in
+ * that call: a klass that leaves data in its input or output buffer or that does
+ * not report a final status is rejected by xmlSecTransformCtxCheckFinished()
+ * (for push driven chains) or by xmlSecTransformPump() (for pull driven chains),
+ * otherwise the data would be silently truncated.
  * @param transform the pointer to transform object.
  * @param data the buffer to store result data.
  * @param maxDataSize the size of the buffer @p data.
@@ -2558,9 +2713,13 @@ xmlSecTransformDefaultPushBin(xmlSecTransformPtr transform, const xmlSecByte* da
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformDefaultPopBin(xmlSecTransformPtr transform, xmlSecByte* data,
-                             xmlSecSize maxDataSize, xmlSecSize* dataSize,
-                             xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformDefaultPopBin(
+    xmlSecTransformPtr transform,
+    xmlSecByte* data,
+    xmlSecSize maxDataSize,
+    xmlSecSize* dataSize,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecSize outSize;
     int final = 0;
     int ret;

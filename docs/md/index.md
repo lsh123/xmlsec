@@ -42,7 +42,7 @@ see the Copyright file in the distribution for details.
     (default: `0`, meaning the limit is disabled). Additionally, all callbacks for custom URI
     handlers are now required.
   - (xmlsec-core, **not backward compatible**) Added the `--max-key-info-children` option (and the `maxKeyInfoChildren`
-    field in the `xmlSecKeyInfoCtx` struct) to limit the number of <dsig:KeyInfo /> child elements
+    field in the `xmlSecKeyInfoCtx` struct) to limit the number of dsig:KeyInfo child elements
     processed when reading (default: `10`; `0` disables the limit).
   - (xmlsec-core, **not backward compatible**) Improved URIs classification for local URIs: URIs without
     a scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and
@@ -50,6 +50,8 @@ see the Copyright file in the distribution for details.
     instead of `remote`. The applications or command line tool users that relied on the previous classification
     (for example, using `remote` to allow plain file paths via `--enabled-reference-uris` or
     `--enabled-retrieval-method-uris`) should now use `local` instead.
+  - (xmlsec-core, **not backward compatible**) Added a strict version check for dynamically loaded xmlsec-crypto
+    libraries to ensure version compatibility.
   - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.
   - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
     `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the

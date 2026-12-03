@@ -550,7 +550,7 @@ struct _xmlSecCryptoDLFunctions {
     xmlSecCryptoAppKeysMngrCrlLoadMethod         cryptoAppKeysMngrCrlLoad;  /**< the default keys manager file crl load method. */
     xmlSecCryptoAppKeysMngrCrlLoadAndVerifyMethod cryptoAppKeysMngrCrlLoadAndVerify;  /**< the default keys manager file crl load and verify method. */
     xmlSecCryptoAppKeysMngrCrlLoadMemoryMethod   cryptoAppKeysMngrCrlLoadMemory;  /**< the default keys manager memory crl load method. */
-    xmlSecCryptoAppKeyLoadMethod                 cryptoAppKeyLoad;  /**< DEPRECATED: the key file load method. Use cryptoAppKeyLoadEx instead. */
+    xmlSecCryptoAppKeyLoadMethod                 cryptoAppKeyLoad XMLSEC_DEPRECATED_MEMBER;  /**< DEPRECATED: the key file load method. Use cryptoAppKeyLoadEx instead. */
     xmlSecCryptoAppKeyLoadExMethod               cryptoAppKeyLoadEx;  /**< the key file load method (with expected key type). */
     xmlSecCryptoAppKeyLoadMemoryMethod           cryptoAppKeyLoadMemory;  /**< the memory key load method. */
     xmlSecCryptoAppPkcs12LoadMethod              cryptoAppPkcs12Load;  /**< the pkcs12 file load method. */

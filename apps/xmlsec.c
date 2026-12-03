@@ -3239,6 +3239,16 @@ static int
 xmlSecAppInit(void) {
     int ret;
 
+#if defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32)
+    /* disable loading the DLL from the current directory to prevent malicious attacks if the
+     * app is executed from a directory controlled by the attacker. use PATH environment variable
+     * to include the current directory if needed. */
+    if(!SetDllDirectoryW(L"")) {
+        fprintf(stderr, "Error: failed to set DLL directory.\n");
+        return(-1);
+    }
+#endif /* XMLSEC_WINDOWS && XMLSEC_DL_WIN32 */
+
     /* Init LibXML2 */
     xmlInitParser();
     LIBXML_TEST_VERSION

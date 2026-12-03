@@ -203,9 +203,6 @@ struct _xmlSecKeyInfoCtx {
     int                                 certsVerificationDepth;  /**< the max certificate chain length (default is 9). */
 #endif /* XMLSEC_NO_X509 */
 
-    /* DEPRECATED: PGP */
-    void*                               deprecated0;  /**< DEPRECATED: reserved for PGP. */
-
     /* internal data */
     int                                 curRetrievalMethodLevel;  /**< the current &lt;dsig:RetrievalMethod/&gt; element processing level (see #maxRetrievalMethodLevel). */
     int                                 curKeyInfoReferenceLevel;  /**< the current &lt;dsig11:KeyInfoReference/&gt; element processing level (see #maxKeyInfoReferenceLevel). */

@@ -140,7 +140,7 @@ struct _xmlSecKeyReq {
     xmlSecKeyDataType           keyType;  /**< the desired key type. */
     xmlSecKeyUsage              keyUsage;  /**< the desired key usage. */
     xmlSecSize                  keyBitsSize;  /**< the desired key size (in bits!). */
-    xmlSecPtrList               keyUseWithList;  /**< deprecated; the desired key use with application/identifier information. */
+    xmlSecPtrList               keyUseWithList XMLSEC_DEPRECATED_MEMBER;  /**< deprecated; the desired key use with application/identifier information. */
 
     void*                       reserved1;  /**< reserved for the future. */
     void*                       reserved2;  /**< reserved for the future. */

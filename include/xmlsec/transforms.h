@@ -648,6 +648,9 @@ typedef int             (*xmlSecTransformVerifyMethod)          (xmlSecTransform
  * result to the next transform in the chain. A custom method must update the transform's
  * "inTotalSize" member the way #xmlSecTransformDefaultPushBin does, otherwise the empty input
  * check in #xmlSecTransformExecute fails closed and rejects valid non empty input.
+ * When @p final is set to 1 the method must consume all the input data and push all the
+ * produced output to the next transform, otherwise the transforms chain execution fails
+ * with an error instead of silently truncating the data (see #xmlSecTransformExecuteMethod).
  * @param transform the pointer to transform object.
  * @param data the input binary data.
  * @param dataSize the input data size.
@@ -668,6 +671,10 @@ typedef int             (*xmlSecTransformPushBinMethod)         (xmlSecTransform
  * data is placed in the @p dataSize. A custom method must update the transform's
  * "inTotalSize" member the way #xmlSecTransformDefaultPopBin does, otherwise the empty input
  * check in #xmlSecTransformExecute fails closed and rejects valid non empty input.
+ * Once the previous transform reports the end of the data stream (returns no data) the method
+ * must return the transform's final output, otherwise the transforms chain execution or
+ * #xmlSecTransformPump fails with an error instead of silently truncating the data
+ * (see #xmlSecTransformExecuteMethod).
  * @param transform the pointer to transform object.
  * @param data the buffer to store result data.
  * @param maxDataSize the size of the buffer @p data.
@@ -707,6 +714,12 @@ typedef int             (*xmlSecTransformPopXmlMethod)          (xmlSecTransform
 /**
  * @brief Transform specific data processing method.
  * @details Transform specific method to process a chunk of data.
+ * When @p last is set to 1 the method must process all the data received so far:
+ * the transform's input buffer must be empty and everything the transform produced
+ * must be in its output buffer (or pushed to the next transform) when this method
+ * returns. The transforms chain execution functions verify that no data is left in
+ * the buffers of any transform in the chain when the data stream ends and fail with
+ * an error instead of silently truncating the processed data.
  * @param transform the pointer to transform object.
  * @param last the flag: if set to 1 then it's the last data chunk.
  * @param transformCtx the pointer to transform context object.

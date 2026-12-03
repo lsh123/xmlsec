@@ -190,8 +190,7 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
     }
 
 #if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-    /* load library from the current directory is disabled in the initialize method
-     * to prevent DLL preloading attacks */
+    /* application should enforce the policy for loading DLL (e.g., prevent DLL preloading attacks from the current directory) */
     lib->handle = LoadLibraryExW(wcLibFilename, NULL,  XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS);
     if(lib->handle == NULL) {
         xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);
@@ -496,16 +495,6 @@ xmlSecCryptoDLInit(void) {
     }
     gXmlSecCryptoDLEngineInitialized = 1;
 #endif /* XMLSEC_DL_LIBLTDL */
-
-#if defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32)
-    /* disable loading the DLL from the current directory to prevent malicious attacks if the
-     * app is executed from a directory controlled by the attacker. use PATH environment variable
-     * to include the current directory if needed. */
-    if(!SetDllDirectoryW(L"")) {
-        xmlSecDLErrorWin32("SetDllDirectoryW", NULL);
-        return(-1);
-    }
-#endif /* XMLSEC_WINDOWS && XMLSEC_DL_WIN32 */
 
     return(0);
 }

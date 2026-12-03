@@ -106,14 +106,18 @@ XMLSEC_EXPORT int               xmlSecReplaceNodeBufferAndReturn
 XMLSEC_EXPORT int               xmlSecNodeEncodeAndSetContent
                                                         (xmlNodePtr node,
                                                          const xmlChar *buffer);
-XMLSEC_EXPORT void              xmlSecAddIDs            (xmlDocPtr doc,
+XMLSEC_EXPORT XMLSEC_DEPRECATED void xmlSecAddIDs       (xmlDocPtr doc,
                                                          xmlNodePtr node,
                                                          const xmlChar** ids);
+XMLSEC_EXPORT int               xmlSecAddIDsWithNs      (xmlDocPtr doc,
+                                                         xmlNodePtr node,
+                                                         const xmlChar** ids,
+                                                         const xmlChar* nsHref);
 XMLSEC_EXPORT xmlDocPtr         xmlSecCreateTree        (const xmlChar* rootNodeName,
                                                          const xmlChar* rootNodeNs);
 XMLSEC_EXPORT int               xmlSecIsEmptyNode       (xmlNodePtr node);
 XMLSEC_EXPORT int               xmlSecIsEmptyString     (const xmlChar* str);
-XMLSEC_EXPORT xmlChar*          xmlSecGetQName          (xmlNodePtr node,
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlChar*          xmlSecGetQName          (xmlNodePtr node,
                                                          const xmlChar* href,
                                                          const xmlChar* local);
 
@@ -192,7 +196,10 @@ XMLSEC_EXPORT int               xmlSecPrintXmlString    (FILE * file,
 
 /******************************************************************************
  *
- * QName <-> Integer mapping
+ * QName <-> Integer mapping (DEPRECATED)
+ *
+ * Deprecated: these helpers were added for the XKMS support that has been
+ * removed from the library and are not used by xmlsec anymore.
  *
  *****************************************************************************/
 
@@ -200,6 +207,9 @@ XMLSEC_EXPORT int               xmlSecPrintXmlString    (FILE * file,
  * @brief QName <-> Integer conversion definition.
  * @details The mapping array must be NULL-terminated (it must end with an entry
  * whose qnameLocalPart is NULL).
+ * @deprecated The QName <-> Integer mapping functions are deprecated and are
+ *   kept for the backward compatibility only. The types cannot be marked as
+ *   deprecated in a portable way and are deprecated in the documentation only.
  */
 typedef struct _xmlSecQName2IntegerInfo         xmlSecQName2IntegerInfo, *xmlSecQName2IntegerInfoPtr;
 struct _xmlSecQName2IntegerInfo {
@@ -211,58 +221,71 @@ struct _xmlSecQName2IntegerInfo {
 /**
  * @brief Pointer to constant QName <-> Integer conversion.
  * @details Pointer to constant QName <-> Integer conversion definition.
+ * @deprecated See ::xmlSecQName2IntegerInfo.
  */
 typedef const xmlSecQName2IntegerInfo *         xmlSecQName2IntegerInfoConstPtr;
 
-XMLSEC_EXPORT xmlSecQName2IntegerInfoConstPtr xmlSecQName2IntegerGetInfo
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecQName2IntegerInfoConstPtr xmlSecQName2IntegerGetInfo
                                                                 (xmlSecQName2IntegerInfoConstPtr info,
                                                                  int intValue);
-XMLSEC_EXPORT int               xmlSecQName2IntegerGetInteger   (xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2IntegerGetInteger
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  const xmlChar* qnameHref,
                                                                  const xmlChar* qnameLocalPart,
                                                                  int* intValue);
-XMLSEC_EXPORT int               xmlSecQName2IntegerGetIntegerFromString
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2IntegerGetIntegerFromString
                                                                 (xmlSecQName2IntegerInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  const xmlChar* qname,
                                                                  int* intValue);
-XMLSEC_EXPORT xmlChar*          xmlSecQName2IntegerGetStringFromInteger
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlChar*          xmlSecQName2IntegerGetStringFromInteger
                                                                 (xmlSecQName2IntegerInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  int intValue);
-XMLSEC_EXPORT int               xmlSecQName2IntegerNodeRead     (xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2IntegerNodeRead
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  int* intValue);
-XMLSEC_EXPORT int               xmlSecQName2IntegerNodeWrite    (xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2IntegerNodeWrite
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  const xmlChar* nodeName,
                                                                  const xmlChar* nodeNs,
                                                                  int intValue);
-XMLSEC_EXPORT int               xmlSecQName2IntegerAttributeRead(xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2IntegerAttributeRead
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  const xmlChar* attrName,
                                                                  int* intValue);
-XMLSEC_EXPORT int               xmlSecQName2IntegerAttributeWrite(xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2IntegerAttributeWrite
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  const xmlChar* attrName,
                                                                  int intValue);
-XMLSEC_EXPORT void              xmlSecQName2IntegerDebugDump    (xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED void              xmlSecQName2IntegerDebugDump
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  int intValue,
                                                                  const xmlChar* name,
                                                                  FILE* output);
-XMLSEC_EXPORT void              xmlSecQName2IntegerDebugXmlDump(xmlSecQName2IntegerInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED void              xmlSecQName2IntegerDebugXmlDump
+                                                                (xmlSecQName2IntegerInfoConstPtr info,
                                                                  int intValue,
                                                                  const xmlChar* name,
                                                                  FILE* output);
 
 /******************************************************************************
  *
- * QName <-> Bitmask mapping
+ * QName <-> Bitmask mapping (DEPRECATED)
+ *
+ * Deprecated: these helpers were added for the XKMS support that has been
+ * removed from the library and are not used by xmlsec anymore.
  *
  *****************************************************************************/
 
 /**
  * @brief Bitmask datatype.
+ * @deprecated The QName <-> Bitmask mapping functions are deprecated and are
+ *   kept for the backward compatibility only.
  */
 typedef unsigned int                                    xmlSecBitMask;
 
@@ -270,6 +293,9 @@ typedef unsigned int                                    xmlSecBitMask;
  * @brief QName <-> Bitmask conversion definition.
  * @details The mapping array must be NULL-terminated (it must end with an entry
  * whose qnameLocalPart is NULL).
+ * @deprecated The QName <-> Bitmask mapping functions are deprecated and are
+ *   kept for the backward compatibility only. The types cannot be marked as
+ *   deprecated in a portable way and are deprecated in the documentation only.
  */
 typedef struct _xmlSecQName2BitMaskInfo         xmlSecQName2BitMaskInfo, *xmlSecQName2BitMaskInfoPtr;
 
@@ -282,41 +308,47 @@ struct _xmlSecQName2BitMaskInfo {
 /**
  * @brief Pointer to constant QName <-> Bitmask conversion.
  * @details Pointer to constant QName <-> Bitmask conversion definition.
+ * @deprecated See ::xmlSecQName2BitMaskInfo.
  */
 typedef const xmlSecQName2BitMaskInfo*          xmlSecQName2BitMaskInfoConstPtr;
 
-XMLSEC_EXPORT xmlSecQName2BitMaskInfoConstPtr xmlSecQName2BitMaskGetInfo
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecQName2BitMaskInfoConstPtr xmlSecQName2BitMaskGetInfo
                                                                 (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlSecBitMask mask);
-XMLSEC_EXPORT int               xmlSecQName2BitMaskGetBitMask   (xmlSecQName2BitMaskInfoConstPtr info,
-                                                                  const xmlChar* qnameLocalPart,
-                                                                  const xmlChar* qnameHref,
-                                                                  xmlSecBitMask* mask);
-XMLSEC_EXPORT int               xmlSecQName2BitMaskNodesRead    (xmlSecQName2BitMaskInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2BitMaskGetBitMask
+                                                                (xmlSecQName2BitMaskInfoConstPtr info,
+                                                                 const xmlChar* qnameLocalPart,
+                                                                 const xmlChar* qnameHref,
+                                                                 xmlSecBitMask* mask);
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2BitMaskNodesRead
+                                                                (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlNodePtr* node,
                                                                  const xmlChar* nodeName,
                                                                  const xmlChar* nodeNs,
                                                                  int stopOnUnknown,
                                                                  xmlSecBitMask* mask);
-XMLSEC_EXPORT int               xmlSecQName2BitMaskGetBitMaskFromString
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2BitMaskGetBitMaskFromString
                                                                 (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  const xmlChar* qname,
                                                                  xmlSecBitMask* mask);
-XMLSEC_EXPORT xmlChar*          xmlSecQName2BitMaskGetStringFromBitMask
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlChar*          xmlSecQName2BitMaskGetStringFromBitMask
                                                                 (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  xmlSecBitMask mask);
-XMLSEC_EXPORT int               xmlSecQName2BitMaskNodesWrite   (xmlSecQName2BitMaskInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecQName2BitMaskNodesWrite
+                                                                (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlNodePtr node,
                                                                  const xmlChar* nodeName,
                                                                  const xmlChar* nodeNs,
                                                                  xmlSecBitMask mask);
-XMLSEC_EXPORT void              xmlSecQName2BitMaskDebugDump    (xmlSecQName2BitMaskInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED void              xmlSecQName2BitMaskDebugDump
+                                                                (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlSecBitMask mask,
                                                                  const xmlChar* name,
                                                                  FILE* output);
-XMLSEC_EXPORT void              xmlSecQName2BitMaskDebugXmlDump(xmlSecQName2BitMaskInfoConstPtr info,
+XMLSEC_EXPORT XMLSEC_DEPRECATED void              xmlSecQName2BitMaskDebugXmlDump
+                                                                (xmlSecQName2BitMaskInfoConstPtr info,
                                                                  xmlSecBitMask mask,
                                                                  const xmlChar* name,
                                                                  FILE* output);

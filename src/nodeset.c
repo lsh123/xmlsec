@@ -36,7 +36,10 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
  * @details Creates a new nodes set. Caller is responsible for freeing returned object
  * by calling #xmlSecNodeSetDestroy function.
  * @param doc the pointer to a parent XML document.
- * @param nodes the list of nodes.
+ * @param nodes the list of nodes; the node set takes ownership of this list
+ * and frees it (with #xmlXPathFreeNodeSet, so the XML nodes the list points
+ * to are left alone) when the node set is destroyed, the caller must not
+ * free the list itself or use it after #xmlSecNodeSetDestroy.
  * @param type the nodes set type.
  * @return pointer to newly allocated node set or NULL if an error occurs.
  */
@@ -221,11 +224,14 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
          * On a single element the prefix uniquely identifies the namespace
          * declaration (XML well-formedness forbids duplicate namespace
          * prefixes on the same element, and libxml2 enforces this both in
-         * the parser and in xmlNewNs()); the namespace URI is compared as
-         * well so that a shadowed same-prefix namespace on an ancestor
-         * (different URI) cannot match the descendant's own same-prefix
-         * declaration when the descendant (shadowing) element is used as
-         * the hosting context.
+         * the parser and in xmlNewNs()), so comparing the namespace URI
+         * cannot change the outcome for the namespace nodes libxml2 itself
+         * produces: a copy is only ever built for an element the namespace
+         * is in scope on, and for a given host element only the innermost
+         * (effective) binding of a prefix is enumerated (xmlGetNsList()
+         * skips prefixes shadowed on ancestors). The URI comparison is kept
+         * as belt-and-braces to make the manual match a same-prefix
+         * same-URI one for hand-crafted node sets.
          */
         if(xmlXPathNodeSetContains(nodes, node)) {
             return(1);
@@ -263,17 +269,29 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
     if(nodes == NULL) {
         return(1);
     }
+
+    /* A namespace node is hosted on the element that declares it: the parent of
+     * a namespace node is this element, never the attribute node a caller may
+     * pass as @p parent for the namespace of an attribute (see
+     * xmlSecNodeSetContains). Normalize the parent to the hosting element here
+     * so that both documented parent forms walk exactly the same nodes and
+     * cannot answer differently (xmlSecNodeSetCheckNode() uses the same hosting
+     * element when it matches the namespace). */
+    if((node->type == XML_NAMESPACE_DECL) && (parent != NULL) && (parent->type == XML_ATTRIBUTE_NODE)) {
+        parent = parent->parent;
+    }
+
     do {
         if(xmlSecNodeSetCheckNode(nodes, node, parent)) {
             return(1);
         }
 
         /* Traverse up the tree: element nodes continue the walk upwards, and
-         * so do attribute nodes: the caller may pass the attribute node as
-         * the parent of a namespace node (see xmlSecNodeSetContains), and the
-         * namespace is hosted on the attribute's owning element, so the walk
-         * steps through the attribute to that element and continues from
-         * there.
+         * so do attribute nodes: a caller may pass an attribute node as @p
+         * parent, and an attribute is only in the tree through its owning
+         * element, so the walk steps through the attribute to that element and
+         * continues from there (namespace nodes are normalized to their hosting
+         * element above and never get here with an attribute parent).
          * The document node is checked as a member too: a document node in the
          * list stands for the whole document (see the xmlSecNodeSetTree and
          * xmlSecNodeSetTreeWithoutComments docs in include/xmlsec/nodeset.h),
@@ -283,11 +301,6 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
          * to the walk callback (see xmlSecNodeSetWalkFast() and
          * xmlSecNodeSetWalkSlow(), which both start at the doc's children). */
         if((parent != NULL) && ((parent->type == XML_ELEMENT_NODE) || (parent->type == XML_ATTRIBUTE_NODE))) {
-            /* Anomalous edge case: if @p parent is an attribute and that exact
-             * attribute node is present in @p nodes while its owning element is
-             * not, then namespace membership can differ between the two
-             * contract-allowed parent forms ("attribute parent" vs "element
-             * parent"), because this walk visits the attribute node first. */
             node = parent;
             parent = parent->parent;
         } else if((parent != NULL) && (xmlSecNodeSetIsRoot(parent) == 1)) {
@@ -366,7 +379,9 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
  * @param node the pointer to XML node to check.
  * @param parent the pointer to @p node parent node: for a namespace node pass
  * the element the namespace is in scope on, or the attribute node for the
- * namespace of an attribute (mirroring what LibXML2's C14N code does).
+ * namespace of an attribute (the attribute node is handled as its owning
+ * element, because that is the element declaring the namespace; both forms
+ * give identical results).
  * @return 1 if the @p node is in the nodes set @p nset or if @p nset is NULL,
  * 0 if the @p node is not in the set, if @p node is NULL, or if an error occurs.
  */
@@ -675,16 +690,22 @@ xmlSecNodeSetWalkSlow(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc,
 /**
  * @brief Walks all nodes in a set calling a callback function.
  * @details Calls the function @p walkFunc for each node in the nodes set @p nset.
- * Element and attribute nodes are reported once each. For Tree and
- * TreeWithoutComments sets, namespace nodes are reported once per descendant
- * element in which they are in scope (the walk revisits the namespace
- * declarations along each element's ancestor chain), so a namespace declared
- * on a common ancestor may be reported more than once; for Normal sets the
- * namespace copies are reported at most once each. Note that the per-descendant
- * reporting applies to the original namespace nodes from the document; a
- * namespace-node copy (the normal result of an XPath namespace:: expression)
- * matches only the element that declared the namespace, so such a copy is
- * reported at most once, regardless of the node set type. Namespace nodes are
+ * Element and attribute nodes are reported once each. A namespace node is
+ * reported once for every walked element the set contains it for, with that
+ * element passed as the parent: the walk asks about every in-scope namespace
+ * declaration of every element it visits, so a declaration stays reported
+ * while it remains in scope and is reported again for each such element. This
+ * is not restricted to Tree and TreeWithoutComments sets: a Normal set that
+ * holds the document's own declaration node is reported the same way, because
+ * the namespace list of an element enumerates the very same declaration
+ * pointer for every descendant element the declaration is in scope on. A
+ * declaration whose prefix is re-declared on a walked descendant is only
+ * reported up to that re-declaration, since xmlGetNsList() and
+ * xmlGetNsListSafe() skip prefixes shadowed on ancestors. Namespace nodes
+ * stored as libxml2 XPath copies (the normal result of a namespace::
+ * expression) match only the element recorded on the copy, i.e. the element
+ * the expression was evaluated on (see xmlSecNodeSetCheckNode), so such a
+ * copy is reported at most once, regardless of the node set type. Namespace nodes are
  * enumerated via xmlGetNsList()/xmlGetNsListSafe(), which do not include the
  * implicit "xml" namespace, so implicit "xml"-namespace entries present in the
  * set (e.g. the copies created by the XPath engine for namespace::* results)
@@ -793,12 +814,7 @@ xmlSecNodeSetNamespacesWalk(xmlNodePtr cur, xmlSecNodeSetWalkCtx* ctx) {
         return(0);
     }
 
-    for(ns = nsList; (*ns) != NULL; ns++) {
-        /* stop if the walk was interrupted (e.g. during the attributes walk) */
-        if(ctx->interrupted) {
-            xmlFree(nsList);
-            return(0);
-        }
+    for(ns = nsList; (((*ns) != NULL) && (ctx->interrupted == 0)); ns++) {
         if(xmlSecNodeSetContains(ctx->nset, (xmlNodePtr)(*ns), cur) != 1) {
             continue;
         }
@@ -932,6 +948,16 @@ xmlSecNodeSetGetChildren(xmlDocPtr doc, const xmlNodePtr parent, int withComment
     xmlNodePtr curParent;
 
     xmlSecAssert2(doc != NULL, NULL);
+
+    /* the public API types @p parent as xmlNodePtr, but a namespace node is an
+     * xmlNs cast to that type and xmlNs has no "doc" member: reject it before
+     * any xmlNode field of @p parent is read (its own "type" field sits at the
+     * same offset in both structs, so reading it is safe) */
+    if((parent != NULL) && (parent->type == XML_NAMESPACE_DECL)) {
+        xmlSecInvalidTypeError("parent must not be a namespace node", NULL);
+        return(NULL);
+    }
+
     xmlSecAssert2((parent == NULL) || (parent->doc == doc), NULL);
 
     /* a document node is the root of the tree, so its "subtree" is the whole
@@ -982,6 +1008,71 @@ xmlSecNodeSetGetChildren(xmlDocPtr doc, const xmlNodePtr parent, int withComment
         return(NULL);
     }
     return(nset);
+}
+
+/* Returns a private copy of the walk roots @p nodes sorted into document
+ * order with duplicate entries removed, or NULL if an error occurs. The
+ * copy holds node pointers only; release it with xmlXPathFreeNodeSet()
+ * (which does not free the actual nodes). NULL entries (only possible for
+ * manually built node lists) are skipped. The fast path walk emits the
+ * subtrees rooted at the walk roots root-by-root in walk-roots order (see
+ * xmlSecNodeSetWalkFast), so it preserves document order only when the
+ * walk roots themselves are in document order; a node set built through
+ * the public API can have its node list in an arbitrary order (see
+ * xmlSecNodeSetDumpTextNodes). */
+static xmlNodeSetPtr
+xmlSecNodeSetWalkRootsCopySorted(xmlNodeSetPtr nodes) {
+    xmlNodeSetPtr res;
+    xmlNodePtr* tab;
+    int ii;
+    int jj;
+
+    xmlSecAssert2(nodes != NULL, NULL);
+
+    res = xmlXPathNodeSetCreate(NULL);
+    if(res == NULL) {
+        xmlSecInternalError("xmlXPathNodeSetCreate", NULL);
+        return(NULL);
+    }
+    if(nodes->nodeNr > 0) {
+        if(nodes->nodeTab == NULL) {
+            xmlSecInternalError("Invalid node list", NULL);
+            xmlXPathFreeNodeSet(res);
+            return(NULL);
+        }
+        tab = (xmlNodePtr*)xmlMalloc(sizeof(xmlNodePtr) * (size_t)nodes->nodeNr);
+        if(tab == NULL) {
+            xmlSecError(XMLSEC_ERRORS_HERE, NULL, "xmlMalloc",
+                        XMLSEC_ERRORS_R_MALLOC_FAILED, NULL);
+            xmlXPathFreeNodeSet(res);
+            return(NULL);
+        }
+        jj = 0;
+        for(ii = 0; ii < nodes->nodeNr; ++ii) {
+            if(nodes->nodeTab[ii] != NULL) {
+                tab[jj++] = nodes->nodeTab[ii];
+            }
+        }
+        res->nodeTab = tab;
+        res->nodeMax = nodes->nodeNr;
+        res->nodeNr = jj;
+    }
+    if(res->nodeNr > 1) {
+        xmlXPathNodeSetSort(res);
+
+        /* duplicate roots compare equal and are adjacent after the sort; drop
+         * them so that a set with duplicate node pointers (only possible for
+         * manually built node lists) produces the same output as the slow
+         * path, which visits each document node exactly once */
+        jj = 0;
+        for(ii = 0; ii < res->nodeNr; ++ii) {
+            if((ii == 0) || (res->nodeTab[ii] != res->nodeTab[ii - 1])) {
+                res->nodeTab[jj++] = res->nodeTab[ii];
+            }
+        }
+        res->nodeNr = jj;
+    }
+    return(res);
 }
 
 typedef struct {
@@ -1041,6 +1132,7 @@ xmlSecNodeSetDumpTextNodesWalkCallback(
 int
 xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
     xmlSecNodeSetDumpTextNodesCtx ctx;
+    xmlNodeSetPtr fastPathNodes;
     int ret;
 
     xmlSecAssert2(nset != NULL, -1);
@@ -1050,12 +1142,44 @@ xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
     ctx.out = out;
     ctx.error = 0;
 
-    /* force slow walk to ensure that nodes ordering in the document is preserved
-     * fast walk can reorder nodes based on XPath results */
-    ret = xmlSecNodeSetWalkSlow(nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecNodeSetWalkSlow", NULL);
-        return(-1);
+    /* use the fast path when the set provides walk roots (see
+     * xmlSecNodeSetWalk()): the slow path walks every document node and
+     * checks it against the set, which is quadratic in the set size. The
+     * fast path emits the subtrees rooted at the walk roots root-by-root
+     * in walk-roots order, so to preserve the document order the walk
+     * roots are used through a private copy sorted into document order
+     * (see xmlSecNodeSetWalkRootsCopySorted); the input set is not
+     * modified */
+    fastPathNodes = xmlSecNodeSetGetFastPathNodes(nset);
+    if((fastPathNodes != NULL) && (fastPathNodes->nodeNr == 1)) {
+        ret = xmlSecNodeSetWalkFast(fastPathNodes, nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetWalkFast", NULL);
+            return(-1);
+        }
+    } else if(fastPathNodes != NULL){
+        xmlNodeSetPtr walkRoots = xmlSecNodeSetWalkRootsCopySorted(fastPathNodes);
+        if(walkRoots == NULL) {
+            xmlSecInternalError("xmlSecNodeSetWalkRootsCopySorted", NULL);
+            return(-1);
+        }
+
+        ret = xmlSecNodeSetWalkFast(walkRoots, nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetWalkFast", NULL);
+            xmlXPathFreeNodeSet(walkRoots);
+            return(-1);
+        }
+
+        xmlXPathFreeNodeSet(walkRoots);
+    } else {
+        /* no usable fast walk roots (e.g. an inverted or combined set): fall back
+         * to walking the whole document */
+        ret = xmlSecNodeSetWalkSlow(nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetWalkSlow", NULL);
+            return(-1);
+        }
     }
     if(ctx.error != 0) {
         return(-1);

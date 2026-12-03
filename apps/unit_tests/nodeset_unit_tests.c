@@ -421,6 +421,94 @@ test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form(
     testFinishedSuccess();
 }
 
+/* The two forms of the parent argument must also agree for a node set that
+ * holds the attribute node but not the element declaring the namespace: the
+ * namespace is hosted on the owning element, so a set rooted at the attribute
+ * does not contain the namespace (and an inverted set does) no matter which
+ * form is used (xmlSecNodeSetCheckNodeOrParent() normalizes an attribute
+ * parent to the attribute's owning element before walking the ancestors). */
+static void
+test_xmlSecNodeSetContains_namespace_with_attribute_parent_ignores_the_attribute(void) {
+    static const xmlSecNodeSetType TYPES[] = {
+        xmlSecNodeSetNormal,
+        xmlSecNodeSetInvert,
+        xmlSecNodeSetTree,
+        xmlSecNodeSetTreeInvert,
+        xmlSecNodeSetTreeWithoutComments,
+        xmlSecNodeSetTreeWithoutCommentsInvert
+    };
+    /* the expected answer for the namespace node: only the inverted types
+     * (the complement of a set that does not hold the namespace) accept it */
+    static const int EXPECTED[] = { 0, 1, 0, 1, 0, 1 };
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlAttrPtr attr;
+    xmlNsPtr ns;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    size_t ii;
+    int retElem;
+    int retAttr;
+
+    testStart("xmlSecNodeSetContains with a namespace node and an attribute parent ignores the attribute node itself");
+
+    doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\" p=\"1\"><Child/></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    attr = (root != NULL) ? root->properties : NULL;
+    ns = NULL;
+    for(ns = ((root != NULL) ? root->nsDef : NULL); ns != NULL; ns = ns->next) {
+        if(xmlStrEqual(ns->prefix, BAD_CAST "n")) {
+            break;
+        }
+    }
+    if((root == NULL) || (attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (ns == NULL)) {
+        testLog("Error: failed to prepare namespace attribute-only test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    for(ii = 0; ii < sizeof(TYPES) / sizeof(TYPES[0]); ++ii) {
+        /* the set holds the attribute node '@p' and nothing else */
+        nodes = xmlXPathNodeSetCreate((xmlNodePtr)attr);
+        if(nodes == NULL) {
+            testLog("Error: failed to create XPath node set\n");
+            xmlFreeDoc(doc);
+            testFinishedFailure();
+            return;
+        }
+        nset = xmlSecNodeSetCreate(doc, nodes, TYPES[ii]);
+        if(nset == NULL) {
+            testLog("Error: failed to create xmlsec node set\n");
+            xmlXPathFreeNodeSet(nodes);
+            xmlFreeDoc(doc);
+            testFinishedFailure();
+            return;
+        }
+
+        retElem = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root);
+        retAttr = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr);
+        xmlSecNodeSetDestroy(nset);
+
+        if((retElem != EXPECTED[ii]) || (retAttr != EXPECTED[ii])) {
+            testLog("Error: node set type %d returned unexpected results "
+                "(elem-parent=%d attr-parent=%d, expected %d)\n",
+                (int)TYPES[ii], retElem, retAttr, EXPECTED[ii]);
+            xmlFreeDoc(doc);
+            testFinishedFailure();
+            return;
+        }
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 static void
 test_xmlSecNodeSetGetChildren_without_comments_contains_subtree(void) {
     xmlDocPtr doc;
@@ -587,6 +675,54 @@ test_xmlSecNodeSetGetChildren_document_node_parent(void) {
 
     xmlSecNodeSetDestroy(nset);
     xmlSecNodeSetDestroy(inverted);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecNodeSetGetChildren_namespace_node_parent(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlSecNodeSetPtr nset;
+
+    testStart("xmlSecNodeSetGetChildren with a namespace node as parent");
+
+    doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\"><Child n:a=\"x\"/></Root>");
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test document\n");
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    if((root == NULL) || (root->nsDef == NULL)) {
+        testLog("Error: failed to prepare the namespace node test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a namespace node is an xmlNs cast to xmlNodePtr and has no "doc" member,
+     * so it must be rejected instead of being read as an xmlNode */
+    nset = xmlSecNodeSetGetChildren(doc, (xmlNodePtr)(root->nsDef), 1, 0);
+    if(nset != NULL) {
+        testLog("Error: xmlSecNodeSetGetChildren accepted a namespace node as parent\n");
+        xmlSecNodeSetDestroy(nset);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* an element parent from the same document must still be accepted */
+    nset = xmlSecNodeSetGetChildren(doc, root, 1, 0);
+    if(nset == NULL) {
+        testLog("Error: xmlSecNodeSetGetChildren rejected an element parent\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecNodeSetDestroy(nset);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2284,12 +2420,14 @@ test_nodeset(void) {
     test_xmlSecNodeSetContains_null_nodeset_allows_node();
     test_xmlSecNodeSetContains_doc_node_in_tree_set_covers_whole_document();
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form();
+    test_xmlSecNodeSetContains_namespace_with_attribute_parent_ignores_the_attribute();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetGetChildren");
     test_xmlSecNodeSetGetChildren_without_comments_contains_subtree();
     test_xmlSecNodeSetGetChildren_invert_excludes_subtree();
     test_xmlSecNodeSetGetChildren_document_node_parent();
+    test_xmlSecNodeSetGetChildren_namespace_node_parent();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetAdd");

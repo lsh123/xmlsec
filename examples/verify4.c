@@ -264,8 +264,11 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file, const char* id_attr) {
     }
 
     /* add ID attributes to the doc context since we don't have DTDs;
-     * xmlSecAddIDs() returns no value */
-    xmlSecAddIDs(doc, NULL, id_attributes);
+     * the id attributes are not in any namespace */
+    if(xmlSecAddIDsWithNs(doc, NULL, id_attributes, NULL) < 0) {
+        fprintf(stderr, "Error: failed to register id attributes\n");
+        goto done;
+    }
 
     /* find start node */
     node = xmlSecFindNode(xmlDocGetRootElement(doc), xmlSecNodeSignature, xmlSecDSigNs);

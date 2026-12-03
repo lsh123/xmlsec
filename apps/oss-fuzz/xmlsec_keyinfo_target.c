@@ -143,6 +143,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     xmlDocPtr doc = NULL;
     xmlNodePtr root = NULL;
     xmlNodePtr node = NULL;
+    int ret;
 
     if (!g_initialized) {
         g_init_failed = (do_init() < 0);
@@ -177,7 +178,12 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         return 0;
     }
 
-    xmlSecAddIDs(doc, root, ids);
+    ret = xmlSecAddIDsWithNs(doc, root, ids, NULL);
+    if(ret < 0) {
+        xmlFreeDoc(doc);
+        return 0;
+    }
+
     read_keyinfo(node, xmlSecKeyDataIdUnknown);
 #if !defined(XMLSEC_NO_AES) && !defined(XMLSEC_NO_XMLENC)
     read_keyinfo(node, xmlSecOpenSSLKeyDataAesId);

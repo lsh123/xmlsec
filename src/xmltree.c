@@ -308,7 +308,7 @@ xmlSecFindChild(const xmlNodePtr parent, const xmlChar *name, const xmlChar *ns)
  * @brief Searches a node and its ancestors by name and namespace.
  * @details Searches the @p cur node itself and its ancestor elements for a node
  * having given name and namespace href. Only element nodes can match; the walk
- * still reaches the document node, but never matches it (see the comment in the loop).
+ * still reaches the document node, but never matches it.
  * @param cur the pointer to an XML node.
  * @param name the name.
  * @param ns the namespace href (may be NULL).
@@ -387,6 +387,9 @@ xmlSecFindNode(const xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) 
 
 /**
  * @brief Gets the node's namespace href.
+ * @details Returns the node's namespace href. A node explicitly put into no
+ * namespace (e.g. with xmlns="") is reported as having no namespace, so that
+ * "no namespace" has a single representation (NULL).
  * @param cur the pointer to node.
  * @return node's namespace href or NULL if the node has no namespace.
  */
@@ -403,12 +406,21 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
 
     /* do we have a namespace in the node? */
     if(cur->ns != NULL) {
+        /* an element explicitly put into no namespace (xmlns="") has a
+         * namespace node with an empty href: normalize it to NULL */
+        if((cur->ns->href == NULL) || (xmlStrlen(cur->ns->href) == 0)) {
+            return(NULL);
+        }
         return(cur->ns->href);
     }
 
     /* search for default namespace */
     ns = xmlSearchNs(cur->doc, cur, NULL);
     if(ns != NULL) {
+        /* normalize an empty default namespace to NULL (see above) */
+        if(xmlStrlen(ns->href) == 0) {
+            return(NULL);
+        }
         return(ns->href);
     }
 
@@ -420,7 +432,8 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
  * @details Checks that the node has a given name and a given namespace href.
  * @param cur the pointer to an XML node.
  * @param name the name.
- * @param ns the namespace href.
+ * @param ns the namespace href; NULL matches nodes that have no namespace
+ *        (including nodes explicitly put into no namespace with xmlns="").
  * @return 1 if the node matches or 0 otherwise.
  */
 int
@@ -998,7 +1011,8 @@ xmlSecReplaceNodeBuffer(xmlNodePtr node, const xmlSecByte *buffer, xmlSecSize si
  * @details Swaps the @p node and the parsed XML data from the @p buffer in the XML tree. If @p buffer
  * is empty then the old node is simply removed without replacement. If @p node is the document root
  * element then the buffer must contain exactly one element and this element becomes the new document
- * root element; otherwise the resulting document would not be well formed.
+ * root element; otherwise the resulting document would not be well formed. In particular, an empty
+ * buffer cannot be used to remove the document root element: this is reported as an error.
  * @param node the current node.
  * @param buffer the XML data.
  * @param size the XML data size.
@@ -1050,8 +1064,16 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
      * by its parent and not by its position in the document children list: the
      * document may also contain comments or processing instructions at the top
      * level, before or after the root element. */
-    if((results != NULL) && (node->type == XML_ELEMENT_NODE) && (node->parent == (xmlNodePtr)node->doc)) {
+    if((node->type == XML_ELEMENT_NODE) && (node->parent == (xmlNodePtr)node->doc)) {
         xmlNodePtr oldRoot;
+
+        /* an empty buffer must not be used to remove the document root element:
+         * the result would be a document with no root element, which is not
+         * well formed (see the comment above) */
+        if(results == NULL) {
+            xmlSecInvalidDataError("cannot remove the document root element", xmlSecNodeGetName(node));
+            return(-1);
+        }
 
         /* the replacement must be exactly one element node */
         if((results->next != NULL) || (results->type != XML_ELEMENT_NODE)) {
@@ -1149,6 +1171,8 @@ xmlSecNodeEncodeAndSetContent(xmlNodePtr node, const xmlChar* buffer) {
 typedef struct {
     xmlDocPtr doc;
     const xmlChar** ids;
+    const xmlChar* nsHref;
+    int checkNs;
 } xmlSecAddIDsCtx;
 
 /* fail on any error during ID registration except duplicate IDs, the caller is
@@ -1158,8 +1182,8 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
     xmlSecAddIDsCtx* ctx = (xmlSecAddIDsCtx*)data;
     xmlAttrPtr attr;
     xmlAttrPtr tmp;
+    xmlChar* value;
     int ii;
-    xmlChar* name;
 
     xmlSecAssert2(ctx != NULL, -1);
 
@@ -1169,26 +1193,52 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
 
     for(attr = cur->properties; attr != NULL; attr = attr->next) {
         for(ii = 0; ctx->ids[ii] != NULL; ++ii) {
+            /* check attribute name */
             if(xmlStrEqual(attr->name, ctx->ids[ii]) == 0) {
                 continue;
             }
-            name = xmlNodeListGetString(ctx->doc, attr->children, 1);
-            if(name == NULL) {
+
+            /* if needed, check that the attribute namespace matches */
+            if(ctx->checkNs != 0) {
+                const xmlChar * href = (attr->ns != NULL) ? attr->ns->href : NULL;
+
+                /* compare the namespace href of the attribute with the expected one */
+                if((ctx->nsHref == NULL) && (href != NULL)) {
+                    continue;
+                } else if((ctx->nsHref != NULL) && (href == NULL)) {
+                    continue;
+                } else if((ctx->nsHref != NULL) && (href != NULL) && (xmlStrEqual(ctx->nsHref, href) == 0)) {
+                    continue;
+                }
+            }
+
+            /* skip empty values for the attributes*/
+            value = xmlNodeListGetString(ctx->doc, attr->children, 1);
+            if((value == NULL) || (xmlStrlen(value) == 0)) {
+                xmlFree(value);
                 continue;
             }
 
-            tmp = xmlGetID(ctx->doc, name);
-            if(tmp == NULL) {
-                if(xmlAddID(NULL, ctx->doc, name, attr) == NULL) {
-                    xmlSecXmlError("xmlAddID", NULL);
-                    xmlFree(name);
-                    return(-1);
+            /* check if the ID is already registered */
+            tmp = xmlGetID(ctx->doc, value);
+            if(tmp != NULL) {
+                if(tmp != attr) {
+                    xmlSecInvalidStringDataError("id", value, "unique id (id already defined)", NULL);
+                    /* ignore error */
                 }
-            } else if(tmp != attr) {
-                xmlSecInvalidStringDataError("id", name, "unique id (id already defined)", NULL);
-                /* ignore error */
+                xmlFree(value);
+                continue;
             }
-            xmlFree(name);
+
+            /* finally add new ID */
+            if(xmlAddID(NULL, ctx->doc, value, attr) == NULL) {
+                xmlSecXmlError("xmlAddID", NULL);
+                xmlFree(value);
+                return(-1);
+            }
+
+            /* done */
+            xmlFree(value);
         }
     }
 
@@ -1196,7 +1246,8 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
 }
 
 /**
- * @brief Registers ID attributes from a node subtree in the document's ID table.
+ * @brief Deprecated (use #xmlSecAddIDsWithNs instead). Registers ID attributes
+ * from a node subtree in the document's ID table without checking namespace.
  * @details Walks thru all children of the @p node and adds all attributes
  * from the @p ids list to the @p doc document IDs attributes hash. Attributes
  * with a value already registered for another attribute are skipped.
@@ -1217,6 +1268,8 @@ xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
 
     ctx.doc = doc;
     ctx.ids = ids;
+    ctx.nsHref = NULL;
+    ctx.checkNs = 0; /* legacy mode */
 
     if((node != NULL) && (node->type == XML_ELEMENT_NODE)) {
         ret = xmlSecDepthFirstTreeWalk(node, xmlSecAddIDsCallback, &ctx);
@@ -1238,6 +1291,62 @@ xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
     }
 }
 
+/**
+ * @brief Registers ID attributes from a node subtree in the document's ID table
+ * for the given namespace.
+ * @details Walks thru all children of the @p node and adds all attributes
+ * from the @p ids list to the @p doc document IDs attributes hash. Attributes
+ * with a value already registered for another attribute are skipped.
+ * Note that @p doc must be the document @p node belongs to; the behavior
+ * is unspecified if it is not.
+ * @param doc the pointer to an XML document.
+ * @param node the pointer to an XML node.
+ * @param ids the pointer to a NULL terminated list of ID attributes.
+ * @param nsHref the namespace href the ID attributes must be qualified with;
+ *        when NULL, only unqualified (namespace-less) ID attributes are
+ *        registered.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecAddIDsWithNs(
+    xmlDocPtr doc,
+    xmlNodePtr node,
+    const xmlChar** ids,
+    const xmlChar* nsHref
+) {
+    xmlSecAddIDsCtx ctx;
+    xmlNodePtr cur;
+    int ret;
+
+    xmlSecAssert2(doc != NULL, -1);
+    xmlSecAssert2(ids != NULL, -1);
+
+    ctx.doc = doc;
+    ctx.ids = ids;
+    ctx.nsHref = nsHref;
+    ctx.checkNs = 1; /* check namespace */
+
+    if((node != NULL) && (node->type == XML_ELEMENT_NODE)) {
+        ret = xmlSecDepthFirstTreeWalk(node, xmlSecAddIDsCallback, &ctx);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
+            return(-1);
+        }
+    } else if((node == NULL) || (node->type == XML_DOCUMENT_NODE)) {
+        for(cur = doc->children; cur != NULL; cur = cur->next) {
+            if(cur->type != XML_ELEMENT_NODE) {
+                continue;
+            }
+            ret = xmlSecDepthFirstTreeWalk(cur, xmlSecAddIDsCallback, &ctx);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
+                return(-1);
+            }
+        }
+    }
+    return(0);
+}
 /**
  * @brief Creates a new XML document with a single root node.
  * @details Creates a new XML tree with one root node @p rootNodeName.
@@ -1293,7 +1402,9 @@ xmlSecCreateTree(const xmlChar* rootNodeName, const xmlChar* rootNodeNs) {
 
 /**
  * @brief Checks whether a node is empty (whitespace only).
- * @details Checks whether the @p node is empty (i.e. has only whitespaces children).
+ * @details Checks whether the @p node has no element children and its character
+ * data is only whitespace. Comments and processing instructions do not
+ * contribute to the node content and are ignored.
  * @param node the node to check
  * @return 1 if @p node is empty, 0 otherwise or a negative value if an error occurs.
  */
@@ -1403,8 +1514,15 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
         }
 
         /* element and document nodes have children, push children onto the stack
-         * in reverse order for correct pre-order traversal */
-        if((cur->type == XML_ELEMENT_NODE) || (cur->type == XML_DOCUMENT_NODE)) {
+         * in reverse order for correct pre-order traversal; HTML nodes are
+         * handled explicitly so that a walk started at an HTML document node
+         * visits the whole tree instead of silently stopping at the document
+         * (the HTML parser creates regular element/text nodes underneath) */
+        if(
+            (cur->type == XML_ELEMENT_NODE) ||
+            (cur->type == XML_DOCUMENT_NODE) ||
+            (cur->type == XML_HTML_DOCUMENT_NODE)
+        ) {
             xmlNodePtr child;
 
             for(child = cur->last; child != NULL; child = child->prev) {
@@ -1462,7 +1580,7 @@ xmlSecPrintXmlString(FILE * file, const xmlChar * str) {
 }
 
 /**
- * @brief Creates a QName string from a namespace href and a local name.
+ * @brief DEPRECATED: Creates a QName string from a namespace href and a local name (only used by the deprecated QName <-> Integer and QName <-> Bitmask mapping helpers).
  * @details Creates QName (prefix:local) from @p href and @p local in the context of the @p node.
  * Caller is responsible for freeing returned string with xmlFree.
  * @param node the context node.
@@ -1536,7 +1654,7 @@ xmlSecGetQName(xmlNodePtr node, const xmlChar* href, const xmlChar* local) {
  *
  *****************************************************************************/
 /**
- * @brief Maps integer @p intValue to a QName.
+ * @brief DEPRECATED: Maps integer @p intValue to a QName.
  * @param info the qname<->integer mapping information.
  * @param intValue the integer value.
  * @return the QName info that is mapped to @p intValue or NULL if such value
@@ -1558,8 +1676,10 @@ xmlSecQName2IntegerGetInfo(xmlSecQName2IntegerInfoConstPtr info, int intValue) {
 }
 
 /**
- * @brief Maps a QName to an integer value.
- * @details Maps a qname to an integer and returns it in @p intValue.
+ * @brief DEPRECATED: Maps a QName to an integer value.
+ * @details Maps a qname to an integer and returns it in @p intValue. Note that
+ * the @p qnameHref and @p qnameLocalPart parameters are in the opposite order
+ * to the corresponding parameters of xmlSecQName2BitMaskGetBitMask().
  * @param info the qname<->integer mapping information.
  * @param qnameHref the qname href value.
  * @param qnameLocalPart the qname local part value.
@@ -1588,7 +1708,7 @@ xmlSecQName2IntegerGetInteger(xmlSecQName2IntegerInfoConstPtr info,
 }
 
 /**
- * @brief Converts a QName string to an integer value.
+ * @brief DEPRECATED: Converts a QName string to an integer value.
  * @details Converts @p qname into integer in context of @p node.
  * @param info the qname<->integer mapping information.
  * @param node the pointer to node.
@@ -1627,17 +1747,19 @@ xmlSecQName2IntegerGetIntegerFromString(xmlSecQName2IntegerInfoConstPtr info,
         qnameLocalPart = qname;
     }
 
-    /* search namespace href */
-    ns = xmlSearchNs(node->doc, node, qnamePrefix);
-    if((ns == NULL) && (qnamePrefix != NULL)) {
-        xmlSecXmlError2("xmlSearchNs", NULL,
-                        "node=%s", xmlSecErrorsSafeString(node->name));
-        if(qnamePrefix != NULL) {
+    /* search namespace href: per XML Namespaces the default namespace does not
+     * apply to QNames, so an unprefixed qname has no namespace */
+    if(qnamePrefix != NULL) {
+        ns = xmlSearchNs(node->doc, node, qnamePrefix);
+        if(ns == NULL) {
+            xmlSecXmlError2("xmlSearchNs", NULL, "node=%s", xmlSecErrorsSafeString(node->name));
             xmlFree(qnamePrefix);
+            return(-1);
         }
-        return(-1);
+        qnameHref = ns->href;
+    } else {
+        qnameHref = NULL;
     }
-    qnameHref = (ns != NULL) ? ns->href : BAD_CAST NULL;
 
     /* and finally search for integer */
     ret = xmlSecQName2IntegerGetInteger(info, qnameHref, qnameLocalPart, intValue);
@@ -1660,7 +1782,7 @@ xmlSecQName2IntegerGetIntegerFromString(xmlSecQName2IntegerInfoConstPtr info,
 
 
 /**
- * @brief Creates a QName string from an integer value.
+ * @brief DEPRECATED: Creates a QName string from an integer value.
  * @details Creates qname string for @p intValue in context of given @p node. Caller
  * is responsible for freeing returned string with xmlFree().
  * @param info the qname<->integer mapping information.
@@ -1689,7 +1811,7 @@ xmlSecQName2IntegerGetStringFromInteger(xmlSecQName2IntegerInfoConstPtr info,
 }
 
 /**
- * @brief Reads a node's content and converts it to an integer using QName mapping.
+ * @brief DEPRECATED: Reads a node's content and converts it to an integer using QName mapping.
  * @details Reads the content of @p node and converts it to an integer using mapping
  * from @p info.
  * @param info the qname<->integer mapping information.
@@ -1728,7 +1850,7 @@ xmlSecQName2IntegerNodeRead(xmlSecQName2IntegerInfoConstPtr info, xmlNodePtr nod
 }
 
 /**
- * @brief Creates a child node holding a QName string for an integer value.
+ * @brief DEPRECATED: Creates a child node holding a QName string for an integer value.
  * @details Creates new child node in @p node and sets its value to @p intValue.
  * @param info the qname<->integer mapping information.
  * @param node the parent node.
@@ -1786,7 +1908,7 @@ xmlSecQName2IntegerNodeWrite(xmlSecQName2IntegerInfoConstPtr info, xmlNodePtr no
 }
 
 /**
- * @brief Reads an attribute's QName value and converts it to an integer.
+ * @brief DEPRECATED: Reads an attribute's QName value and converts it to an integer.
  * @details Gets the value of @p attrName attribute from @p node and converts it to integer
  * according to @p info.
  * @param info the qname<->integer mapping information.
@@ -1828,7 +1950,7 @@ xmlSecQName2IntegerAttributeRead(xmlSecQName2IntegerInfoConstPtr info, xmlNodePt
 }
 
 /**
- * @brief Converts an integer to a QName and sets it as an attribute value.
+ * @brief DEPRECATED: Converts an integer to a QName and sets it as an attribute value.
  * @details Converts @p intValue to a qname and sets it to the value of
  * attribute @p attrName in @p node.
  * @param info the qname<->integer mapping information.
@@ -1874,7 +1996,7 @@ xmlSecQName2IntegerAttributeWrite(xmlSecQName2IntegerInfoConstPtr info, xmlNodeP
 }
 
 /**
- * @brief Prints @p intValue into @p output.
+ * @brief DEPRECATED: Prints @p intValue into @p output.
  * @param info the qname<->integer mapping information.
  * @param intValue the integer value.
  * @param name the value name to print.
@@ -1898,7 +2020,7 @@ xmlSecQName2IntegerDebugDump(xmlSecQName2IntegerInfoConstPtr info, int intValue,
 }
 
 /**
- * @brief Prints @p intValue into @p output in XML format.
+ * @brief DEPRECATED: Prints @p intValue into @p output in XML format.
  * @param info the qname<->integer mapping information.
  * @param intValue the integer value.
  * @param name the value name to print.
@@ -1929,7 +2051,7 @@ xmlSecQName2IntegerDebugXmlDump(xmlSecQName2IntegerInfoConstPtr info, int intVal
  *
  *****************************************************************************/
 /**
- * @brief Converts @p mask to qname.
+ * @brief DEPRECATED: Converts @p mask to qname.
  * @param info the qname<->bit mask mapping information.
  * @param mask the bit mask.
  * @return pointer to the qname info for @p mask or NULL if mask is unknown.
@@ -1951,7 +2073,10 @@ xmlSecQName2BitMaskGetInfo(xmlSecQName2BitMaskInfoConstPtr info, xmlSecBitMask m
 }
 
 /**
- * @brief Converts @p qnameLocalPart to @p mask.
+ * @brief DEPRECATED: Converts @p qnameLocalPart to @p mask.
+ * @details Converts @p qnameLocalPart and @p qnameHref to a bit mask. Note that
+ * the @p qnameLocalPart and @p qnameHref parameters are in the opposite order
+ * to the corresponding parameters of xmlSecQName2IntegerGetInteger().
  * @param info the qname<->bit mask mapping information.
  * @param qnameLocalPart the qname LocalPart value.
  * @param qnameHref the qname Href value.
@@ -1991,14 +2116,17 @@ xmlSecQName2BitMaskGetBitMask(
  * resolves to (or NULL for an unprefixed qname) and @p qnamePrefix points to
  * a newly allocated copy of the prefix (or NULL for an unprefixed qname) that
  * the caller must free with xmlFree.
- * Returns 0 on success or a negative value if an error occurs (allocation
- * failure or the prefix does not resolve to a namespace).
+ * Returns 0 on success or a negative value if an error occurs.
  */
 static int
-xmlSecQName2BitMaskQNameResolve(xmlNodePtr node, const xmlChar* qname,
-                                const xmlChar** qnameLocalPart,
-                                const xmlChar** qnameHref,
-                                xmlChar** qnamePrefix) {
+xmlSecQName2BitMaskQNameResolve(
+    xmlNodePtr node,
+    const xmlChar* qname,
+    const xmlChar** qnameLocalPart,
+    const xmlChar** qnameHref,
+    xmlChar** qnamePrefix,
+    int* qnameResolved
+) {
     const xmlChar* pos;
     xmlNsPtr ns;
     int qnameLen;
@@ -2008,8 +2136,11 @@ xmlSecQName2BitMaskQNameResolve(xmlNodePtr node, const xmlChar* qname,
     xmlSecAssert2(qnameLocalPart != NULL, -1);
     xmlSecAssert2(qnameHref != NULL, -1);
     xmlSecAssert2(qnamePrefix != NULL, -1);
+    xmlSecAssert2(qnameResolved != NULL, -1);
 
     (*qnamePrefix) = NULL;
+    (*qnameResolved) = 0;
+
     pos = xmlStrchr(qname, ':');
     if(pos != NULL) {
         XMLSEC_SAFE_CAST_PTRDIFF_TO_INT((pos - qname), qnameLen, return(-1), NULL);
@@ -2023,21 +2154,28 @@ xmlSecQName2BitMaskQNameResolve(xmlNodePtr node, const xmlChar* qname,
         (*qnameLocalPart) = qname;
     }
 
-    /* search namespace href */
-    ns = xmlSearchNs(node->doc, node, (*qnamePrefix));
-    if((ns == NULL) && ((*qnamePrefix) != NULL)) {
-        xmlSecXmlError2("xmlSearchNs", NULL,
-                        "node=%s", xmlSecErrorsSafeString(node->name));
-        xmlFree((*qnamePrefix));
-        (*qnamePrefix) = NULL;
-        return(-1);
+    /* search namespace href: per XML Namespaces the default namespace does not
+     * apply to QNames, so an unprefixed qname has no namespace */
+    if((*qnamePrefix) == NULL) {
+        (*qnameHref) = NULL;
+        (*qnameResolved) = 1;
+        return(0);
     }
-    (*qnameHref) = (ns != NULL) ? ns->href : BAD_CAST NULL;
+    ns = xmlSearchNs(node->doc, node, (*qnamePrefix));
+    if(ns != NULL) {
+        (*qnameHref) = ns->href;
+        (*qnameResolved) = 1;
+    } else {
+        (*qnameHref) = NULL;
+        (*qnameResolved) = 0;
+    }
+
+    /* done */
     return(0);
 }
 
 /**
- * @brief Converts a QName string to a bit mask value.
+ * @brief DEPRECATED: Converts a QName string to a bit mask value.
  * @details Converts @p qname into a bit mask value in context of @p node.
  * @param info the qname<->bit mask mapping information.
  * @param node the pointer to node.
@@ -2052,6 +2190,8 @@ xmlSecQName2BitMaskGetBitMaskFromString(xmlSecQName2BitMaskInfoConstPtr info,
     const xmlChar* qnameLocalPart = NULL;
     const xmlChar* qnameHref = NULL;
     xmlChar* qnamePrefix = NULL;
+    int qnameResolved = 0;
+    int res = -1;
     int ret;
 
     xmlSecAssert2(info != NULL, -1);
@@ -2059,10 +2199,24 @@ xmlSecQName2BitMaskGetBitMaskFromString(xmlSecQName2BitMaskInfoConstPtr info,
     xmlSecAssert2(qname != NULL, -1);
     xmlSecAssert2(mask != NULL, -1);
 
-    ret = xmlSecQName2BitMaskQNameResolve(node, qname, &qnameLocalPart,
-                                          &qnameHref, &qnamePrefix);
+    ret = xmlSecQName2BitMaskQNameResolve(
+        node,
+        qname,
+        &qnameLocalPart,
+        &qnameHref,
+        &qnamePrefix,
+        &qnameResolved
+    );
     if(ret < 0) {
-        return(-1);
+        xmlSecInternalError("xmlSecQName2BitMaskQNameResolve", NULL);
+        goto done;
+    }
+    if(qnameResolved != 1) {
+        xmlSecInvalidNodeContentError3(node, NULL,
+            "cannot resolve QName: qnameLocalPart=%s,qnameHref=%s",
+            xmlSecErrorsSafeString(qnameLocalPart),
+            xmlSecErrorsSafeString(qnameHref));
+        goto done;
     }
 
     /* and finally search for mask */
@@ -2072,17 +2226,22 @@ xmlSecQName2BitMaskGetBitMaskFromString(xmlSecQName2BitMaskInfoConstPtr info,
             "unknown value: qnameLocalPart=%s,qnameHref=%s",
             xmlSecErrorsSafeString(qnameLocalPart),
             xmlSecErrorsSafeString(qnameHref));
+        goto done;
     }
 
+    /* success */
+    res = 0;
+
+done:
     if(qnamePrefix != NULL) {
         xmlFree(qnamePrefix);
     }
-    return(ret);
+    return(res);
 }
 
 
 /**
- * @brief Creates a QName string from a bit mask value.
+ * @brief DEPRECATED: Creates a QName string from a bit mask value.
  * @details Creates qname string for @p mask in context of given @p node. Caller
  * is responsible for freeing returned string with xmlFree.
  * @param info the qname<->bit mask mapping information.
@@ -2109,7 +2268,7 @@ xmlSecQName2BitMaskGetStringFromBitMask(xmlSecQName2BitMaskInfoConstPtr info,
 }
 
 /**
- * @brief Reads QName elements and accumulates their values into a bit mask.
+ * @brief DEPRECATED: Reads QName elements and accumulates their values into a bit mask.
  * @details Reads <@p nodeNs:@p nodeName> elements and puts the result bit mask
  * into @p mask. When function exits, @p node points to the first element node
  * after all the <@p nodeNs:@p nodeName> elements. If the @p stopOnUnknown flag
@@ -2128,11 +2287,13 @@ xmlSecQName2BitMaskNodesRead(xmlSecQName2BitMaskInfoConstPtr info, xmlNodePtr* n
                             const xmlChar* nodeName, const xmlChar* nodeNs,
                             int stopOnUnknown, xmlSecBitMask* mask) {
     xmlNodePtr cur;
-    xmlChar* content;
+    xmlChar* content = NULL;
     const xmlChar* qnameLocalPart = NULL;
     const xmlChar* qnameHref = NULL;
     xmlChar* qnamePrefix = NULL;
+    int qnameResolved = 0;
     xmlSecBitMask tmp;
+    int res = -1;
     int ret;
 
     xmlSecAssert2(info != NULL, -1);
@@ -2141,52 +2302,85 @@ xmlSecQName2BitMaskNodesRead(xmlSecQName2BitMaskInfoConstPtr info, xmlNodePtr* n
     xmlSecAssert2(nodeName != NULL, -1);
 
     (*mask) = 0;
-    cur = (*node);
-    while((cur != NULL) && (xmlSecCheckNodeName(cur, nodeName, nodeNs))) {
-        content = xmlSecGetNodeContentAndTrim(cur);
-        if(content == NULL) {
-            xmlSecInternalError2("xmlSecGetNodeContentAndTrim", NULL,
-                            "node=%s", xmlSecErrorsSafeString(cur->name));
-            return(-1);
+    for(cur = (*node); (cur != NULL); cur = xmlSecGetNextElementNode(cur->next)) {
+        if(!xmlSecCheckNodeName(cur, nodeName, nodeNs)) {
+            break;
         }
 
-        ret = xmlSecQName2BitMaskQNameResolve(cur, content, &qnameLocalPart,
-                                              &qnameHref, &qnamePrefix);
-        if(ret < 0) {
+        /* prepare for reading the next QName element */
+        if(qnamePrefix != NULL) {
+            xmlFree(qnamePrefix);
+            qnamePrefix = NULL;
+        }
+        if(content != NULL) {
             xmlFree(content);
-            return(-1);
+            content = NULL;
+        }
+        qnameResolved = 0;
+
+        content = xmlSecGetNodeContentAndTrim(cur);
+        if(content == NULL) {
+            xmlSecInternalError2("xmlSecGetNodeContentAndTrim", NULL, "node=%s", xmlSecErrorsSafeString(cur->name));
+            goto done;
+        }
+
+        /* resolve the QName from the node content */
+        ret = xmlSecQName2BitMaskQNameResolve(
+            cur,
+            content,
+            &qnameLocalPart,
+            &qnameHref,
+            &qnamePrefix,
+            &qnameResolved
+        );
+        if(ret < 0) {
+            xmlSecInternalError2("xmlSecQName2BitMaskQNameResolve", NULL, "node=%s", xmlSecErrorsSafeString(cur->name));
+            goto done;
+        }
+        if(qnameResolved == 0) {
+            /* if stopOnUnknown is not set, skip the unknown value and
+            * continue reading the remaining mask nodes */
+            if(stopOnUnknown != 0) {
+                xmlSecInvalidNodeContentError3(cur, NULL,
+                    "cannot resolve QName: qnameLocalPart=%s,qnameHref=%s",
+                    xmlSecErrorsSafeString(qnameLocalPart),
+                    xmlSecErrorsSafeString(qnameHref));
+                goto done;
+            }
+            continue;
         }
 
         ret = xmlSecQName2BitMaskGetBitMask(info, qnameLocalPart, qnameHref, &tmp);
         if(ret < 0) {
-            /* unknown value */
+            /* if stopOnUnknown is not set, skip the unknown value and
+            * continue reading the remaining mask nodes */
             if(stopOnUnknown != 0) {
                 xmlSecInvalidNodeContentError(cur, NULL, "unknown value");
-                if(qnamePrefix != NULL) {
-                    xmlFree(qnamePrefix);
-                }
-                xmlFree(content);
-                return(-1);
+                goto done;
             }
-            /* if stopOnUnknown is not set, skip the unknown value and
-             * continue reading the remaining mask nodes */
-        } else {
-            (*mask) |= tmp;
+            continue;
         }
-        if(qnamePrefix != NULL) {
-            xmlFree(qnamePrefix);
-        }
-        xmlFree(content);
 
-        cur = xmlSecGetNextElementNode(cur->next);
+        /* add the resolved bit mask to the final mask */
+        (*mask) |= tmp;
     }
 
+    /* success */
     (*node) = cur;
-    return(0);
+    res = 0;
+
+done:
+    if(qnamePrefix != NULL) {
+        xmlFree(qnamePrefix);
+    }
+    if(content != NULL) {
+        xmlFree(content);
+    }
+    return(res);
 }
 
 /**
- * @brief Writes bit mask values as QName child elements.
+ * @brief DEPRECATED: Writes bit mask values as QName child elements.
  * @details Writes <@p nodeNs:@p nodeName> elements with values from @p mask to @p node.
  * @param info the qname<->bit mask mapping information.
  * @param node the parent element for mask nodes.
@@ -2246,7 +2440,7 @@ xmlSecQName2BitMaskNodesWrite(xmlSecQName2BitMaskInfoConstPtr info, xmlNodePtr n
 }
 
 /**
- * @brief Prints debug information about a bit mask.
+ * @brief DEPRECATED: Prints debug information about a bit mask.
  * @details Prints debug information about @p mask to @p output.
  * @param info the qname<->bit mask mapping information.
  * @param mask the bit mask.
@@ -2284,7 +2478,7 @@ xmlSecQName2BitMaskDebugDump(xmlSecQName2BitMaskInfoConstPtr info, xmlSecBitMask
 }
 
 /**
- * @brief Prints debug information about a bit mask in XML format.
+ * @brief DEPRECATED: Prints debug information about a bit mask in XML format.
  * @details Prints debug information about @p mask to @p output in XML format.
  * @param info the qname<->bit mask mapping information.
  * @param mask the bit mask.

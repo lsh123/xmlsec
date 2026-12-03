@@ -287,8 +287,12 @@ xmlSecEncCtxCopyUserPref(xmlSecEncCtxPtr dst, xmlSecEncCtxPtr src) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecEncCtxBinaryEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl,
-                          const xmlSecByte* data, xmlSecSize dataSize) {
+xmlSecEncCtxBinaryEncrypt(
+    xmlSecEncCtxPtr encCtx,
+    xmlNodePtr tmpl,
+    const xmlSecByte* data,
+    xmlSecSize dataSize
+) {
     int ret;
 
     xmlSecAssert2(encCtx != NULL, -1);
@@ -299,7 +303,11 @@ xmlSecEncCtxBinaryEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl,
 
     /* initialize context and add ID attributes to the list of known ids */
     encCtx->operation = xmlSecTransformOperationEncrypt;
-    xmlSecAddIDs(tmpl->doc, tmpl, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(tmpl->doc, tmpl, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(-1);
+    }
 
     /* read the template and set encryption method, key, etc. */
     ret = xmlSecEncCtxEncDataNodeRead(encCtx, tmpl, 1); /* add Base64 if needed */
@@ -310,8 +318,7 @@ xmlSecEncCtxBinaryEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl,
 
     ret = xmlSecTransformCtxBinaryExecute(&(encCtx->transformCtx), data, dataSize);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecTransformCtxBinaryExecute", NULL,
-                             "dataSize=" XMLSEC_SIZE_FMT, dataSize);
+        xmlSecInternalError2("xmlSecTransformCtxBinaryExecute", NULL, "dataSize=" XMLSEC_SIZE_FMT, dataSize);
         return(-1);
     }
 
@@ -355,7 +362,11 @@ xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node)
 
     /* initialize context and add ID attributes to the list of known ids */
     encCtx->operation = xmlSecTransformOperationEncrypt;
-    xmlSecAddIDs(tmpl->doc, tmpl, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(tmpl->doc, tmpl, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(-1);
+    }
 
     /* read the template and set encryption method, key, etc. */
     ret = xmlSecEncCtxEncDataNodeRead(encCtx, tmpl, 1); /* add Base64 if needed */
@@ -483,7 +494,11 @@ xmlSecEncCtxUriEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, const xmlChar* u
 
     /* initialize context and add ID attributes to the list of known ids */
     encCtx->operation = xmlSecTransformOperationEncrypt;
-    xmlSecAddIDs(tmpl->doc, tmpl, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(tmpl->doc, tmpl, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(-1);
+    }
 
     /* we need to add input uri transform first, make sure to enable local and remote URIs */
     saved = encCtx->transformCtx.enabledUris;
@@ -640,7 +655,11 @@ xmlSecEncCtxEncryptOrDecryptToBuffer(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
     xmlSecAssert2(node->doc != NULL, NULL);
 
     /* initialize context and add ID attributes to the list of known ids */
-    xmlSecAddIDs(node->doc, node, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(node->doc, node, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        goto done;
+    }
 
     ret = xmlSecEncCtxEncDataNodeRead(encCtx, node, 0); /* do not add base64 */
     if(ret < 0) {
@@ -1368,7 +1387,11 @@ xmlSecEncCtxDerivedKeyGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xm
         xmlSecInternalError2("invalid operation", NULL, "operation=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(keyInfoCtx->operation));
         goto done;
     }
-    xmlSecAddIDs(node->doc, node, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(node->doc, node, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        goto done;
+    }
 
     /* first read the children */
     cur = xmlSecGetNextElementNode(node->children);
@@ -1504,6 +1527,7 @@ done:
 xmlSecKeyPtr
 xmlSecEncCtxAgreementMethodGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecKeyPtr key;
+    int ret;
 
     xmlSecAssert2(encCtx != NULL, NULL);
     xmlSecAssert2(encCtx->encMethod == NULL, NULL);
@@ -1517,7 +1541,11 @@ xmlSecEncCtxAgreementMethodGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyI
         xmlSecInternalError2("invalid operation", NULL, "operation=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(keyInfoCtx->operation));
         return(NULL);
     }
-    xmlSecAddIDs(node->doc, node, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(node->doc, node, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(NULL);
+    }
 
     /* the AgreementMethod node is the transform node itself */
     encCtx->transformCtx.parentKeyInfoCtx = keyInfoCtx;
@@ -1574,7 +1602,11 @@ xmlSecEncCtxAgreementMethodXmlWrite(xmlSecEncCtxPtr encCtx, xmlNodePtr node, xml
         xmlSecInternalError2("invalid operation", NULL, "operation=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(keyInfoCtx->operation));
         return(-1);
     }
-    xmlSecAddIDs(node->doc, node, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(node->doc, node, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(-1);
+    }
 
     /* the AgreementMethod node is the transform node itself */
     encCtx->transformCtx.parentKeyInfoCtx = keyInfoCtx;
@@ -1826,7 +1858,11 @@ xmlSecEncCtxEncryptedKeyXmlWrite(
         xmlSecInternalError2("invalid operation", NULL, "operation=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(keyInfoCtx->operation));
         goto done;
     }
-    xmlSecAddIDs(node->doc, node, xmlSecEncIds);
+    ret = xmlSecAddIDsWithNs(node->doc, node, xmlSecEncIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        goto done;
+    }
 
     /* read the EncryptedKey node: the EncryptionMethod and the KeyInfo (the recipient's public key);
      * this builds the transform and finds the recipient key */

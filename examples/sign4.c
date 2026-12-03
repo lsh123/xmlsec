@@ -270,8 +270,11 @@ sign_file(const char* xml_file, const char* id_attr, const char* key_file, const
     }
 
     /* add ID attributes to the doc context since we don't have DTDs;
-     * xmlSecAddIDs() returns no value */
-    xmlSecAddIDs(doc, NULL, id_attributes);
+     * the id attributes are not in any namespace */
+    if(xmlSecAddIDsWithNs(doc, NULL, id_attributes, NULL) < 0) {
+        fprintf(stderr, "Error: failed to register id attributes\n");
+        goto done;
+    }
 
     /* create signature context, we don't need a keys manager in this example */
     dsigCtx = xmlSecDSigCtxCreate(NULL);

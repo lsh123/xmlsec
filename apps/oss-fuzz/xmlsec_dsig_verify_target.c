@@ -167,6 +167,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     xmlDocPtr doc = NULL;
     xmlNodePtr node = NULL;
     xmlSecDSigCtxPtr dsigCtx = NULL;
+    int ret;
 
     if (!g_initialized) {
         g_init_failed = (do_init() < 0);
@@ -186,8 +187,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
 
     /* Locate the <Signature> node. */
-    node = xmlSecFindNode(xmlDocGetRootElement(doc),
-                          xmlSecNodeSignature, xmlSecDSigNs);
+    node = xmlSecFindNode(xmlDocGetRootElement(doc), xmlSecNodeSignature, xmlSecDSigNs);
     if (node == NULL) {
         xmlFreeDoc(doc);
         return 0;
@@ -196,7 +196,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     /* Register ID attributes so same-document URI="#id" references resolve:
      * libxml2 only auto-registers DTD-declared IDs, and fuzzer inputs carry
      * no DTD. */
-    xmlSecAddIDs(doc, xmlDocGetRootElement(doc), ids);
+    ret = xmlSecAddIDsWithNs(doc, xmlDocGetRootElement(doc), ids, NULL);
+    if(ret < 0) {
+        xmlFreeDoc(doc);
+        return 0;
+    }
 
     dsigCtx = xmlSecDSigCtxCreate(g_mngr);
     if (dsigCtx == NULL) {

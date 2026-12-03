@@ -3350,11 +3350,11 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
     xmlSecAppCmdLineValuePtr value;
     xmlSecAppXmlDataPtr data;
     xmlNodePtr cur = NULL;
-
     xmlChar* attrName;
     xmlChar* nodeName;
     xmlChar* nsHref;
     xmlChar* buf;
+    int ret;
 
     if(filename == NULL) {
         fprintf(stderr, "Error: xml filename is null\n");
@@ -3372,8 +3372,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
     /* parse doc */
     data->doc = xmlSecParseFile(filename);
     if(data->doc == NULL) {
-        fprintf(stderr, "Error: failed to parse xml file \"%s\"\n",
-                filename);
+        fprintf(stderr, "Error: failed to parse xml file \"%s\"\n", filename);
         xmlSecAppXmlDataDestroy(data);
         return(NULL);
     }
@@ -3385,7 +3384,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
         data->dtd = xmlParseDTD(NULL, BAD_CAST xmlSecAppCmdLineParamGetString(&dtdFileParam));
         if(data->dtd == NULL) {
             fprintf(stderr, "Error: failed to parse dtd file \"%s\"\n",
-                    xmlSecAppCmdLineParamGetString(&dtdFileParam));
+                xmlSecAppCmdLineParamGetString(&dtdFileParam));
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }
@@ -3399,7 +3398,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
     for(value = idAttrParam.value; value != NULL; value = value->next) {
         if(value->strValue == NULL) {
             fprintf(stderr, "Error: invalid value for option \"%s\".\n",
-                    idAttrParam.fullName);
+                idAttrParam.fullName);
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }
@@ -3407,7 +3406,8 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
 
         buf = xmlStrdup(BAD_CAST value->strValue);
         if(buf == NULL) {
-            fprintf(stderr, "Error: failed to duplicate string \"%s\"\n", value->strValue);
+            fprintf(stderr, "Error: failed to duplicate string \"%s\"\n",
+                value->strValue);
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }
@@ -3423,8 +3423,10 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
         /* process children first because it does not matter much but does simplify code */
         cur = xmlSecGetNextElementNode(data->doc->children);
         while(cur != NULL) {
-            if(xmlSecAppAddIDAttr(cur, attrName, nodeName, nsHref) < 0) {
-                fprintf(stderr, "Error: failed to add ID attribute \"%s\" for node \"%s\"\n", attrName, value->strValue);
+            ret = xmlSecAppAddIDAttr(cur, attrName, nodeName, nsHref);
+            if(ret < 0) {
+                fprintf(stderr, "Error: failed to add ID attribute \"%s\" for node \"%s\"\n",
+                    attrName, value->strValue);
                 xmlFree(buf);
                 xmlSecAppXmlDataDestroy(data);
                 return(NULL);
@@ -3441,13 +3443,18 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
 
         if(value->strValue == NULL) {
             fprintf(stderr, "Error: invalid value for option \"%s\".\n",
-                    addIdAttrParam.fullName);
+                addIdAttrParam.fullName);
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }
 
         idAttr[0] = BAD_CAST value->strValue;
-        xmlSecAddIDs(data->doc, NULL, idAttr);
+        ret = xmlSecAddIDsWithNs(data->doc, NULL, idAttr, NULL);
+        if(ret < 0) {
+            fprintf(stderr, "Error: failed to add ID attribute \"%s\"\n", value->strValue);
+            xmlSecAppXmlDataDestroy(data);
+            return(NULL);
+        }
     }
 
     /* now find the start node */
@@ -3457,7 +3464,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
         attr = xmlGetID(data->doc, BAD_CAST xmlSecAppCmdLineParamGetString(&nodeIdParam));
         if(attr == NULL) {
             fprintf(stderr, "Error: failed to find node with id=\"%s\"\n",
-                    xmlSecAppCmdLineParamGetString(&nodeIdParam));
+                xmlSecAppCmdLineParamGetString(&nodeIdParam));
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }
@@ -3469,7 +3476,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
         buf = xmlStrdup(BAD_CAST xmlSecAppCmdLineParamGetString(&nodeNameParam));
         if(buf == NULL) {
             fprintf(stderr, "Error: failed to duplicate the string \"%s\"\n",
-                    xmlSecAppCmdLineParamGetString(&nodeNameParam));
+                xmlSecAppCmdLineParamGetString(&nodeNameParam));
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }
@@ -3485,7 +3492,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
         cur = xmlSecFindNode(xmlDocGetRootElement(data->doc), name, ns);
         if(cur == NULL) {
             fprintf(stderr, "Error: failed to find node with name=\"%s\"\n",
-                    BAD_CAST name);
+                BAD_CAST name);
             xmlFree(buf);
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
@@ -3496,7 +3503,6 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
         xmlXPathObjectPtr obj = NULL;
         xmlNodePtr rootNode;
         xmlNsPtr ns;
-        int ret;
 
         rootNode = xmlDocGetRootElement(data->doc);
         if(rootNode == NULL) {
@@ -3559,8 +3565,7 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
     if(defStartNodeName != NULL) {
         data->startNode = xmlSecFindNode(cur, defStartNodeName, defStartNodeNs);
         if(data->startNode == NULL) {
-            fprintf(stderr, "Error: failed to find default node with name=\"%s\"\n",
-                    BAD_CAST defStartNodeName);
+            fprintf(stderr, "Error: failed to find default node with name=\"%s\"\n", BAD_CAST defStartNodeName);
             xmlSecAppXmlDataDestroy(data);
             return(NULL);
         }

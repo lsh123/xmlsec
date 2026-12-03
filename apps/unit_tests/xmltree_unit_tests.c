@@ -12,6 +12,8 @@
 #include <string.h>
 
 #include <libxml/tree.h>
+#include <libxml/parser.h>
+#include <libxml/HTMLparser.h>
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
@@ -3179,6 +3181,210 @@ test_xmlSecAddIDs_duplicate_id_does_not_stop_registration(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecAddIDs_empty_id_does_not_stop_registration(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDs: an empty id value does not stop the registration of the other ids");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    if((xmlNewProp(root, BAD_CAST "Id", BAD_CAST "") == NULL) || (child == NULL) ||
+       (xmlNewProp(child, BAD_CAST "Id", BAD_CAST "child-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecAddIDs(doc, root, ids);
+
+    /* an empty id value is rejected by libxml2 and must be skipped instead of
+     * aborting the whole walk (this used to prevent the registration of every
+     * id positioned after the empty one) */
+    if(xmlGetID(doc, BAD_CAST "child-id") == NULL) {
+        testLog("Error: the id following the empty id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ * xmlSecAddIDsWithNs
+ *****************************************************************************/
+static void
+test_xmlSecAddIDsWithNs_null_ns_registers_only_unqualified_ids(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNsPtr ns;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNs: a NULL ns href registers unqualified ids only");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    ns = xmlNewNs(child, TEST_NS, BAD_CAST "p");
+    if((xmlNewProp(root, BAD_CAST "Id", BAD_CAST "root-id") == NULL) || (child == NULL) ||
+       (ns == NULL) ||
+       (xmlNewNsProp(child, ns, BAD_CAST "Id", BAD_CAST "prefixed-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNs(doc, root, ids, NULL) != 0) {
+        testLog("Error: xmlSecAddIDsWithNs failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the unqualified id must be registered */
+    if(xmlGetID(doc, BAD_CAST "root-id") == NULL) {
+        testLog("Error: the unqualified id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* the namespaced id must be ignored */
+    if(xmlGetID(doc, BAD_CAST "prefixed-id") != NULL) {
+        testLog("Error: the namespaced id was registered despite the ns mismatch\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecAddIDsWithNs_matching_ns_registers_only_qualified_ids(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNsPtr ns;
+    xmlAttrPtr attr;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNs: a matching ns href registers qualified ids only");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    ns = xmlNewNs(child, TEST_NS, BAD_CAST "p");
+    if((xmlNewProp(root, BAD_CAST "Id", BAD_CAST "root-id") == NULL) || (child == NULL) ||
+       (ns == NULL) ||
+       (xmlNewNsProp(child, ns, BAD_CAST "Id", BAD_CAST "prefixed-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNs(doc, root, ids, TEST_NS) != 0) {
+        testLog("Error: xmlSecAddIDsWithNs failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the unqualified id must be ignored */
+    if(xmlGetID(doc, BAD_CAST "root-id") != NULL) {
+        testLog("Error: the unqualified id was registered despite the ns mismatch\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* the namespaced id must be registered */
+    attr = xmlGetID(doc, BAD_CAST "prefixed-id");
+    if((attr == NULL) || (attr->parent != child)) {
+        testLog("Error: the namespaced id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecAddIDsWithNs_other_ns_registers_nothing(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNsPtr ns;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNs: an unrelated ns href registers no ids");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    ns = xmlNewNs(child, TEST_NS, BAD_CAST "p");
+    if((xmlNewProp(root, BAD_CAST "Id", BAD_CAST "root-id") == NULL) || (child == NULL) ||
+       (ns == NULL) ||
+       (xmlNewNsProp(child, ns, BAD_CAST "Id", BAD_CAST "prefixed-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNs(doc, root, ids, BAD_CAST "http://other.ns") != 0) {
+        testLog("Error: xmlSecAddIDsWithNs failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if((xmlGetID(doc, BAD_CAST "root-id") != NULL) || (xmlGetID(doc, BAD_CAST "prefixed-id") != NULL)) {
+        testLog("Error: an id was registered despite the ns mismatch\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * xmlSecReplaceContent / xmlSecReplaceContentAndReturn
  *****************************************************************************/
@@ -3906,6 +4112,290 @@ test_xmlSecReplaceContentAndReturn_inconsistent_tree_doc_last(void) {
 }
 
 /******************************************************************************
+ * regression tests for node replacement, namespace matching, tree walking
+ * and QName resolution edge cases
+ *****************************************************************************/
+static void
+test_xmlSecReplaceNodeBuffer_root_element_empty_buffer_fails(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    static const xmlSecByte emptyBuf[] = {0};
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: the document root element cannot be removed with an empty buffer");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+
+    ret = xmlSecReplaceNodeBuffer(root, emptyBuf, 0);
+    if(ret >= 0) {
+        testLog("Error: xmlSecReplaceNodeBuffer removed the document root element with an empty buffer\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the root element must be left intact */
+    if(xmlDocGetRootElement(doc) != root) {
+        testLog("Error: the document root element was removed or replaced\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecCheckNodeName_xmlns_empty(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+
+    testStart("xmlSecCheckNodeName: xmlns=\"\" elements match a NULL ns, default-ns elements do not");
+
+    doc = xmlReadMemory("<Root xmlns=\"urn:outer\"><Child xmlns=\"\"/></Root>",
+                        (int)sizeof("<Root xmlns=\"urn:outer\"><Child xmlns=\"\"/></Root>") - 1,
+                        "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlSecGetNextElementNode(root->children);
+    if((child == NULL) || (xmlStrcmp(child->name, BAD_CAST "Child") != 0)) {
+        testLog("Error: failed to find the test child node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* an element explicitly put into no namespace (xmlns="") matches a NULL ns */
+    if(xmlSecCheckNodeName(child, BAD_CAST "Child", NULL) != 1) {
+        testLog("Error: the xmlns=\"\" element did not match a NULL ns\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* an element in a default namespace does not match a NULL ns */
+    if(xmlSecCheckNodeName(root, BAD_CAST "Root", NULL) != 0) {
+        testLog("Error: the default-ns element matched a NULL ns\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* an empty string is not the representation of "no namespace" */
+    if(xmlSecCheckNodeName(child, BAD_CAST "Child", BAD_CAST "") != 0) {
+        testLog("Error: the xmlns=\"\" element matched an empty string ns\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecDepthFirstTreeWalk_html_document(void) {
+    xmlDocPtr doc;
+    xmltreeWalkCtx ctx;
+
+    testStart("xmlSecDepthFirstTreeWalk: an HTML document node is walked");
+
+    doc = (xmlDocPtr)htmlReadMemory("<html><head><title>t</title></head><body><p>hi</p></body></html>",
+                                    (int)sizeof("<html><head><title>t</title></head><body><p>hi</p></body></html>") - 1,
+                                    NULL, NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test html doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ctx.count = 0;
+    if(xmlSecDepthFirstTreeWalk((xmlNodePtr)doc, xmltreeWalkCollect, &ctx) != 0) {
+        testLog("Error: xmlSecDepthFirstTreeWalk failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the doc, html, head, title, its text, body, p and its text are at least 8 nodes */
+    if(ctx.count < 8) {
+        testLog("Error: only %d nodes were visited under the html document node\n", ctx.count);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static xmlSecQName2IntegerInfo qname2IntegerTestInfo[] = {
+    { TEST_NS,                  BAD_CAST "one",  1 },
+    { NULL,                     BAD_CAST "bare", 2 },
+    { BAD_CAST "urn:default",   BAD_CAST "two",  3 },
+    { NULL,                     NULL,            0 }
+};
+
+static void
+test_xmlSecQName2IntegerGetIntegerFromString_unprefixed(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    int value;
+
+    testStart("xmlSecQName2IntegerGetIntegerFromString: an unprefixed qname does not use the default namespace");
+
+    doc = xmlReadMemory("<Root xmlns:m=\"http://test.ns\" xmlns=\"urn:default\"><V>m:one</V></Root>",
+                        (int)sizeof("<Root xmlns:m=\"http://test.ns\" xmlns=\"urn:default\"><V>m:one</V></Root>") - 1,
+                        "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+
+    /* a prefixed qname resolves through its prefix */
+    if((xmlSecQName2IntegerGetIntegerFromString(qname2IntegerTestInfo, root, BAD_CAST "m:one", &value) != 0) ||
+       (value != 1)) {
+        testLog("Error: the prefixed qname did not resolve\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* an unprefixed qname must not resolve through the default namespace,
+     * even when a table entry matches the default namespace href */
+    if(xmlSecQName2IntegerGetIntegerFromString(qname2IntegerTestInfo, root, BAD_CAST "two", &value) >= 0) {
+        testLog("Error: the unprefixed qname resolved through the default namespace\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* an unprefixed qname matches a table entry with no namespace */
+    if((xmlSecQName2IntegerGetIntegerFromString(qname2IntegerTestInfo, root, BAD_CAST "bare", &value) != 0) ||
+       (value != 2)) {
+        testLog("Error: the unprefixed qname did not match the no-namespace table entry\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static xmlSecQName2BitMaskInfo qname2BitMaskTestInfo[] = {
+    { TEST_NS,                  BAD_CAST "one",   0x1 },
+    { NULL,                     BAD_CAST "plain", 0x2 },
+    { BAD_CAST "urn:default",   BAD_CAST "two",   0x4 },
+    { NULL,                     NULL,             0 }
+};
+
+static void
+test_xmlSecQName2BitMaskGetBitMaskFromString_unprefixed(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlSecBitMask mask;
+
+    testStart("xmlSecQName2BitMaskGetBitMaskFromString: an unprefixed qname does not use the default namespace");
+
+    doc = xmlReadMemory("<Root xmlns:m=\"http://test.ns\" xmlns=\"urn:default\"><V>m:one</V></Root>",
+                        (int)sizeof("<Root xmlns:m=\"http://test.ns\" xmlns=\"urn:default\"><V>m:one</V></Root>") - 1,
+                        "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+
+    /* a prefixed qname resolves through its prefix */
+    if((xmlSecQName2BitMaskGetBitMaskFromString(qname2BitMaskTestInfo, root, BAD_CAST "m:one", &mask) != 0) ||
+       (mask != 0x1)) {
+        testLog("Error: the prefixed qname did not resolve\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* an unprefixed qname must not resolve through the default namespace */
+    if(xmlSecQName2BitMaskGetBitMaskFromString(qname2BitMaskTestInfo, root, BAD_CAST "two", &mask) >= 0) {
+        testLog("Error: the unprefixed qname resolved through the default namespace\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* an unprefixed qname matches a table entry with no namespace */
+    if((xmlSecQName2BitMaskGetBitMaskFromString(qname2BitMaskTestInfo, root, BAD_CAST "plain", &mask) != 0) ||
+       (mask != 0x2)) {
+        testLog("Error: the unprefixed qname did not match the no-namespace table entry\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecQName2BitMaskNodesRead_unresolvable_prefix(void) {
+    xmlDocPtr doc;
+    xmlNodePtr cur;
+    xmlSecBitMask mask;
+    int ret;
+
+    testStart("xmlSecQName2BitMaskNodesRead: an unresolvable prefix is treated as an unknown value");
+
+    doc = xmlReadMemory("<Root xmlns:m=\"http://test.ns\"><M>undef:one</M><M>m:one</M></Root>",
+                        (int)sizeof("<Root xmlns:m=\"http://test.ns\"><M>undef:one</M><M>m:one</M></Root>") - 1,
+                        "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* lenient mode: values with an unresolvable prefix are skipped like any
+     * other unknown value and the remaining nodes are still read */
+    cur = xmlSecGetNextElementNode(xmlDocGetRootElement(doc)->children);
+    ret = xmlSecQName2BitMaskNodesRead(qname2BitMaskTestInfo, &cur, BAD_CAST "M", NULL, 0, &mask);
+    if((ret != 0) || (mask != 0x1)) {
+        testLog("Error: expected success with mask=0x1, got ret=%d mask=0x%x\n", ret, (unsigned int)mask);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(cur != NULL) {
+        testLog("Error: the node pointer was not advanced past the mask nodes\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* stop-on-unknown mode: an unresolvable prefix is an error */
+    cur = xmlSecGetNextElementNode(xmlDocGetRootElement(doc)->children);
+    ret = xmlSecQName2BitMaskNodesRead(qname2BitMaskTestInfo, &cur, BAD_CAST "M", NULL, 1, &mask);
+    if(ret >= 0) {
+        testLog("Error: an unresolvable prefix did not fail with stopOnUnknown\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
  * exported entry point
  *****************************************************************************/
 int
@@ -3979,6 +4469,7 @@ test_xmltree(void) {
     test_xmlSecCheckNodeName_match();
     test_xmlSecCheckNodeName_wrong_name();
     test_xmlSecCheckNodeName_wrong_ns();
+    test_xmlSecCheckNodeName_xmlns_empty();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecFindChild");
@@ -4018,11 +4509,28 @@ test_xmltree(void) {
     test_xmlSecDepthFirstTreeWalk_stop();
     test_xmlSecDepthFirstTreeWalk_callback_error();
     test_xmlSecDepthFirstTreeWalk_skips_siblings();
+    test_xmlSecDepthFirstTreeWalk_html_document();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecAddIDs");
     test_xmlSecAddIDs_registers_ids();
     test_xmlSecAddIDs_duplicate_id_does_not_stop_registration();
+    test_xmlSecAddIDs_empty_id_does_not_stop_registration();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecAddIDsWithNs");
+    test_xmlSecAddIDsWithNs_null_ns_registers_only_unqualified_ids();
+    test_xmlSecAddIDsWithNs_matching_ns_registers_only_qualified_ids();
+    test_xmlSecAddIDsWithNs_other_ns_registers_nothing();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecQName2Integer");
+    test_xmlSecQName2IntegerGetIntegerFromString_unprefixed();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecQName2BitMask");
+    test_xmlSecQName2BitMaskGetBitMaskFromString_unprefixed();
+    test_xmlSecQName2BitMaskNodesRead_unresolvable_prefix();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecReplaceNodeBuffer");
@@ -4036,6 +4544,7 @@ test_xmltree(void) {
     test_xmlSecReplaceNodeBuffer_root_element_replaced_with_text();
     test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments();
     test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments_rejects_element_list();
+    test_xmlSecReplaceNodeBuffer_root_element_empty_buffer_fails();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecReplaceContent");

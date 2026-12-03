@@ -53,9 +53,14 @@ see the Copyright file in the distribution for details.
   - (xmlsec-core, **not backward compatible**) Added a strict version check for dynamically loaded xmlsec-crypto
     libraries to ensure version compatibility.
   - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.
+  - (xmlsec-core, **not backward compatible**) ID attributes (`--add-id-attr` command line option) are now
+    registered in the document IDs table only when they are not namespace-qualified. Applications that need to
+    register namespaced ID attributes should use the new `xmlSecAddIDsWithNs()` helper.
   - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
     `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the
     `--enable-visa3d-hack` option) is deprecated and will be removed in the future.
+  - (xmlsec-core) The QName <-> Integer and QName <-> Bitmask mapping helpers (the `xmlSecQName2*()`
+    functions plus `xmlSecGetQName()`) are deprecated and will be removed in the future.
   - (xmlsec-core, **not backward compatible**) The default buffer allocation mode was changed from
     `xmlSecAllocModeDouble` to `xmlSecAllocModeExact` to reduce the memory used by buffers sized from
     untrusted input. Buffers that grow incrementally inside the library (e.g. reading from files)

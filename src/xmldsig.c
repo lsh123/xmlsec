@@ -275,12 +275,18 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
     xmlSecAssert2(tmpl->doc != NULL, -1);
 
     /* add ids for Signature nodes */
+    ret = xmlSecAddIDsWithNs(tmpl->doc, tmpl, xmlSecDSigIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(-1);
+    }
+
+    /* setup context */
     dsigCtx->operation  = xmlSecTransformOperationSign;
     dsigCtx->status     = xmlSecDSigStatusUnknown;
     dsigCtx->failureReason = xmlSecDSigFailureReasonUnknown;
     dsigCtx->keyInfoReadCtx.operation  = xmlSecTransformOperationSign;
     dsigCtx->keyInfoWriteCtx.operation = xmlSecTransformOperationSign;
-    xmlSecAddIDs(tmpl->doc, tmpl, xmlSecDSigIds);
 
     /* read signature template */
     ret = xmlSecDSigCtxProcessSignatureNode(dsigCtx, tmpl);
@@ -352,12 +358,18 @@ xmlSecDSigCtxVerify(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     xmlSecAssert2(node->doc != NULL, -1);
 
     /* add ids for Signature nodes */
+    ret = xmlSecAddIDsWithNs(node->doc, node, xmlSecDSigIds, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDsWithNs", NULL);
+        return(-1);
+    }
+
+    /* setup context */
     dsigCtx->operation  = xmlSecTransformOperationVerify;
     dsigCtx->status     = xmlSecDSigStatusUnknown;
     dsigCtx->failureReason = xmlSecDSigFailureReasonUnknown;
     dsigCtx->keyInfoReadCtx.operation  = xmlSecTransformOperationVerify;
     dsigCtx->keyInfoWriteCtx.operation = xmlSecTransformOperationVerify;
-    xmlSecAddIDs(node->doc, node, xmlSecDSigIds);
 
     /* read signature info */
     ret = xmlSecDSigCtxProcessSignatureNode(dsigCtx, node);

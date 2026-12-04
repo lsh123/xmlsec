@@ -36,6 +36,7 @@ extern "C" {
         xmlSecTransformMemBufGetKlass()
 XMLSEC_EXPORT xmlSecTransformId xmlSecTransformMemBufGetKlass           (void);
 XMLSEC_EXPORT xmlSecBufferPtr   xmlSecTransformMemBufGetBuffer          (xmlSecTransformPtr transform);
+XMLSEC_EXPORT void              xmlSecTransformMemBufMakeSecure         (xmlSecTransformPtr transform);
 
 #ifdef __cplusplus
 }

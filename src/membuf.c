@@ -93,6 +93,28 @@ xmlSecTransformMemBufGetBuffer(xmlSecTransformPtr transform) {
     return(buffer);
 }
 
+/**
+ * @brief Marks the memory buffer as secure.
+ * @param transform the pointer to memory buffer transform.
+ *
+ * @details This ensures that the buffer's contents are cleansed in a
+ * compiler-optimization-proof way when the buffer is freed.
+ */
+void
+xmlSecTransformMemBufMakeSecure(xmlSecTransformPtr transform) {
+    xmlSecBufferPtr buffer;
+
+    xmlSecAssert(xmlSecTransformCheckId(transform, xmlSecTransformMemBufId));
+
+    buffer = xmlSecMemBufGetCtx(transform);
+    xmlSecAssert(buffer != NULL);
+
+    xmlSecBufferMakeSecure(buffer);
+    xmlSecBufferMakeSecure(&(transform->inBuf));
+    xmlSecBufferMakeSecure(&(transform->outBuf));
+}
+
+
 static int
 xmlSecTransformMemBufInitialize(xmlSecTransformPtr transform) {
     xmlSecBufferPtr buffer;
@@ -108,7 +130,7 @@ xmlSecTransformMemBufInitialize(xmlSecTransformPtr transform) {
         xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         return(-1);
     }
-    buffer->allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate output data */
+    buffer->allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate all the data pushed thru the transform */
 
     /* done */
     return(0);
@@ -152,7 +174,12 @@ xmlSecTransformMemBufExecute(xmlSecTransformPtr transform, int last, xmlSecTrans
     }
 
     if(transform->status == xmlSecTransformStatusWorking) {
-        /* just copy everything from in to our buffer and out */
+        /* just copy everything from in to our buffer and out: our own buffer keeps
+         * everything that ever went thru the transform, while "out" is the regular
+         * transform output that gets pushed to the next transform or pulled by a
+         * pop-driven reader (see xmlSecTransformDefaultPopBin()). When this transform
+         * is the last one in a push-driven chain the "out" copy is dropped by
+         * xmlSecTransformDefaultPushBin() after the data is used to drive the loop. */
         ret = xmlSecBufferAppend(buffer, xmlSecBufferGetData(in), inSize);
         if(ret < 0) {
             xmlSecInternalError2("xmlSecBufferAppend", xmlSecTransformGetName(transform),

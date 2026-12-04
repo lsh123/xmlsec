@@ -326,6 +326,14 @@ xmlSecKWDes3Encode(
             xmlSecTransformGetName(transform));
         return(-1);
     }
+    /* the wrapped blob (the input plus the IV and the key checksum octets) must be a
+     * multiple of the triple DES block size to be unwrappable at all; the decoder has
+     * the same check, keep the encoder self-contained */
+    if((inSize % XMLSEC_KW_DES3_BLOCK_LENGTH) != 0) {
+        xmlSecInvalidSizeNotMultipleOfError("Input data", inSize, XMLSEC_KW_DES3_BLOCK_LENGTH,
+            xmlSecTransformGetName(transform));
+        return(-1);
+    }
     xmlSecAssert2(out != NULL, -1);
     xmlSecAssert2(outSize >= inSize + XMLSEC_KW_DES3_BLOCK_LENGTH + XMLSEC_KW_DES3_IV_LENGTH, -1);
     xmlSecAssert2(outWritten != NULL, -1);
@@ -472,11 +480,13 @@ xmlSecKWDes3Decode(
         xmlSecInternalError("kwDes3Id->decrypt", xmlSecTransformGetName(transform));
         goto done;
     }
-    if(outWritten2 < XMLSEC_KW_DES3_IV_LENGTH) {
-        xmlSecInvalidSizeLessThanError("kwDes3Id->decrypt(iv)", outWritten2, XMLSEC_KW_DES3_IV_LENGTH, xmlSecTransformGetName(transform));
-        goto done;
-    } else if(outWritten2 > tmpSize) {
-        xmlSecInvalidSizeMoreThanError("kwDes3Id->decrypt(iv)", outWritten2, tmpSize, xmlSecTransformGetName(transform));
+    /* a CBC decryption with padding disabled must return exactly the ciphertext;
+     * comparing against tmpSize would not detect anything because tmpSize is the
+     * allocated size of the temp buffer (xmlSecBufferSetMaxSize() rounds it up),
+     * and the byte reverse, the second decryption and the key checksum compare
+     * below all rely on this length being the ciphertext length */
+    if(outWritten2 != inSize) {
+        xmlSecInvalidSizeError("kwDes3Id->decrypt(iv)", outWritten2, inSize, xmlSecTransformGetName(transform));
         goto done;
     }
     tmpSize = outWritten2;
@@ -499,9 +509,11 @@ xmlSecKWDes3Decode(
         xmlSecInternalError("kwDes3Id->decrypt", xmlSecTransformGetName(transform));
         goto done;
     }
-    if(outWritten2 < XMLSEC_KW_DES3_BLOCK_LENGTH) {
-        xmlSecInvalidSizeLessThanError("kwDes3Id->decrypt(block)",
-            outWritten2, XMLSEC_KW_DES3_BLOCK_LENGTH, xmlSecTransformGetName(transform));
+    /* the second decryption must return exactly WK || CKS (see the comment on the
+     * first decryption above) */
+    if(outWritten2 != (tmpSize - XMLSEC_KW_DES3_IV_LENGTH)) {
+        xmlSecInvalidSizeError("kwDes3Id->decrypt(block)", outWritten2,
+            tmpSize - XMLSEC_KW_DES3_IV_LENGTH, xmlSecTransformGetName(transform));
         goto done;
     }
     outSz = outWritten2 - XMLSEC_KW_DES3_BLOCK_LENGTH;
@@ -708,6 +720,22 @@ xmlSecTransformKWRfc3394Execute(xmlSecTransformPtr transform, xmlSecTransformKWR
             return(-1);
         }
 
+        /* bound the size before allocating the output buffer and doing any work:
+         * for the decrypt direction the input is an attacker controlled blob whose
+         * only integrity check is available after the whole blob is processed
+         * (see XMLSEC_KW_RFC3394_MAX_BLOB_SIZE and XMLSEC_KW_RFC3394_MAX_KEY_SIZE) */
+        if(transform->operation == xmlSecTransformOperationEncrypt) {
+            if(inSize > XMLSEC_KW_RFC3394_MAX_KEY_SIZE) {
+                xmlSecInvalidSizeMoreThanError("Key data", inSize,
+                    XMLSEC_KW_RFC3394_MAX_KEY_SIZE, xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        } else if(inSize > XMLSEC_KW_RFC3394_MAX_BLOB_SIZE) {
+            xmlSecInvalidSizeMoreThanError("Input data", inSize,
+                XMLSEC_KW_RFC3394_MAX_BLOB_SIZE, xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
         xmlSecAssert2(outSize == 0, -1);
         if(transform->operation == xmlSecTransformOperationEncrypt) {
             /* the encoded key might be 8 bytes longer plus 16 bytes just in case */
@@ -888,6 +916,14 @@ xmlSecKWRfc3394Encode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
     xmlSecAssert2(outSize >= inSize + XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE, -1);
     xmlSecAssert2(outWritten != NULL, -1);
 
+    /* keep the encoder self-contained and refuse to wrap a key that our own
+     * decoder would reject (see XMLSEC_KW_RFC3394_MAX_KEY_SIZE) */
+    if(inSize > XMLSEC_KW_RFC3394_MAX_KEY_SIZE) {
+        xmlSecInvalidSizeMoreThanError("Key data", inSize, XMLSEC_KW_RFC3394_MAX_KEY_SIZE,
+            xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
     /* prepend magic block (memmove because the input and output buffers
      * might overlap) */
     memmove(out + XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE, in, inSize);
@@ -980,6 +1016,16 @@ xmlSecKWRfc3394Decode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
             xmlSecTransformGetName(transform));
         return(-1);
     }
+    /* the magic block is the only integrity check and it is only available after
+     * the whole blob has been processed, so bound the blob size before doing any
+     * work (see XMLSEC_KW_RFC3394_MAX_BLOB_SIZE); the size is checked by the only
+     * caller (xmlSecTransformKWRfc3394Execute()) too, but keep the decoder
+     * self-contained just like xmlSecKWDes3Decode() */
+    if(inSize > XMLSEC_KW_RFC3394_MAX_BLOB_SIZE) {
+        xmlSecInvalidSizeMoreThanError("Input data", inSize, XMLSEC_KW_RFC3394_MAX_BLOB_SIZE,
+            xmlSecTransformGetName(transform));
+        return(-1);
+    }
     xmlSecAssert2((inSize % XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE) == 0, -1);
 
     /* copy input (memmove because the input and output buffers might overlap) */
@@ -992,14 +1038,14 @@ xmlSecKWRfc3394Decode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
             out, outSize, &outWritten2);
         if(ret < 0) {
             xmlSecInternalError("kwRfc3394Id->decrypt", xmlSecTransformGetName(transform));
-            /* wipe the plaintext key from the output buffer before returning */
+            /* wipe the partially unwrapped data from the output buffer before returning */
             xmlSecMemCleanse(out, inSize);
             return(-1);
         }
         if(outWritten2 != XMLSEC_KW_RFC3394_BLOCK_SIZE) {
             xmlSecInvalidSizeError("kwRfc3394Id->decrypt", outWritten2,
                 XMLSEC_KW_RFC3394_BLOCK_SIZE, xmlSecTransformGetName(transform));
-            /* wipe the plaintext key from the output buffer before returning */
+            /* wipe the partially unwrapped data from the output buffer before returning */
             xmlSecMemCleanse(out, inSize);
             return(-1);
         }
@@ -1018,7 +1064,7 @@ xmlSecKWRfc3394Decode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
                     block, sizeof(block), &outWritten2);
                 if(ret < 0) {
                     xmlSecInternalError("kwRfc3394Id->decrypt", xmlSecTransformGetName(transform));
-                    /* wipe the plaintext key from the output buffer before returning */
+                    /* wipe the partially unwrapped data from the output buffer before returning */
                     xmlSecMemCleanse(out, inSize);
                     /* wipe the local temporary block before returning */
                     xmlSecMemCleanse(block, sizeof(block));
@@ -1027,7 +1073,7 @@ xmlSecKWRfc3394Decode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
                 if(outWritten2 != XMLSEC_KW_RFC3394_BLOCK_SIZE) {
                     xmlSecInvalidSizeError("kwRfc3394Id->decrypt", outWritten2,
                         XMLSEC_KW_RFC3394_BLOCK_SIZE, xmlSecTransformGetName(transform));
-                    /* wipe the plaintext key from the output buffer before returning */
+                    /* wipe the partially unwrapped data from the output buffer before returning */
                     xmlSecMemCleanse(out, inSize);
                     /* wipe the local temporary block before returning */
                     xmlSecMemCleanse(block, sizeof(block));
@@ -1048,13 +1094,13 @@ xmlSecKWRfc3394Decode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
     ret = xmlSecMemEqual(xmlSecKWRfc3394MagicBlock, out, XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecMemEqual", xmlSecTransformGetName(transform));
-        /* wipe the unwrapped key from the output buffer before returning */
+        /* wipe the unvalidated key candidate from the output buffer before returning */
         xmlSecMemCleanse(out, inSize);
         return(-1);
     }
     if(ret == 0) {
         xmlSecInvalidDataError("bad magic block", xmlSecTransformGetName(transform));
-        /* wipe the unwrapped key from the output buffer before returning */
+        /* wipe the unvalidated key candidate from the output buffer before returning */
         xmlSecMemCleanse(out, inSize);
         return(-1);
     }

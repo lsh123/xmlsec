@@ -12,6 +12,8 @@
 #include <string.h>
 #include <stddef.h>
 
+#include <libxml/chvalid.h>
+
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/base64.h>
 #include <xmlsec/errors.h>
@@ -136,6 +138,12 @@ static int                      xmlSecKeyX509DataValueIsEmpty               (xml
 
 /**
  * @brief X509 Key data method for reading XML node.
+ * @details The child nodes of @p node are read and validated; a key matching the
+ * collected X509 data is then looked up in the keys manager and swapped into @p key.
+ * The keys manager (@p keyInfoCtx-&gt;keysMngr) is optional: when it is NULL the XML
+ * is still read and validated, but no key is looked up and no read function is called,
+ * so the output key and @p data are left untouched and the function returns 0. Callers
+ * that need the certificate attached must provide a keys manager.
  * @param key the resulting key
  * @param data the X509 key data.
  * @param node the pointer to data's value XML node.
@@ -209,7 +217,10 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
     /* the whole X509Data node has been read and is valid (the key was found
      * but we kept reading the X509Data node to ensure it is valid): now it is
      * safe to swap the found key (if any) into the output key; on failure the
-     * keys are not swapped and the output key is not modified */
+     * keys are not swapped and @p key is left untouched. Note that @p data may
+     * still have been partially filled by readFunc() before the failure, so the
+     * caller is expected to discard the key (and its data) when this function
+     * reports an error */
     if(foundKey != NULL) {
         ret = xmlSecKeySwap(key, foundKey);
         if(ret < 0) {
@@ -527,14 +538,17 @@ static int
 xmlSecKeyX509DataValueIsEmpty(xmlSecKeyX509DataValuePtr x509Value) {
     xmlSecAssert2(x509Value != NULL, -1);
 
+    /* note that the digest algorithm is deliberately not part of the check: an
+     * <dsig11:X509Digest/> with an Algorithm attribute and an empty body carries no
+     * constraint either, and searching for a key with an all-empty selector would
+     * ask the backends to match any certificate (see xmlSecKeyDataX509XmlRead()) */
     return((xmlSecBufferIsEmpty(&(x509Value->cert)) == 1) &&
            (xmlSecBufferIsEmpty(&(x509Value->crl)) == 1) &&
            (xmlSecBufferIsEmpty(&(x509Value->ski)) == 1) &&
            (xmlSecBufferIsEmpty(&(x509Value->digest)) == 1) &&
            (x509Value->subject == NULL) &&
            (x509Value->issuerName == NULL) &&
-           (x509Value->issuerSerial == NULL) &&
-           (x509Value->digestAlgorithm == NULL));
+           (x509Value->issuerSerial == NULL));
 }
 
 static int
@@ -880,6 +894,8 @@ static int
 xmlSecKeyX509DataValueXmlWriteString(const xmlChar* content, xmlNodePtr node,
                                  const xmlChar* nodeName, const xmlChar* nodeNs) {
     xmlNodePtr cur;
+    xmlNodePtr txt;
+    int contentLen;
 
     xmlSecAssert2(content != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
@@ -891,15 +907,39 @@ xmlSecKeyX509DataValueXmlWriteString(const xmlChar* content, xmlNodePtr node,
         return(-1);
     }
 
+    /* clear the content of the current node (might have whitespaces) */
 #if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(cur, content) < 0) {
+    if(xmlNodeSetContent(cur, NULL) < 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
         return(-1);
     }
 #else /* LIBXML_VERSION >= 21300 */
     /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(cur, content);
+    xmlNodeSetContent(cur, NULL);
 #endif /* LIBXML_VERSION >= 21300 */
+
+    /* @p content is a raw (not XML escaped) value, typically a distinguished name
+     * taken from the certificate, which may well contain an '&' (e.g. "O=Smith & Co").
+     * xmlNodeSetContent() does not store such a value verbatim: it parses its argument
+     * as CDATA, expanding entity and character references and silently mangling the
+     * value (and it cannot report the failure at all with libxml2 < 2.13.0). Build a
+     * text node instead: the value is then stored as-is and gets escaped on output. */
+    contentLen = xmlStrlen(content);
+    if(contentLen > 0) {
+        txt = xmlNewTextLen(content, contentLen);
+        if(txt == NULL) {
+            xmlSecError(XMLSEC_ERRORS_HERE, NULL, "xmlNewTextLen", XMLSEC_ERRORS_R_MALLOC_FAILED,
+                "nodeName=%s", xmlSecErrorsSafeString(nodeName));
+            return(-1);
+        }
+        /* note: on success this may merge the text node with an adjacent one, in which
+         * case the returned node (not @p txt) owns the content */
+        if(xmlAddChild(cur, txt) == NULL) {
+            xmlSecXmlError("xmlAddChild", xmlSecNodeGetName(cur));
+            xmlFreeNode(txt);
+            return(-1);
+        }
+    }
 
     /* success */
     return(0);
@@ -1043,9 +1083,14 @@ xmlSecX509HelpersIsIgnorableSpace(int ch) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
-                        xmlSecByte *out, xmlSecSize outSize, xmlSecSize *outWritten,
-                        xmlSecByte delim, int ignoreTrailingSpaces
+xmlSecX509EscapedStringRead(
+    const xmlChar **in,
+    xmlSecSize *inSize,
+    xmlSecByte *out,
+    xmlSecSize outSize,
+    xmlSecSize *outWritten,
+    xmlSecByte delim,
+    int ignoreTrailingSpaces
 ) {
     xmlSecByte inCh, inFirstHex = 0;
     xmlSecSize ii, jj, nonSpaceJJ;
@@ -1122,6 +1167,16 @@ xmlSecX509EscapedStringRead(const xmlChar **in, xmlSecSize *inSize,
                 state = XMLSEC_X509_NAME_READ_STATE_NORMAL;
                 inCh = xmlSecFromHex2(inFirstHex, inCh);
                 inFirstHex = 0;
+
+                /* the result is stored in a zero terminated string, so a zero byte
+                 * cannot be produced and the escape has to be rejected; this is done
+                 * before the output buffer capacity check so that a malformed "\00"
+                 * escape is always reported as such rather than as a buffer that is
+                 * too small */
+                if(inCh == 0) {
+                    xmlSecInvalidDataError("Hex escape cannot be used to encode a zero byte", NULL);
+                    return(-1);
+                }
 
                 /* copy char and move to next */
                 if(jj >= outSize) {
@@ -1314,7 +1369,8 @@ xmlSecX509AttrValueStringRead(
  * @details Reads X509 name (see https://datatracker.ietf.org/doc/html/rfc4514#section-3) and calls
  * @p callback on every name / value pair found.
  * @param str the pointer to the parsed string.
- * @param replacements the optional replacements table (can be NULL).
+ * @param replacements the optional replacements table (can be NULL); the table must be
+ *        terminated with a { NULL, NULL } entry.
  * @param callback the callback to be called on every found name / value pair.
  * @param context the context to be passed to callback.
  * @return 0 on success or a negative value if an error occurs.
@@ -1333,8 +1389,14 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
 
     strSize = xmlSecStrlen(str);
     while(strSize > 0) {
-        /* skip spaces after comma */
-        while((strSize > 0) && xmlSecX509HelpersIsIgnorableSpace(*str)) {
+        /* skip whitespace after the comma: here any XML whitespace (a space, a tab, a
+         * carriage return or a line feed) may be skipped, not only a space: the DN is
+         * read from an XML element's content, which is routinely re-formatted
+         * (pretty-printed) with a line feed and an indent after every ',', and
+         * xmlSecGetNodeContentAndTrim() only trims the very beginning and end of the
+         * content. Whitespace that is a part of the attribute name must be escaped
+         * (RFC 4514 section 3) and is therefore not affected. */
+        while((strSize > 0) && xmlIsBlank_ch(*str)) {
             ++str; --strSize;
         }
 
@@ -1388,7 +1450,7 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
         ++str; --strSize;
 
         /* skip spaces after '=' */
-        while((strSize > 0) && xmlSecX509HelpersIsIgnorableSpace(*str)) {
+        while((strSize > 0) && xmlIsBlank_ch(*str)) {
             ++str; --strSize;
         }
 
@@ -1456,12 +1518,15 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
         value[valueSize] = '\0';
 
 
-        /* handle replacements */
+        /* handle replacements: only a { NULL, NULL } row terminates the table; a row
+         * that has an original value but no replacement value is a bug in the caller */
         if (replacements != NULL) {
-            for(xmlSecX509NameReplacements *cur = replacements; (cur->original != NULL) && (cur->replacement != NULL); ++cur) {
+            xmlSecX509NameReplacements *cur;
+            for(cur = replacements; (cur->original != NULL); ++cur) {
                 if (xmlStrcmp(BAD_CAST name, cur->original) != 0) {
                     continue;
                 }
+                xmlSecAssert2(cur->replacement != NULL, -1);
 
                 /* found replacement; xmlStrPrintf() returns the number of bytes
                  * that *would* have been written, so truncation must be detected

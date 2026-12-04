@@ -2118,9 +2118,9 @@ static xmlSecKeyDataKlass xmlSecKeyDataAgreementMethodKlass = {
 
     /* data */
     xmlSecNameAgreementMethod,
-    xmlSecKeyDataUsageKeyInfoNode | xmlSecKeyDataUsageRetrievalMethodNodeXml,
+    xmlSecKeyDataUsageKeyInfoNode,
                                                 /* xmlSecKeyDataUsage usage; */
-    xmlSecHrefAgreementMethod,                  /* const xmlChar* href; */
+    NULL,                                       /* const xmlChar* href; */
     xmlSecNodeAgreementMethod,                  /* const xmlChar* dataNodeName; */
     xmlSecEncNs,                                /* const xmlChar* dataNodeNs; */
 

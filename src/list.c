@@ -32,7 +32,9 @@ static xmlSecSize gInitialSize = 64;
  * Note: @p defAllocMode is not validated here (consistent with
  * #xmlSecBufferSetDefaultAllocMode); an invalid value is rejected with an
  * error when a list actually grows (the allocation mode is validated at
- * use time).
+ * use time). If @p defInitialSize is zero then the assertion fails, an
+ * error is reported through the error callback and both globals are left
+ * unchanged (the same as in #xmlSecBufferSetDefaultAllocMode).
  * @param defAllocMode the new default memory allocation mode.
  * @param defInitialSize the new default minimal initial size.
  */

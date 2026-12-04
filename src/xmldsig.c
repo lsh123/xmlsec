@@ -262,7 +262,9 @@ xmlSecDSigCtxGetPreSignBuffer(xmlSecDSigCtxPtr dsigCtx) {
  * @brief Signs the data as described in @p tmpl node.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param tmpl the pointer to &lt;dsig:Signature/&gt; node with signature template.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure,
+ * the XML tree may be left in an inconsistent state with partial content added
+ * to the tree).
  */
 int
 xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {

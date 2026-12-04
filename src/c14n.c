@@ -107,6 +107,7 @@ static int
 xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {
     xmlSecPtrListPtr nsList;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     xmlChar *list;
     xmlChar *p, *n, *tmp;
     int ret;
@@ -132,8 +133,29 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
         /* per the W3C Exclusive Canonicalization specification the
          * PrefixList attribute is optional (its value "may be null"); a
          * missing attribute is treated the same as an empty string, i.e.
-         * no extra namespaces are included */
-        list = xmlGetProp(cur, xmlSecAttrPrefixList);
+         * no extra namespaces are included.
+         *
+         * The exc-c14n schema declares PrefixList as an *unqualified*
+         * attribute, so use xmlGetNoNsProp() instead of xmlGetProp(): the
+         * latter matches attributes of any namespace (e.g. it would accept
+         * a "p:PrefixList" attribute and use its value), which diverges
+         * from other implementations; a namespaced-only attribute is
+         * treated as a missing one */
+        list = xmlGetNoNsProp(cur, xmlSecAttrPrefixList);
+        if(list == NULL) {
+            /* the xmlGetProp() family returns NULL both for a missing
+             * attribute and for an out-of-memory failure (see libxml2's
+             * documentation of xmlGetProp()); use xmlHasProp() to find out
+             * whether the unqualified attribute really exists: it matches
+             * on the local name ignoring the namespace, so the attribute is
+             * unqualified only when the returned xmlAttr has no namespace
+             * (if it did, xmlGetNoNsProp() above would have returned it) */
+            attr = xmlHasProp(cur, xmlSecAttrPrefixList);
+            if((attr != NULL) && (attr->ns == NULL)) {
+                xmlSecXmlError("xmlGetNoNsProp", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        }
 
         /* the list of namespaces is XML whitespace separated.
          * The tokens are not validated as NCNames and duplicates are not
@@ -187,7 +209,7 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
 
     /* check that we have nothing else */
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, NULL);
+        xmlSecUnexpectedNodeError(cur, xmlSecTransformGetName(transform));
         return(-1);
     }
 
@@ -213,13 +235,16 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
     xmlSecAssert2(transformCtx != NULL, -1);
 
     /* check/update current transform status: the canonicalization is a one shot
-     * operation, so a second node set cannot be pushed into the same transform. */
+     * operation, so a second node set cannot be pushed into the same transform
+     * (same contract as the relationship transform, see
+     * xmlSecTransformRelationshipPushXml()) */
     switch(transform->status) {
     case xmlSecTransformStatusNone:
         transform->status = xmlSecTransformStatusWorking;
         break;
     default:
         xmlSecInvalidTransformStatusError(transform);
+        transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
     xmlSecAssert2(transform->status == xmlSecTransformStatusWorking, -1);

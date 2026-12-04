@@ -60,8 +60,12 @@ static xmlNodePtr       xmlSecTmplEncDataEnsureReferenceList(xmlNodePtr encNode)
  * error occurs.
  */
 xmlNodePtr
-xmlSecTmplSignatureCreate(xmlDocPtr doc, xmlSecTransformId c14nMethodId,
-                      xmlSecTransformId signMethodId, const xmlChar *id) {
+xmlSecTmplSignatureCreate(
+    xmlDocPtr doc,
+    xmlSecTransformId c14nMethodId,
+    xmlSecTransformId signMethodId,
+    const xmlChar *id
+) {
     return xmlSecTmplSignatureCreateNsPref(doc, c14nMethodId, signMethodId, id, NULL);
 }
 
@@ -88,9 +92,13 @@ xmlSecTmplSignatureCreate(xmlDocPtr doc, xmlSecTransformId c14nMethodId,
  * error occurs.
  */
 xmlNodePtr
-xmlSecTmplSignatureCreateNsPref(xmlDocPtr doc, xmlSecTransformId c14nMethodId,
-                                xmlSecTransformId signMethodId, const xmlChar *id,
-                                const xmlChar* nsPrefix) {
+xmlSecTmplSignatureCreateNsPref(
+    xmlDocPtr doc,
+    xmlSecTransformId c14nMethodId,
+    xmlSecTransformId signMethodId,
+    const xmlChar *id,
+    const xmlChar* nsPrefix
+) {
     xmlNodePtr signNode;
     xmlNodePtr signedInfoNode;
     xmlNodePtr cur;
@@ -179,12 +187,12 @@ xmlSecTmplSignatureCreateNsPref(xmlDocPtr doc, xmlSecTransformId c14nMethodId,
  * @param id the node id (may be NULL).
  *
  * @return the pointer to newly created &lt;dsig:KeyInfo/&gt; node or NULL if an
- * error occurs.
+ * error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplSignatureEnsureKeyInfo(xmlNodePtr signNode, const xmlChar *id) {
     xmlNodePtr res;
-    int created = 0;
 
     xmlSecAssert2(signNode != NULL, NULL);
 
@@ -204,15 +212,10 @@ xmlSecTmplSignatureEnsureKeyInfo(xmlNodePtr signNode, const xmlChar *id) {
             xmlSecInternalError("xmlSecAddNextSibling(xmlSecNodeKeyInfo)", NULL);
             return(NULL);
         }
-        created = 1;
     }
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            if(created) {
-                xmlUnlinkNode(res);
-                xmlFreeNode(res);
-            }
             return(NULL);
         }
     }
@@ -231,11 +234,17 @@ xmlSecTmplSignatureEnsureKeyInfo(xmlNodePtr signNode, const xmlChar *id) {
  * @param type the reference node type (may be NULL).
  *
  * @return the pointer to newly created &lt;dsig:Reference/&gt; node or NULL
- * if an error occurs.
+ * if an error occurs (in case of an error the XML tree state is undefined and
+ * can contain partial modifications).
  */
 xmlNodePtr
-xmlSecTmplSignatureAddReference(xmlNodePtr signNode, xmlSecTransformId digestMethodId,
-                    const xmlChar *id, const xmlChar *uri, const xmlChar *type) {
+xmlSecTmplSignatureAddReference(
+    xmlNodePtr signNode,
+    xmlSecTransformId digestMethodId,
+    const xmlChar *id,
+    const xmlChar *uri,
+    const xmlChar *type
+) {
     xmlNodePtr signedInfoNode;
 
     xmlSecAssert2(signNode != NULL, NULL);
@@ -244,17 +253,23 @@ xmlSecTmplSignatureAddReference(xmlNodePtr signNode, xmlSecTransformId digestMet
 
     signedInfoNode = xmlSecFindChild(signNode, xmlSecNodeSignedInfo, xmlSecDSigNs);
     if(signedInfoNode == NULL) {
-        xmlSecNodeNotFoundError("xmlSecFindChild", signNode,
-                                xmlSecNodeSignedInfo, NULL);
+        xmlSecNodeNotFoundError("xmlSecFindChild", signNode, xmlSecNodeSignedInfo, NULL);
         return(NULL);
     }
 
     return(xmlSecTmplAddReference(signedInfoNode, digestMethodId, id, uri, type));
 }
 
+/* In case of an error the XML tree state is undefined and can contain
+ * partial modifications. */
 static xmlNodePtr
-xmlSecTmplAddReference(xmlNodePtr parentNode, xmlSecTransformId digestMethodId,
-                    const xmlChar *id, const xmlChar *uri, const xmlChar *type) {
+xmlSecTmplAddReference(
+    xmlNodePtr parentNode,
+    xmlSecTransformId digestMethodId,
+    const xmlChar *id,
+    const xmlChar *uri,
+    const xmlChar *type
+) {
     xmlNodePtr res;
     xmlNodePtr cur;
 
@@ -273,24 +288,18 @@ xmlSecTmplAddReference(xmlNodePtr parentNode, xmlSecTransformId digestMethodId,
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
     if(type != NULL) {
         if(xmlSetProp(res, xmlSecAttrType, type) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrType));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
     if(uri != NULL) {
         if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -299,14 +308,10 @@ xmlSecTmplAddReference(xmlNodePtr parentNode, xmlSecTransformId digestMethodId,
     cur = xmlSecAddChild(res, xmlSecNodeDigestMethod, xmlSecDSigNs);
     if(cur == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeDigestMethod)", NULL);
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
         return(NULL);
     }
     if(xmlSetProp(cur, xmlSecAttrAlgorithm, digestMethodId->href) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
         return(NULL);
     }
 
@@ -314,8 +319,6 @@ xmlSecTmplAddReference(xmlNodePtr parentNode, xmlSecTransformId digestMethodId,
     cur = xmlSecAddChild(res, xmlSecNodeDigestValue, xmlSecDSigNs);
     if(cur == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeDigestValue)", NULL);
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
         return(NULL);
     }
 
@@ -331,11 +334,16 @@ xmlSecTmplAddReference(xmlNodePtr parentNode, xmlSecTransformId digestMethodId,
  * @param encoding the object encoding (may be NULL).
  *
  * @return the pointer to newly created &lt;dsig:Object/&gt; node or NULL
- * if an error occurs.
+ * if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
-xmlSecTmplSignatureAddObject(xmlNodePtr signNode, const xmlChar *id,
-                         const xmlChar *mimeType, const xmlChar *encoding) {
+xmlSecTmplSignatureAddObject(
+    xmlNodePtr signNode,
+    const xmlChar *id,
+    const xmlChar *mimeType,
+    const xmlChar *encoding
+) {
     xmlNodePtr res;
 
     xmlSecAssert2(signNode != NULL, NULL);
@@ -348,24 +356,18 @@ xmlSecTmplSignatureAddObject(xmlNodePtr signNode, const xmlChar *id,
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
     if(mimeType != NULL) {
         if(xmlSetProp(res, xmlSecAttrMimeType, mimeType) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrMimeType));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
     if(encoding != NULL) {
         if(xmlSetProp(res, xmlSecAttrEncoding, encoding) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrEncoding));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -433,13 +435,13 @@ xmlSecTmplSignatureGetC14NMethodNode(xmlNodePtr signNode) {
  * @param transformId the transform method id.
  *
  * @return the pointer to newly created &lt;dsig:Transform/&gt; node or NULL if an
- * error occurs.
+ * error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplReferenceAddTransform(xmlNodePtr referenceNode, xmlSecTransformId transformId) {
     xmlNodePtr transformsNode;
     xmlNodePtr res;
-    int transformsNodeWasCreated = 0;
 
     xmlSecAssert2(referenceNode != NULL, NULL);
     xmlSecAssert2(transformId != NULL, NULL);
@@ -449,8 +451,6 @@ xmlSecTmplReferenceAddTransform(xmlNodePtr referenceNode, xmlSecTransformId tran
     transformsNode = xmlSecFindChild(referenceNode, xmlSecNodeTransforms, xmlSecDSigNs);
     if(transformsNode == NULL) {
         xmlNodePtr tmp;
-
-        transformsNodeWasCreated = 1;
 
         tmp = xmlSecGetNextElementNode(referenceNode->children);
         if(tmp == NULL) {
@@ -471,25 +471,11 @@ xmlSecTmplReferenceAddTransform(xmlNodePtr referenceNode, xmlSecTransformId tran
     res = xmlSecAddChild(transformsNode, xmlSecNodeTransform, xmlSecDSigNs);
     if(res == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeTransform)", NULL);
-        if(transformsNodeWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(transformsNode);
-            xmlFreeNode(transformsNode);
-        }
         return(NULL);
     }
 
     if(xmlSetProp(res, xmlSecAttrAlgorithm, transformId->href) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
-        if(transformsNodeWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(transformsNode);
-            xmlFreeNode(transformsNode);
-        }
         return(NULL);
     }
 
@@ -501,10 +487,11 @@ xmlSecTmplReferenceAddTransform(xmlNodePtr referenceNode, xmlSecTransformId tran
  * @details Adds &lt;dsig:SignatureProperties/&gt; node to the &lt;dsig:Object/&gt; node @p objectNode.
  * @param objectNode the pointer to &lt;dsig:Object/&gt; node.
  * @param id the node id (may be NULL).
- * @param target the Target (may be NULL).
+ * @param target the Target attribute (may be NULL).
  *
  * @return the pointer to newly created &lt;dsig:SignatureProperties/&gt; node or NULL
- * if an error occurs.
+ * if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplObjectAddSignProperties(xmlNodePtr objectNode, const xmlChar *id, const xmlChar *target) {
@@ -520,16 +507,12 @@ xmlSecTmplObjectAddSignProperties(xmlNodePtr objectNode, const xmlChar *id, cons
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
     if(target != NULL) {
         if(xmlSetProp(res, xmlSecAttrTarget, target) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrTarget));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -543,7 +526,8 @@ xmlSecTmplObjectAddSignProperties(xmlNodePtr objectNode, const xmlChar *id, cons
  * @param id the node id (may be NULL).
  *
  * @return the pointer to newly created &lt;dsig:Manifest/&gt; node or NULL
- * if an error occurs.
+ * if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplObjectAddManifest(xmlNodePtr objectNode, const xmlChar *id) {
@@ -559,8 +543,6 @@ xmlSecTmplObjectAddManifest(xmlNodePtr objectNode, const xmlChar *id) {
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -579,11 +561,17 @@ xmlSecTmplObjectAddManifest(xmlNodePtr objectNode, const xmlChar *id) {
  * @param type the reference node type (may be NULL).
  *
  * @return the pointer to newly created &lt;dsig:Reference/&gt; node or NULL
- * if an error occurs.
+ * if an error occurs (in case of an error the XML tree state is undefined and
+ * can contain partial modifications).
  */
 xmlNodePtr
-xmlSecTmplManifestAddReference(xmlNodePtr manifestNode, xmlSecTransformId digestMethodId,
-                              const xmlChar *id, const xmlChar *uri, const xmlChar *type) {
+xmlSecTmplManifestAddReference(
+    xmlNodePtr manifestNode,
+    xmlSecTransformId digestMethodId,
+    const xmlChar *id,
+    const xmlChar *uri,
+    const xmlChar *type
+) {
     return(xmlSecTmplAddReference(manifestNode, digestMethodId, id, uri, type));
 }
 
@@ -596,8 +584,8 @@ xmlSecTmplManifestAddReference(xmlNodePtr manifestNode, xmlSecTransformId digest
  * @brief Creates a new &lt;enc:EncryptedData/&gt; node for encryption template.
  * @details Creates new &lt;enc:EncryptedData/&gt; node for encryption template.
  * @param doc the pointer to encryption document or NULL; in the second
- *                      case, application must later call xmlSetTreeDoc to ensure
- *                      that all the child nodes have the correct pointer to the XML document.
+ * case, application must later call xmlSetTreeDoc to ensure
+ * that all the child nodes have the correct pointer to the XML document.
  * @param encMethodId the encryption method (may be NULL).
  * @param id the Id attribute (optional).
  * @param type the Type attribute (optional)
@@ -605,12 +593,18 @@ xmlSecTmplManifestAddReference(xmlNodePtr manifestNode, xmlSecTransformId digest
  * @param encoding the Encoding attribute (optional)
  *
  * @return the pointer to newly created &lt;enc:EncryptedData/&gt; node or NULL
- * if an error occurs.
+ * if an error occurs (in case of an error the XML tree state is undefined
+ * and can contain partial modifications).
  */
 xmlNodePtr
-xmlSecTmplEncDataCreate(xmlDocPtr doc, xmlSecTransformId encMethodId,
-                            const xmlChar *id, const xmlChar *type,
-                            const xmlChar *mimeType, const xmlChar *encoding) {
+xmlSecTmplEncDataCreate(
+    xmlDocPtr doc,
+    xmlSecTransformId encMethodId,
+    const xmlChar *id,
+    const xmlChar *type,
+    const xmlChar *mimeType,
+    const xmlChar *encoding
+) {
     xmlNodePtr encNode;
     xmlNsPtr ns;
 
@@ -664,6 +658,8 @@ xmlSecTmplEncDataCreate(xmlDocPtr doc, xmlSecTransformId encMethodId,
     return(encNode);
 }
 
+/* In case of an error the XML tree state is undefined and can contain
+ * partial modifications. */
 static int
 xmlSecTmplPrepareEncData(xmlNodePtr parentNode, xmlSecTransformId encMethodId) {
     xmlNodePtr cur;
@@ -680,10 +676,6 @@ xmlSecTmplPrepareEncData(xmlNodePtr parentNode, xmlSecTransformId encMethodId) {
         }
         if(xmlSetProp(cur, xmlSecAttrAlgorithm, encMethodId->href) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-            /* an EncryptionMethod without its required Algorithm attribute is
-             * invalid: remove the node we just added before failing */
-            xmlUnlinkNode(cur);
-            xmlFreeNode(cur);
             return(-1);
         }
     }
@@ -705,13 +697,12 @@ xmlSecTmplPrepareEncData(xmlNodePtr parentNode, xmlSecTransformId encMethodId) {
  * @param encNode the pointer to &lt;enc:EncryptedData/&gt; node.
  * @param id the Id attribute (optional).
  *
- * @return the pointer to newly created &lt;dsig:KeyInfo/&gt; node or
- * NULL if an error occurs.
+ * @return the pointer to newly created &lt;dsig:KeyInfo/&gt; node or NULL if an error occurs
+ * (in case of an error the XML tree state is undefined and can contain partial modifications).
  */
 xmlNodePtr
 xmlSecTmplEncDataEnsureKeyInfo(xmlNodePtr encNode, const xmlChar* id) {
     xmlNodePtr res;
-    int created = 0;
 
     xmlSecAssert2(encNode != NULL, NULL);
 
@@ -722,8 +713,7 @@ xmlSecTmplEncDataEnsureKeyInfo(xmlNodePtr encNode, const xmlChar* id) {
 
         cipherDataNode = xmlSecFindChild(encNode, xmlSecNodeCipherData, xmlSecEncNs);
         if(cipherDataNode == NULL) {
-            xmlSecNodeNotFoundError("xmlSecFindChild", encNode,
-                                    xmlSecNodeCipherData, NULL);
+            xmlSecNodeNotFoundError("xmlSecFindChild", encNode, xmlSecNodeCipherData, NULL);
             return(NULL);
         }
 
@@ -732,15 +722,10 @@ xmlSecTmplEncDataEnsureKeyInfo(xmlNodePtr encNode, const xmlChar* id) {
             xmlSecInternalError("xmlSecAddPrevSibling(xmlSecNodeKeyInfo)", NULL);
             return(NULL);
         }
-        created = 1;
     }
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            if(created) {
-                xmlUnlinkNode(res);
-                xmlFreeNode(res);
-            }
             return(NULL);
         }
     }
@@ -755,12 +740,12 @@ xmlSecTmplEncDataEnsureKeyInfo(xmlNodePtr encNode, const xmlChar* id) {
  * @param id the Id attribute (optional).
  *
  * @return the pointer to newly created &lt;enc:EncryptionProperties/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplEncDataEnsureEncProperties(xmlNodePtr encNode, const xmlChar *id) {
     xmlNodePtr res;
-    int created = 0;
 
     xmlSecAssert2(encNode != NULL, NULL);
 
@@ -794,16 +779,11 @@ xmlSecTmplEncDataEnsureEncProperties(xmlNodePtr encNode, const xmlChar *id) {
                 return(NULL);
             }
         }
-        created = 1;
     }
 
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            if(created) {
-                xmlUnlinkNode(res);
-                xmlFreeNode(res);
-            }
             return(NULL);
         }
     }
@@ -812,7 +792,8 @@ xmlSecTmplEncDataEnsureEncProperties(xmlNodePtr encNode, const xmlChar *id) {
 }
 
 /**
- * @brief Adds a &lt;enc:EncryptionProperty/&gt; node to the &lt;enc:EncryptionProperties/&gt; child of the &lt;enc:EncryptedData/&gt; node.
+ * @brief Adds a &lt;enc:EncryptionProperty/&gt; node to the &lt;enc:EncryptionProperties/&gt; child of
+ * the &lt;enc:EncryptedData/&gt; node.
  * @details Adds &lt;enc:EncryptionProperty/&gt; node (and the parent
  * &lt;enc:EncryptionProperties/&gt; node if required) to the
  * &lt;enc:EncryptedData/&gt; node @p encNode.
@@ -821,20 +802,15 @@ xmlSecTmplEncDataEnsureEncProperties(xmlNodePtr encNode, const xmlChar *id) {
  * @param target the Target attribute (optional).
  *
  * @return the pointer to newly created &lt;enc:EncryptionProperty/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplEncDataAddEncProperty(xmlNodePtr encNode, const xmlChar *id, const xmlChar *target) {
     xmlNodePtr encProps;
     xmlNodePtr res;
-    int encPropsWasCreated = 0;
 
     xmlSecAssert2(encNode != NULL, NULL);
-
-    /* remember whether the EncryptionProperties container already exists: if
-     * we create it here and the rest of the call fails, it has to be removed
-     * (cf. xmlSecTmplReferenceAddTransform()) */
-    encPropsWasCreated = (xmlSecFindChild(encNode, xmlSecNodeEncryptionProperties, xmlSecEncNs) == NULL);
 
     encProps = xmlSecTmplEncDataEnsureEncProperties(encNode, NULL);
     if(encProps == NULL) {
@@ -845,39 +821,17 @@ xmlSecTmplEncDataAddEncProperty(xmlNodePtr encNode, const xmlChar *id, const xml
     res = xmlSecAddChild(encProps, xmlSecNodeEncryptionProperty, xmlSecEncNs);
     if(res == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeEncryptionProperty)", NULL);
-        if(encPropsWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(encProps);
-            xmlFreeNode(encProps);
-        }
         return(NULL);
     }
     if(id != NULL) {
         if(xmlSetProp(res, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
-            if(encPropsWasCreated != 0) {
-                /* the container was created by this call and is now empty: remove
-                 * it so the template is left exactly as it was on entry */
-                xmlUnlinkNode(encProps);
-                xmlFreeNode(encProps);
-            }
             return(NULL);
         }
     }
     if(target != NULL) {
         if(xmlSetProp(res, xmlSecAttrTarget, target) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrTarget));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
-            if(encPropsWasCreated != 0) {
-                /* the container was created by this call and is now empty: remove
-                 * it so the template is left exactly as it was on entry */
-                xmlUnlinkNode(encProps);
-                xmlFreeNode(encProps);
-            }
             return(NULL);
         }
     }
@@ -933,13 +887,13 @@ xmlSecTmplEncDataEnsureCipherValue(xmlNodePtr encNode) {
  * @param uri the required URI attribute.
  *
  * @return the pointer to newly created &lt;enc:CipherReference/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplEncDataEnsureCipherReference(xmlNodePtr encNode, const xmlChar *uri) {
     xmlNodePtr cipherDataNode;
     xmlNodePtr res, tmp;
-    int created = 0;
 
     xmlSecAssert2(encNode != NULL, NULL);
     xmlSecAssert2(uri != NULL, NULL);
@@ -964,15 +918,10 @@ xmlSecTmplEncDataEnsureCipherReference(xmlNodePtr encNode, const xmlChar *uri) {
             xmlSecInternalError("xmlSecAddChild(xmlSecNodeCipherReference)", NULL);
             return(NULL);
         }
-        created = 1;
     }
 
     if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-        if(created) {
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
-        }
         return(NULL);
     }
 
@@ -1008,14 +957,16 @@ xmlSecTmplEncDataGetEncMethodNode(xmlNodePtr encNode) {
  * @param transformId the transform id.
  *
  * @return the pointer to newly created &lt;dsig:Transform/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
-xmlSecTmplCipherReferenceAddTransform(xmlNodePtr cipherReferenceNode,
-                                  xmlSecTransformId transformId) {
+xmlSecTmplCipherReferenceAddTransform(
+    xmlNodePtr cipherReferenceNode,
+    xmlSecTransformId transformId
+) {
     xmlNodePtr transformsNode;
     xmlNodePtr res;
-    int transformsNodeWasCreated = 0;
 
     xmlSecAssert2(cipherReferenceNode != NULL, NULL);
     xmlSecAssert2(transformId != NULL, NULL);
@@ -1023,7 +974,6 @@ xmlSecTmplCipherReferenceAddTransform(xmlNodePtr cipherReferenceNode,
 
     transformsNode = xmlSecFindChild(cipherReferenceNode, xmlSecNodeTransforms, xmlSecEncNs);
     if(transformsNode == NULL) {
-        transformsNodeWasCreated = 1;
         transformsNode = xmlSecAddChild(cipherReferenceNode, xmlSecNodeTransforms, xmlSecEncNs);
         if(transformsNode == NULL) {
             xmlSecInternalError("xmlSecAddChild(xmlSecNodeTransforms)", NULL);
@@ -1034,25 +984,11 @@ xmlSecTmplCipherReferenceAddTransform(xmlNodePtr cipherReferenceNode,
     res = xmlSecAddChild(transformsNode, xmlSecNodeTransform, xmlSecDSigNs);
     if(res == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeTransform)", NULL);
-        if(transformsNodeWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(transformsNode);
-            xmlFreeNode(transformsNode);
-        }
         return(NULL);
     }
 
     if(xmlSetProp(res, xmlSecAttrAlgorithm, transformId->href) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
-        if(transformsNodeWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(transformsNode);
-            xmlFreeNode(transformsNode);
-        }
         return(NULL);
     }
 
@@ -1140,13 +1076,14 @@ xmlSecTmplEncDataEnsureReferenceList(xmlNodePtr encNode) {
 }
 
 /**
- * @brief Adds a &lt;enc:DataReference/&gt; node to the &lt;enc:ReferenceList/&gt; child of the &lt;enc:EncryptedKey/&gt; node.
+ * @brief Adds a &lt;enc:DataReference/&gt; node to the &lt;enc:ReferenceList/&gt; child of
+ * the &lt;enc:EncryptedKey/&gt; node.
  * @details Adds &lt;enc:DataReference/&gt; and the parent &lt;enc:ReferenceList/&gt; node (if needed).
  * @param encNode the pointer to &lt;enc:EncryptedKey/&gt; node.
  * @param uri the required URI to reference
  *
- * @return the pointer to newly created &lt;enc:DataReference/&gt; node or
- * NULL if an error occurs (the XML tree might be modified in an error case).
+ * @return the pointer to newly created &lt;enc:DataReference/&gt; node or NULL if an error occurs
+ * (in case of an error the XML tree state is undefined and can contain partial modifications).
  */
 xmlNodePtr
 xmlSecTmplReferenceListAddDataReference(xmlNodePtr encNode, const xmlChar *uri) {
@@ -1169,8 +1106,6 @@ xmlSecTmplReferenceListAddDataReference(xmlNodePtr encNode, const xmlChar *uri) 
 
     if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
         return(NULL);
     }
 
@@ -1178,13 +1113,14 @@ xmlSecTmplReferenceListAddDataReference(xmlNodePtr encNode, const xmlChar *uri) 
 }
 
 /**
- * @brief Adds a &lt;enc:KeyReference/&gt; node to the &lt;enc:ReferenceList/&gt; child of the &lt;enc:EncryptedKey/&gt; node.
+ * @brief Adds a &lt;enc:KeyReference/&gt; node to the &lt;enc:ReferenceList/&gt; child of
+ * the &lt;enc:EncryptedKey/&gt; node.
  * @details Adds &lt;enc:KeyReference/&gt; and the parent &lt;enc:ReferenceList/&gt; node (if needed).
  * @param encNode the pointer to &lt;enc:EncryptedKey/&gt; node.
  * @param uri the required URI to reference
  *
- * @return the pointer to newly created &lt;enc:KeyReference/&gt; node or
- * NULL if an error occurs (the XML tree might be modified in an error case).
+ * @return the pointer to newly created &lt;enc:KeyReference/&gt; node or NULL if an error occurs
+ * (in case of an error the XML tree state is undefined and can contain partial modifications).
  */
 xmlNodePtr
 xmlSecTmplReferenceListAddKeyReference(xmlNodePtr encNode, const xmlChar *uri) {
@@ -1207,8 +1143,6 @@ xmlSecTmplReferenceListAddKeyReference(xmlNodePtr encNode, const xmlChar *uri) {
 
     if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
         return(NULL);
     }
 
@@ -1229,7 +1163,8 @@ xmlSecTmplReferenceListAddKeyReference(xmlNodePtr encNode, const xmlChar *uri) {
  * @param name the key name (optional).
  *
  * @return the pointer to the newly created &lt;dsig:KeyName/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplKeyInfoAddKeyName(xmlNodePtr keyInfoNode, const xmlChar* name) {
@@ -1247,8 +1182,6 @@ xmlSecTmplKeyInfoAddKeyName(xmlNodePtr keyInfoNode, const xmlChar* name) {
         ret = xmlSecNodeEncodeAndSetContent(res, name);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeEncodeAndSetContent", NULL);
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -1309,11 +1242,15 @@ xmlSecTmplKeyInfoAddX509Data(xmlNodePtr keyInfoNode) {
  * @param type the Type attribute (optional).
  *
  * @return the pointer to the newly created &lt;dsig:RetrievalMethod/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
-xmlSecTmplKeyInfoAddRetrievalMethod(xmlNodePtr keyInfoNode, const xmlChar *uri,
-                             const xmlChar *type) {
+xmlSecTmplKeyInfoAddRetrievalMethod(
+    xmlNodePtr keyInfoNode,
+    const xmlChar *uri,
+    const xmlChar *type
+) {
     xmlNodePtr res;
 
     xmlSecAssert2(keyInfoNode != NULL, NULL);
@@ -1327,16 +1264,12 @@ xmlSecTmplKeyInfoAddRetrievalMethod(xmlNodePtr keyInfoNode, const xmlChar *uri,
     if(uri != NULL) {
         if(xmlSetProp(res, xmlSecAttrURI, uri) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrURI));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
     if(type != NULL) {
         if(xmlSetProp(res, xmlSecAttrType, type) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrType));
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -1351,13 +1284,13 @@ xmlSecTmplKeyInfoAddRetrievalMethod(xmlNodePtr keyInfoNode, const xmlChar *uri,
  * @param transformId the transform id.
  *
  * @return the pointer to the newly created &lt;dsig:Transform/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplRetrievalMethodAddTransform(xmlNodePtr retrMethodNode, xmlSecTransformId transformId) {
     xmlNodePtr transformsNode;
     xmlNodePtr res;
-    int transformsNodeWasCreated = 0;
 
     xmlSecAssert2(retrMethodNode != NULL, NULL);
     xmlSecAssert2(transformId != NULL, NULL);
@@ -1365,7 +1298,6 @@ xmlSecTmplRetrievalMethodAddTransform(xmlNodePtr retrMethodNode, xmlSecTransform
 
     transformsNode = xmlSecFindChild(retrMethodNode, xmlSecNodeTransforms, xmlSecDSigNs);
     if(transformsNode == NULL) {
-        transformsNodeWasCreated = 1;
         transformsNode = xmlSecAddChild(retrMethodNode, xmlSecNodeTransforms, xmlSecDSigNs);
         if(transformsNode == NULL) {
             xmlSecInternalError("xmlSecAddChild(xmlSecNodeTransforms)", NULL);
@@ -1376,25 +1308,11 @@ xmlSecTmplRetrievalMethodAddTransform(xmlNodePtr retrMethodNode, xmlSecTransform
     res = xmlSecAddChild(transformsNode, xmlSecNodeTransform, xmlSecDSigNs);
     if(res == NULL) {
         xmlSecInternalError("xmlSecAddChild(xmlSecNodeTransform)", NULL);
-        if(transformsNodeWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(transformsNode);
-            xmlFreeNode(transformsNode);
-        }
         return(NULL);
     }
 
     if(xmlSetProp(res, xmlSecAttrAlgorithm, transformId->href) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(res);
-        xmlFreeNode(res);
-        if(transformsNodeWasCreated != 0) {
-            /* the container was created by this call and is now empty: remove
-             * it so the template is left exactly as it was on entry */
-            xmlUnlinkNode(transformsNode);
-            xmlFreeNode(transformsNode);
-        }
         return(NULL);
     }
 
@@ -1413,11 +1331,17 @@ xmlSecTmplRetrievalMethodAddTransform(xmlNodePtr retrMethodNode, xmlSecTransform
  * @param recipient the Recipient attribute (optional).
  *
  * @return the pointer to the newly created &lt;enc:EncryptedKey/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined
+ * and can contain partial modifications).
  */
 xmlNodePtr
-xmlSecTmplKeyInfoAddEncryptedKey(xmlNodePtr keyInfoNode, xmlSecTransformId encMethodId,
-                         const xmlChar* id, const xmlChar* type, const xmlChar* recipient) {
+xmlSecTmplKeyInfoAddEncryptedKey(
+    xmlNodePtr keyInfoNode,
+    xmlSecTransformId encMethodId,
+    const xmlChar* id,
+    const xmlChar* type,
+    const xmlChar* recipient
+) {
     xmlNodePtr encKeyNode;
 
     xmlSecAssert2(keyInfoNode != NULL, NULL);
@@ -1432,31 +1356,24 @@ xmlSecTmplKeyInfoAddEncryptedKey(xmlNodePtr keyInfoNode, xmlSecTransformId encMe
     if(id != NULL) {
         if(xmlSetProp(encKeyNode, xmlSecAttrId, id) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrId));
-            xmlUnlinkNode(encKeyNode);
-            xmlFreeNode(encKeyNode);
             return(NULL);
         }
     }
     if(type != NULL) {
         if(xmlSetProp(encKeyNode, xmlSecAttrType, type) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrType));
-            xmlUnlinkNode(encKeyNode);
-            xmlFreeNode(encKeyNode);
             return(NULL);
         }
     }
     if(recipient != NULL) {
         if(xmlSetProp(encKeyNode, xmlSecAttrRecipient, recipient) == NULL) {
             xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrRecipient));
-            xmlUnlinkNode(encKeyNode);
-            xmlFreeNode(encKeyNode);
             return(NULL);
         }
     }
 
     if(xmlSecTmplPrepareEncData(encKeyNode, encMethodId) < 0) {
-        xmlUnlinkNode(encKeyNode);
-        xmlFreeNode(encKeyNode);
+        xmlSecInternalError("xmlSecTmplPrepareEncData", NULL);
         return(NULL);
     }
     return(encKeyNode);
@@ -1495,12 +1412,14 @@ xmlSecTmplX509DataAddIssuerSerial(xmlNodePtr x509DataNode) {
 
 /**
  * @brief Adds a &lt;dsig:X509IssuerName/&gt; node to the &lt;dsig:X509IssuerSerial/&gt; node.
- * @details Adds &lt;dsig:X509IssuerName/&gt; node to the &lt;dsig:X509IssuerSerial/&gt; node @p x509IssuerSerialNode.
+ * @details Adds &lt;dsig:X509IssuerName/&gt; node to the &lt;dsig:X509IssuerSerial/&gt;
+ * node @p x509IssuerSerialNode.
  * @param x509IssuerSerialNode the pointer to &lt;dsig:X509IssuerSerial/&gt; node.
  * @param issuerName the issuer name (optional).
  *
  * @return the pointer to the newly created &lt;dsig:X509IssuerName/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplX509IssuerSerialAddIssuerName(xmlNodePtr x509IssuerSerialNode, const xmlChar* issuerName) {
@@ -1523,8 +1442,6 @@ xmlSecTmplX509IssuerSerialAddIssuerName(xmlNodePtr x509IssuerSerialNode, const x
         ret = xmlSecNodeEncodeAndSetContent(res, issuerName);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeEncodeAndSetContent", NULL);
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -1533,12 +1450,14 @@ xmlSecTmplX509IssuerSerialAddIssuerName(xmlNodePtr x509IssuerSerialNode, const x
 
 /**
  * @brief Adds a &lt;dsig:X509SerialNumber/&gt; node to the &lt;dsig:X509IssuerSerial/&gt; node.
- * @details Adds &lt;dsig:X509SerialNumber/&gt; node to the &lt;dsig:X509IssuerSerial/&gt; node @p x509IssuerSerialNode.
+ * @details Adds &lt;dsig:X509SerialNumber/&gt; node to the &lt;dsig:X509IssuerSerial/&gt;
+ * node @p x509IssuerSerialNode.
  * @param x509IssuerSerialNode the pointer to &lt;dsig:X509IssuerSerial/&gt; node.
  * @param serial the serial number (optional).
  *
  * @return the pointer to the newly created &lt;dsig:X509SerialNumber/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplX509IssuerSerialAddSerialNumber(xmlNodePtr x509IssuerSerialNode, const xmlChar* serial) {
@@ -1562,8 +1481,6 @@ xmlSecTmplX509IssuerSerialAddSerialNumber(xmlNodePtr x509IssuerSerialNode, const
         ret = xmlSecNodeEncodeAndSetContent(res, serial);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeEncodeAndSetContent", NULL);
-            xmlUnlinkNode(res);
-            xmlFreeNode(res);
             return(NULL);
         }
     }
@@ -1632,7 +1549,8 @@ xmlSecTmplX509DataAddSKI(xmlNodePtr x509DataNode) {
  * X509DataType permits repeated child elements (see https://www.w3.org/TR/xmldsig-core1/#sec-X509Data).
  *
  * @return the pointer to the newly created &lt;dsig11:X509Digest/&gt; node or
- * NULL if an error occurs.
+ * NULL if an error occurs (in case of an error the XML tree state is undefined and can contain
+ * partial modifications).
  */
 xmlNodePtr
 xmlSecTmplX509DataAddDigest(xmlNodePtr x509DataNode, const xmlChar* digestAlgorithm) {
@@ -1649,8 +1567,6 @@ xmlSecTmplX509DataAddDigest(xmlNodePtr x509DataNode, const xmlChar* digestAlgori
 
     if(xmlSetProp(cur, xmlSecAttrAlgorithm, digestAlgorithm) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(cur);
-        xmlFreeNode(cur);
         return(NULL);
     }
 
@@ -1724,10 +1640,8 @@ xmlSecTmplX509DataAddCRL(xmlNodePtr x509DataNode) {
  * @param transformNode the pointer to &lt;dsig:Transform/&gt; node
  * @param bitsLen the required length in bits
  *
- * Note: on failure, the @p transformNode node is left exactly as it was on
- * entry (the freshly created &lt;dsig:HMACOutputLength/&gt; child is removed).
- *
- * @return 0 on success and a negative value otherwise.
+ * @return 0 on success and a negative value otherwise (in case of an error the XML tree
+ * state is undefined and can contain partial modifications).
  */
 int
 xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bitsLen) {
@@ -1752,15 +1666,11 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
 #if defined(_MSC_VER)
     if(sprintf_s(buf, sizeof(buf), XMLSEC_SIZE_FMT, bitsLen) < 0) {
         xmlSecInternalError("sprintf_s", NULL);
-        xmlUnlinkNode(cur);
-        xmlFreeNode(cur);
         return(-1);
     }
 #else  /* defined(_MSC_VER) */
     if(snprintf(buf, sizeof(buf), XMLSEC_SIZE_FMT, bitsLen) >= (int)sizeof(buf)) {
         xmlSecInternalError("snprintf", NULL);
-        xmlUnlinkNode(cur);
-        xmlFreeNode(cur);
         return(-1);
     }
 #endif /* defined(_MSC_VER) */
@@ -1768,14 +1678,14 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
 #if LIBXML_VERSION >= 21300
     if(xmlNodeSetContent(cur, BAD_CAST buf) < 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
-        xmlUnlinkNode(cur);
-        xmlFreeNode(cur);
         return(-1);
     }
 #else /* LIBXML_VERSION >= 21300 */
     /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
     xmlNodeSetContent(cur, BAD_CAST buf);
 #endif /* LIBXML_VERSION >= 21300 */
+
+    /* success */
     return(0);
 }
 
@@ -1792,13 +1702,15 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
  * @param buf the OAEP param buffer, or NULL if there are no params.
  * @param size the OAEP param buffer size, or 0 if there are no params.
  *
- * Note: on failure, the @p transformNode node is left exactly as it was on
- * entry (the freshly created &lt;enc:OAEPparams/&gt; child is removed).
- *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (in case of
+ * an error the XML tree state is undefined and can contain partial modifications).
  */
 int
-xmlSecTmplTransformAddRsaOaepParam(xmlNodePtr transformNode, const xmlSecByte *buf, xmlSecSize size) {
+xmlSecTmplTransformAddRsaOaepParam(
+    xmlNodePtr transformNode,
+    const xmlSecByte *buf,
+    xmlSecSize size
+) {
     xmlNodePtr oaepParamNode;
     xmlChar *base64;
 
@@ -1820,8 +1732,6 @@ xmlSecTmplTransformAddRsaOaepParam(xmlNodePtr transformNode, const xmlSecByte *b
     base64 = xmlSecBase64Encode(buf, size, 0);
     if(base64 == NULL) {
         xmlSecInternalError2("xmlSecBase64Encode", NULL, "size=" XMLSEC_SIZE_FMT, size);
-        xmlUnlinkNode(oaepParamNode);
-        xmlFreeNode(oaepParamNode);
         return(-1);
     }
 
@@ -1829,14 +1739,14 @@ xmlSecTmplTransformAddRsaOaepParam(xmlNodePtr transformNode, const xmlSecByte *b
     if(xmlNodeSetContent(oaepParamNode, base64) < 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(oaepParamNode));
         xmlFree(base64);
-        xmlUnlinkNode(oaepParamNode);
-        xmlFreeNode(oaepParamNode);
         return(-1);
     }
 #else /* LIBXML_VERSION >= 21300 */
     /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
     xmlNodeSetContent(oaepParamNode, base64);
 #endif /* LIBXML_VERSION >= 21300 */
+
+    /* done */
     xmlFree(base64);
     return(0);
 }
@@ -1851,7 +1761,8 @@ xmlSecTmplTransformAddRsaOaepParam(xmlNodePtr transformNode, const xmlSecByte *b
  * @param transformNode the pointer to &lt;enc:EncryptionMethod/&gt; node.
  * @param algorithm MGF1 algorithm href.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (in case of
+ * an error the XML tree state is undefined and can contain partial modifications).
  */
 int
 xmlSecTmplTransformAddRsaMgf(xmlNodePtr transformNode, const xmlChar *algorithm) {
@@ -1874,8 +1785,6 @@ xmlSecTmplTransformAddRsaMgf(xmlNodePtr transformNode, const xmlChar *algorithm)
 
     if(xmlSetProp(mgfNode, xmlSecAttrAlgorithm, algorithm) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(mgfNode);
-        xmlFreeNode(mgfNode);
         return(-1);
     }
 
@@ -1892,7 +1801,8 @@ xmlSecTmplTransformAddRsaMgf(xmlNodePtr transformNode, const xmlChar *algorithm)
  * @param transformNode the pointer to &lt;enc:EncryptionMethod/&gt; node.
  * @param algorithm digest algorithm href.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (in case of an error
+ * the XML tree state is undefined and can contain partial modifications).
  */
 int
 xmlSecTmplTransformAddRsaDigest(xmlNodePtr transformNode, const xmlChar *algorithm) {
@@ -1915,8 +1825,6 @@ xmlSecTmplTransformAddRsaDigest(xmlNodePtr transformNode, const xmlChar *algorit
 
     if(xmlSetProp(digestNode, xmlSecAttrAlgorithm, algorithm) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrAlgorithm));
-        xmlUnlinkNode(digestNode);
-        xmlFreeNode(digestNode);
         return(-1);
     }
 
@@ -1934,7 +1842,8 @@ xmlSecTmplTransformAddRsaDigest(xmlNodePtr transformNode, const xmlChar *algorit
  * Note: in case of failure, the @p transformNode node might be left in an inconsistent
  * state.
  *
- * @return 0 on success or a negative value otherwise.
+ * @return 0 on success or a negative value otherwise (in case of an error the XML tree
+ * state is undefined and can contain partial modifications).
  */
 int
 xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xslt) {
@@ -1961,6 +1870,7 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
     ret = xmlSecReplaceContent(transformNode, xsltRoot);
     if(ret < 0) {
         xmlSecInternalError("xmlSecReplaceContent", NULL);
+        /* xslRoot might be owned by nobody, release just in case */
         xmlUnlinkNode(xsltRoot);
         xmlFreeNode(xsltRoot);
         xmlFreeDoc(xsltDoc);
@@ -1975,8 +1885,6 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
     ret = xmlSetTreeDoc(xsltRoot, transformNode->doc);
     if(ret < 0) {
         xmlSecInternalError("xmlSetTreeDoc", NULL);
-        xmlUnlinkNode(xsltRoot);
-        xmlFreeNode(xsltRoot);
         xmlFreeDoc(xsltDoc);
         return(-1);
     }
@@ -1994,11 +1902,14 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
  * @param prefixList the white space delimited list of namespace prefixes
  *                      for the PrefixList attribute.
  *
- * @return 0 if success or a negative value otherwise.
+ * @return 0 if success or a negative value otherwise (in case of an error
+ * the XML tree state is undefined and can contain partial modifications).
  */
 int
-xmlSecTmplTransformAddC14NInclNamespaces(xmlNodePtr transformNode,
-                                         const xmlChar *prefixList) {
+xmlSecTmplTransformAddC14NInclNamespaces(
+    xmlNodePtr transformNode,
+    const xmlChar *prefixList
+) {
     xmlNodePtr cur;
 
     xmlSecAssert2(transformNode != NULL, -1);
@@ -2012,15 +1923,12 @@ xmlSecTmplTransformAddC14NInclNamespaces(xmlNodePtr transformNode,
 
     cur = xmlSecAddChild(transformNode, xmlSecNodeInclusiveNamespaces, xmlSecNsExcC14N);
     if(cur == NULL) {
-        xmlSecInternalError("xmlSecAddChild(xmlSecNodeInclusiveNamespaces)",
-                            xmlSecNodeGetName(transformNode));
+        xmlSecInternalError("xmlSecAddChild(xmlSecNodeInclusiveNamespaces)", xmlSecNodeGetName(transformNode));
         return(-1);
     }
 
     if(xmlSetProp(cur, xmlSecAttrPrefixList, prefixList) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrPrefixList));
-        xmlUnlinkNode(cur);
-        xmlFreeNode(cur);
         return(-1);
     }
     return(0);
@@ -2030,17 +1938,19 @@ xmlSecTmplTransformAddC14NInclNamespaces(xmlNodePtr transformNode,
  * @brief Writes XPath transform information to the &lt;dsig:Transform/&gt; node.
  * @details Writes XPath transform information to the &lt;dsig:Transform/&gt; node
  *
- * Note: if xmlSecTmplNodeWriteNsList() fails, the child node (with content
- * already set and possibly partial namespaces) is left attached to
- * @p transformNode; a retry will then fail with "node already present".
- *
  * @param transformNode the pointer to the &lt;dsig:Transform/&gt; node.
  * @param expression the XPath expression.
- * @param nsList the NULL terminated list of namespace prefix/href pairs; use the special prefix "#default" to declare the default namespace (optional).
- * @return 0 for success or a negative value otherwise.
+ * @param nsList the NULL terminated list of namespace prefix/href pairs; use the special
+ * prefix "#default" to declare the default namespace (optional).
+ * @return 0 for success or a negative value otherwise (in case of an error the XML tree
+ * state is undefined and can contain partial modifications).
  */
 int
-xmlSecTmplTransformAddXPath(xmlNodePtr transformNode, const xmlChar *expression, const xmlChar **nsList) {
+xmlSecTmplTransformAddXPath(
+    xmlNodePtr transformNode,
+    const xmlChar *expression,
+    const xmlChar **nsList
+) {
     xmlNodePtr xpathNode;
     int ret;
 
@@ -2062,8 +1972,6 @@ xmlSecTmplTransformAddXPath(xmlNodePtr transformNode, const xmlChar *expression,
     ret = xmlSecNodeEncodeAndSetContent(xpathNode, expression);
     if(ret < 0) {
         xmlSecInternalError("xmlSecNodeEncodeAndSetContent", NULL);
-        xmlUnlinkNode(xpathNode);
-        xmlFreeNode(xpathNode);
         return(-1);
     }
 
@@ -2074,19 +1982,21 @@ xmlSecTmplTransformAddXPath(xmlNodePtr transformNode, const xmlChar *expression,
  * @brief Writes XPath2 transform information to the &lt;dsig:Transform/&gt; node.
  * @details Writes XPath2 transform information to the &lt;dsig:Transform/&gt; node
  *
- * Note: if xmlSecTmplNodeWriteNsList() fails, the child node (with content
- * already set and possibly partial namespaces) is left attached to
- * @p transformNode.
- *
  * @param transformNode the pointer to the &lt;dsig:Transform/&gt; node.
  * @param type the XPath2 transform type ("union", "intersect" or "subtract").
  * @param expression the XPath expression.
- * @param nsList the NULL terminated list of namespace prefix/href pairs; use the special prefix "#default" to declare the default namespace (optional).
- * @return 0 for success or a negative value otherwise.
+ * @param nsList the NULL terminated list of namespace prefix/href pairs; use the special
+ * prefix "#default" to declare the default namespace (optional).
+ * @return 0 for success or a negative value otherwise (in case of an error the
+ * XML tree state is undefined and can contain partial modifications).
  */
 int
-xmlSecTmplTransformAddXPath2(xmlNodePtr transformNode, const xmlChar* type,
-                        const xmlChar *expression, const xmlChar **nsList) {
+xmlSecTmplTransformAddXPath2(
+    xmlNodePtr transformNode,
+    const xmlChar* type,
+    const xmlChar *expression,
+    const xmlChar **nsList
+) {
     xmlNodePtr xpathNode;
     int ret;
 
@@ -2104,16 +2014,12 @@ xmlSecTmplTransformAddXPath2(xmlNodePtr transformNode, const xmlChar* type,
 
     if(xmlSetProp(xpathNode, xmlSecAttrFilter, type) == NULL) {
         xmlSecXmlError2("xmlSetProp", NULL, "name=%s", xmlSecErrorsSafeString(xmlSecAttrFilter));
-        xmlUnlinkNode(xpathNode);
-        xmlFreeNode(xpathNode);
         return(-1);
     }
 
     ret = xmlSecNodeEncodeAndSetContent(xpathNode, expression);
     if(ret < 0) {
         xmlSecInternalError("xmlSecNodeEncodeAndSetContent", NULL);
-        xmlUnlinkNode(xpathNode);
-        xmlFreeNode(xpathNode);
         return(-1);
     }
 
@@ -2124,17 +2030,20 @@ xmlSecTmplTransformAddXPath2(xmlNodePtr transformNode, const xmlChar* type,
  * @brief Writes XPointer transform information to the &lt;dsig:Transform/&gt; node.
  * @details Writes XPointer transform information to the &lt;dsig:Transform/&gt; node
  *
- * Note: if xmlSecTmplNodeWriteNsList() fails, the child node (with content
- * already set and possibly partial namespaces) is left attached to
- * @p transformNode; a retry will then fail with "node already present".
- *
  * @param transformNode the pointer to the &lt;dsig:Transform/&gt; node.
  * @param expression the XPointer expression.
- * @param nsList the NULL terminated list of namespace prefix/href pairs; use the special prefix "#default" to declare the default namespace (optional).
- * @return 0 for success or a negative value otherwise.
+ * @param nsList the NULL terminated list of namespace prefix/href pairs; use the special
+ * prefix "#default" to declare the default namespace (optional).
+ *
+ * @return 0 for success or a negative value otherwise (in case of an error the XML tree
+ * state is undefined and can contain partial modifications).
  */
 int
-xmlSecTmplTransformAddXPointer(xmlNodePtr transformNode, const xmlChar *expression, const xmlChar **nsList) {
+xmlSecTmplTransformAddXPointer(
+    xmlNodePtr transformNode,
+    const xmlChar *expression,
+    const xmlChar **nsList
+) {
     xmlNodePtr xpointerNode;
     int ret;
 
@@ -2156,8 +2065,6 @@ xmlSecTmplTransformAddXPointer(xmlNodePtr transformNode, const xmlChar *expressi
     ret = xmlSecNodeEncodeAndSetContent(xpointerNode, expression);
     if(ret < 0) {
         xmlSecInternalError("xmlSecNodeEncodeAndSetContent", NULL);
-        xmlUnlinkNode(xpointerNode);
-        xmlFreeNode(xpointerNode);
         return(-1);
     }
 

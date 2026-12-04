@@ -295,7 +295,8 @@ xmlSecEncCtxCopyUserPref(xmlSecEncCtxPtr dst, xmlSecEncCtxPtr src) {
  * the URI location before the produced document is used by anybody else.
  * @param data the pointer to the binary buffer.
  * @param dataSize the @p data buffer size.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the XML tree may
+ * be left in an inconsistent state with partial content added to the tree).
  */
 int
 xmlSecEncCtxBinaryEncrypt(
@@ -349,10 +350,6 @@ xmlSecEncCtxBinaryEncrypt(
  * @details Encrypts @p node according to template @p tmpl. If requested, @p node is replaced
  * with result &lt;enc:EncryptedData/&gt; node.
  *
- * Note: on error, the state of the @p tmpl is undefined and the caller
- * should not make any assumptions about it. The recommended way is to
- * release it with xmlUnlinkNode(tmpl); xmlFreeNode(tmpl); immediately.
- *
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
  * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node; it normally contains
  * an &lt;enc:CipherValue/&gt; node which receives the ciphertext. If the template
@@ -362,7 +359,9 @@ xmlSecEncCtxBinaryEncrypt(
  * reset, finalized or destroyed) and it is the caller's responsibility to store it at
  * the URI location before the produced document is used by anybody else.
  * @param node the pointer to node for encryption.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. On error, the state of
+ * the @p tmpl is undefined and the caller should not make any assumptions about it.
+ * The recommended way is to release it with xmlUnlinkNode(tmpl); xmlFreeNode(tmpl); immediately.
  */
 int
 xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node) {
@@ -399,11 +398,9 @@ xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node)
     }
 
     xmlSecAssert2(encCtx->transformCtx.first != NULL, -1);
-    output = xmlSecTransformCreateOutputBuffer(encCtx->transformCtx.first,
-                                                &(encCtx->transformCtx));
+    output = xmlSecTransformCreateOutputBuffer(encCtx->transformCtx.first, &(encCtx->transformCtx));
     if(output == NULL) {
-        xmlSecInternalError("xmlSecTransformCreateOutputBuffer",
-                            xmlSecTransformGetName(encCtx->transformCtx.first));
+        xmlSecInternalError("xmlSecTransformCreateOutputBuffer", xmlSecTransformGetName(encCtx->transformCtx.first));
         return(-1);
     }
 
@@ -430,7 +427,7 @@ xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node)
         }
     } else {
         xmlSecInvalidStringTypeError("encryption type", encCtx->type,
-                "supported encryption type", NULL);
+            "supported encryption type", NULL);
         (void)xmlOutputBufferClose(output);
         return(-1);
     }
@@ -502,7 +499,8 @@ xmlSecEncCtxXmlEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, xmlNodePtr node)
  * reset, finalized or destroyed) and it is the caller's responsibility to store it at
  * the URI location before the produced document is used by anybody else.
  * @param uri the URI.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the XML tree
+ * may be left in an inconsistent state with partial content added to the tree).
  */
 int
 xmlSecEncCtxUriEncrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr tmpl, const xmlChar* uri) {
@@ -914,6 +912,7 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
     return(0);
 }
 
+/* On failure, the XML tree may be left in an inconsistent state with partial content added to the tree. */
 static int
 xmlSecEncCtxEncDataNodeWrite(xmlSecEncCtxPtr encCtx) {
     int ret;
@@ -1877,9 +1876,11 @@ xmlSecEncCtxEncryptedKeyWriteKeyToBinary(
  *
  * @param encCtx the pointer to encryption context.
  * @param node the pointer to the EncryptedKey XML node.
- * @param key the pointer to the key to be written (for a KEM method it must carry the KEM key data with the ciphertext).
+ * @param key the pointer to the key to be written (for a KEM method it must carry the KEM key data with
+ * the ciphertext).
  * @param keyInfoCtx the pointer to key info context.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure, the XML tree may be left in
+ * an inconsistent state with partial content added to the tree).
  */
 int
 xmlSecEncCtxEncryptedKeyXmlWrite(

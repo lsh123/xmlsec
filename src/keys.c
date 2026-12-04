@@ -456,6 +456,8 @@ xmlSecKeyReqMatchKeyValue(xmlSecKeyReqPtr keyReq, xmlSecKeyDataPtr value) {
     if(keyReq->keyBitsSize > 0) {
         xmlSecSize valueSize;
 
+        /* not all key data classes implement the getSize method (crypto library dependent),
+         * check only if we actually have the size */
         valueSize = xmlSecKeyDataGetSize(value);
         if((valueSize > 0) && (valueSize < keyReq->keyBitsSize)) {
             return(0);

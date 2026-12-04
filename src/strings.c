@@ -29,7 +29,8 @@ const xmlChar xmlSecEncNs[]                     = "http://www.w3.org/2001/04/xml
 const xmlChar xmlSecEnc11Ns[]                   = "http://www.w3.org/2009/xmlenc11#";
 const xmlChar xmlSecXPathNs[]                   = "http://www.w3.org/TR/1999/REC-xpath-19991116";
 const xmlChar xmlSecXPath2Ns[]                  = "http://www.w3.org/2002/06/xmldsig-filter2";
-/* the XPointer transform identifier from draft-rfc9231bis-xmlsec-uris (Section 3.5.1) */
+/* the XPointer transform identifier (RFC 9231, Section 2.5.1; the same value is
+ * Section 3.5.1 of the pre-publication draft "draft-eastlake-rfc9231bis-xmlsec-uris") */
 const xmlChar xmlSecXPointerNs[]                = "http://www.w3.org/2001/04/xmldsig-more#xptr";
 /* the legacy (RFC 4051) XPointer transform identifier, kept for backward compatibility */
 const xmlChar xmlSecXPointerLegacyNs[]          = "http://www.w3.org/2001/04/xmldsig-more/xptr";
@@ -552,7 +553,6 @@ const xmlChar xmlSecNodeMasterKeyName[]         = "MasterKeyName";
  *****************************************************************************/
 const xmlChar xmlSecNameAgreementMethod[]       = "agreement-method";
 const xmlChar xmlSecNodeAgreementMethod[]       = "AgreementMethod";
-const xmlChar xmlSecHrefAgreementMethod[]       = "http://www.w3.org/2001/04/xmlenc#AgreementMethod";
 
 const xmlChar xmlSecNodeOriginatorKeyInfo[]     = "OriginatorKeyInfo";
 const xmlChar xmlSecNodeRecipientKeyInfo[]      = "RecipientKeyInfo";
@@ -895,6 +895,12 @@ const xmlChar xmlSecNodeXPointer[]              = "XPointer";
  *
  *****************************************************************************/
 const xmlChar xmlSecNameRelationship[]          = "relationship";
+/* Note: ECMA-376 Part 2, Section 13.2.4.8 declares the (fixed) value of the
+ * RelationshipTransform/@Algorithm attribute as
+ * "http://schemas.openxmlformats.org/package/2005/06/RelationshipTransform",
+ * but the value used here (".../package/2006/RelationshipTransform") is what
+ * the implementations actually produce and consume (e.g. LibreOffice, Apache POI,
+ * EPPlus), so it is intentional: do NOT "fix" it to the spec's value */
 const xmlChar xmlSecHrefRelationship[]          = "http://schemas.openxmlformats.org/package/2006/RelationshipTransform";
 const xmlChar xmlSecNodeRelationship[]          = "Relationship";
 const xmlChar xmlSecNodeRelationshipReference[] = "RelationshipReference";

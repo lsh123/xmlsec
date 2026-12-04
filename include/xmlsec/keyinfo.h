@@ -92,7 +92,13 @@ typedef enum {
 /**
  * @brief Abort when href doesn't match actual key data type.
  * @details If flag is set then we abort if an href attribute of <dsig:RetrievalMethod />
- * element does not match the real key data type.
+ * element does not match the real key data type: both the class of the referenced element
+ * and the format of the dereferenced data (XML or binary) have to agree with the declared
+ * type.
+ *
+ * This flag is enabled by default; clear it to go back to the lax behaviour where the
+ * "Type" attribute is treated as a hint and the key data class of the referenced element
+ * is used regardless of the declared type.
  */
 #define XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF   0x00000020
 
@@ -170,6 +176,18 @@ typedef enum {
  */
 #define XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS          0x00010000
 
+
+/**
+ * @brief The default flags for the xmlSecKeyInfoCtx struct.
+ * @details These flags are used when the key info context is created and can be
+ * changed at compile time or at runtime by setting the flags field of the
+ * xmlSecKeyInfoCtx struct.
+ */
+#if !defined(XMLSEC_KEYINFO_FLAGS_DEFAULT)
+#define XMLSEC_KEYINFO_FLAGS_DEFAULT                            (XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF)
+#endif /* !defined(XMLSEC_KEYINFO_FLAGS_DEFAULT) */
+
+
 /**
  * @brief The <dsig:KeyInfo /> reading or writing context.
  */
@@ -181,7 +199,7 @@ struct _xmlSecKeyInfoCtx {
     xmlSecKeyInfoMode                   mode;  /**< do we read or write <dsig:KeyInfo /> element. */
     xmlSecPtrList                       enabledKeyData;  /**< the list of enabled #xmlSecKeyDataId (if list is empty then all data ids are enabled). */
     int                                 base64LineSize;  /**< the maximum column size for base64 encoding. */
-    xmlSecSize                          maxKeyInfoChildren;  /**< the max number of child elements of the <dsig:KeyInfo /> element processed when reading; the default value is 10; 0 disables the limit. */
+    xmlSecSize                          maxKeyInfoChildren;  /**< the max number of child elements of the <dsig:KeyInfo /> element processed when reading; the remaining child elements are ignored and the #XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
 
     /* RetrievalMethod */
     xmlSecTransformCtx                  retrievalMethodCtx;  /**< the transforms context for <dsig:RetrievalMethod /> element processing. */

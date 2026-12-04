@@ -113,6 +113,8 @@ xmlSecEncCtxSetDefaults(xmlSecEncCtxPtr encCtx) {
  * @brief Initializes an enc:EncryptedData processing context.
  * @details Initializes &lt;enc:EncryptedData/&gt; element processing context.
  * The caller is responsible for cleaning it up by calling
+ * #xmlSecEncCtxFinalize function. If an error occurs then everything initialized
+ * before the error is cleaned up and the caller does not need to call
  * #xmlSecEncCtxFinalize function.
  *
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
@@ -137,6 +139,7 @@ xmlSecEncCtxInitialize(xmlSecEncCtxPtr encCtx, xmlSecKeysMngrPtr keysMngr) {
     ret = xmlSecKeyInfoCtxInitialize(&(encCtx->keyInfoWriteCtx), keysMngr);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyInfoCtxInitialize", NULL);
+        xmlSecKeyInfoCtxFinalize(&(encCtx->keyInfoReadCtx));
         return(-1);
     }
 
@@ -144,6 +147,8 @@ xmlSecEncCtxInitialize(xmlSecEncCtxPtr encCtx, xmlSecKeysMngrPtr keysMngr) {
     ret = xmlSecTransformCtxInitialize(&(encCtx->transformCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize", NULL);
+        xmlSecKeyInfoCtxFinalize(&(encCtx->keyInfoWriteCtx));
+        xmlSecKeyInfoCtxFinalize(&(encCtx->keyInfoReadCtx));
         return(-1);
     }
 

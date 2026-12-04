@@ -2067,6 +2067,29 @@ execEncTest $res_success \
     "" \
     "--keys-file $topfolder/keys/keys.xml"
 
+# The same document with the "Type" attribute of the <dsig:RetrievalMethod/> element
+# changed to Type="...#X509Data" while the referenced element is still the
+# <xenc:EncryptedKey/> element. The cipher data is not affected (the key info is not
+# authenticated), so the decryption has to fail on the key data type mismatch rather
+# than silently accepting a different key data class.
+extra_message="Negative test: RetrievalMethod/@Type does not match the referenced key data, should fail"
+execEncTest $res_fail \
+    "" \
+    "merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-retrieved-kw-aes256-type-mismatch" \
+    "aes256-cbc kw-aes256" \
+    "retrieval-method x509 enc-key" \
+    "--keys-file $topfolder/keys/keys.xml --enabled-key-data retrieval-method,key-name,x509,enc-key"
+
+# The same document is decrypted successfully when the mismatch check is turned off with
+# the --keyinfo-flags option (the pre-1.3.14 lax behaviour).
+extra_message="RetrievalMethod/@Type mismatch is accepted because --keyinfo-flags turns the check off"
+execEncTest $res_success \
+    "" \
+    "merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-retrieved-kw-aes256-type-mismatch" \
+    "aes256-cbc kw-aes256" \
+    "retrieval-method x509 enc-key" \
+    "--keys-file $topfolder/keys/keys.xml --enabled-key-data retrieval-method,key-name,x509,enc-key --keyinfo-flags no-retrieval-method-stop-on-mismatch-href"
+
 #
 # DH-ES key agreement (RFC 5114 group 3 keys). The data key is derived from
 # the AgreementMethod, so encryption uses the first private key (plus the

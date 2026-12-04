@@ -28,7 +28,16 @@
  *****************************************************************************/
 /* These lists hold raw pointers to key data klass structs owned by xmlsec
  * itself and by dynamically loaded crypto backends. When a backend module is unloaded,
- * the pointers become dangling. */
+ * the pointers become dangling.
+ *
+ * The lists below are plain mutable state that is read and written without any
+ * synchronization, so xmlSecKeyDataIdsRegister(), xmlSecKeyDataIdsRegisterDisabled(),
+ * xmlSecKeyDataIdsGet() and xmlSecKeyDataIdsGetEnabled() are NOT thread-safe: adding an
+ * item grows the list (realloc) and a concurrent reader may walk a freed array or see an
+ * inconsistent item count. Registration is not confined to xmlSecInit(): crypto backend
+ * loading (xmlSecCryptoDLLoadLibrary()) registers klasses at run time. Applications must
+ * serialize these calls and complete all registrations before starting threads that use
+ * key data. */
 static xmlSecPtrList xmlSecAllKeyDataIds;
 static xmlSecPtrList xmlSecEnabledKeyDataIds;
 static int xmlSecImportPersistKey = 0;
@@ -38,6 +47,11 @@ static int xmlSecImportPersistKey = 0;
  *
  * Note: the returned list is owned by the library and is intended for read-only
  * access; adding, replacing or removing items can corrupt the key data registry.
+ *
+ * The list is not synchronized with #xmlSecKeyDataIdsRegister() or
+ * #xmlSecKeyDataIdsRegisterDisabled(): walking it while another thread registers
+ * a key data klass (e.g. while loading a crypto backend) is a data race
+ * (see the notes for the global key data lists).
  *
  * @return the pointer to list of all registered key data klasses.
  */
@@ -51,6 +65,10 @@ xmlSecKeyDataIdsGet(void) {
  *
  * Note: the returned list is owned by the library and is intended for read-only
  * access; adding, replacing or removing items can corrupt the key data registry.
+ *
+ * Note: the list is not synchronized with #xmlSecKeyDataIdsRegister(): walking it
+ * while another thread registers a key data klass (e.g. while loading a crypto
+ * backend) is a data race (see the notes for the global key data lists).
  *
  * @return the pointer to list of all enabled key data klasses.
  */
@@ -99,6 +117,10 @@ xmlSecKeyDataIdsInit(void) {
  * @brief Shuts down the key data klasses.
  * @details Shuts down the key data klasses. This function is called from the
  * #xmlSecShutdown function and the application should not call it directly.
+ *
+ * This function is not thread safe: it frees the global key data lists and
+ * must not be called while another thread uses key data (see the notes for the
+ * global key data lists).
  */
 void
 xmlSecKeyDataIdsShutdown(void) {
@@ -111,6 +133,11 @@ xmlSecKeyDataIdsShutdown(void) {
  * @details Registers @p id in the global list of key data klasses and enables this key data.
  * The registration doesn't check for duplicates in the "all" list; it is the caller's responsibility
  * to avoid registering the same klass multiple times.
+ *
+ * This function is not thread safe: it grows the global key data lists without
+ * any synchronization and must not run concurrently with another registration or with
+ * a thread reading the lists via #xmlSecKeyDataIdsGet() or #xmlSecKeyDataIdsGetEnabled()
+ * (see the notes for the global key data lists).
  *
  * @param id the key data klass.
  *
@@ -136,7 +163,8 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
         xmlSecInternalError("xmlSecPtrListAdd(&xmlSecEnabledKeyDataIds)", xmlSecKeyDataKlassGetName(id));
 
         /* roll back the add to the "all" list: the klass was just appended,
-         * so it is the last item in the list */
+         * so it is the last item in the list (callers must serialize
+         * registrations, see the notes for the global key data lists) */
         ret = xmlSecPtrListRemove(&xmlSecAllKeyDataIds, xmlSecPtrListGetSize(&xmlSecAllKeyDataIds) - 1);
         if(ret < 0) {
             xmlSecInternalError("xmlSecPtrListRemove(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
@@ -152,6 +180,11 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
  * @details Registers @p id in the global list of key data klasses but does NOT enable this key data.
  * The registration doesn't check for duplicates in the "all" list; it is the caller's responsibility
  * to avoid registering the same klass multiple times.
+ *
+ * This function is not thread safe: it grows the global key data lists without
+ * any synchronization and must not run concurrently with another registration or with
+ * a thread reading the lists via #xmlSecKeyDataIdsGet() (see the notes for the global
+ * key data lists).
  *
  * @param id the key data klass.
  *
@@ -343,6 +376,9 @@ xmlSecKeyDataXmlRead(
     xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecAssert2(id != NULL, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecKeyDataKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecKeyData), -1);
+    xmlSecAssert2(id->name != NULL, -1);
     xmlSecAssert2(id->xmlRead != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
@@ -369,6 +405,9 @@ xmlSecKeyDataXmlWrite(
     xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecAssert2(id != NULL, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecKeyDataKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecKeyData), -1);
+    xmlSecAssert2(id->name != NULL, -1);
     xmlSecAssert2(id->xmlWrite != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(node != NULL, -1);
@@ -397,6 +436,9 @@ xmlSecKeyDataBinRead(
     xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecAssert2(id != NULL, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecKeyDataKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecKeyData), -1);
+    xmlSecAssert2(id->name != NULL, -1);
     xmlSecAssert2(id->binRead != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
@@ -426,6 +468,9 @@ xmlSecKeyDataBinWrite(
     xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecAssert2(id != NULL, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecKeyDataKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecKeyData), -1);
+    xmlSecAssert2(id->name != NULL, -1);
     xmlSecAssert2(id->binWrite != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
@@ -538,8 +583,12 @@ xmlSecKeyDataDebugXmlDump(xmlSecKeyDataPtr data, FILE *output) {
     if(data->id->debugXmlDump != NULL) {
         data->id->debugXmlDump(data, output);
     } else {
-        fprintf(output, "<!-- key data \"%s\": debug xml dump is not available -->\n",
-            (const char*)((data->id->name != NULL) ? data->id->name : BAD_CAST "unknown"));
+        /* keep the placeholder well-formed XML: escape the klass name the same way
+         * the rest of the XML debug output does (see xmlSecKeyDataIdsDebugXmlDump);
+         * xmlSecPrintXmlString() reports any failure itself */
+        fputs("<!-- key data \"", output);
+        xmlSecPrintXmlString(output, (data->id->name != NULL) ? data->id->name : BAD_CAST "unknown");
+        fputs("\": debug xml dump is not available -->\n", output);
     }
 }
 

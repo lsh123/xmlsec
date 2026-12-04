@@ -22,6 +22,8 @@ typedef struct _xmlSecAppCmdLineParam           xmlSecAppCmdLineParam,
                                                 *xmlSecAppCmdLineParamPtr;
 typedef struct _xmlSecAppCmdLineValue           xmlSecAppCmdLineValue,
                                                 *xmlSecAppCmdLineValuePtr;
+typedef struct _xmlSecAppCmdLineFlag            xmlSecAppCmdLineFlag,
+                                                *xmlSecAppCmdLineFlagPtr;
 typedef unsigned int                            xmlSecAppCmdLineTopic;
 
 #define xmlSecAppCmdLineParamFlagNone                   0x0000
@@ -49,6 +51,16 @@ struct _xmlSecAppCmdLineParam {
     xmlSecAppCmdLineValuePtr    value;
 };
 
+/**
+ * A single entry of the flags table used by xmlSecAppCmdLineParamGetFlags():
+ * it maps a flag name used on the command line to the bit (or bits) this
+ * name stands for in a flags bit mask.
+ */
+struct _xmlSecAppCmdLineFlag {
+    const char*                 name;   /**< the command line name of the flag. */
+    unsigned int                flag;   /**< the bit mask this name stands for. */
+};
+
 int             xmlSecAppCmdLineParamIsSet              (xmlSecAppCmdLineParamPtr param);
 const char*     xmlSecAppCmdLineParamGetString          (xmlSecAppCmdLineParamPtr param);
 const char*     xmlSecAppCmdLineParamGetStringList      (xmlSecAppCmdLineParamPtr param);
@@ -56,11 +68,10 @@ int             xmlSecAppCmdLineParamGetInt             (xmlSecAppCmdLineParamPt
                                                          int def);
 time_t          xmlSecAppCmdLineParamGetTime            (xmlSecAppCmdLineParamPtr param,
                                                          time_t def);
+int             xmlSecAppCmdLineParamGetFlags           (xmlSecAppCmdLineParamPtr param,
+                                                         const xmlSecAppCmdLineFlag table[],
+                                                         unsigned int* flags);
 
-/*
- * The 'params' argument of the xmlSecAppCmdLineParamsList*() functions below
- * must be a NULL-terminated array of parameter pointers.
- */
 int             xmlSecAppCmdLineParamsListParse         (xmlSecAppCmdLineParamPtr* params,
                                                          xmlSecAppCmdLineTopic topics,
                                                          int argc,

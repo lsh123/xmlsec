@@ -112,10 +112,9 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
         ++childrenCount;
         if((keyInfoCtx->maxKeyInfoChildren != 0) && (childrenCount > keyInfoCtx->maxKeyInfoChildren)) {
             xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN, "KeyInfo",
-                "cur=" XMLSEC_SIZE_T_FMT ";max=" XMLSEC_SIZE_T_FMT, childrenCount, keyInfoCtx->maxKeyInfoChildren);
+                "cur=" XMLSEC_SIZE_FMT ";max=" XMLSEC_SIZE_FMT, childrenCount, keyInfoCtx->maxKeyInfoChildren);
             return(-1);
         }
-
 
         /* find data id */
         nodeName = cur->name;
@@ -139,13 +138,13 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
                                      xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
                 return(-1);
             }
-        } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
-            /* there is a lax schema validation but application may
-             * wish to disable unknown nodes*/
-            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
-            return(-1);
         } else {
-            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
+            /* unknown child node: stop (strict schema validation) or ignore it and continue with
+             * the next node (lax schema validation) */
+            if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
+                xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
+                return(-1);
+            }
         }
     }
 
@@ -206,15 +205,13 @@ xmlSecKeyInfoNodeWrite(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCt
                                      xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
                 return(-1);
             }
-        } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
-            /* lax schema validation but application can disable it */
-            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
-            return(-1);
         } else {
-            /* unknown child node; log it and skip, continuing with the next node
-             * (same lax policy and diagnostics as the read path, see
-             * xmlSecKeyInfoNodeRead()) */
-            xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
+            /* unknown child node: stop (strict schema validation) or ignore it and continue with
+             * the next node (lax schema validation) */
+            if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
+                xmlSecUnexpectedNodeError(cur, xmlSecErrorsSafeString(xmlSecNodeGetName(keyInfoNode)));
+                return(-1);
+            }
         }
     }
 
@@ -250,7 +247,9 @@ xmlSecKeyInfoCtxCreate(xmlSecKeysMngrPtr keysMngr) {
     ret = xmlSecKeyInfoCtxInitialize(keyInfoCtx, keysMngr);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyInfoCtxInitialize", NULL);
-        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
+        /* xmlSecKeyInfoCtxInitialize() cleans up everything it initialized before failing,
+         * so there is nothing to finalize here. */
+        xmlFree(keyInfoCtx);
         return(NULL);
     }
 
@@ -273,7 +272,9 @@ xmlSecKeyInfoCtxDestroy(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 /**
  * @brief Initializes a KeyInfo processing context.
  * @details Initializes &lt;dsig:KeyInfo/&gt; element processing context. Caller is
- * responsible for cleaning it up by #xmlSecKeyInfoCtxFinalize function.
+ * responsible for cleaning it up by #xmlSecKeyInfoCtxFinalize function. If an error
+ * occurs then everything initialized before the error is cleaned up and the caller
+ * does not need to call #xmlSecKeyInfoCtxFinalize function.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @param keysMngr the pointer to keys manager (may be NULL).
  *
@@ -287,7 +288,9 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
 
     memset(keyInfoCtx, 0, sizeof(xmlSecKeyInfoCtx));
     keyInfoCtx->keysMngr = keysMngr;
+    keyInfoCtx->flags = XMLSEC_KEYINFO_FLAGS_DEFAULT;
     keyInfoCtx->base64LineSize = xmlSecBase64GetDefaultLineSize();
+
     ret = xmlSecPtrListInitialize(&(keyInfoCtx->enabledKeyData), xmlSecKeyDataIdListId);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListInitialize", NULL);
@@ -295,17 +298,22 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     }
     keyInfoCtx->maxKeyInfoChildren = XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_CHILDREN;
 
+    /* &lt;dsig:RetrievalMethod/&gt; */
     keyInfoCtx->maxRetrievalMethodLevel = XMLSEC_KEYINFO_DEFAULT_MAX_RETRIEVAL_METHOD_LEVEL;
     ret = xmlSecTransformCtxInitialize(&(keyInfoCtx->retrievalMethodCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize(retrievalMethodCtx)", NULL);
+        xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
+    /* &lt;dsig11:KeyInfoReference/&gt; */
     keyInfoCtx->maxKeyInfoReferenceLevel = XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_REFERENCE_LEVEL;
     ret = xmlSecTransformCtxInitialize(&(keyInfoCtx->keyInfoReferenceCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize(keyInfoReferenceCtx)", NULL);
+        xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
+        xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -320,6 +328,9 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     ret = xmlSecKeyReqInitialize(&(keyInfoCtx->keyReq));
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyReqInitialize", NULL);
+        xmlSecTransformCtxFinalize(&(keyInfoCtx->keyInfoReferenceCtx));
+        xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
+        xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -380,17 +391,6 @@ xmlSecKeyInfoCtxReset(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecKeyReqReset(&(keyInfoCtx->keyReq));
 }
 
-#ifndef XMLSEC_NO_XMLENC
-static void
-xmlSecKeyInfoCtxClearUserPrefLists(xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert(keyInfoCtx != NULL);
-
-    xmlSecPtrListEmpty(&(keyInfoCtx->enabledKeyData));
-    xmlSecPtrListEmpty(&(keyInfoCtx->retrievalMethodCtx.enabledTransforms));
-    xmlSecPtrListEmpty(&(keyInfoCtx->keyInfoReferenceCtx.enabledTransforms));
-}
-#endif /* XMLSEC_NO_XMLENC */
-
 /**
  * @brief Creates or resets an encryption context for KeyInfo processing.
  * @details Creates or resets an encryption context for processing the
@@ -415,15 +415,10 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             return(-1);
         }
     } else {
+        /* the reset keeps the user settings of the inner key info contexts, but these
+         * settings are overwritten by the copy of our preferences below (the copy
+         * empties the destination lists before filling them in) */
         xmlSecEncCtxReset(keyInfoCtx->encCtx);
-
-        /*
-         * The reset above keeps the user settings in the inner keyinfo
-         * contexts; clear their lists so the user preferences copied
-         * below do not accumulate duplicates on subsequent calls.
-         */
-        xmlSecKeyInfoCtxClearUserPrefLists(&(keyInfoCtx->encCtx->keyInfoReadCtx));
-        xmlSecKeyInfoCtxClearUserPrefLists(&(keyInfoCtx->encCtx->keyInfoWriteCtx));
     }
 
     /* set the mode to indicate we are processing an EncryptedKey */
@@ -553,6 +548,69 @@ xmlSecKeyInfoCtxCopyUserPref(xmlSecKeyInfoCtxPtr dst, xmlSecKeyInfoCtxPtr src) {
     dst->certsVerificationDepth = src->certsVerificationDepth;
 #endif /* XMLSEC_NO_X509 */
 
+    return(0);
+}
+
+/**
+ * Looks up the key data class of an XML node in the enabled key data list of the key info context,
+ * falling back to the global enabled key data list when the context does not have its own list
+ * (the same rule xmlSecKeyInfoNodeRead() and xmlSecKeyInfoNodeWrite() use).
+ *
+ * On return @p dataId holds the key data class of @p node, or #xmlSecKeyDataIdUnknown when
+ * @p node is not a known key data element for @p usage; the caller must skip such a node.
+ *
+ * @return 0 if @p node can be processed (including the "unknown node" case under the lax schema
+ * validation) or -1 if @p node has to be rejected.
+ */
+static inline int
+xmlSecKeyInfoCtxFindDataIdForNode(
+    xmlSecKeyDataId typeId,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    xmlNodePtr node,
+    xmlSecKeyDataUsage usage,
+    xmlSecKeyDataId* dataId
+) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
+    xmlSecAssert2(dataId != NULL, -1);
+
+    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
+        (*dataId) = xmlSecKeyDataIdListFindByNode(
+            &(keyInfoCtx->enabledKeyData),
+            node->name,
+            xmlSecGetNodeNsHref(node),
+            usage
+        );
+    } else {
+        (*dataId) = xmlSecKeyDataIdListFindByNode(
+            xmlSecKeyDataIdsGetEnabled(),
+            node->name,
+            xmlSecGetNodeNsHref(node),
+            usage
+        );
+    }
+    if((*dataId) == xmlSecKeyDataIdUnknown) {
+        /* lax schema validation but application can disable it */
+        if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
+            xmlSecUnexpectedNodeError(node, xmlSecKeyDataKlassGetName(typeId));
+            return(-1);
+        }
+        return(0);
+    }
+
+    /* check against expected type (application can disable it) */
+    if((typeId != xmlSecKeyDataIdUnknown) && (typeId != (*dataId))) {
+        if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF) != 0) {
+            xmlSecOtherError3(XMLSEC_ERRORS_R_RETRIEVAL_TYPE_MISMATCH, NULL,
+                "expectedType=%s,actualType=%s",
+                xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(typeId)),
+                xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(*dataId))
+            );
+            return(-1);
+        }
+    }
+
+    /* success */
     return(0);
 }
 
@@ -950,10 +1008,14 @@ xmlSecKeyDataValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node,
                                  xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
             return(-1);
         }
-    } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_KEYVALUE_STOP_ON_UNKNOWN_CHILD) != 0) {
-        /* lax schema validation but application can disable it */
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
-        return(-1);
+    } else {
+        /* unknown child node: report it (the same way as the unknown <dsig:KeyInfo/> children
+         * are reported, see xmlSecKeyInfoNodeRead()) and then either stop (strict schema
+         * validation) or ignore it (lax schema validation) */
+        if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_KEYVALUE_STOP_ON_UNKNOWN_CHILD) != 0) {
+            xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+            return(-1);
+        }
     }
 
     /* &lt;dsig:KeyValue/&gt; may have only one node */
@@ -1096,6 +1158,8 @@ static int                      xmlSecKeyDataRetrievalMethodReadXmlResult(xmlSec
                                                                  const xmlChar* buffer,
                                                                  xmlSecSize bufferSize,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
+static int                      xmlSecKeyDataRetrievalMethodCheckIfXml(const xmlChar* buffer,
+                                                                 xmlSecSize bufferSize);
 
 /**
  * @brief Gets the RetrievalMethod element key data klass.
@@ -1262,6 +1326,21 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
             goto done;
         }
     } else {
+        /* the 'Type' attribute declares a key data class that can only be read in binary form,
+         * so make sure that the dereferenced data is not an XML key data element */
+        if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF) != 0) {
+            ret = xmlSecKeyDataRetrievalMethodCheckIfXml(xmlSecBufferGetData(&resultBuffer), xmlSecBufferGetSize(&resultBuffer));
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecKeyDataRetrievalMethodCheckIfXml", xmlSecKeyDataKlassGetName(id));
+                goto done;
+            } else if (ret != 0) {
+                xmlSecOtherError2(XMLSEC_ERRORS_R_RETRIEVAL_TYPE_MISMATCH, xmlSecKeyDataKlassGetName(id),
+                    "declaredType=%s requires binary data but the dereferenced data is an XML element",
+                    xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(dataId)));
+                goto done;
+            }
+        }
+
         ret = xmlSecKeyDataBinRead(
                 dataId, key,
                 xmlSecBufferGetData(&resultBuffer),
@@ -1307,15 +1386,18 @@ xmlSecKeyDataRetrievalMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
 }
 
 static int
-xmlSecKeyDataRetrievalMethodReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr key,
-                                          const xmlChar* buffer, xmlSecSize bufferSize,
-                                          xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecKeyDataRetrievalMethodReadXmlResult(
+    xmlSecKeyDataId typeId,
+    xmlSecKeyPtr key,
+    const xmlChar* buffer,
+    xmlSecSize bufferSize,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
+    xmlSecKeyDataId dataId = xmlSecKeyDataIdUnknown;
     xmlDocPtr doc;
     xmlNodePtr cur;
-    const xmlChar* nodeName;
-    const xmlChar* nodeNs;
-    xmlSecKeyDataId dataId;
     int bufferLen;
+    int options;
     int ret;
 
     xmlSecAssert2(key != NULL, -1);
@@ -1324,8 +1406,12 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr k
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
+    /* read doc: the dereferenced data is parsed strictly (without XML_PARSE_RECOVER): the key data
+     * must not be extracted from a malformed document by guessing its structure.  */
     XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(-1), NULL);
-    doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, xmlSecParserGetDefaultOptions());
+    options = xmlSecParserGetDefaultOptions();
+    options &= ~(XML_PARSE_RECOVER);
+    doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
     if(doc == NULL) {
         xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));
         return(-1);
@@ -1338,34 +1424,23 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr k
         return(-1);
     }
 
-    nodeName = cur->name;
-    nodeNs = xmlSecGetNodeNsHref(cur);
-
-    /* use global enabled list only if we don't have a local one */
-    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-        dataId = xmlSecKeyDataIdListFindByNode(&(keyInfoCtx->enabledKeyData),
-                            nodeName, nodeNs, xmlSecKeyDataUsageRetrievalMethodNodeXml);
-    } else {
-        dataId = xmlSecKeyDataIdListFindByNode(xmlSecKeyDataIdsGetEnabled(),
-                            nodeName, nodeNs, xmlSecKeyDataUsageRetrievalMethodNodeXml);
-    }
-    if(dataId == xmlSecKeyDataIdUnknown) {
-        /* lax schema validation but application can disable it */
-        if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
-            xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(typeId));
-            xmlFreeDoc(doc);
-            return(-1);
-        }
-        xmlFreeDoc(doc);
-        return(0);
-    } else if((typeId != xmlSecKeyDataIdUnknown) && (typeId != dataId) &&
-              ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF) != 0)) {
-
-        xmlSecOtherError2(XMLSEC_ERRORS_R_RETRIEVAL_TYPE_MISMATCH,
-                          xmlSecKeyDataKlassGetName(dataId),
-                          "typeId=%s", xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(typeId)));
+    /* find data id for the current node and validate it */
+    ret = xmlSecKeyInfoCtxFindDataIdForNode(
+        typeId,
+        keyInfoCtx,
+        cur,
+        xmlSecKeyDataUsageRetrievalMethodNodeXml,
+        &dataId
+    );
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecKeyInfoCtxFindDataIdForNode", xmlSecKeyDataKlassGetName(typeId));
         xmlFreeDoc(doc);
         return(-1);
+    }
+    /* skip unknown data node */
+    if(dataId == xmlSecKeyDataIdUnknown) {
+        xmlFreeDoc(doc);
+        return(0);
     }
 
     /* read data node */
@@ -1377,8 +1452,68 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr k
         return(-1);
     }
 
+    /* done */
     xmlFreeDoc(doc);
     return(0);
+}
+
+/**
+ * Checks that the data dereferenced by a &lt;dsig:RetrievalMethod/&gt; element can be parsed
+ * as XML data.
+ *
+ * @return 1 if the data can be parsed as XML; 0 if the data is not an XML; and -1 if an error
+ * occurs
+ */
+static int
+xmlSecKeyDataRetrievalMethodCheckIfXml(const xmlChar* buffer, xmlSecSize bufferSize) {
+    xmlDocPtr doc;
+    xmlNodePtr cur;
+    xmlSecSize ii;
+    int bufferLen;
+    int options;
+
+    /* empty buffer is not XML */
+    if((buffer == NULL) || (bufferSize == 0)) {
+        return(0);
+    }
+
+    /* binary data (a DER encoded certificate for example) never starts with '<'
+     * skip spaces and see if the first non-space character is '<' */
+    for(ii = 0; ii < bufferSize; ++ii) {
+        if((buffer[ii] != ' ') && (buffer[ii] != '\t') && (buffer[ii] != '\n') && (buffer[ii] != '\r')) {
+            break;
+        }
+    }
+    if((ii >= bufferSize) || (buffer[ii] != '<')) {
+        return(0);
+    }
+
+    /* the data looks like XML: find out whether we can read it.
+     *
+     * Note: this is a "sniffing" parse of untrusted dereferenced data that we do not even
+     * expect to be XML, so we use a minimal set of parser options: neither entity substitution
+     * (XML_PARSE_NOENT) nor external DTD loading (XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR) is
+     * needed to look at the root element and both are attack vectors, and we keep libxml2's
+     * own limits in place (no XML_PARSE_HUGE) to avoid spending time on a huge input.
+     */
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(0), 0);
+    options = xmlSecParserGetDefaultOptions();
+    options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
+    doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
+    if(doc == NULL) {
+        /* don't log anything, this is an expected error */
+        return(0);
+    }
+    cur = xmlDocGetRootElement(doc);
+    if(cur == NULL) {
+        /* this is not XML if there is no root element */
+        xmlFreeDoc(doc);
+        return(0);
+    }
+    xmlFreeDoc(doc);
+
+    /* this is an XML document with a root element: we consider it an XML key data element */
+    return(1);
 }
 
 
@@ -1585,6 +1720,9 @@ xmlSecKeyDataKeyInfoReferenceReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr 
 
 
     XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(-1), NULL);
+
+    /* Note: the dereferenced data is parsed strictly (without XML_PARSE_RECOVER): the key data
+     * must not be extracted from a malformed document by guessing its structure. */
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, xmlSecParserGetDefaultOptions());
     if(doc == NULL) {
         xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));
@@ -1938,9 +2076,9 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
+    xmlSecKeyDestroy(generatedKey);
 
     /* success */
-    xmlSecKeyDestroy(generatedKey);
     return(0);
 }
 
@@ -2101,8 +2239,6 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
-
-    /* success */
     xmlSecKeyDestroy(generatedKey);
 
     /* if the KA transform set kamKeyData, attach a duplicate to the key */

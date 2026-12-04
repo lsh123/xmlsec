@@ -667,6 +667,49 @@ execDSigTest $res_fail \
     "retrieval-method x509" \
     "--enabled-key-data retrieval-method,key-name,x509"
 
+# The RetrievalMethod in this document declares Type="...#RSAKeyValue" while the
+# referenced element is an <X509Data/> element. The signature itself is valid
+# (<dsig:KeyInfo/> is not signed), so by default verification has to fail on the
+# key data type mismatch rather than silently accepting a different key data class.
+# Signing the template still works: the "Type" attribute is only used when reading
+# a <dsig:RetrievalMethod/> element, so the sign step is expected to succeed.
+extra_message="Negative test: RetrievalMethod/@Type does not match the referenced key data, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha256-rsa2048-retrieval-method-x509-data-type-mismatch" \
+    "sha256 rsa-sha256" \
+    "retrieval-method x509 rsa" \
+    "--enabled-key-data retrieval-method,key-name,x509,rsa --trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
+    "--enabled-key-data key-name $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123"
+
+# The same documents are accepted when the mismatch check is turned off with the
+# --keyinfo-flags option (the pre-1.3.14 lax behaviour).
+extra_message="RetrievalMethod/@Type mismatch is accepted because --keyinfo-flags turns the check off"
+execDSigTest $res_success \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha256-rsa2048-retrieval-method-x509-data-type-mismatch" \
+    "sha256 rsa-sha256" \
+    "retrieval-method x509 rsa" \
+    "--enabled-key-data retrieval-method,key-name,x509,rsa --trusted-$cert_format $topfolder/keys/cacert.$cert_format --keyinfo-flags no-retrieval-method-stop-on-mismatch-href" \
+    "--keyinfo-flags no-retrieval-method-stop-on-mismatch-href --enabled-key-data key-name $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-key-data retrieval-method,key-name,x509,rsa --trusted-$cert_format $topfolder/keys/cacert.$cert_format --keyinfo-flags no-retrieval-method-stop-on-mismatch-href"
+
+# Test that we reject a <dsig:RetrievalMethod/> element referencing an XML key data element
+# while declaring a type that can only be read in binary form. Note that the verification
+# fails and signing succeeds because signing does not process the <dsig:RetrievalMethod/>
+# element, so the sign step is expected to succeed. The "--keyinfo-flags no-retrieval-method-
+# stop-on-mismatch-href" bypass is not checked here: without the check the same document is
+# still rejected, only by the binary reader that gets the XML data instead of a DER encoded
+# certificate, so there is no lax behaviour to restore.
+extra_message="Negative test: RetrievalMethod/@Type requires binary data, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha256-rsa2048-retrieval-method-raw-x509-cert-type-mismatch" \
+    "sha256 rsa-sha256" \
+    "retrieval-method x509 raw-x509-cert rsa" \
+    "--enabled-key-data retrieval-method,key-name,x509,raw-x509-cert --trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
+    "--enabled-key-data key-name $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123"
+
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha256-ec-prime256v1-der-encoded-key-value" \

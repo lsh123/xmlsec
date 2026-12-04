@@ -504,8 +504,9 @@ xmlSecTransformKAMInitialize(xmlSecTransformKAMPtr params) {
 
     ret = xmlSecKeyInfoCtxInitialize(&(params->kdfKeyInfoCtx), NULL); /* no keys manager needed */
     if(ret < 0) {
+        /* xmlSecKeyInfoCtxInitialize() cleans up everything it initialized before failing,
+         * so there is nothing to clean up here */
         xmlSecInternalError("xmlSecKeyInfoCtxInitialize", NULL);
-        xmlSecTransformKAMFinalize(params);
         return(-1);
     }
 

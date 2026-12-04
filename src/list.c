@@ -111,12 +111,21 @@ xmlSecPtrListInitialize(xmlSecPtrListPtr list, xmlSecPtrListId id) {
 
 /**
  * @brief Cleans up a list object.
- * @details Cleans up the list initialized with #xmlSecPtrListInitialize function.
+ * @details Cleans up the list initialized with #xmlSecPtrListInitialize function. Calling
+ * this function on a zeroed (never initialized or already finalized) list is a no-op, so
+ * unlike the other functions of this API it does not require a valid list: this makes the
+ * "finalize" functions of the objects that embed a list idempotent, which is needed because
+ * many init functions clean up after themselves on failure and the caller may still call
+ * the matching finalize function (see #xmlSecKeyInfoCtxInitialize).
  * @param list the pointer to list.
  */
 void
 xmlSecPtrListFinalize(xmlSecPtrListPtr list) {
-    xmlSecAssert(xmlSecPtrListIsValid(list));
+    xmlSecAssert(list != NULL);
+
+    if(!xmlSecPtrListIsValid(list)) {
+        return;
+    }
 
     xmlSecPtrListEmpty(list);
     memset(list, 0, sizeof(xmlSecPtrList));

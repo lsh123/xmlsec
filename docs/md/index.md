@@ -44,6 +44,12 @@ see the Copyright file in the distribution for details.
   - (xmlsec-core, **not backward compatible**) Added the `--max-key-info-children` option (and the `maxKeyInfoChildren`
     field in the `xmlSecKeyInfoCtx` struct) to limit the number of dsig:KeyInfo child elements
     processed when reading (default: `10`; `0` disables the limit).
+  - (xmlsec-core, **not backward compatible**) Processing of the `<dsig:RetrievalMethod/>` element now aborts
+    when its optional `Type` attribute specifies a key data class different from the class of the referenced
+    element. To restore the old behaviour (the `Type` attribute is only a hint), use the new
+    `--keyinfo-flags` option with the value `no-retrieval-method-stop-on-mismatch-href` or clear
+    XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF flag in the `flags` field of the `xmlSecKeyInfoCtx`
+    struct in your application code.
   - (xmlsec-core, **not backward compatible**) Improved URIs classification for local URIs: URIs without
     a scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and
     all case-insensitive forms of the `file:` URI (`file:/...`, `file://...`) are now classified as `local`

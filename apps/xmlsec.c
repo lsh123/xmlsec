@@ -817,6 +817,42 @@ static xmlSecAppCmdLineParam maxKeyInfoChildrenParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam keyInfoFlagsParam = {
+    xmlSecAppCmdLineTopicDSigCommon |
+    xmlSecAppCmdLineTopicEncCommon,
+    "--keyinfo-flags",
+    NULL,
+    "--keyinfo-flags <list>"
+    "\n\tcomma separated list of the <dsig:KeyInfo /> processing flags to"
+    "\n\tenable (or disable when prefixed with \"no-\") on top of the default flags:"
+    "\n\t\"dont-stop-on-key-found\", \"stop-on-unknown-child\","
+    "\n\t\"keyvalue-stop-on-unknown-child\", \"retrieval-method-stop-on-unknown-href\","
+    "\n\t\"retrieval-method-stop-on-mismatch-href\", \"x509data-stop-on-unknown-child\","
+    "\n\t\"x509data-stop-on-unknown-cert\", \"x509data-stop-on-invalid-cert\","
+    "\n\t\"enckey-stop-on-failed-decryption\", \"stop-on-empty-node\".",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
+/**
+ * The subset of the #xmlSecKeyInfoCtx flags that has no dedicated command line
+ * option and can only be controlled via the "--keyinfo-flags" option.
+ */
+static const xmlSecAppCmdLineFlag keyInfoFlagsTable[] = {
+    { "dont-stop-on-key-found",                 XMLSEC_KEYINFO_FLAGS_DONT_STOP_ON_KEY_FOUND             },
+    { "stop-on-unknown-child",                  XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD              },
+    { "keyvalue-stop-on-unknown-child",         XMLSEC_KEYINFO_FLAGS_KEYVALUE_STOP_ON_UNKNOWN_CHILD     },
+    { "retrieval-method-stop-on-unknown-href",  XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_UNKNOWN_HREF    },
+    { "retrieval-method-stop-on-mismatch-href", XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF   },
+    { "x509data-stop-on-unknown-child",         XMLSEC_KEYINFO_FLAGS_X509DATA_STOP_ON_UNKNOWN_CHILD     },
+    { "x509data-stop-on-unknown-cert",          XMLSEC_KEYINFO_FLAGS_X509DATA_STOP_ON_UNKNOWN_CERT      },
+    { "x509data-stop-on-invalid-cert",          XMLSEC_KEYINFO_FLAGS_X509DATA_STOP_ON_INVALID_CERT      },
+    { "enckey-stop-on-failed-decryption",       XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION   },
+    { "stop-on-empty-node",                     XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE                 },
+    { NULL,                                     0                                                       }
+};
+
 
 /******************************************************************************
  *
@@ -1208,6 +1244,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &maxEncryptedKeyLevelParam,
 #endif /* XMLSEC_NO_XMLENC */
     &maxKeyInfoChildrenParam,
+    &keyInfoFlagsParam,
 
     /* Keys Manager params */
     &enabledKeyDataParam,
@@ -2418,6 +2455,14 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             return(-1);
         }
         keyInfoCtx->maxKeyInfoChildren = (xmlSecSize)maxKeyInfoChildren;
+    }
+
+    if(xmlSecAppCmdLineParamIsSet(&keyInfoFlagsParam)) {
+        ret = xmlSecAppCmdLineParamGetFlags(&keyInfoFlagsParam, keyInfoFlagsTable, &(keyInfoCtx->flags));
+        if(ret < 0) {
+            fprintf(stderr, "Error: failed to read key info flags\n");
+            return(-1);
+        }
     }
 
 #ifndef XMLSEC_NO_XMLENC

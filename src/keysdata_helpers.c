@@ -1151,6 +1151,10 @@ static int                      xmlSecKeyValueDhXmlWrite               (xmlSecKe
 
 /**
  * @brief DH Key data method for reading XML node.
+ * @details Reads the DH key value from @p node. Besides the required
+ * &lt;enc:Public/&gt; element, &lt;enc:P/&gt; and &lt;enc:Generator/&gt; are
+ * required too: a DH key value without them cannot be used for key agreement,
+ * so it is rejected as an invalid node before @p readFunc is called.
  * @param id the data id.
  * @param key the key.
  * @param node the pointer to data's value XML node.
@@ -1236,6 +1240,10 @@ done:
 
 /**
  * @brief DH Key data method for writing XML node.
+ * @details Writes the DH key value to @p node. @p writeFunc must fill the
+ * required components: &lt;enc:Public/&gt;, &lt;enc:P/&gt; and
+ * &lt;enc:Generator/&gt;; if any of them is empty the value is rejected
+ * (it could not be read back).
  * @param id the data id.
  * @param key the key.
  * @param node the pointer to data's value XML node.
@@ -1300,6 +1308,15 @@ xmlSecKeyDataDhXmlWrite(
     /* check that the required Public component is not empty */
     if(xmlSecBufferGetSize(&dhValue.pub) == 0) {
         xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
+    /* P and Generator are required as well: a DH key value without them cannot be
+     * used for key agreement and xmlSecKeyValueDhXmlRead() rejects such a document,
+     * so emitting it would produce XML that cannot be read back */
+    if((xmlSecBufferGetSize(&dhValue.p) == 0) || (xmlSecBufferGetSize(&dhValue.generator) == 0)) {
+        xmlSecInvalidDataError("DH key value is missing the P or Generator component",
+            xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
@@ -1398,7 +1415,8 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
 
     cur = xmlSecGetNextElementNode(node->children);
 
-    /* first is P node. It is OPTIONAL */
+    /* first is P node. It is OPTIONAL per the schema but required for a usable
+     * key (see the validation at the end of the function) */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeDHP, xmlSecEncNs))) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->p), cur);
         if(ret < 0) {
@@ -1425,7 +1443,8 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         }
         cur = xmlSecGetNextElementNode(cur->next);
     }
-    /* next is Generator node. It is OPTIONAL */
+    /* next is Generator node. It is OPTIONAL per the schema but required for a
+     * usable key (see the validation at the end of the function) */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeDHGenerator, xmlSecEncNs))) {
         ret = xmlSecBufferBase64NodeContentRead(&(data->generator), cur);
         if(ret < 0) {
@@ -1494,18 +1513,27 @@ xmlSecKeyValueDhXmlRead(xmlSecKeyValueDhPtr data, xmlNodePtr node) {
         return(-1);
     }
 
-    /* P and Generator must be present or absent together: both are required
-     * for the key to be usable and the backend readFuncs reject a half-present
-     * pair anyway. (seed, pgenCounter) are an all-or-nothing group too.
+    /* P and Generator are REQUIRED and must come together: a DH key value without
+     * the prime and the generator cannot be used for key agreement and every backend
+     * readFunc rejects it anyway (see xmlSecOpenSSLKeyDataDhRead() and
+     * xmlSecMSCngKeyDataDhRead()). Reporting it here turns a crypto layer failure
+     * into a proper XML validation error. Note that this is stricter than the XML
+     * Encryption schema, where both elements are optional.
+     * (seed, pgenCounter) are an all-or-nothing group too, but they are not required.
      * Unlike the schema above, Q is NOT part of the group: PKCS#3
      * DHdomainParameters make q OPTIONAL, the OpenSSL PKCS#3 form omits q and
      * the MSCng BCrypt blob never carries it, so requiring Q here rejected
      * q-less DH keys that xmlsec 1.3.12 / 1.3.13 accepted and that this file's
      * own writer emits. A present Q is still base64-decoded and validated by
      * the backend readFunc. */
-    if(pPresent != genPresent) {
+    if(pPresent == 0) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_NODE, NULL,
-            "P and Generator must be present or absent together");
+            "missing required element 'P'");
+        return(-1);
+    }
+    if(genPresent == 0) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_NODE, NULL,
+            "missing required element 'Generator'");
         return(-1);
     }
     if(seedPresent != pgenCounterPresent) {

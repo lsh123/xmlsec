@@ -125,10 +125,87 @@ xmlSecAppCmdLineParamGetTime(xmlSecAppCmdLineParamPtr param, time_t def) {
     return((param->value != NULL) ? param->value->timeValue : def);
 }
 
+/**< Applies the values of a string list parameter to the given flags bit mask: every name found in
+ * @p table sets the corresponding bits and a name prefixed with "no-" clears them. The value of
+ * @p flags on entry is used as a starting point, so passing the default flags value allows overriding
+ * just a part of the defaults. @p table must be an array of flags with the last
+ * element of the array having the NULL name.
+ *
+ * All the values of the parameter are applied in the order they were read (a parameter can hold
+ * more than one value when it has the #xmlSecAppCmdLineParamFlagMultipleValues flag), so a name
+ * in a later value may override the same bit set by an earlier one.
+ *
+ * Prints an error message to stderr and returns -1 if the parameter is
+ * not a string list or contains a name that is not in @p table. */
 int
-xmlSecAppCmdLineParamsListParse(xmlSecAppCmdLineParamPtr* params,
-                                xmlSecAppCmdLineTopic topics,
-                                int argc, const char** argv, int pos) {
+xmlSecAppCmdLineParamGetFlags(
+    xmlSecAppCmdLineParamPtr param,
+    const xmlSecAppCmdLineFlag table[],
+    unsigned int* flags
+) {
+    xmlSecAppCmdLineValuePtr value;
+    const xmlSecAppCmdLineFlag* flag;
+    const char* string;
+    const char* name;
+    int negate;
+
+    if((param == NULL) || (table == NULL) || (flags == NULL)) {
+        fprintf(stderr, "Error: parameter or flags are NULL.\n");
+        return(-1);
+    }
+    if(param->type != xmlSecAppCmdLineParamTypeStringList) {
+        fprintf(stderr, "Error: parameter \"%s\" is not a string list.\n",
+            xmlSecAppCmdLineParamGetName(param));
+        return(-1);
+    }
+
+    for(value = param->value; value != NULL; value = value->next) {
+        string = value->strListValue;
+        while((string != NULL) && (string[0] != '\0')) {
+            name = string;
+            negate = 0;
+            if(strncmp(name, "no-", 3) == 0) {
+                name += 3;
+                negate = 1;
+            }
+            for(flag = table; flag->name != NULL; ++flag) {
+                if(strcmp(name, flag->name) == 0) {
+                    break;
+                }
+            }
+            if(flag->name == NULL) {
+                fprintf(stderr, "Error: invalid flag \"%s\" for option \"%s\".\n", string,
+                    xmlSecAppCmdLineParamGetName(param));
+                fprintf(stderr, "The valid flags for option \"%s\" are:",
+                    xmlSecAppCmdLineParamGetName(param));
+                for(flag = table; flag->name != NULL; ++flag) {
+                    fprintf(stderr, " %s", flag->name);
+                }
+                fprintf(stderr, " (a flag can be prefixed with \"no-\" to clear it).\n");
+                return(-1);
+            }
+            if(negate != 0) {
+                (*flags) &= ~(flag->flag);
+            } else {
+                (*flags) |= flag->flag;
+            }
+            string += strlen(string) + 1;
+        }
+    }
+    return(0);
+}
+
+/** @p params specifies the list of command line parameters to parse and should be
+ * NULL terminated.
+ */
+int
+xmlSecAppCmdLineParamsListParse(
+    xmlSecAppCmdLineParamPtr* params,
+    xmlSecAppCmdLineTopic topics,
+    int argc,
+    const char** argv,
+    int pos
+) {
     xmlSecAppCmdLineParamPtr param;
     int ii;
     int ret;
@@ -268,28 +345,34 @@ xmlSecAppCmdLineMatchParam(const char* argvParam, const char* paramName,
     return(0);
 }
 
+/** @p params should be NULL-terminated. */
 static xmlSecAppCmdLineParamPtr
-xmlSecAppCmdLineParamsListFind(xmlSecAppCmdLineParamPtr* params, xmlSecAppCmdLineTopic topics,
-                                const char* name) {
-    size_t i;
+xmlSecAppCmdLineParamsListFind(
+    xmlSecAppCmdLineParamPtr* params,
+    xmlSecAppCmdLineTopic topics,
+    const char* name
+) {
+    size_t ii;
     int canHaveNameString;
 
     assert(params != NULL);
     assert(name != NULL);
 
-    for(i = 0; params[i] != NULL; ++i) {
-        if((params[i]->topics & topics) == 0) {
+    for(ii = 0; (params[ii] != NULL); ++ii) {
+        const xmlSecAppCmdLineParamPtr param = params[ii];
+
+        if((param->topics & topics) == 0) {
             continue;
         }
-        canHaveNameString = ((params[i]->flags & xmlSecAppCmdLineParamFlagParamNameValue) != 0) ? 1 : 0;
-        if(params[i]->fullName != NULL) {
-            if(xmlSecAppCmdLineMatchParam(name, params[i]->fullName, canHaveNameString) == 1) {
-                return(params[i]);
+        canHaveNameString = ((param->flags & xmlSecAppCmdLineParamFlagParamNameValue) != 0) ? 1 : 0;
+        if(param->fullName != NULL) {
+            if(xmlSecAppCmdLineMatchParam(name, param->fullName, canHaveNameString) == 1) {
+                return(param);
             }
         }
-        if(params[i]->shortName != NULL) {
-            if(xmlSecAppCmdLineMatchParam(name, params[i]->shortName, canHaveNameString) == 1) {
-                return(params[i]);
+        if(param->shortName != NULL) {
+            if(xmlSecAppCmdLineMatchParam(name, param->shortName, canHaveNameString) == 1) {
+                return(param);
             }
         }
     }

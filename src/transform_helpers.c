@@ -273,6 +273,12 @@ xmlSecTransformSizeAddChecked(xmlSecSize* total, xmlSecSize size) {
  * For this format, FixedInfo is a bit string equal to the following concatenation:
  *
  * AlgorithmID || PartyUInfo || PartyVInfo {|| SuppPubInfo }{|| SuppPrivInfo }
+ *
+ * Note: the result contains SuppPrivInfo, the only private ConcatKDF parameter
+ * (whose buffer is marked secure during initialization), so @p bufFixedInfo is marked
+ * secure here too: this keeps the value wiped with xmlSecMemCleanse() when the buffer
+ * is freed or grown. All in-tree callers already pass a secure buffer (the output
+ * buffer of a key derivation transform).
  */
 int
 xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr params, xmlSecBufferPtr bufFixedInfo) {
@@ -281,6 +287,10 @@ xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr par
 
     xmlSecAssert2(params != NULL, -1);
     xmlSecAssert2(bufFixedInfo != NULL, -1);
+
+    /* do this before growing the buffer so that the growth is done the secure way
+     * (see xmlSecBufferSetMaxSize()) */
+    xmlSecBufferMakeSecure(bufFixedInfo);
 
     size = 0;
     xmlSecTransformSizeAddChecked(&size, xmlSecBufferGetSize(&(params->bufAlgorithmID)));
@@ -342,16 +352,21 @@ xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr par
 
 #endif /* XMLSEC_NO_CONCATKDF */
 
-/* Seeds the current recursion counters of a freshly created KeyInfo context used to
- * process a child &lt;dsig:KeyInfo/&gt; element of a transform node (the
+/* Seeds the current recursion counters and the operation of a freshly created KeyInfo
+ * context used to process a child &lt;dsig:KeyInfo/&gt; element of a transform node (the
  * &lt;enc:OriginatorKeyInfo/&gt; or &lt;enc:RecipientKeyInfo/&gt; of an
- * &lt;enc:AgreementMethod/&gt;). The counters are internal state and so are deliberately
- * not copied by xmlSecKeyInfoCtxCopyUserPref(). */
+ * &lt;enc:AgreementMethod/&gt;). The counters and the operation are internal state and
+ * so are deliberately not copied by xmlSecKeyInfoCtxCopyUserPref(). Without the
+ * operation, a nested &lt;enc:EncryptedKey/&gt; or &lt;xenc11:DerivedKey/&gt; inside
+ * these elements cannot be processed: xmlSecKeyInfoCtxCreateEncCtx() would map the
+ * unset operation to xmlSecTransformOperationNone and the encryption/decryption
+ * would fail. */
 static void
-xmlSecTransformKeyInfoCtxSeedRecursionLevels(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyInfoCtxPtr parentKeyInfoCtx) {
+xmlSecTransformKeyInfoCtxSeedInternalState(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyInfoCtxPtr parentKeyInfoCtx) {
     xmlSecAssert(keyInfoCtx != NULL);
     xmlSecAssert(parentKeyInfoCtx != NULL);
 
+    keyInfoCtx->operation = parentKeyInfoCtx->operation;
     keyInfoCtx->curRetrievalMethodLevel = parentKeyInfoCtx->curRetrievalMethodLevel;
     keyInfoCtx->curKeyInfoReferenceLevel = parentKeyInfoCtx->curKeyInfoReferenceLevel;
 
@@ -390,7 +405,7 @@ xmlSecTransformReadKeyInfoNode(xmlSecKeyDataType keyType, xmlNodePtr node,
         xmlSecInternalError("xmlSecKeyInfoCtxCopyUserPref", xmlSecNodeGetName(node));
         goto done;
     }
-    xmlSecTransformKeyInfoCtxSeedRecursionLevels(&keyInfoCtx, transformCtx->parentKeyInfoCtx);
+    xmlSecTransformKeyInfoCtxSeedInternalState(&keyInfoCtx, transformCtx->parentKeyInfoCtx);
     keyInfoCtx.mode = xmlSecKeyInfoModeRead;
 
     ret = xmlSecTransformSetKeyReq(transform, &(keyInfoCtx.keyReq));
@@ -449,7 +464,7 @@ xmlSecTransformWriteKeyInfoNode(xmlSecKeyPtr key, xmlNodePtr node,
         xmlSecInternalError("xmlSecKeyInfoCtxCopyUserPref", xmlSecNodeGetName(node));
         goto done;
     }
-    xmlSecTransformKeyInfoCtxSeedRecursionLevels(&keyInfoCtx, transformCtx->parentKeyInfoCtx);
+    xmlSecTransformKeyInfoCtxSeedInternalState(&keyInfoCtx, transformCtx->parentKeyInfoCtx);
     keyInfoCtx.mode = xmlSecKeyInfoModeWrite;
     keyInfoCtx.keyReq.keyType = xmlSecKeyDataTypePublic; /* write public keys only */
 
@@ -539,12 +554,21 @@ xmlSecTransformKAMFinalize(xmlSecTransformKAMPtr params) {
  * Used by Key Agreement Methods as the default derived key size when the
  * uplevel key requirements do not specify one (e.g. signature methods
  * such as HMAC which accept keys of any size).
+ *
+ * Note: the core library has no access to the digest implementations of the crypto
+ * backends, so the sizes listed here duplicate the tables in the backend "digests"
+ * sources and have to be updated whenever a digest algorithm is added to
+ * src/strings.c and to the backends. An algorithm that is not listed here simply has
+ * no default derived key size: the key size must then come from the key requirements,
+ * otherwise the key derivation fails.
  */
 static xmlSecSize
 xmlSecTransformKAMDigestOutputSizeGet(const xmlChar* href) {
     xmlSecAssert2(href != NULL, 0);
 
-    if(xmlStrcmp(href, xmlSecHrefSha1) == 0) {
+    if(xmlStrcmp(href, xmlSecHrefMd5) == 0) {
+        return(16);
+    } else if(xmlStrcmp(href, xmlSecHrefSha1) == 0) {
         return(20);
     } else if(xmlStrcmp(href, xmlSecHrefSha224) == 0) {
         return(28);
@@ -564,6 +588,12 @@ xmlSecTransformKAMDigestOutputSizeGet(const xmlChar* href) {
         return(64);
     } else if(xmlStrcmp(href, xmlSecHrefRipemd160) == 0) {
         return(20);
+    } else if(xmlStrcmp(href, xmlSecHrefGostR3411_94) == 0) {
+        return(32);
+    } else if(xmlStrcmp(href, xmlSecHrefGostR3411_2012_256) == 0) {
+        return(32);
+    } else if(xmlStrcmp(href, xmlSecHrefGostR3411_2012_512) == 0) {
+        return(64);
     }
 
     /* not found */
@@ -941,8 +971,9 @@ xmlSecTransformKAMExecuteKdf(xmlSecTransformKAMPtr params, xmlSecTransformOperat
         goto done;
     }
 
-    /* swap content and all flags */
+    /* swap content and all flags, just to be sure enforce secure flag on the output */
     xmlSecBufferSwap(out, memBuf);
+    xmlSecBufferMakeSecure(out);
     res = 0;
 
 done:
@@ -1036,7 +1067,9 @@ void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
  *        is then bounded by #XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE only, and the
  *        digest size itself is checked by #xmlSecTransformHmacWriteOutput and
  *        #xmlSecTransformHmacVerify when the real digest becomes available.
- * @param res on return, the HMAC output size in bits.
+ * @param res on return, the HMAC output size in bits. The value is not modified when
+ *        this function fails (all validation is done before writing it), which matters
+ *        because callers pass the same transform field as @p defaultSize and @p res.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -1061,8 +1094,13 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
          * function fails.
          */
         ret = xmlSecGetNodeContentAsSize(cur, 0, &size);
-        if((ret != 0) || (size == 0)) {
+        if(ret != 0) {
             xmlSecInternalError("xmlSecGetNodeContentAsSize(HMACOutputLength)", NULL);
+            return(-1);
+        }
+        if(size == 0) {
+            /* a zero length comes from the document, not from a library failure */
+            xmlSecInvalidNodeContentError(cur, NULL, "HMAC output length must be greater than zero");
             return(-1);
         }
 
@@ -1966,7 +2004,9 @@ xmlSecTransformChaCha20ParamsRead(xmlNodePtr node, xmlSecByte *iv, xmlSecSize iv
         return(-1);
     }
 
-    /* first optional Nonce node (12 bytes, hex-encoded) */
+    /* first optional Nonce node (12 bytes, hex-encoded); when it is missing the nonce
+     * bytes stay zero and @p noncePresent is 0 (note that
+     * xmlSecTransformChaCha20ParamsWrite() always writes the element) */
     cur = xmlSecGetNextElementNode(node->children);
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs))) {
         ret = xmlSecGetNodeContentAsHex(cur, &buf);
@@ -2037,7 +2077,11 @@ xmlSecTransformChaCha20ParamsWrite(xmlNodePtr node, const xmlSecByte *iv, xmlSec
     xmlSecAssert2(iv != NULL, -1);
     xmlSecAssert2(ivSize >= XMLSEC_CHACHA20_IV_SIZE, -1);
 
-    /* add nonce node if needed */
+    /* always write the nonce: the readers accept a document without the optional
+     * <dsig-more:Nonce/> element (the nonce bytes are zero then), but an explicit
+     * element leaves no doubt about the effective value. As a consequence, re-writing
+     * a document that omitted the element adds an explicit all-zero
+     * <dsig-more:Nonce/> element, without changing the effective value. */
     cur = xmlSecGetNextElementNode(node->children);
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs))) {
         xmlNodePtr nonceNode;
@@ -2181,9 +2225,11 @@ xmlSecTransformChaCha20Poly1305ParamsRead(xmlNodePtr node, xmlSecBufferPtr aad,
         aadContentLen = xmlStrlen(aadContent);
         if(aadContentLen > 0) {
             if((xmlSecSize)aadContentLen > XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE) {
-                /* entity references (only present in the tree if the caller
-                * disables XML_PARSE_NOENT) can grow the content beyond the
-                * pre-check above */
+                /* this is the only bound on the AAD size: libxml2 has to materialize
+                 * the node content before it can be measured (and entity references,
+                 * only present in the tree if the caller disables XML_PARSE_NOENT, can
+                 * make it much bigger than the serialized text), so this check must
+                 * not be removed as a "duplicate" */
                 xmlSecInvalidSizeMoreThanError("AAD content length", (xmlSecSize)aadContentLen,
                     XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE, NULL);
                 xmlFree(aadContent);
@@ -2226,7 +2272,11 @@ xmlSecTransformChaCha20Poly1305ParamsWrite(xmlNodePtr node, const xmlSecByte *iv
     xmlSecAssert2(iv != NULL, -1);
     xmlSecAssert2(ivSize >= XMLSEC_CHACHA20_NONCE_SIZE, -1);
 
-    /* add nonce node if needed */
+    /* always write the nonce: the readers accept a document without the optional
+     * <dsig-more:Nonce/> element (the nonce bytes are zero then), but an explicit
+     * element leaves no doubt about the effective value. As a consequence, re-writing
+     * a document that omitted the element adds an explicit all-zero
+     * <dsig-more:Nonce/> element, without changing the effective value. */
     cur = xmlSecGetNextElementNode(node->children);
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodeChaCha20Nonce, xmlSecDSig2021MoreNs))) {
         xmlNodePtr nonceNode;
@@ -2341,9 +2391,10 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
                 return(-1);
             }
             if(xmlSecBufferGetSize(&(oaepParams->oaepParams)) > XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE) {
-                /* entity references (only present in the tree if the caller
-                 * disables XML_PARSE_NOENT) can grow the decoded content
-                 * beyond the pre-check above */
+                /* this is the only bound on the decoded OAEPparams size: the node content
+                 * is decoded as a whole (and entity references, only present in the tree
+                 * if the caller disables XML_PARSE_NOENT, can make it bigger than the
+                 * serialized text), so this check must not be removed as a "duplicate" */
                 xmlSecInvalidSizeMoreThanError("decoded OAEPparams size",
                     xmlSecBufferGetSize(&(oaepParams->oaepParams)),
                     XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE, NULL);

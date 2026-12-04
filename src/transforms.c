@@ -140,7 +140,19 @@ xmlSecTransformIdsShutdown(void) {
 
 /**
  * @brief Registers a transform klass in the global list.
- * @details Registers @p id in the global list of transform klasses.
+ * @details Registers @p id in the global list of transform klasses. Registering the
+ * same klass more than once is a no-op: the list is shared by the whole process and
+ * is never trimmed (there is no unregistration API), so an application that registers
+ * its custom klasses every time it sets up a keys manager must not grow the list
+ * forever. Lookups scan the list linearly and the first klass matching the requested
+ * href/name wins, so registering two different klasses for the same href and usage is
+ * not supported: the second one would never be used.
+ *
+ * Note: this function is not thread safe: it modifies a process-wide list and must
+ * not be called while another thread is using the library (register the custom
+ * klasses during the application initialization, between #xmlSecInit and
+ * #xmlSecShutdown).
+ *
  * @param id the transform klass.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -150,6 +162,17 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
     int ret;
 
     xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+
+    /* do not store the same klass twice: every lookup would have to scan the
+     * duplicates for the lifetime of the process (see the note above) */
+    ret = xmlSecTransformIdListFind(xmlSecTransformIdsGet(), id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformIdListFind",
+                            xmlSecTransformKlassGetName(id));
+        return(-1);
+    } else if(ret == 1) {
+        return(0);
+    }
 
     ret = xmlSecPtrListAdd(xmlSecTransformIdsGet(), (xmlSecPtr)id);
     if(ret < 0) {
@@ -975,6 +998,13 @@ xmlSecTransformCtxNodesListRead(xmlSecTransformCtxPtr ctx, xmlNodePtr node, xmlS
     return(0);
 }
 
+/* returns 1 if str starts with prefix, 0 otherwise */
+static inline int
+xmlSecStartsWith(const xmlChar* str, const xmlChar* prefix) {
+    xmlSecAssert2(prefix != NULL, 0);
+    return((xmlStrncmp(str, prefix, xmlStrlen(prefix)) == 0) ? 1 : 0);
+}
+
 /**
  * @brief Parses URI and adds xpointer transforms if required.
  * @details Parses uri and adds xpointer transforms if required.
@@ -1066,7 +1096,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         /* nothing else to do */
         res = 0;
         goto done;
-    } else if((xptr != NULL) && (xptr[1] == '\0')) {
+    } else if(xptr[1] == '\0') {
         /* a trailing empty fragment ("#" or "uri#") identifies the whole
          * document, so treat it as a URI with no fragment at all
          * (RFC 3986 4.1/5); ctx->xptrExpr stays NULL */
@@ -1100,7 +1130,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         goto done;
     }
 
-    if((xmlStrncmp(xptr, BAD_CAST "#xpointer(", 10) == 0) || (xmlStrncmp(xptr, BAD_CAST "#xmlns(", 7) == 0)) {
+    if((xmlSecStartsWith(xptr, BAD_CAST "#xpointer(") == 1) || (xmlSecStartsWith(xptr, BAD_CAST "#xmlns(") == 1)) {
         ++xptr;
         nodeSetType = xmlSecNodeSetTree;
     } else if((ctx->flags & XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK) != 0) {
@@ -1387,14 +1417,22 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
 
     ret = xmlSecTransformInputURIOpen(uriTransform, uri);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecTransformInputURIOpen", NULL, "uri=%s", xmlSecErrorsSafeString(uri));
+        xmlSecInternalError2("xmlSecTransformInputURIOpen", xmlSecTransformGetName(uriTransform),
+            "uri=%s", xmlSecErrorsSafeString(uri));
         return(-1);
     }
 
     /* we do not need to do something special for this transform */
     ret = xmlSecTransformCtxPrepare(ctx, xmlSecTransformDataTypeUnknown);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxPrepare(TypeUnknown)", NULL);
+        xmlSecInternalError("xmlSecTransformCtxPrepare(TypeUnknown)", xmlSecTransformGetName(uriTransform));
+
+        /* close the stream to release the file handle / network connection */
+        ret = xmlSecTransformInputURIClose(uriTransform);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecTransformInputURIClose", xmlSecTransformGetName(uriTransform));
+            /* ignore error */
+        }
         return(-1);
     }
 
@@ -1404,14 +1442,20 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
     ret = xmlSecTransformPump(uriTransform, uriTransform->next, ctx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformPump", xmlSecTransformGetName(uriTransform));
+
+        /* close the stream to release the file handle / network connection */
+        ret = xmlSecTransformInputURIClose(uriTransform);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecTransformInputURIClose", xmlSecTransformGetName(uriTransform));
+            /* ignore error */
+        }
         return(-1);
     }
 
     /* Close to free up file handle */
     ret = xmlSecTransformInputURIClose(uriTransform);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformInputURIClose",
-                            xmlSecTransformGetName(uriTransform));
+        xmlSecInternalError("xmlSecTransformInputURIClose", xmlSecTransformGetName(uriTransform));
         return(-1);
     }
 
@@ -3244,8 +3288,7 @@ xmlSecTransformIOBufferDestroy(xmlSecTransformIOBufferPtr buffer) {
 }
 
 static int
-xmlSecTransformIOBufferRead(xmlSecTransformIOBufferPtr buffer,
-                            xmlSecByte *buf, int len) {
+xmlSecTransformIOBufferRead(xmlSecTransformIOBufferPtr buffer, xmlSecByte *buf, int len) {
     xmlSecSize size;
     int ret;
     int res;
@@ -3259,10 +3302,11 @@ xmlSecTransformIOBufferRead(xmlSecTransformIOBufferPtr buffer,
     XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(-1), xmlSecTransformGetName(buffer->transform));
     ret = xmlSecTransformPopBin(buffer->transform, buf, size, &size, buffer->transformCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformPopBin",
-                            xmlSecTransformGetName(buffer->transform));
+        xmlSecInternalError("xmlSecTransformPopBin", xmlSecTransformGetName(buffer->transform));
         return(-1);
     }
+
+    /* IO transform may return less data than requested or even no data at all (eg waiting for more input) */
     XMLSEC_SAFE_CAST_SIZE_TO_INT(size, res, return(-1), NULL);
     return(res);
 }

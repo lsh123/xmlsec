@@ -33,47 +33,10 @@ static int gXmlSecIsInitialized = 0;
 /* new parser option XML_PARSE_NO_XXE available since 2.13.0 */
 #if LIBXML_VERSION < 21300
 /*
- * Custom external entity handler, denies all files except the initial
- * document we're parsing. libxml2 (< 2.13) routes every external load
- * through the process-wide loader set by xmlSetExternalEntityLoader():
- * external general entities, external DTD subsets, and the initial
- * document when loaded via xmlCreateURLParserCtxt(),
- * xmlCreateFileParserCtxt() (an alias for xmlCreateURLParserCtxt()),
- * or xmlCtxtReadFile() (xmlCreateMemoryParserCtxt() creates the
- * document input directly and does not involve the loader). The initial
- * document load invokes the loader on a context with no input on the
- * stack (ctxt->input == NULL) before the document input stream is
- * created; a fresh context starts with ctxt->input_id == 1 and every
- * new input stream increments it (xmlNewInputStream()), so a
- * fresh-context document load is the only case with input_id <= 1 at
- * the loader call. External general entities are loaded in a freshly
- * created context (xmlCreateEntityParserCtxtInternal()) that gets
- * input_id from the context the entity is referenced in, which has
- * input_id > 1 by then, so entity loads are always denied. External DTD
- * subsets are loaded while the document input is already on the stack
- * (ctxt->input != NULL) and are denied as well.
- * Note: the initial document of a reused context (e.g. a second
- * xmlCtxtReadFile() on the same context) is also denied:
- * xmlCtxtReset() does not reset input_id, so at that point the context
- * state (no input on the stack, input_id > 1) is indistinguishable from
- * the fresh entity context above. xmlsec's own parse functions always
- * use fresh parser contexts, so this only affects applications that
- * reuse contexts for direct libxml2 loads.
- *
- * Maintenance: this heuristic depends on undocumented libxml2 internals: the
- * value of ctxt->input_id in a freshly created parser context, the fact that
- * xmlNewInputStream() increments it for every new input stream, and the
- * places where xmlCreateURLParserCtxt() and
- * xmlCreateEntityParserCtxtInternal() create parser contexts and input
- * streams. These assumptions must be re-verified whenever the minimum
- * supported libxml2 version changes or a new libxml2 patch release is used,
- * because a change in any of them breaks the heuristic in one of two
- * directions: an input_id value that stays small for external entity or DTD
- * subset loads would let those loads through (an XXE vulnerability), while an
- * input_id value that grows earlier or gets reset would deny legitimate
- * initial document loads (false denials). The recommended configuration is to
- * deploy with libxml2 >= 2.13: this loader is not compiled at all then and the
- * documented XML_PARSE_NO_XXE parser option is used instead (see src/parser.c).
+ * Custom external entity handler, denies all external loads except
+ * the load of the initial document we're parsing. It relies on undocumented
+ * LibXML2 behavior in the historical versions (<2.13.0). Newer LibXML2
+ * versions use the documented / supported XML_PARSE_NO_XXE parser option.
  */
 static xmlParserInputPtr
 xmlSecNoXxeExternalEntityLoader(
@@ -106,22 +69,8 @@ xmlSecNoXxeExternalEntityLoader(
 #endif /* LIBXML_VERSION < 21300 */
 
 /**
- * @brief Wrapper for xmlSetExternalEntityLoader.
- * @details Wrapper for xmlSetExternalEntityLoader.
- *
- * Note: for builds using libxml2 < 2.13, xmlsec protects the application from
- * XML External Entity (XXE) attacks by installing its own loader that denies
- * all external entities and DTD subsets (see xmlSecInit()). Passing NULL
- * restores the loader that was in effect before xmlSecInit() was called, which
- * removes xmlsec's XXE protection for the whole process, including xmlsec's own
- * document parsing, until xmlSecInit() is called again. There is no public API
- * to re-install xmlsec's loader without re-initializing the library.
- *
- * Note: applications that need a custom entity resolver should install it with
- * a non-NULL @p entityLoader and make sure the custom resolver keeps denying
- * external entities and DTD subsets (for example, it can save the loader that
- * is in effect with xmlGetExternalEntityLoader() and chain to it, or restore a
- * loader that denies external entities when it is done), instead of passing NULL.
+ * @brief Deprecated. Wrapper for xmlSetExternalEntityLoader.
+ * @details Deprecated. Wrapper for xmlSetExternalEntityLoader.
  *
  * @param entityLoader the new entity resolver function, or NULL to restore the
  * loader that was in effect when the library was initialized (for builds using
@@ -135,8 +84,14 @@ xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
     } else if(xmlSecDefaultExternalEntityLoader != NULL) {
         xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
     } else {
-        /* log an error but ignore it (non critical) */
-        xmlSecXmlError("xmlSecSetExternalEntityLoader", NULL);
+        /* log an error but ignore it (non critical): there is nothing to restore,
+         * because xmlSecInit() never saved a loader (xmlSecInit() was not called,
+         * the library has already been shut down, or the application cleared
+         * libxml2's global external entity loader before xmlSecInit() ran) */
+        xmlSecOtherError(XMLSEC_ERRORS_R_XMLSEC_FAILED, NULL,
+            "there is no saved external entity loader to restore: call xmlSecInit() "
+            "before xmlSecSetExternalEntityLoader() and do not clear libxml2's global "
+            "external entity loader before initializing xmlsec");
     }
 }
 
@@ -146,31 +101,15 @@ xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
  * @details Initializes XML Security Library. The dependent libraries
  * (LibXML and LibXSLT) must be initialized before calling this function.
  *
- * Note: for builds using libxml2 < 2.13 the library saves the external entity
- * loader that is in effect at this point and uses it to load the initial
- * document. The application MUST NOT clear libxml2's global external entity
- * loader (for example, by calling xmlSetExternalEntityLoader(NULL)) before
- * calling this function: the saved loader would be NULL and loading documents
- * from a URL or a file name would fail.
- *
- * Calling this function more than once per process is allowed only when
- * the previous call succeeded: a second call after a successful initialization
- * does nothing and returns 0. Calling this function again after an earlier call
- * failed is not supported: the library is left partially initialized by the
- * failed call (see the note above) and the retry re-runs the sub-initialization
- * routines over the still valid global lists (IO callbacks, key data,
- * transforms), orphaning the first-generation data (the dynamically allocated
- * xmlSecIOCallback structs are never freed) and resulting in a bounded
- * one-time memory leak.
- *
- * Note: in case of failure the library is left partially
- * initialized and this state is not recoverable.
+ * Not thread safe. Calling this function more than once per process is NOT allowed.
+ * In case of failure, the library initialization state is undefined and the application
+ * MUST abort the process or otherwise ensure that the library is not used.
  *
  * @return 0 on success or a negative value otherwise.
  */
 int
 xmlSecInit(void) {
-    /* prevent double initialization */
+    /* prevent double initialization (not reliable and not supported, just in case) */
     if(gXmlSecIsInitialized != 0) {
         return(0);
     }
@@ -226,8 +165,9 @@ xmlSecInit(void) {
  * @brief Cleans up the XML Security Library.
  * @details Cleans up the XML Security Library.
  *
- * Note: Once this function has been called it might be
- * impossible to reinitialize the library correctly.
+ * Not thread safe. Calling this function more than once per process is NOT allowed.
+ * In case of failure, the library initialization state is undefined and the application
+ * MUST abort the process or otherwise ensure that the library is not used.
  *
  * @return 0 on success or a negative value otherwise.
  */
@@ -235,7 +175,7 @@ int
 xmlSecShutdown(void) {
     int res = 0;
 
-    /* prevent double shutdown */
+    /* prevent double shutdown (not reliable and not supported, just in case) */
     if(gXmlSecIsInitialized != 1) {
         return(0);
     }
@@ -262,7 +202,9 @@ xmlSecShutdown(void) {
     /* restore the original external entity loader: only libxml2 < 2.13 needs
      * it, because that is the only case where xmlSecInit() replaced the
      * global loader with xmlsec's XXE protection loader.*/
-    xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
+    if(xmlSecDefaultExternalEntityLoader != NULL) {
+        xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
+    }
 #endif /* LIBXML_VERSION < 21300 */
     xmlSecDefaultExternalEntityLoader = NULL;
 

@@ -149,7 +149,7 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
 #if defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32)
 
 /* the default flags for LoadLibraryExW, can be overridden by defining XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS
- * at compile time */
+ * at compile time. */
 #if !defined(XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS)
 #define XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS       0
 #endif /* !defined(XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS) */
@@ -190,7 +190,9 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
     }
 
 #if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-    /* application should enforce the policy for loading DLL (e.g., prevent DLL preloading attacks from the current directory) */
+    /* the application is responsible for the policy of loading DLLs (e.g., prevent DLL
+     * preloading attacks from the current directory) because we always load the back-end by
+     * its bare module name */
     lib->handle = LoadLibraryExW(wcLibFilename, NULL,  XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS);
     if(lib->handle == NULL) {
         xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);
@@ -232,7 +234,7 @@ xmlSecCryptoDLLibraryCreate(const xmlChar* name) {
 
     /* the name is embedded into the library filename (see
      * xmlSecCryptoDLLibraryConstructFilename) and into the get-functions
-     * symbol name. The fixed "lib$PACKAGE-" prefix already makes path
+     * symbol name. The fixed "lib<PACKAGE>-" prefix (see XMLSEC_CRYPTO_DL_LIB_TMPL) already makes path
      * traversal impractical, but reject names containing path separators
      * to remove any doubt; a valid crypto name never contains them */
     for(p = name; (*p != '\0'); ++p) {
@@ -466,7 +468,7 @@ static int gXmlSecCryptoDLEngineInitialized = 0;
  * @details Initializes the dynamic library loading engine. This function is
  * normally called by xmlSecInit() and should not be called by the
  * application directly. This function MUST be called no more than once per process.
- * In  case of failure the dynamic library loading engine is left
+ * In case of failure the dynamic library loading engine is left
  * in undefined state. This is a critical error and the process should terminate.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -504,8 +506,7 @@ xmlSecCryptoDLInit(void) {
  * @brief Shuts down the dynamic library loading engine.
  * @details Shuts down the dynamic library loading engine. This function is
  * normally called by xmlSecShutdown() and should not be called by the
- * application directly.
- * In  case of failure the dynamic library loading engine is left
+ * application directly. In case of failure the dynamic library loading engine is left
  * in undefined state. This is a critical error and the process should terminate.
  * @return 0 on success or a negative value if an error occurs.
  */

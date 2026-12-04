@@ -37,7 +37,7 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
  * by calling #xmlSecNodeSetDestroy function.
  * @param doc the pointer to a parent XML document.
  * @param nodes the list of nodes; the node set takes ownership of this list
- * and frees it (with #xmlXPathFreeNodeSet, so the XML nodes the list points
+ * and frees it (with xmlXPathFreeNodeSet, so the XML nodes the list points
  * to are left alone) when the node set is destroyed, the caller must not
  * free the list itself or use it after #xmlSecNodeSetDestroy.
  * @param type the nodes set type.

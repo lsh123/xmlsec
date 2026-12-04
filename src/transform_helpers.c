@@ -775,6 +775,10 @@ xmlSecTransformKAMRead(xmlSecTransformKAMPtr params, xmlNodePtr node, xmlSecTran
         return(-1);
     }
 
+    /* the membuf transform holds the derived key, so make sure the key gets
+     * cleansed in a compiler-optimization-proof way when the transform is destroyed */
+    xmlSecTransformMemBufMakeSecure(params->memBufTransform);
+
     /* success */
     return(0);
 }
@@ -1017,7 +1021,7 @@ xmlSecTransformHmacGetMinOutputBitsSize(void) {
  * disables the minimum output length check altogether, allowing a document to
  * ask for a one bit MAC. The library default is 80 bits.
  *
- * The value is capped at #XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE (the
+ * The value is capped at XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE (the
  * largest HMAC output the library accepts), because a bigger value would reject
  * every document.
  *
@@ -1064,9 +1068,9 @@ void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
  *        in bits here, which is also the upper bound for a requested output length.
  *        Pass 0 when the digest output size is not known yet (the digest size is
  *        often only discovered while the transform executes): the requested length
- *        is then bounded by #XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE only, and the
- *        digest size itself is checked by #xmlSecTransformHmacWriteOutput and
- *        #xmlSecTransformHmacVerify when the real digest becomes available.
+ *        is then bounded by XMLSEC_TRANSFORM_HMAC_MAX_OUTPUT_SIZE only, and the
+ *        digest size itself is checked by xmlSecTransformHmacWriteOutput and
+ *        xmlSecTransformHmacVerify when the real digest becomes available.
  * @param res on return, the HMAC output size in bits. The value is not modified when
  *        this function fails (all validation is done before writing it), which matters
  *        because callers pass the same transform field as @p defaultSize and @p res.
@@ -1132,7 +1136,7 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
          * (RFC 2104): when the caller provided the digest size, reject a length
          * bigger than the digest size here instead of relying on the backends to
          * check it later. When the digest size is not known yet (@p defaultSize is
-         * 0) then #xmlSecTransformHmacWriteOutput and #xmlSecTransformHmacVerify
+         * 0) then xmlSecTransformHmacWriteOutput and xmlSecTransformHmacVerify
          * do this check against the real digest size.
          */
         if((defaultSize > 0) && (size > defaultSize)) {
@@ -1228,7 +1232,7 @@ xmlSecTransformHmacWriteOutput(const xmlSecByte * hmac, xmlSecSize hmacSizeInBit
  * @brief Compares the computed HMAC value with the expected (possibly truncated) one.
  * @details Besides the @p hmacSizeInBits bits of the MAC, the trailing (unused) bits
  * of the last byte of @p data are required to be zero: this is the only form produced
- * by #xmlSecTransformHmacWriteOutput and accepting anything else would make the
+ * by xmlSecTransformHmacWriteOutput and accepting anything else would make the
  * stored signature value malleable.
  * @param data the HMAC value from the document.
  * @param dataSize the size of @p data in bytes.

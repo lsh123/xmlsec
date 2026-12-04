@@ -166,11 +166,13 @@ xmlSecParserPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
     } else if(transform->status == xmlSecTransformStatusFinished) {
         if((data != NULL) && (dataSize > 0)) {
             xmlSecInvalidTransformStatusError2(transform, "data pushed after transform finished");
+            transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
         return(0);
     } else if(transform->status != xmlSecTransformStatusWorking) {
         xmlSecInvalidTransformStatusError(transform);
+        transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
     xmlSecAssert2(transform->status == xmlSecTransformStatusWorking, -1);
@@ -271,9 +273,11 @@ xmlSecParserPopXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr* nodes, xmlSec
         break;
     case xmlSecTransformStatusFinished:
         xmlSecInvalidTransformStatusError2(transform, "data popped after transform finished");
+        transform->status = xmlSecTransformStatusFail;
         return(-1);
     default:
         xmlSecInvalidTransformStatusError(transform);
+        transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
     xmlSecAssert2(transform->status == xmlSecTransformStatusWorking, -1);
@@ -645,10 +649,6 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
         xmlSecXmlError2("xmlCtxtUseOptions", NULL,
             "unknown options mask=0x%lx", (unsigned long)ret);
     }
-
-    /* required for c14n! */
-    ctxt->loadsubset |= XML_DETECT_IDS | XML_COMPLETE_ATTRS;
-    ctxt->replaceEntities = 1;
 #else  /* (LIBXML_VERSION < 21300) */
     ret = xmlCtxtSetOptions(ctxt, xmlSecParserGetDefaultOptions());
     if(ret != 0) {

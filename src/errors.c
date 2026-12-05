@@ -125,10 +125,19 @@ xmlSecErrorsInit(void) {
  */
 void
 xmlSecErrorsShutdown(void) {
-    /* Reset the system callback to the built-in default one */
+    /* Reset the callbacks to the built-in defaults: the system callback may
+     * point into a crypto back-end library that is about to be (or has already
+     * been) unloaded, and the user callback/precedence flag must go back to
+     * the initial state so that a later xmlSecInit() starts fresh */
     xmlSecErrorsSystemClbk = xmlSecErrorsDefaultCallback;
     xmlSecErrorsUserClbk   = NULL;
     xmlSecErrorsClbkIsSetByUser = 0;
+
+    /* reset the rest of the module state the same way (the values the globals
+     * start with), so that an xmlSecShutdown() / xmlSecInit() cycle does not
+     * keep a previously configured error output configuration behind */
+    xmlSecPrintErrorMessages = 1;
+    gXmlSecErrorsPrintCryptoLibraryLogOnExitIsEnabled = 0;
 }
 
 /**
@@ -147,7 +156,13 @@ xmlSecErrorsSetCallback(xmlSecErrorsCallback callback) {
 
 /**
  * @brief Clears the custom errors callback function.
- * @details Clears the custom errors callback function and restores the default.
+ * @details Clears the custom errors callback function, so the errors are
+ * reported through the system errors callback again (see
+ * #xmlSecErrorsSetSystemCallback). Note that the system callback is not
+ * necessarily the built-in default #xmlSecErrorsDefaultCallback: a loaded
+ * crypto back-end installs its own system callback (see
+ * #xmlSecErrorsSetSystemCallback), and that callback is the one used after
+ * this function returns.
  * Note that this function is not thread-safe (see the module notes).
  */
 void
@@ -224,7 +239,8 @@ xmlSecErrorsDefaultCallback(const char* file, int line, const char* func,
  */
 void
 xmlSecErrorsDefaultCallbackEnableOutput(int enabled) {
-    xmlSecPrintErrorMessages = enabled;
+    /* normalize to 0/1 */
+    xmlSecPrintErrorMessages = (enabled != 0) ? 1 : 0;
 }
 
 /**

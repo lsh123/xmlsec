@@ -1338,21 +1338,17 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
     ctx = xmlSecRelationshipGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
 
-    /* check/update current transform status */
+    /* check/update current transform status: the serialization is a one shot
+     * operation, so a second node set cannot be pushed into the same transform
+     * (same contract as the exclusive c14n transform, see
+     * xmlSecTransformC14NPushXml()) */
     switch(transform->status) {
     case xmlSecTransformStatusNone:
         transform->status = xmlSecTransformStatusWorking;
         break;
-    case xmlSecTransformStatusWorking:
-    case xmlSecTransformStatusFinished:
-        /* Currently unreachable: the transform engine performs exactly one
-         * XML pop/push cycle per node set (see the xmlSecTransformPump()
-         * documentation). If a future engine ever batches multiple pushes,
-         * this branch would silently drop the repeated node set instead of
-         * serializing it, so the batching would need to be handled here. */
-        return(0);
     default:
         xmlSecInvalidTransformStatusError(transform);
+        transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
     xmlSecAssert2(transform->status == xmlSecTransformStatusWorking, -1);

@@ -356,7 +356,10 @@ xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file://", 7)) {
         /* "file://<path>" with no (or a non-localhost) authority: not the RFC 1738
-         * "file://localhost/path" form, but produced by lots of generators */
+         * "file://localhost/path" form, but produced by lots of generators.
+         * A non-localhost authority (e.g. "file://example.com/etc/passwd")
+         * is intentionally folded into the absolute path (here "/example.com/etc/passwd")
+         */
         (*out) = &uri[6]; /* keep the last slash as the start of the path */
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file:/", 6)) {
@@ -547,7 +550,7 @@ xmlSecIOFileRead(void* context, char* buffer, int len) {
 
     szBytes = fread(buffer, 1, szLen, fd);
     if ((szBytes < szLen) && (ferror(fd))) {
-        xmlSecIOError("fread", NULL, NULL);
+        xmlSecOtherError(XMLSEC_ERRORS_R_IO_FAILED, NULL, "fread failed");
         return(-1);
     }
 
@@ -774,7 +777,8 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
     /* finally open the URI */
     ctx->clbksCtx = ctx->clbks->opencallback((char*)uri);
     if(ctx->clbksCtx == NULL) {
-        xmlSecInternalError2("open callback", xmlSecTransformGetName(transform), "uri=%s", xmlSecErrorsSafeString(uri));
+        xmlSecOtherError2(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
+            "ctx->clbks->opencallback failed; uri='%s'", xmlSecErrorsSafeString(uri));
         xmlFree(ctx->clbks);
         ctx->clbks = NULL;
         return(-1);
@@ -817,7 +821,8 @@ xmlSecTransformInputURIClose(xmlSecTransformPtr transform) {
 
         ret = (ctx->clbks->closecallback)(ctx->clbksCtx);
         if(ret != 0) {
-            xmlSecIOError("ctx->clbks->closecallback", xmlSecTransformGetName(transform), NULL);
+            xmlSecOtherError(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
+                "ctx->clbks->closecallback failed");
             res = -1;
             /* continue with cleanups */
         }
@@ -902,12 +907,14 @@ xmlSecTransformInputURIPopBin(
     xmlSecAssert2(dataSize != NULL, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
+    /* just in case */
+    (*dataSize) = 0;
+
     ctx = xmlSecInputUriGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
 
     if((ctx->clbksCtx == NULL) || (ctx->clbks == NULL)) {
         xmlSecInternalError("URI was not open", xmlSecTransformGetName(transform));
-        (*dataSize) = 0;
         return(-1);
     }
     xmlSecAssert2(ctx->clbks->readcallback != NULL, -1);

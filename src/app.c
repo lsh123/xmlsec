@@ -2612,8 +2612,7 @@ xmlSecCryptoAppGetDefaultPwdCallback(void) {
     if(functions == NULL) {
         /* use the same message template as all other dispatchers; the field
          * name identifies what is unavailable: here only the crypto library
-         * itself can be missing
-         */
+         * itself can be missing */
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppDefaultPwdCallback");
         return(NULL);
     }

@@ -151,17 +151,19 @@ void xmlSecTransformXsltShutdown(void) {
     }
 }
 
-static void
+static int
 xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSecurityOption pref) {
     xsltSecurityCheck check;
 
     check = xsltGetSecurityPrefs(src, pref);
     if(check == NULL) {
-        return;
+        return(0);
     }
     if(xsltSetSecurityPrefs(dst, pref, check) < 0) {
         xmlSecXsltError("xsltSetSecurityPrefs", NULL);
+        return(-1);
     }
+    return(0);
 }
 
 /**
@@ -188,19 +190,41 @@ xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSe
  * calling this function while other threads are performing XSLT transformations is
  * not thread-safe, those transformations may observe a mix of the old and the new
  * security policy and the resulting behavior is unspecified.
+ *
  * @param sec the new security preferences
  */
 void
 xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec) {
+    int failed = 0;
+
     xmlSecAssert(sec != NULL);
     xmlSecAssert(g_xslt_default_security_prefs != NULL);
 
-    /* copy prefs */
-    xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_READ_FILE);
-    xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_WRITE_FILE);
-    xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_CREATE_DIRECTORY);
-    xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_READ_NETWORK);
-    xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_WRITE_NETWORK);
+    /* copy prefs (the categories are updated separately because libxslt
+     * provides no atomic multi-category update; if any update fails, report
+     * the inconsistent resulting policy prominently -- this function has no
+     * return value to propagate the failure through) */
+    if(xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_READ_FILE) < 0) {
+        failed = 1;
+    }
+    if(xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_WRITE_FILE) < 0) {
+        failed = 1;
+    }
+    if(xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_CREATE_DIRECTORY) < 0) {
+        failed = 1;
+    }
+    if(xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_READ_NETWORK) < 0) {
+        failed = 1;
+    }
+    if(xmlSecXsltCopySecPref(sec, g_xslt_default_security_prefs, XSLT_SECPREF_WRITE_NETWORK) < 0) {
+        failed = 1;
+    }
+    if(failed != 0) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_XMLSEC_FAILED, NULL,
+            "the default XSLT security policy could not be fully applied: the effective "
+            "policy is a mix of the previous and the requested policy (see the "
+            "xsltSetSecurityPrefs errors reported above)");
+    }
 }
 
 /**
@@ -402,6 +426,7 @@ xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
     } else if(transform->status == xmlSecTransformStatusFinished) {
         if((data != NULL) && (dataSize > 0)) {
             xmlSecInvalidTransformStatusError2(transform, "data pushed after transform finished");
+            transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
         return(0);
@@ -673,6 +698,7 @@ xmlSecXsltApplyStylesheet(xmlSecXsltCtxPtr ctx, xmlDocPtr doc) {
     xmlSecAssert2(ctx != NULL, NULL);
     xmlSecAssert2(ctx->xslt != NULL, NULL);
     xmlSecAssert2(doc != NULL, NULL);
+    xmlSecAssert2(g_xslt_default_security_prefs != NULL, NULL);
 
     xsltCtx = xsltNewTransformContext(ctx->xslt, doc);
     if(xsltCtx == NULL) {
@@ -680,11 +706,8 @@ xmlSecXsltApplyStylesheet(xmlSecXsltCtxPtr ctx, xmlDocPtr doc) {
         goto done;
     }
 
-    /* set security prefs (fail closed: never run without a security policy) */
-    if(g_xslt_default_security_prefs == NULL) {
-        xmlSecInternalError("default security preferences are not initialized", NULL);
-        goto done;
-    }
+    /* set security prefs on the context (overriding the process-global prefs
+     * xsltNewTransformContext() seeded) */
     ret = xsltSetCtxtSecurityPrefs(g_xslt_default_security_prefs, xsltCtx);
     if(ret < 0) {
         xmlSecXsltError("xsltSetCtxtSecurityPrefs", NULL);
@@ -695,6 +718,16 @@ xmlSecXsltApplyStylesheet(xmlSecXsltCtxPtr ctx, xmlDocPtr doc) {
     if(res == NULL) {
         xmlSecXsltError("xsltApplyStylesheetUser", NULL);
         goto done;
+    }
+    if(res->children == NULL) {
+        /* the stylesheet produced an empty result tree: the serialized output
+         * will be an empty octet stream (xsltSaveResultTo() reports this as
+         * success), so log it here to make such documents diagnosable: a later
+         * "empty input is not allowed" failure in the next transform
+         * (xmlSecTransformCheckNonEmptyInput()) would not point back at this
+         * transform */
+        xmlSecOtherError(XMLSEC_ERRORS_R_XMLSEC_FAILED, NULL,
+            "the stylesheet produced no output (the result tree is empty)");
     }
 
 done:

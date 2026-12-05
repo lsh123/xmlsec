@@ -794,13 +794,12 @@ xmlSecIsDescendant(xmlNodePtr node, xmlNodePtr potentialAncestor) {
  * @details Swaps the @p node and @p newNode in the XML tree. Both the old
  * and the new node must have the same node type.
  *
- * Note: on error, the state of the @p newNode is undefined and the caller
- * should not make any assumptions about it. The recommended way is to
- * release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode); immediately.
- *
  * @param node the current node.
  * @param newNode the new node.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. On error, the state of
+ * the @p newNode is undefined and the caller should not make any assumptions about it.
+ * The recommended way is to release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode);
+ * immediately.
  */
 int
 xmlSecReplaceNode(xmlNodePtr node, xmlNodePtr newNode) {
@@ -812,15 +811,15 @@ xmlSecReplaceNode(xmlNodePtr node, xmlNodePtr newNode) {
  * @details Swaps the @p node and @p newNode in the XML tree. Both the old
  * and the new node must have the same node type.
  *
- * Note: on error, the state of the @p newNode is undefined and the caller
- * should not make any assumptions about it. The recommended way is to
- * release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode); immediately.
- *
  * @param node the current node.
  * @param newNode the new node.
  * @param replaced the pointer to receive the replaced node; when NULL is given,
  * the replaced node is released internally
- * @return 0 on success or a negative value if an error occurs.
+ *
+ * @return 0 on success or a negative value if an error occurs. On error, the state of
+ * the @p newNode is undefined and the caller should not make any assumptions about it.
+ * The recommended way is to release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode);
+ * immediately.
  */
 int
 xmlSecReplaceNodeAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr* replaced) {
@@ -877,17 +876,16 @@ xmlSecReplaceNodeAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr* repl
  * content of @p node is removed.
  * The function returns an error if one node is a descendant of the other.
  *
- * Note: on error, the state of the @p newNode is undefined and the caller
- * should not make any assumptions about it. The recommended way is to
- * release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode); immediately.
- *
  * @param node the current node.
  * @param newNode the new node.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. On error, the state of
+ * the @p newNode is undefined and the caller should not make any assumptions about it.
+ * The recommended way is to release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode);
+ * immediately.
  */
 int
 xmlSecReplaceContent(xmlNodePtr node, xmlNodePtr newNode) {
-    return xmlSecReplaceContentAndReturn(node, newNode, NULL);
+    return(xmlSecReplaceContentAndReturn(node, newNode, NULL));
 }
 
 /**
@@ -901,16 +899,15 @@ xmlSecReplaceContent(xmlNodePtr node, xmlNodePtr newNode) {
  * list and should release it with xmlFreeNodeList().
  * The function returns an error if one node is a descendant of the other.
  *
- * Note: on error, the state of the XML tree and the @p newNode is undefined,
- * and the caller should not make any assumptions about it. The recommended way is to
- * release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode); immediately and
- * then release the XML tree with xmlFreeDoc(doc).
- *
  * @param node the current node.
  * @param newNode the new node.
  * @param replaced the pointer to receive the replaced content; when NULL is given,
  * the replaced content is released internally
- * @return 0 on success or a negative value if an error occurs.
+ *
+ * @return 0 on success or a negative value if an error occurs. On error, the state of
+ * the @p newNode is undefined and the caller should not make any assumptions about it.
+ * The recommended way is to release it with xmlUnlinkNode(newNode); xmlFreeNode(newNode);
+ * immediately.
  */
 int
 xmlSecReplaceContentAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr *replaced) {

@@ -607,8 +607,13 @@ xmlSecBufferReverse(xmlSecBufferPtr buf) {
 /**
  * @brief Reads the content of a file into the buffer.
  * @details Reads the content of the file @p filename into the buffer.
+ * The buffer's allocation mode is permanently switched to
+ * #xmlSecAllocModeDouble (fast growth for the appended data) and is not
+ * restored afterwards.
+ *
  * @param buf the pointer to buffer object.
  * @param filename the filename.
+ *
  * @return 0 on success or a negative value if an error occurs. Note: on a
  * mid-stream read or append error the buffer may be left partially filled
  * with the data read before the failure; the caller can only distinguish
@@ -704,6 +709,8 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
         ret = xmlSecBufferSetSize(buf, 0);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferSetSize", NULL);
+            /* wipe buffer */
+            xmlSecBufferEmpty(buf);
             goto done;
         }
         res = 0;
@@ -715,6 +722,8 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
     ret = xmlSecBufferSetMaxSize(buf, contentLen);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferSetMaxSize", NULL);
+        /* wipe buffer */
+        xmlSecBufferEmpty(buf);
         goto done;
     }
 
@@ -729,8 +738,9 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
 
     ret = xmlSecBufferSetSize(buf, outWritten);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecBufferSetSize", NULL,
-            "size=" XMLSEC_SIZE_FMT, outWritten);
+        xmlSecInternalError2("xmlSecBufferSetSize", NULL, "size=" XMLSEC_SIZE_FMT, outWritten);
+        /* wipe the decoded content; the buffer capacity remains unchanged */
+        xmlSecBufferEmpty(buf);
         goto done;
     }
 
@@ -883,11 +893,19 @@ static int      xmlSecBufferIOWrite                             (xmlSecBufferPtr
                                                                  const xmlSecByte *data,
                                                                  int len);
 static int      xmlSecBufferIOClose                             (xmlSecBufferPtr buf);
+static int      xmlSecBufferIOWriteCallback                     (void* context,
+                                                                 const char* buffer,
+                                                                 int len);
+static int      xmlSecBufferIOCloseCallback                     (void* context);
 
 /**
  * @brief Creates a LibXML output buffer to store data in @p buf.
  * @details Creates new LibXML output buffer to store data in the @p buf. Caller is
  * responsible for destroying @p buf when processing is done.
+ * The buffer's allocation mode is permanently switched to
+ * #xmlSecAllocModeDouble (fast growth for the appended data) and is not
+ * restored afterwards.
+ *
  * @param buf the pointer to buffer.
  * @return pointer to newly allocated output buffer or NULL if an error
  * occurs.
@@ -899,12 +917,25 @@ xmlSecBufferCreateOutputBuffer(xmlSecBufferPtr buf) {
     /* we plan to append to the buffer so make sure it's fast */
     buf->allocMode = xmlSecAllocModeDouble;
 
+    /* the callbacks have exactly the xmlOutputWriteCallback /
+     * xmlOutputCloseCallback signatures (casting the xmlSecBufferPtr-typed
+     * handlers directly would be undefined behaviour) */
     return(xmlOutputBufferCreateIO(
-        (xmlOutputWriteCallback)xmlSecBufferIOWrite,
-        (xmlOutputCloseCallback)xmlSecBufferIOClose,
+        xmlSecBufferIOWriteCallback,
+        xmlSecBufferIOCloseCallback,
         buf,
         NULL)
     );
+}
+
+static int
+xmlSecBufferIOWriteCallback(void* context, const char* buffer, int len) {
+    return(xmlSecBufferIOWrite((xmlSecBufferPtr)context, (const xmlSecByte*)buffer, len));
+}
+
+static int
+xmlSecBufferIOCloseCallback(void* context) {
+    return(xmlSecBufferIOClose((xmlSecBufferPtr)context));
 }
 
 static int

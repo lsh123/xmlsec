@@ -14,7 +14,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 #include <limits.h>
 
 #include <libxml/tree.h>
@@ -362,12 +361,10 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
             xmlSecBnFinalize(&bn2);
             return (NULL);
         }
-        /* xmlSecBnDiv() guarantees 0 <= nn < base <= XMLSEC_BN_REV_MAX; check
-         * explicitly (instead of xmlSecAssert2) so that res and bn2 are freed
-         * before returning NULL should this ever break */
-        if((nn < 0) || (nn >= XMLSEC_BN_REV_MAX)) {
+        /* xmlSecBnDiv() guarantees 0 <= nn < base <= XMLSEC_BN_REV_MAX */
+        if((nn < 0) || (nn >= baseInt)) {
             xmlSecInvalidIntegerDataError("remainder", nn,
-                "0 <= remainder < XMLSEC_BN_REV_MAX", NULL);
+                "0 <= remainder < base", NULL);
             xmlFree(res);
             xmlSecBnFinalize(&bn2);
             return (NULL);
@@ -966,7 +963,11 @@ xmlSecBnGetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
  * @param reverse the flag that indicates if to reverse the buffer before writing.
  * @param addLineBreaks the flag; if it is non-zero then linebreaks will be added before and after new buffer content.
  *
- * Note: the existing content of @p cur is replaced.
+ * Note: the existing content of @p cur is replaced. The formatted value is
+ * produced before the node is modified, so when the value cannot be formatted
+ * the node content is left unchanged (only a later out-of-memory failure while
+ * the already formatted value is written to the tree can leave the node with
+ * empty content).
  *
  * Note: if @p reverse is non-zero the buffer is reversed in place before it is
  * written; if a later step fails the BN is left reversed (the reversal is not
@@ -975,15 +976,23 @@ xmlSecBnGetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecBnSetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int reverse, int addLineBreaks) {
-    xmlChar* content;
+xmlSecBnSetNodeValue(
+    xmlSecBnPtr bn,
+    xmlNodePtr cur,
+    xmlSecBnFormat format,
+    int reverse,
+    int addLineBreaks
+) {
+    const xmlSecByte* data;
+    xmlSecSize dataSize;
+    xmlChar* content = NULL;
     int ret;
 
     xmlSecAssert2(bn != NULL, -1);
     xmlSecAssert2(cur != NULL, -1);
 
     /* validate the format before performing any side effects; the reversal
-     * and the node content replacement below cannot be undone on error */
+     * below cannot be undone on error */
     switch(format) {
     case xmlSecBnBase64:
     case xmlSecBnHex:
@@ -1002,12 +1011,50 @@ xmlSecBnSetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
         }
     }
 
+    /* format the value before touching the node: a formatting failure (e.g. a
+     * value too large for the xmlSecBnToString() size bound) must not destroy
+     * the content the node already had */
+    switch(format) {
+    case xmlSecBnBase64:
+        data = xmlSecBufferGetData(bn);
+        dataSize = xmlSecBufferGetSize(bn);
+        if((dataSize > 0) && (data == NULL)) {
+            xmlSecInternalError("xmlSecBufferGetData", NULL);
+            return(-1);
+        }
+        content = xmlSecBase64Encode(data, dataSize, xmlSecBase64GetDefaultLineSize());
+        if(content == NULL) {
+            xmlSecInternalError("xmlSecBase64Encode", NULL);
+            return(-1);
+        }
+        break;
+    case xmlSecBnHex:
+        content = xmlSecBnToHexString(bn);
+        if(content == NULL) {
+            xmlSecInternalError("xmlSecBnToHexString", NULL);
+            return(-1);
+        }
+        break;
+    case xmlSecBnDec:
+        content = xmlSecBnToDecString(bn);
+        if(content == NULL) {
+            xmlSecInternalError("xmlSecBnToDecString", NULL);
+            return(-1);
+        }
+        break;
+    default:
+        /* cannot happen: the format was validated above */
+        xmlSecInvalidDataError("unsupported BN format", NULL);
+        return(-1);
+    }
+
     /* replace the node content (with the leading linebreak if addLineBreaks
        is set), the value is appended below */
     if(addLineBreaks) {
 #if LIBXML_VERSION >= 21300
         if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            xmlFree(content);
             return(-1);
         }
 #else /* LIBXML_VERSION >= 21300 */
@@ -1018,6 +1065,7 @@ xmlSecBnSetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
 #if LIBXML_VERSION >= 21300
         if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            xmlFree(content);
             return(-1);
         }
 #else /* LIBXML_VERSION >= 21300 */
@@ -1026,57 +1074,18 @@ xmlSecBnSetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
 #endif /* LIBXML_VERSION >= 21300 */
     }
 
-    switch(format) {
-    case xmlSecBnBase64:
-        ret = xmlSecBufferBase64NodeContentWrite(bn, cur, xmlSecBase64GetDefaultLineSize());
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferBase64NodeContentWrite", NULL);
-            return(-1);
-        }
-        break;
-    case xmlSecBnHex:
-        content = xmlSecBnToHexString(bn);
-        if(content == NULL) {
-            xmlSecInternalError("xmlSecBnToHexString", NULL);
-            return(-1);
-        }
-        /* append the value to the content replaced above */
+    /* append the formatted value to the content replaced above */
 #if LIBXML_VERSION >= 21300
-        if(xmlNodeAddContent(cur, content) < 0) {
-            xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(cur));
-            xmlFree(content);
-            return(-1);
-        }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-        xmlNodeAddContent(cur, content);
-#endif /* LIBXML_VERSION >= 21300 */
+    if(xmlNodeAddContent(cur, content) < 0) {
+        xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(cur));
         xmlFree(content);
-        break;
-    case xmlSecBnDec:
-        content = xmlSecBnToDecString(bn);
-        if(content == NULL) {
-            xmlSecInternalError("xmlSecBnToDecString", NULL);
-            return(-1);
-        }
-        /* append the value to the content replaced above */
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeAddContent(cur, content) < 0) {
-            xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(cur));
-            xmlFree(content);
-            return(-1);
-        }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-        xmlNodeAddContent(cur, content);
-#endif /* LIBXML_VERSION >= 21300 */
-        xmlFree(content);
-        break;
-    default:
-        /* invalid format */
-        xmlSecInvalidDataError("unsupported BN format", NULL);
         return(-1);
     }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
+    xmlNodeAddContent(cur, content);
+#endif /* LIBXML_VERSION >= 21300 */
+    xmlFree(content);
 
     if(addLineBreaks) {
 #if LIBXML_VERSION >= 21300
@@ -1106,9 +1115,14 @@ xmlSecBnSetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecBnBlobSetNodeValue(const xmlSecByte* data, xmlSecSize dataSize,
-                         xmlNodePtr cur, xmlSecBnFormat format, int reverse,
-                         int addLineBreaks) {
+xmlSecBnBlobSetNodeValue(
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlNodePtr cur,
+    xmlSecBnFormat format,
+    int reverse,
+    int addLineBreaks
+) {
     xmlSecBn bn;
     int ret;
 

@@ -260,7 +260,7 @@ xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec) {
  * a stylesheet or a document from an untrusted source may result in an
  * arbitrarily large output. Applications processing untrusted data must
  * enforce their own limits or be built without XSLT support
- * (--without-xslt, XMLSEC_NO_XSLT) to remove this transform completely.
+ * (--without-libxslt, XMLSEC_NO_XSLT) to remove this transform completely.
  * @return pointer to XSLT transform klass.
  */
 xmlSecTransformId
@@ -308,11 +308,17 @@ xmlSecXsltFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecXsltCtx));
 }
 
-/** Namespace declarations inherited from ancestor elements (e.g. `xmlns:xsl` declared on `<dsig:Transform>` or the document root, which is legal XML) are
- * dropped by the xmlNodeDump method (libxml2's `xmlNsListDumpOutputCtxt` writes only `cur->nsDef`); such a stylesheet re-parse fails. As a result,
- * reparsing a stylesheet that relies on such inherited namespaces will fail (e.g. "<xsl:value-of select=\"//r:name\"/>").
- * LibXML2 doesn't have built-in support for preserving inherited namespace declarations when dumping and reparsing XML nodes so this limitation must be
- * taken into account when working with XSLT stylesheets that rely on such namespaces.
+/** Namespace declarations inherited from ancestor elements (e.g. `xmlns:xsl`
+ * declared on `<dsig:Transform>` or the document root, which is legal XML) are
+ * dropped by the xmlNodeDump method (libxml2's `xmlNsListDumpOutputCtxt` writes
+ * only `cur->nsDef`); such a stylesheet re-parse fails. As a result, reparsing
+ * a stylesheet that relies on such inherited namespaces will fail: every prefix
+ * used inside the dumped subtree must be declared there, whether it is the prefix of
+ * the stylesheet elements themselves (e.g. `xsl:`) or a prefix used inside an attribute
+ * value (e.g. the `r:` prefix in select='//r:name').
+ * LibXML2 doesn't have built-in support for preserving inherited namespace declarations
+ * when dumping and reparsing XML nodes so this limitation must be taken into account
+ * when working with XSLT stylesheets that rely on such namespaces.
  */
 static int
 xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {

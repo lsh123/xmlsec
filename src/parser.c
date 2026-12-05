@@ -204,7 +204,8 @@ xmlSecParserPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
         }
 
         /* check the wellFormed flag explicitly
-         * (same contract as xmlSecParseFile and xmlSecParseMemory) */
+         * (same contract as xmlSecParseFile and xmlSecParseMemory for
+         * non-recovery parses) */
         if(!(ctx->parserCtx->wellFormed)) {
             xmlSecInternalError("document is not well formed", NULL);
             transform->status = xmlSecTransformStatusFail;
@@ -526,7 +527,8 @@ xmlSecParseMemoryExt(const xmlSecByte *prefix, xmlSecSize prefixSize,
     }
 
     /* check the wellFormed flag explicitly
-     * (same contract as xmlSecParseFile and xmlSecParseMemory) */
+     * (same contract as xmlSecParseFile and xmlSecParseMemory for
+     * non-recovery parses) */
     if(!(ctxt->wellFormed)) {
         xmlSecInternalError("document is not well formed", NULL);
         goto done;
@@ -633,8 +635,13 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
 
 /**
  * @brief Prepares parser context for XML parsing.
- * @details Prepares parser context for parsing XML for XMLSec.
- * @param ctxt the parser context
+ * @details Applies xmlsec's parser options to @p ctxt: the process-wide mask
+ * from #xmlSecParserGetDefaultOptions(), which is where the XXE and network
+ * hardening bits live. Note that libxml2 ignores options it does not
+ * understand and returns their mask: this case is detected and reported
+ * through the xmlsec error callback.
+ *
+ * @param ctxt the parser context.
  */
 void
 xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
@@ -663,7 +670,8 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
 /*
  * To block network access and loading of external entities:
  * - XML_PARSE_NO_XXE: disable loading of external content (available >= 2.13.0),
- *   it disables XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR but we keep those in defaults
+ *   it disables the external loading implied by XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR
+ *   (the internal DTD subset is still processed) but we keep those in defaults
  *   to make it work if XML_PARSE_NO_XXE is disabled via xmlSecParserSetDefaultOptions()
  * - XML_PARSE_NONET: forbid network access
  *

@@ -74,7 +74,7 @@ typedef enum  {
  */
 typedef enum  {
     xmlSecTransformModeNone = 0,  /**< the mode is unknown. */
-    xmlSecTransformModePush,  /**< pushing data thru transform. */
+    xmlSecTransformModePush,  /**< pushing data through the transform. */
     xmlSecTransformModePop  /**< popping data from transform. */
 } xmlSecTransformMode;
 
@@ -752,9 +752,9 @@ struct _xmlSecTransformKlass {
     xmlSecTransformVerifyMethod         verify;  /**< the verify method (for digest and signature transforms). */
     xmlSecTransformGetDataTypeMethod    getDataType;  /**< the input/output data type query method. */
 
-    xmlSecTransformPushBinMethod        pushBin;  /**< the binary data "push thru chain" processing method. */
+    xmlSecTransformPushBinMethod        pushBin;  /**< the binary data "push through chain" processing method. */
     xmlSecTransformPopBinMethod         popBin;  /**< the binary data "pop from chain" processing method. */
-    xmlSecTransformPushXmlMethod        pushXml;  /**< the XML data "push thru chain" processing method. */
+    xmlSecTransformPushXmlMethod        pushXml;  /**< the XML data "push through chain" processing method. */
     xmlSecTransformPopXmlMethod         popXml;  /**< the XML data "pop from chain" processing method. */
 
     /* low level method */
@@ -929,7 +929,7 @@ XMLSEC_EXPORT xmlSecTransformId xmlSecTransformRemoveXmlTagsC14NGetKlass(void);
  * @details Selects node subtree by given node id string. The only reason why we need this
  * is Visa3D protocol. It doesn't follow XML/XPointer/XMLDSig specs and allows
  * invalid XPointer expressions in the URI attribute. Since we couldn't evaluate
- * such expressions thru XPath/XPointer engine, we need to have this hack here.
+ * such expressions through the XPath/XPointer engine, we need to have this hack here.
  */
 #define xmlSecTransformVisa3DHackId \
         xmlSecTransformVisa3DHackGetKlass()

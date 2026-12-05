@@ -140,7 +140,12 @@ xmlSecBnGetSize(xmlSecBnPtr bn) {
 }
 
 /**
- * @brief Sets the value of @p bn to zero.
+ * @brief Removes all data from @p bn.
+ * @details Removes all data from @p bn, leaving an empty buffer (size 0).
+ * Note that this is not the "canonical zero value" used elsewhere in this
+ * file (a single 0x00 byte, see xmlSecBnFromString or xmlSecBnNormalize),
+ * so code that expects the canonical representation must not rely on the
+ * buffer content after this call.
  * @param bn the pointer to BN.
  */
 void
@@ -410,6 +415,9 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
 
 /**
  * @brief Reads @p bn from hex string @p str.
+ * @details Calls #xmlSecBnFromString with radix 16: the input length is
+ * limited to XMLSEC_BN_FROM_STRING_MAX_LEN characters, leading zeros and
+ * embedded whitespace are normalized away and sign characters are rejected.
  * @param bn the pointer to BN.
  * @param str the string with BN.
  * @return 0 on success or a negative value if an error occurs.
@@ -421,7 +429,9 @@ xmlSecBnFromHexString(xmlSecBnPtr bn, const xmlChar* str) {
 
 /**
  * @brief Writes @p bn to hex string.
- * @details Writes @p bn to hex string. Caller is responsible for
+ * @details Calls #xmlSecBnToString with radix 16: the size of @p bn is limited
+ * to XMLSEC_BN_TO_STRING_MAX_SIZE bytes (the returned string can be longer) and
+ * the value is normalized (leading zeros removed). Caller is responsible for
  * freeing returned string with xmlFree.
  * @param bn the pointer to BN.
  * @return the string representation of BN or NULL if an error occurs.
@@ -433,6 +443,9 @@ xmlSecBnToHexString(xmlSecBnPtr bn) {
 
 /**
  * @brief Reads @p bn from decimal string @p str.
+ * @details Calls #xmlSecBnFromString with radix 10: the input length is
+ * limited to XMLSEC_BN_FROM_STRING_MAX_LEN characters, leading zeros and
+ * embedded whitespace are normalized away and sign characters are rejected.
  * @param bn the pointer to BN.
  * @param str the string with BN.
  * @return 0 on success or a negative value if an error occurs.
@@ -444,7 +457,9 @@ xmlSecBnFromDecString(xmlSecBnPtr bn, const xmlChar* str) {
 
 /**
  * @brief Writes @p bn to decimal string.
- * @details Writes @p bn to decimal string. Caller is responsible for
+ * @details Calls #xmlSecBnToString with radix 10: the size of @p bn is limited
+ * to XMLSEC_BN_TO_STRING_MAX_SIZE bytes (the returned string can be longer) and
+ * the value is normalized (leading zeros removed). Caller is responsible for
  * freeing returned string with xmlFree.
  * @param bn the pointer to BN.
  * @return the string representation of BN or NULL if an error occurs.

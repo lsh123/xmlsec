@@ -64,6 +64,16 @@ static xmlSecTransformKlass xmlSecTransformMemBufKlass = {
 /**
  * @brief The memory buffer transform (used to store the data that goes through it).
  *
+ * @details The transform keeps all the data it has seen until the transform is
+ * finalized, so the buffer grows with the total size of the input and there is
+ * no cap on it: the memory used is proportional to the size of the streamed
+ * data. Applications that run untrusted input through this transform must
+ * limit the input size themselves: the transform context's limit on the
+ * total number of bytes read from a uri (see
+ * #xmlSecTransformCtxSetDefaultUriReadBytesLimit) is disabled by default and
+ * only covers the data produced by the InputURI transform, not data pushed in
+ * through #xmlSecTransformPushBin().
+ *
  * @return memory buffer transform klass.
  */
 xmlSecTransformId
@@ -95,10 +105,11 @@ xmlSecTransformMemBufGetBuffer(xmlSecTransformPtr transform) {
 
 /**
  * @brief Marks the memory buffer as secure.
- * @param transform the pointer to memory buffer transform.
- *
  * @details This ensures that the buffer's contents are cleansed in a
- * compiler-optimization-proof way when the buffer is freed.
+ * compiler-optimization-proof way when the buffer is freed. The transform's
+ * internal input and output buffers are marked secure as well, because the
+ * data passes through them on its way to the memory buffer.
+ * @param transform the pointer to memory buffer transform.
  */
 void
 xmlSecTransformMemBufMakeSecure(xmlSecTransformPtr transform) {
@@ -130,7 +141,7 @@ xmlSecTransformMemBufInitialize(xmlSecTransformPtr transform) {
         xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         return(-1);
     }
-    buffer->allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate all the data pushed thru the transform */
+    buffer->allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate all the data pushed through the transform */
 
     /* done */
     return(0);
@@ -175,7 +186,7 @@ xmlSecTransformMemBufExecute(xmlSecTransformPtr transform, int last, xmlSecTrans
 
     if(transform->status == xmlSecTransformStatusWorking) {
         /* just copy everything from in to our buffer and out: our own buffer keeps
-         * everything that ever went thru the transform, while "out" is the regular
+         * everything that ever went through the transform, while "out" is the regular
          * transform output that gets pushed to the next transform or pulled by a
          * pop-driven reader (see xmlSecTransformDefaultPopBin()). When this transform
          * is the last one in a push-driven chain the "out" copy is dropped by

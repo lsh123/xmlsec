@@ -256,7 +256,9 @@ done:
  * @param node the template &lt;dsig:X509Data/&gt; node.
  * @param digestAlgorithm the output pointer to the 'Algorithm' attribute of
  * the first &lt;dsig11:X509Digest/&gt; child (only set when such a child exists;
- * the caller owns the returned string).
+ * the caller owns the returned string). Note that on failure this parameter
+ * may still have been set, and the caller is responsible for freeing the
+ * string with xmlFree() even when a negative value is returned.
  * @return the content bitmask on success or a negative value if an error occurs.
  */
 int
@@ -1592,7 +1594,7 @@ xmlSecX509SerialNumberWrite(const xmlSecByte *data, xmlSecSize dataSize) {
         ++data;
         --dataSize;
     }
-    /* enforce limits size */
+    /* enforce the length limit */
     if(dataSize > XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES) {
         xmlSecInvalidDataError("Serial number is longer than supported length", NULL);
         goto done;

@@ -838,7 +838,7 @@ xmlSecTransformConcatKdfGetKlass(void) {
 
 /**
  * @brief Triple DES CBC encryption transform klass.
- * @return pointer to Triple DES encryption transform or NULL if an error
+ * @return pointer to Triple DES CBC encryption transform or NULL if an error
  * occurs (the xmlsec-crypto library is not loaded or this transform is not
  * implemented).
  */

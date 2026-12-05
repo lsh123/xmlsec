@@ -20,7 +20,7 @@ initializing and shutting down the following dependencies:
 
 ## XSLT security preferences
 
-Unless the library is built without XSLT support (`--without-xslt`,
+Unless the library is built without XSLT support (`--without-libxslt`,
 `XMLSEC_NO_XSLT`), `xmlSecInit()` registers the XSLT transform and installs xmlsec's
 own "forbid everything" policy as the **process global** libxslt security preferences;
 the previous value is restored by `xmlSecShutdown()`. Please keep the following in mind:
@@ -38,7 +38,7 @@ the previous value is restored by `xmlSecShutdown()`. Please keep the following 
 - The size of the transformation output is not limited by xmlsec. A stylesheet
     or a document that comes from an untrusted source can make the library
     allocate an arbitrarily large result, so applications processing such data
-    must enforce their own limits or be built with `--without-xslt` to remove
+    must enforce their own limits or be built with `--without-libxslt` to remove
     the transform completely.
 
 ## Example: Initializing an application

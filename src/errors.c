@@ -145,7 +145,7 @@ xmlSecErrorsShutdown(void) {
  * @details Sets the errors callback function to @p callback that will be called
  * every time an error occurs. If @p callback is NULL then the errors output will be suppressed.
  *
- * Note that this function is not thread-safe (see the module notes).
+ * This function is not thread-safe (see the module notes).
  * @param callback the new errors callback function, or NULL to suppress error output.
  */
 void
@@ -157,13 +157,11 @@ xmlSecErrorsSetCallback(xmlSecErrorsCallback callback) {
 /**
  * @brief Clears the custom errors callback function.
  * @details Clears the custom errors callback function, so the errors are
- * reported through the system errors callback again (see
- * #xmlSecErrorsSetSystemCallback). Note that the system callback is not
- * necessarily the built-in default #xmlSecErrorsDefaultCallback: a loaded
- * crypto back-end installs its own system callback (see
- * #xmlSecErrorsSetSystemCallback), and that callback is the one used after
- * this function returns.
- * Note that this function is not thread-safe (see the module notes).
+ * reported through the system errors callback again (see xmlSecErrorsSetSystemCallback).
+ * Note that the system callback is not necessarily the built-in default #xmlSecErrorsDefaultCallback:
+ * a loaded crypto back-end installs its own system callback (see xmlSecErrorsSetSystemCallback),
+ * and that callback is the one used after this function returns.
+ * This function is not thread-safe (see the module notes).
  */
 void
 xmlSecErrorsClearCallback(void) {
@@ -177,8 +175,7 @@ xmlSecErrorsClearCallback(void) {
  * called every time an error occurs, unless a custom errors callback is set
  * using #xmlSecErrorsSetCallback (which takes precedence). If @p callback is NULL
  * then the system errors output will be suppressed.
- *
- * Note that this function is not thread-safe (see the module notes).
+ * This function is not thread-safe (see the module notes).
  * @param callback the new system errors callback function, or NULL to suppress error output.
  */
 void
@@ -190,8 +187,10 @@ xmlSecErrorsSetSystemCallback(xmlSecErrorsCallback callback) {
  * @brief The default error reporting callback using LibXML.
  * @details The default error reporting callback that utilizes LibXML
  * error reporting xmlGenericError function. Use the
- * #xmlSecErrorsDefaultCallbackEnableOutput or #xmlSecErrorsSetCallback
- * functions to suppress the error output.
+ * #xmlSecErrorsDefaultCallbackEnableOutput function, or install a NULL
+ * callback with #xmlSecErrorsSetCallback, to suppress the error output;
+ * any non-NULL callback replaces this one instead of silencing it, and
+ * #xmlSecErrorsClearCallback restores the system callback.
  * @param file the error location file name (__FILE__ macro).
  * @param line the error location line number (__LINE__ macro).
  * @param func the error location function name (XMLSEC_FUNCTION macro).
@@ -245,6 +244,12 @@ xmlSecErrorsDefaultCallbackEnableOutput(int enabled) {
 
 /**
  * @brief Gets the known error code at position @p pos.
+ * @details The known error codes are enumerated by position in the internal
+ * table. Positions are an implementation detail and may change between
+ * releases (new error codes are inserted into the numeric gaps of the public
+ * error codes, which shifts the later positions), so iterate starting from
+ * zero until #xmlSecErrorsGetCode returns 0 (or #xmlSecErrorsGetMsg returns
+ * NULL) instead of caching or hard-coding positions.
  * @param pos the error position.
  * @return the known error code or 0 if @p pos is greater than or equal to
  * the total number of known error codes.
@@ -260,6 +265,8 @@ xmlSecErrorsGetCode(xmlSecSize pos) {
 
 /**
  * @brief Gets the known error message at position @p pos.
+ * @details Positions are only stable within a single release, see
+ * #xmlSecErrorsGetCode.
  * @param pos the error position.
  * @return the known error message or NULL if @p pos is greater than or equal to
  * the total number of known error codes.
@@ -286,7 +293,8 @@ xmlSecErrorsGetMsg(xmlSecSize pos) {
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param errorSubject the specific error subject (e.g. failed function name).
  * @param reason the error code.
- * @param msg the error message in printf format.
+ * @param msg the error message in printf format (NULL for no message; the
+ *        formatted message is truncated to the size of the internal buffer).
  * @param ... the parameters for the @p msg.
  */
 void
@@ -340,6 +348,7 @@ xmlSecErrorsPrintCryptoLibraryLogOnExitSet(int enabled) {
 /**
  * @brief Returns 1 if the crypto library error log dump on exit is enabled.
  * @details Returns 1 if the crypto library error log dump on exit is enabled or 0 otherwise (only supported by OpenSSL).
+ * @return 1 if the crypto library error log dump on exit is enabled, 0 otherwise.
  */
 int
 xmlSecErrorsPrintCryptoLibraryLogOnExitIsEnabled(void) {

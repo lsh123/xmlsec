@@ -250,11 +250,11 @@ xmlSecKeyUseWithDebugXmlDump(xmlSecKeyUseWithPtr keyUseWith, FILE* output) {
 
     fprintf(output, "<Application>");
     xmlSecPrintXmlString(output, keyUseWith->application);
-    fprintf(output, "</Application>");
+    fprintf(output, "</Application>\n");
 
     fprintf(output, "<Identifier>");
     xmlSecPrintXmlString(output, keyUseWith->identifier);
-    fprintf(output, "</Identifier>");
+    fprintf(output, "</Identifier>\n");
 
     fprintf(output, "</KeyUseWith>\n");
 }
@@ -456,7 +456,7 @@ xmlSecKeyReqMatchKeyValue(xmlSecKeyReqPtr keyReq, xmlSecKeyDataPtr value) {
     if(keyReq->keyBitsSize > 0) {
         xmlSecSize valueSize;
 
-        /* not all key data classes implement the getSize method (crypto library dependent),
+        /* not all key data klasses implement the getSize method (crypto library dependent),
          * check only if we actually have the size */
         valueSize = xmlSecKeyDataGetSize(value);
         if((valueSize > 0) && (valueSize < keyReq->keyBitsSize)) {
@@ -870,11 +870,14 @@ xmlSecKeyGetSize(xmlSecKeyPtr key) {
 
 /**
  * @brief Gets key's data.
+ * @details Looks up the additional data of klass @p dataId in @p key;
+ * the data is not created if it is missing, see #xmlSecKeyEnsureData()
+ * for the create-and-attach behavior.
  * @param key the pointer to key.
  * @param dataId the requested data klass.
  *
- * @return additional data associated with the @p key (see also
- * #xmlSecKeyAdoptData function).
+ * @return additional data associated with the @p key or NULL if the key
+ * has no data of klass @p dataId (see also #xmlSecKeyAdoptData function).
  */
 xmlSecKeyDataPtr
 xmlSecKeyGetData(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
@@ -1116,7 +1119,7 @@ xmlSecKeyGenerate(xmlSecKeyDataId dataId, xmlSecSize sizeBits, xmlSecKeyDataType
     ret = xmlSecKeyDataGenerate(data, sizeBits, type);
     if(ret < 0) {
         xmlSecInternalError3("xmlSecKeyDataGenerate", xmlSecKeyDataKlassGetName(dataId),
-            "sizeBits=" XMLSEC_SIZE_FMT ";type=%u", sizeBits, type);
+            "sizeBits=" XMLSEC_SIZE_FMT "; type=%u", sizeBits, type);
         xmlSecKeyDataDestroy(data);
         return(NULL);
     }

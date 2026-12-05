@@ -648,7 +648,7 @@ xmlSecTransformKAMGetOutputSize(const xmlChar* href, xmlNodePtr node) {
  * @param transformCtx the transform context.
  *
  * Note: in case of failure the state of @p params is undefined until
- * its destroyed or finalized.
+ * it is destroyed or finalized.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -970,7 +970,11 @@ xmlSecTransformKAMExecuteKdf(xmlSecTransformKAMPtr params, xmlSecTransformOperat
      * the result is handed to the caller as a key (defense in depth: the in-tree KDF
      * transforms derive exactly the requested number of bytes) */
     memBufSize = xmlSecBufferGetSize(memBuf);
-    if((memBufSize == 0) || ((expectedOutputSize > 0) && (memBufSize != expectedOutputSize))) {
+    if(memBufSize == 0) {
+        xmlSecInvalidSizeDataError("derived key size", memBufSize, "non-zero", NULL);
+        goto done;
+    }
+    if((expectedOutputSize > 0) && (memBufSize != expectedOutputSize)) {
         xmlSecInvalidSizeError("derived key size", memBufSize, expectedOutputSize, NULL);
         goto done;
     }
@@ -1030,7 +1034,8 @@ xmlSecTransformHmacGetMinOutputBitsSize(void) {
  * every verification in the process, not just the caller's one.
  * @param val the new min hmac output size in bits.
  */
-void xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
+void
+xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val) {
     if(val > XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE) {
         val = XMLSEC_TRANSFORM_HMAC_MAX_MIN_OUTPUT_BITS_SIZE;
     }
@@ -1273,7 +1278,7 @@ xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
     }
 
     if(dataSize != hmacSize) {
-        xmlSecInvalidSizeError("HMAC digest", dataSize, hmacSize, NULL);
+        xmlSecInvalidSizeError("HMAC output size", dataSize, hmacSize, NULL);
         return(0);
     }
 
@@ -1298,7 +1303,8 @@ xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
         return(-1);
     }
     if((ret == 0) || (lastByteDiff != 0)) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH, NULL, "data and digest do not match");
+        xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH, NULL,
+            "computed and expected MAC do not match");
         return(0);
     }
 
@@ -1778,7 +1784,8 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
         return(-1);
     }
     if(params->iterationCount > XMLSEC_PBKDF2_MAX_ITERATIONS) {
-        xmlSecInvalidSizeDataError("iterationCount", params->iterationCount, "too big", NULL);
+        xmlSecInvalidSizeMoreThanError("iterationCount", params->iterationCount,
+            XMLSEC_PBKDF2_MAX_ITERATIONS, NULL);
         return(-1);
     }
 
@@ -1797,7 +1804,8 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
         return(-1);
     }
     if(params->keyLength > XMLSEC_PBKDF2_MAX_KEY_LENGTH) {
-        xmlSecInvalidSizeDataError("keyLength", params->keyLength, "too big", NULL);
+        xmlSecInvalidSizeMoreThanError("keyLength", params->keyLength,
+            XMLSEC_PBKDF2_MAX_KEY_LENGTH, NULL);
         return(-1);
     }
 
@@ -1951,7 +1959,8 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
             return(-1);
         }
         if(params->keyLength > XMLSEC_HKDF_MAX_KEY_LENGTH) {
-            xmlSecInvalidSizeDataError("keyLength", params->keyLength, "too big", NULL);
+            xmlSecInvalidSizeMoreThanError("keyLength", params->keyLength,
+                XMLSEC_HKDF_MAX_KEY_LENGTH, NULL);
             return(-1);
         }
         cur = xmlSecGetNextElementNode(cur->next);

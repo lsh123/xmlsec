@@ -605,8 +605,9 @@ xmlSecTransformCtxDestroy(xmlSecTransformCtxPtr ctx) {
 /**
  * @brief Initializes a transforms chain processing context.
  * @details Initializes transforms chain processing context.
- * The caller is responsible for cleaning up returned object by calling
- * #xmlSecTransformCtxFinalize function.
+ * If this function fails, the caller is responsible for cleaning up the
+ * object by calling #xmlSecTransformCtxFinalize (or #xmlSecTransformCtxDestroy
+ * if the object was allocated by #xmlSecTransformCtxCreate).
  * @param ctx the pointer to transforms chain processing context.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -1085,9 +1086,8 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         res = 0;
         goto done;
     } else if(xmlStrcmp(uri, BAD_CAST "#xpointer(/)") == 0) {
-        /* keep the fragment (including the leading '#'); no xpointer transform
-         * is prepended here: xmlSecTransformCtxExecute() feeds the whole tree
-         * when this exact expression is set (see the note there) */
+        /* keep the fragment (including the leading '#'); no xpointer transform is
+         * prepended for this case since "/" means whole tree */
         ctx->xptrExpr = xmlStrdup(uri);
         if(ctx->xptrExpr == NULL) {
             xmlSecStrdupError(uri, NULL);
@@ -1321,7 +1321,7 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
      * set: a source transform that is only ever "popped from" (e.g. the InputURI
      * transform prepended by xmlSecTransformCtxUriExecute) has no push methods at
      * all. In that case no conversion transform is required and we simply fall
-     * thru; if the chain really cannot be connected, xmlSecTransformPump() reports
+     * through; if the chain really cannot be connected, xmlSecTransformPump() reports
      * the mismatch.
      */
 
@@ -1376,7 +1376,7 @@ xmlSecTransformCtxBinaryExecute(
         return(-1);
     }
 
-    /* make sure the whole data stream was processed thru the chain */
+    /* make sure the whole data stream was processed through the chain */
     ret = xmlSecTransformCtxCheckFinished(ctx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxCheckFinished", NULL);
@@ -1459,7 +1459,7 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
         return(-1);
     }
 
-    /* make sure the whole data stream was processed thru the chain */
+    /* make sure the whole data stream was processed through the chain */
     ret = xmlSecTransformCtxCheckFinished(ctx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxCheckFinished", xmlSecTransformGetName(uriTransform));
@@ -1504,7 +1504,7 @@ xmlSecTransformCtxXmlExecute(xmlSecTransformCtxPtr ctx, xmlSecNodeSetPtr nodes) 
         return(-1);
     }
 
-    /* make sure the whole data stream was processed thru the chain */
+    /* make sure the whole data stream was processed through the chain */
     ret = xmlSecTransformCtxCheckFinished(ctx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxCheckFinished", xmlSecTransformGetName(ctx->first));
@@ -1561,8 +1561,9 @@ xmlSecTransformCtxExecute(xmlSecTransformCtxPtr ctx, xmlDocPtr doc) {
         if((ctx->xptrExpr != NULL) && (xmlSecStrlen(ctx->xptrExpr) > 0)) {
             /* we create the whole-tree node set here; in the general case the
              * xpointer transform prepended to the chain takes care of providing
-             * the correct node set, while in the "#xpointer(/)" case no xpointer
-             * transform is created and the whole tree is the correct input */
+             * the correct node set (intersecting it with this full-document
+             * input is a no-op), while in the "#xpointer(/)" case no xpointer
+             * transform is created since the whole tree is selected */
             nodes = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetNormal);
             if(nodes == NULL) {
                 xmlSecInternalError("xmlSecNodeSetCreate", NULL);
@@ -2003,7 +2004,7 @@ xmlSecTransformPump(
                  * stream only if the source itself is done with it: otherwise a klass that
                  * simply stops producing data (while keeping unprocessed input or unreturned
                  * output, or while reporting a non final status) would silently truncate
-                 * the data pushed thru the chain (see xmlSecTransformCheckFinished()). */
+                 * the data pushed through the chain (see xmlSecTransformCheckFinished()). */
                 if(xmlSecTransformCheckFinished(left) != 1) {
                     xmlSecInternalError("xmlSecTransformCheckFinished", xmlSecTransformGetName(left));
                     xmlFree(buf);
@@ -2318,7 +2319,7 @@ xmlSecTransformCheckNonEmptyInput(xmlSecTransformPtr transform, xmlSecTransformC
  * must have returned everything it produced, otherwise the produced data is
  * silently truncated.
  *
- * Note: only the data pushed thru the default binary methods is tracked in
+ * Note: only the data pushed through the default binary methods is tracked in
  * "inBuf"/"outBuf" so a klass with custom binary methods is checked for the
  * data types it actually uses (both buffers are simply empty for the klasses
  * that don't use them, e.g. the XML parser transform). A klass that does not
@@ -2478,7 +2479,7 @@ xmlSecTransformConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
     xmlSecAssert2(transformCtx != NULL, -1);
 
     /* both transforms must be free: connecting a transform that already has a
-     * neighbour would drop that link and corrupt the chains, and connecting a
+     * neighbor would drop that link and corrupt the chains, and connecting a
      * transform to itself creates a loop the teardown cannot walk out of */
     if(left == right) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(left),
@@ -2487,7 +2488,7 @@ xmlSecTransformConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
     }
     if((left->next != NULL) || (right->prev != NULL)) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(right),
-            "transform already has a neighbour, left=\"%s\"",
+            "transform already has a neighbor, left=\"%s\"",
             xmlSecErrorsSafeString(xmlSecTransformGetName(left)));
         return(-1);
     }

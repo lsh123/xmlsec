@@ -322,7 +322,7 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
         }
     }
 
-    /* no scheme colon found: there is no scheme  */
+    /* no scheme colon found: there is no scheme */
     return(0);
 }
 
@@ -336,7 +336,12 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
  * "FILE://localhost/path"). Uris with any other scheme (e.g. "http:")
  * are considered remote and are not dereferenced by the file I/O callback.
  * @param uri the uri for checking (must not be NULL).
- * @param out the output parameter that will hold the local file path if the URI is local.
+ * @param out the output parameter that will hold the local file path when the URI
+ *        is local, or NULL otherwise. For a uri with no scheme this is @p uri
+ *        itself and it is used as the file name verbatim. For a "file:" uri this
+ *        is the part of @p uri left after the scheme prefix: it points into @p uri
+ *        and is still percent-encoded, so it is not a path that can be passed to
+ *        fopen(); use #xmlSecIOFileExtractFilename() to get the file name to open.
  *
  * @return 1 if the file I/O callback dereferences @p uri to a local file, 0 otherwise.
  */
@@ -349,10 +354,10 @@ xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
         (*out) = uri;
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file://localhost/", 17)) {
-        (*out) = &(uri[16]); /* keep the last \/ */
+        (*out) = &(uri[16]); /* keep the last slash as the start of the path */
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file:///", 8)) {
-        (*out) = &uri[7]; /* keep the last \/ */
+        (*out) = &uri[7]; /* keep the last slash as the start of the path */
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file://", 7)) {
         /* "file://<path>" with no (or a non-localhost) authority: not the RFC 1738
@@ -914,7 +919,8 @@ xmlSecTransformInputURIPopBin(
     xmlSecAssert2(ctx != NULL, -1);
 
     if((ctx->clbksCtx == NULL) || (ctx->clbks == NULL)) {
-        xmlSecInternalError("URI was not open", xmlSecTransformGetName(transform));
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(transform),
+            "uri is not open");
         return(-1);
     }
     xmlSecAssert2(ctx->clbks->readcallback != NULL, -1);

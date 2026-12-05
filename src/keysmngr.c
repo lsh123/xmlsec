@@ -396,6 +396,8 @@ xmlSecSimpleKeysStoreGetKlass(void) {
  * @brief Adds @p key to the @p store.
  * @details The function adopts the given key into the simple keys store.
  * The key becomes owned by the store and should not be freed by the caller.
+ * If an error occurs, the ownership of the @p key object is not transferred
+ * and the caller must destroy it.
  * Do not add the same key to the store more than once.
  * @param store the pointer to simple keys store.
  * @param key the pointer to key.
@@ -654,8 +656,11 @@ xmlSecSimpleKeysStoreNameIsBlank(const xmlChar* name) {
  * only when @p type includes #xmlSecKeyDataTypePrivate), while a symmetric klass
  * (e.g. the HMAC or AES key data) writes only when @p type includes
  * #xmlSecKeyDataTypeSymmetric. A @p type that selects no key type at all
- * (e.g. #xmlSecKeyDataTypeUnknown) makes every klass skip, silently producing a
- * keys file with empty &lt;dsig:KeyInfo/&gt; elements.
+ * (e.g. #xmlSecKeyDataTypeUnknown) makes every klass skip writing its content,
+ * silently producing a keys file whose &lt;dsig:KeyInfo/&gt; elements contain
+ * only the placeholders: an empty &lt;dsig:KeyName/&gt; (emitted only for a key
+ * with a non-blank name) and an empty child element for every key data the key
+ * has but @p type skips.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -795,6 +800,10 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
 
 /**
  * @brief Gets list of keys from simple keys store.
+ * @details The returned list is owned by the store and is intended for
+ * read-only access; adding, replacing or removing items (or destroying the
+ * list) corrupts the store because the keys in it are freed when the store
+ * is destroyed.
  * @param store the pointer to simple keys store.
  *
  * @return pointer to the list of keys stored in the keys store or NULL

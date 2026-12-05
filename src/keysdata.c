@@ -249,7 +249,7 @@ xmlSecKeyDataIdsRegisterDefault(void) {
 
 #endif /* XMLSEC_NO_XMLENC */
 
-    /* KeyValue key data should not be used in production w/o understanding of the security risks */
+    /* KeyValue key data should not be used in production without understanding of the security risks */
     if(xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataValueId) < 0) {
         xmlSecInternalError("xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataValueId)", NULL);
         return(-1);
@@ -584,7 +584,7 @@ xmlSecKeyDataDebugXmlDump(xmlSecKeyDataPtr data, FILE *output) {
         data->id->debugXmlDump(data, output);
     } else {
         /* keep the placeholder well-formed XML: escape the klass name the same way
-         * the rest of the XML debug output does (see xmlSecKeyDataIdsDebugXmlDump);
+         * the rest of the XML debug output does (see xmlSecKeyDataIdListDebugXmlDump);
          * xmlSecPrintXmlString() reports any failure itself */
         fputs("<!-- key data \"", output);
         xmlSecPrintXmlString(output, (data->id->name != NULL) ? data->id->name : BAD_CAST "unknown");

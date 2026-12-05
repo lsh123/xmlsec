@@ -389,7 +389,12 @@ xmlSecKeyDataBinaryValueBinRead(
 /**
  * @brief Writes binary key data from a key into a binary buffer.
  * @details Writes binary key data of klass @p id from the @p key to a
- * newly allocated buffer, returned through @p buf.
+ * newly allocated buffer, returned through @p buf. If the key data is
+ * empty then the call succeeds with @p buf set to NULL and @p bufSize
+ * set to 0. If @p keyInfoCtx selects no symmetric key (see
+ * #xmlSecKeyDataTypeSymmetric) then the call succeeds without writing
+ * anything and leaves both @p buf and @p bufSize unchanged, so the caller
+ * must initialize them.
  * @param id the data klass.
  * @param key the pointer to source key.
  * @param buf the pointer to the output buffer pointer (newly allocated
@@ -2860,7 +2865,7 @@ xmlSecKeyValueRsaXmlRead(xmlSecKeyValueRsaPtr data, xmlNodePtr node) {
     }
     ret = xmlSecBufferBase64NodeContentRead(&(data->publicExponent), cur);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead(exponent)", NULL);
+        xmlSecInternalError("xmlSecBufferBase64NodeContentRead(publicExponent)", NULL);
         return(-1);
     }
     if(xmlSecBufferGetSize(&(data->publicExponent)) == 0) {
@@ -2990,7 +2995,7 @@ xmlSecKeyValueRsaXmlWrite(
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->publicExponent), cur, base64LineSize);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentWrite(exponent)", NULL);
+        xmlSecInternalError("xmlSecBufferBase64NodeContentWrite(publicExponent)", NULL);
         return(-1);
     }
     if(addLineBreaks) {

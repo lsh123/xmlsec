@@ -277,14 +277,16 @@ xmlSecCryptoDLLibraryCreate(const xmlChar* name) {
      * the library is misconfigured. */
     getFunctions = xmlSecCryptoOpenLibraryAndGetFunctions(lib);
     if(getFunctions == NULL) {
-        xmlSecInternalError("failed to load the crypto library and obtain its functions (possible misconfiguration)", NULL);
+        xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
+            "failed to load the crypto library and obtain its functions (possible misconfiguration)");
         xmlSecCryptoDLLibraryDestroy(lib);
         return(NULL);
     }
 
     lib->functions = getFunctions();
     if(lib->functions == NULL) {
-        xmlSecInternalError("getFunctions", NULL);
+        xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
+            "failed to obtain the crypto library functions");
         xmlSecCryptoDLLibraryDestroy(lib);
         return(NULL);
     }
@@ -768,7 +770,7 @@ xmlSecCryptoDLFunctionsRegisterKeyDataAndTransforms(struct _xmlSecCryptoDLFuncti
      *
     *****************************************************************************/
 
-    /* raw key values should not be used in production w/o understanding of the security risks */
+    /* raw key values should not be used in production without understanding of the security risks */
     XMLSEC_REGISTER_DISABLED_KEY_DATA(Aes);                         /* keyDataAesGetKlass */
     XMLSEC_REGISTER_DISABLED_KEY_DATA(Camellia);                    /* keyDataCamelliaGetKlass */
     XMLSEC_REGISTER_DISABLED_KEY_DATA(ChaCha20);                    /* keyDataChaCha20GetKlass */
@@ -790,7 +792,7 @@ xmlSecCryptoDLFunctionsRegisterKeyDataAndTransforms(struct _xmlSecCryptoDLFuncti
     XMLSEC_REGISTER_DISABLED_KEY_DATA(EdDSA);                       /* keyDataEdDSAGetKlass */
     XMLSEC_REGISTER_DISABLED_KEY_DATA(Xdh);                         /* keyDataXdhGetKlass */
 
-    /* DEREncodedKeyValue key data should not be used in production w/o understanding of the security risks */
+    /* DEREncodedKeyValue key data should not be used in production without understanding of the security risks */
     XMLSEC_REGISTER_DISABLED_KEY_DATA(DEREncodedKeyValue);          /* keyDataDEREncodedKeyValueGetKlass */
 
     XMLSEC_REGISTER_KEY_DATA(X509);                                 /* keyDataX509GetKlass */

@@ -1496,7 +1496,7 @@ xmlSecKeyDataRetrievalMethodCheckIfXml(const xmlChar* buffer, xmlSecSize bufferS
      * needed to look at the root element and both are attack vectors, and we keep libxml2's
      * own limits in place (no XML_PARSE_HUGE) to avoid spending time on a huge input.
      */
-    XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(0), 0);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(0), NULL);
     options = xmlSecParserGetDefaultOptions();
     options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);

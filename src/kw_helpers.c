@@ -129,8 +129,8 @@ xmlSecTransformKWDes3SetKey(
 
     ret = xmlSecBufferSetData(&(ctx->keyBuffer), xmlSecBufferGetData(buffer), XMLSEC_KW_DES3_KEY_LENGTH);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferSetData(XMLSEC_KW_DES3_KEY_LENGTH)",
-            xmlSecTransformGetName(transform));
+        xmlSecInternalError2("xmlSecBufferSetData", xmlSecTransformGetName(transform),
+            "expected-size=" XMLSEC_SIZE_FMT, XMLSEC_KW_DES3_KEY_LENGTH);
         return(-1);
     }
 

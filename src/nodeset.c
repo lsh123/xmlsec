@@ -251,7 +251,7 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
     }
 }
 
-/* returns 1 if the node is a root node or 0 otherwise  */
+/* returns 1 if the node is a root node or 0 otherwise */
 static inline int
 xmlSecNodeSetIsRoot(xmlNodePtr node) {
     xmlSecAssert2(node != NULL, 0);
@@ -270,7 +270,8 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
         return(1);
     }
 
-    /* A namespace node is hosted on the element that declares it: the parent of
+    /* A namespace node is hosted on the element the namespace is in scope on
+     * (the binding itself may be declared on an ancestor): the parent of
      * a namespace node is this element, never the attribute node a caller may
      * pass as @p parent for the namespace of an attribute (see
      * xmlSecNodeSetContains). Normalize the parent to the hosting element here
@@ -380,7 +381,8 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
  * @param parent the pointer to @p node parent node: for a namespace node pass
  * the element the namespace is in scope on, or the attribute node for the
  * namespace of an attribute (the attribute node is handled as its owning
- * element, because that is the element declaring the namespace; both forms
+ * element: the namespace of an attribute's prefix is the binding in scope on
+ * that element, which may be declared on one of its ancestors; both forms
  * give identical results).
  * @return 1 if the @p node is in the nodes set @p nset or if @p nset is NULL,
  * 0 if the @p node is not in the set, if @p node is NULL, or if an error occurs.
@@ -1157,7 +1159,7 @@ xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
             xmlSecInternalError("xmlSecNodeSetWalkFast", NULL);
             return(-1);
         }
-    } else if(fastPathNodes != NULL){
+    } else if(fastPathNodes != NULL) {
         xmlNodeSetPtr walkRoots = xmlSecNodeSetWalkRootsCopySorted(fastPathNodes);
         if(walkRoots == NULL) {
             xmlSecInternalError("xmlSecNodeSetWalkRootsCopySorted", NULL);

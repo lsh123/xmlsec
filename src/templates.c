@@ -1870,7 +1870,7 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
     ret = xmlSecReplaceContent(transformNode, xsltRoot);
     if(ret < 0) {
         xmlSecInternalError("xmlSecReplaceContent", NULL);
-        /* xslRoot might be owned by nobody, release just in case */
+        /* xsltRoot might be owned by nobody, release just in case */
         xmlUnlinkNode(xsltRoot);
         xmlFreeNode(xsltRoot);
         xmlFreeDoc(xsltDoc);

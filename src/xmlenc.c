@@ -616,7 +616,7 @@ xmlSecEncCtxDecrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
     /* Replace original node if requested. A NULL type (no Type attribute) and any
      * type not recognized below are intentionally left unreplaced so the caller can treat
      * the decrypted result as a raw buffer (e.g. binary data) as required by XML-ENC 1.1 section 4.4.
-     * The caller should use  the 'resultReplaced' flag to detect this.
+     * The caller should use the 'resultReplaced' flag to detect this.
      *
      * The 'element' and 'content' cases intentionally share the same replacement
      * call: both encryption forms place <enc:EncryptedData/> exactly where the plaintext
@@ -814,7 +814,7 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
         if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeCarriedKeyName, xmlSecEncNs))) {
             encCtx->carriedKeyName = xmlSecGetNodeContentAndTrim(cur);
             if(encCtx->carriedKeyName == NULL) {
-                xmlSecInvalidNodeContentError(cur, NULL, "empty");
+                xmlSecInternalError("xmlSecGetNodeContentAndTrim", NULL);
                 return(-1);
             }
             /* TODO: decode the name? */
@@ -1268,9 +1268,7 @@ xmlSecEncCtxDebugXmlDump(xmlSecEncCtxPtr encCtx, FILE* output) {
         xmlSecSize size = xmlSecBufferGetSize(encCtx->result);
 
         if((result == NULL) || (size == 0)) {
-            fprintf(output, "<Result format=\"hex\">");
-            xmlSecBufferDebugHexDump(encCtx->result, output);
-            fprintf(output, "</Result>\n");
+            fprintf(output, "<Result format=\"empty\"></Result>\n");
         } else if(encCtx->resultBase64Encoded != 0) {
             int sizeInt = (size > INT_MAX) ? INT_MAX : (int)size;
 
@@ -1479,7 +1477,7 @@ xmlSecEncCtxDerivedKeyGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xm
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeDerivedKeyName, xmlSecEnc11Ns))) {
         derivedKeyName = xmlSecGetNodeContentAndTrim(cur);
         if(derivedKeyName == NULL) {
-            xmlSecInvalidNodeContentError(cur, NULL, "empty");
+            xmlSecInternalError("xmlSecGetNodeContentAndTrim", NULL);
             goto done;
         }
 
@@ -1491,7 +1489,7 @@ xmlSecEncCtxDerivedKeyGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xm
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeMasterKeyName, xmlSecEnc11Ns))) {
         masterKeyName = xmlSecGetNodeContentAndTrim(cur);
         if(masterKeyName == NULL) {
-            xmlSecInvalidNodeContentError(cur, NULL, "empty");
+            xmlSecInternalError("xmlSecGetNodeContentAndTrim", NULL);
             goto done;
         }
         /* next node */
@@ -1792,7 +1790,12 @@ xmlSecEncCtxEncryptedKeyXmlRead(
          * correct enc key.
          */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION) != 0) {
-            xmlSecInternalError("xmlSecEncCtxEncryptOrDecryptToBuffer", NULL);
+            if(result == NULL) {
+                xmlSecInternalError("xmlSecEncCtxEncryptOrDecryptToBuffer", NULL);
+            } else {
+                xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                    "decrypted <enc:EncryptedKey/> data is empty");
+            }
             return(-1);
         }
         return(0);

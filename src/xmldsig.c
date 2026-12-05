@@ -121,6 +121,12 @@ xmlSecDSigCtxInitialize(xmlSecDSigCtxPtr dsigCtx, xmlSecKeysMngrPtr keysMngr) {
 
     xmlSecAssert2(dsigCtx != NULL, -1);
 
+    /* On failure we return without unwinding: #xmlSecDSigCtxCreate() funnels a
+     * failed initialization through #xmlSecDSigCtxDestroy() ->
+     * #xmlSecDSigCtxFinalize(), and every finalizer used here (including
+     * #xmlSecPtrListFinalize() and #xmlSecKeyInfoCtxFinalize()) tolerates
+     * objects that were never initialized because of the memset() below.
+     * Keep this invariant in mind when adding sub-objects or failure paths. */
     memset(dsigCtx, 0, sizeof(xmlSecDSigCtx));
 
     /* initialize key info */
@@ -1311,6 +1317,9 @@ xmlSecDSigReferenceCtxInitialize(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlSecDSi
     xmlSecAssert2(dsigCtx != NULL, -1);
     xmlSecAssert2(dsigRefCtx != NULL, -1);
 
+    /* Same unwinding convention as #xmlSecDSigCtxInitialize(): failures return
+     * here and are cleaned up by the caller through Destroy -> Finalize, which
+     * tolerates the partially initialized state produced by the memset() below. */
     memset(dsigRefCtx, 0, sizeof(xmlSecDSigReferenceCtx));
 
     dsigRefCtx->dsigCtx = dsigCtx;

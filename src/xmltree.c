@@ -1245,11 +1245,15 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
 /**
  * @brief Deprecated (use #xmlSecAddIDsWithNs instead). Registers ID attributes
  * from a node subtree in the document's ID table without checking namespace.
- * @details Walks thru all children of the @p node and adds all attributes
+ * @details Walks through @p node and all of its children and adds all attributes
  * from the @p ids list to the @p doc document IDs attributes hash. Attributes
  * with a value already registered for another attribute are skipped.
  * Note that @p doc must be the document @p node belongs to; the behavior
  * is unspecified if it is not.
+ * Passing NULL or the document node registers the IDs of every root element of
+ * @p doc; passing a node that is neither an element nor the document (e.g. a
+ * text or attribute node) registers nothing, because only element nodes carry
+ * attributes.
  * @param doc the pointer to an XML document.
  * @param node the pointer to an XML node.
  * @param ids the pointer to a NULL terminated list of ID attributes.
@@ -1291,11 +1295,15 @@ xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
 /**
  * @brief Registers ID attributes from a node subtree in the document's ID table
  * for the given namespace.
- * @details Walks thru all children of the @p node and adds all attributes
+ * @details Walks through @p node and all of its children and adds all attributes
  * from the @p ids list to the @p doc document IDs attributes hash. Attributes
  * with a value already registered for another attribute are skipped.
  * Note that @p doc must be the document @p node belongs to; the behavior
  * is unspecified if it is not.
+ * Passing NULL or the document node registers the IDs of every root element of
+ * @p doc; passing a node that is neither an element nor the document (e.g. a
+ * text or attribute node) registers nothing, because only element nodes carry
+ * attributes.
  * @param doc the pointer to an XML document.
  * @param node the pointer to an XML node.
  * @param ids the pointer to a NULL terminated list of ID attributes.
@@ -1460,8 +1468,8 @@ static xmlSecPtrListKlass xmlSecXmlNodePtrListKlass = {
 };
 
 /**
- * @brief Walks thru the XML tree and calls a callback for each node.
- * @details Walks thru the XML tree starting from @p node and calls @p callback for each node.
+ * @brief Walks through the XML tree and calls a callback for each node.
+ * @details Walks through the XML tree starting from @p node and calls @p callback for each node.
  * The traversal is pre-order depth-first (the nodes to visit are kept on a LIFO stack).
  * The @p callback is called with the current node and @p data as parameters
  * and should return 1 to continue the walk, 0 to stop the walk, or a negative

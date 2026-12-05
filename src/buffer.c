@@ -606,7 +606,9 @@ xmlSecBufferReverse(xmlSecBufferPtr buf) {
 
 /**
  * @brief Reads the content of a file into the buffer.
- * @details Reads the content of the file @p filename into the buffer.
+ * @details Appends the content of the file @p filename to the data the buffer
+ * already holds (the buffer is not emptied first, unlike
+ * #xmlSecBufferHexRead or #xmlSecBufferBase64NodeContentRead).
  * The buffer's allocation mode is permanently switched to
  * #xmlSecAllocModeDouble (fast growth for the appended data) and is not
  * restored afterwards.
@@ -775,7 +777,8 @@ xmlSecBufferBase64NodeContentWrite(xmlSecBufferPtr buf, xmlNodePtr node, int col
     data = xmlSecBufferGetData(buf);
     size = xmlSecBufferGetSize(buf);
     if((size > 0) && (data == NULL)) {
-        xmlSecInternalError("xmlSecBufferGetData", NULL);
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+            "buffer size is non-zero but data is NULL");
         return(-1);
     }
 
@@ -908,7 +911,11 @@ static int      xmlSecBufferIOCloseCallback                     (void* context);
  *
  * @param buf the pointer to buffer.
  * @return pointer to newly allocated output buffer or NULL if an error
- * occurs.
+ * occurs. The caller is also responsible for closing the returned output
+ * buffer with xmlOutputBufferClose(): the pending data is flushed into
+ * @p buf there and the output buffer object itself is freed; without this
+ * call the output buffer is leaked and the last chunk of data never reaches
+ * @p buf.
  */
 xmlOutputBufferPtr
 xmlSecBufferCreateOutputBuffer(xmlSecBufferPtr buf) {

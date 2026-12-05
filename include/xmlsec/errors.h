@@ -341,13 +341,17 @@ extern "C" {
 ******************************************************************************/
 /**
  * @brief The errors reporting callback function.
+ * @details The error message is formatted into a fixed size internal buffer
+ * before the callback is invoked, so a message longer than that buffer is
+ * silently truncated.
  * @param file the error location file name (__FILE__ macro).
  * @param line the error location line number (__LINE__ macro).
  * @param func the error location function name (XMLSEC_FUNCTION macro).
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param errorSubject the specific error subject.
  * @param reason the error code.
- * @param msg the additional error message.
+ * @param msg the additional error message (an empty string when the reported
+ *        error has no message).
  */
 typedef void (*xmlSecErrorsCallback)                            (const char* file,
                                                                  int line,

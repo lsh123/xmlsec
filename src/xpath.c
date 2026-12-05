@@ -313,13 +313,18 @@ xmlSecXPathDataExecute(
      * evaluate to a node set (e.g. it evaluated to a boolean, number, or
      * string), report an error instead of silently substituting an empty node
      * set, which would cause a legitimate reference to resolve to nothing.
-     * Note that libxml2 returns an (empty) node set for expressions that match
-     * no nodes, so a NULL nodesetval here means the result was not a node set
-     * at all. */
+     * Note that libxml2 returns an (empty) node set for xmlXPathEvalExpression()
+     * expressions that match no nodes, so a NULL nodesetval here means the
+     * result was not a node set at all. For the XPointer data type
+     * (xmlXPtrEval()) there is one more case with a NULL nodesetval: a
+     * successful *location set* result (e.g. an expression using range-to())
+     * fills only the object's user data, not nodesetval. Rejecting it is the
+     * intended behavior because the transform's output must be a node set, so
+     * do not "fix" this check into accepting a NULL nodesetval as empty. */
     if(xpathObj->nodesetval == NULL) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_RESULT, NULL,
-                          "expression did not evaluate to a node set, expr=%s",
-                          xmlSecErrorsSafeString(data->expr));
+            "expression did not evaluate to a node set, expr=%s",
+            xmlSecErrorsSafeString(data->expr));
         xmlXPathFreeObject(xpathObj);
         return(NULL);
     }
@@ -726,9 +731,14 @@ static xmlSecTransformKlass xmlSecTransformXPathKlass = {
 
 /**
  * @brief Gets the XPath transform klass.
- * @details The XPath transform evaluates the given XPath expression and
- * intersects the result with the previous nodes set. See
- * http://www.w3.org/TR/xmldsig-core/#sec-XPath for more details.
+ * @details The XPath transform filters the previous nodes set as defined in
+ * XML Signature 1.0 section 6.6.3: the given XPath expression is evaluated
+ * once for every candidate node with that node as the context node, and the
+ * node is kept when the expression converts to true. The result of the
+ * expression itself is not intersected with the previous nodes set: for
+ * example, the expression "//foo" keeps the whole input when the document
+ * contains at least one "foo" element.
+ * See http://www.w3.org/TR/xmldsig-core/#sec-XPath for more details.
  * @return XPath transform klass.
  */
 xmlSecTransformId
@@ -736,6 +746,13 @@ xmlSecTransformXPathGetKlass(void) {
     return(&xmlSecTransformXPathKlass);
 }
 
+/* The template implements the per-node filtering of XML Signature 1.0 section
+ * 6.6.3: the whole document is walked and the expression is evaluated as a
+ * predicate for every node. Note that the predicate's context position is the
+ * node's index in that walk and the context size is the number of nodes, not
+ * the 1/1 pair used by other implementations, so expressions relying on
+ * position() or last() may select different nodes (and so produce a different
+ * digest) than with another XMLDSig implementation. */
 #define XMLSEC_TRANSFORM_XPATH_TMPL "(//. | //@* | //namespace::*)[boolean(%s)]"
 
 static int

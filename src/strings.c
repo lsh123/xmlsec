@@ -30,7 +30,7 @@ const xmlChar xmlSecEnc11Ns[]                   = "http://www.w3.org/2009/xmlenc
 const xmlChar xmlSecXPathNs[]                   = "http://www.w3.org/TR/1999/REC-xpath-19991116";
 const xmlChar xmlSecXPath2Ns[]                  = "http://www.w3.org/2002/06/xmldsig-filter2";
 /* the XPointer transform identifier (RFC 9231, Section 2.5.1; the same value is
- * Section 3.5.1 of the pre-publication draft "draft-eastlake-rfc9231bis-xmlsec-uris") */
+ * used in Section 3.5.1 of the pre-publication draft "draft-eastlake-rfc9231bis-xmlsec-uris") */
 const xmlChar xmlSecXPointerNs[]                = "http://www.w3.org/2001/04/xmldsig-more#xptr";
 /* the legacy (RFC 4051) XPointer transform identifier, kept for backward compatibility */
 const xmlChar xmlSecXPointerLegacyNs[]          = "http://www.w3.org/2001/04/xmldsig-more/xptr";

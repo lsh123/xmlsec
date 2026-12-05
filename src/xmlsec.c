@@ -201,7 +201,7 @@ xmlSecShutdown(void) {
 #if LIBXML_VERSION < 21300
     /* restore the original external entity loader: only libxml2 < 2.13 needs
      * it, because that is the only case where xmlSecInit() replaced the
-     * global loader with xmlsec's XXE protection loader.*/
+     * global loader with xmlsec's XXE protection loader. */
     if(xmlSecDefaultExternalEntityLoader != NULL) {
         xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
     }

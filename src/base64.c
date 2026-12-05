@@ -156,7 +156,7 @@ static int                      xmlSecBase64CtxDecode           (xmlSecBase64Ctx
 /**
  * @brief Allocates and initializes new base64 context.
  *
- * @param encode the encode/decode flag (1 - encode, 0 - decode).
+ * @param encode the encode/decode flag (non-zero - encode, zero - decode).
  * @param columns the max line length; use 0 for no line breaks or a value greater than 1.
  *
  * @return a pointer to newly created xmlSecBase64Ctx structure
@@ -200,7 +200,7 @@ xmlSecBase64CtxDestroy(xmlSecBase64CtxPtr ctx) {
 /**
  * @brief Initializes new base64 context.
  * @param ctx the pointer to xmlSecBase64Ctx structure.
- * @param encode the encode/decode flag (1 - encode, 0 - decode)
+ * @param encode the encode/decode flag (non-zero - encode, zero - decode)
  * @param columns the max line length; use 0 for no line breaks or a value greater than 1.
  * @return 0 on success and a negative value otherwise.
  */
@@ -427,9 +427,16 @@ xmlSecBase64CtxDecodeByte(xmlSecBase64CtxPtr ctx, xmlSecByte inByte, xmlSecByte*
             return(xmlSecBase64StatusFailed);
         }
     } else if(xmlSecIsBase64Space(inByte)) {
+        /* whitespace never changes the state, so it can also split a padding
+         * sequence: "QQ= =" and "QQ=\n=" decode exactly like "QQ==". This
+         * leniency follows from RFC 2045 ignoring whitespace everywhere (see
+         * the note below about the non-zero leftover pad bits). */
         return(xmlSecBase64StatusNext);
-    } else if(!xmlSecIsBase64Char(inByte) || (ctx->finished != 0)) {
+    } else if(!xmlSecIsBase64Char(inByte)) {
         xmlSecInvalidIntegerDataError("inByte", inByte, "base64 character", NULL);
+        return(xmlSecBase64StatusFailed);
+    } else if(ctx->finished != 0) {
+        xmlSecInvalidIntegerDataError("inByte", inByte, "no data after padding", NULL);
         return(xmlSecBase64StatusFailed);
     }
 
@@ -749,6 +756,14 @@ done:
  * @brief Decodes a base64 encoded string into the output buffer.
  * @details Decodes the base64 encoded string @p str into @p out. The input
  * must be a NUL-terminated string.
+ * @note When the output buffer has room, a terminating '\0' is also stored
+ * at out[*outWritten]; that byte is not counted in @p outWritten. Callers
+ * that pass a buffer exactly the size of the decoded data get no terminator.
+ * @note Decoding is intentionally lenient because XMLDSIG 1.1 §6.6.2 makes
+ * RFC 2045 normative for the base64 transform: whitespace is ignored between
+ * (and inside) the padding characters and non-zero leftover pad bits are
+ * accepted, so different encoded strings may decode to the same octets.
+ * Compare decoded octets rather than the encoded text.
  * @param str the NUL-terminated base64 encoded string to decode.
  * @param out the output buffer.
  * @param outSize the size of the output buffer.
@@ -803,6 +818,10 @@ done:
  * @brief Decodes a base64 encoded string in place.
  * @details Decodes the base64 encoded string @p str in place (i.e. puts the
  * result into the @p str buffer). The input must be a NUL-terminated string.
+ * Because the buffer is assumed to have room for the existing terminator,
+ * the decoded data is always NUL-terminated at @p str[*outWritten].
+ * @note Decoding is as lenient as in #xmlSecBase64Decode_ex (see its notes):
+ * different encoded strings may decode to the same octets.
  * @param str the NUL-terminated base64 encoded string to decode in place.
  * @param outWritten the pointer to store the number of bytes written into the output.
  * @return 0 on success and a negative value otherwise.
@@ -873,7 +892,11 @@ xmlSecTransformBase64GetKlass(void) {
 
 /**
  * @brief Sets the max line size to @p lineSize.
- * @param transform the pointer to the BASE64 encode transform.
+ * @details The value only affects the encode path: the line breaks are
+ * inserted while encoding, and the decode path ignores it. Note that the
+ * base64 transform defaults to the decode operation, so callers that want
+ * line breaks must also set the operation to encode.
+ * @param transform the pointer to the BASE64 transform.
  * @param lineSize the new max line size; use 0 for no line breaks or a value greater than 1.
  */
 void
@@ -958,12 +981,13 @@ xmlSecBase64Execute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
                     outMaxLen = xmlSecBase64GetDecodeSize(inSize);
                 }
                 if(outMaxLen == 0) {
-                    xmlSecInternalError2("xmlSecBase64Execute", xmlSecTransformGetName(transform),
+                    xmlSecInternalError2((ctx->encode != 0) ? "xmlSecBase64GetEncodeSize" : "xmlSecBase64GetDecodeSize",
+                        xmlSecTransformGetName(transform),
                         "inSize=" XMLSEC_SIZE_FMT, inSize);
                     return(-1);
                 }
                 if(outSize > XMLSEC_SIZE_MAX - outMaxLen) {
-                    xmlSecInternalError3("xmlSecBufferSetMaxSize", xmlSecTransformGetName(transform),
+                    xmlSecInternalError3("xmlSecBase64Execute", xmlSecTransformGetName(transform),
                         "outSize=" XMLSEC_SIZE_FMT "; outMaxLen=" XMLSEC_SIZE_FMT, outSize, outMaxLen);
                     return(-1);
                 }
@@ -1004,7 +1028,7 @@ xmlSecBase64Execute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
                 outMaxLen = 16; /* last block */
 
                 if(outSize > XMLSEC_SIZE_MAX - outMaxLen) {
-                    xmlSecInternalError3("xmlSecBufferSetMaxSize", xmlSecTransformGetName(transform),
+                    xmlSecInternalError3("xmlSecBase64Execute", xmlSecTransformGetName(transform),
                         "outSize=" XMLSEC_SIZE_FMT "; outMaxLen=" XMLSEC_SIZE_FMT, outSize, outMaxLen);
                     return(-1);
                 }

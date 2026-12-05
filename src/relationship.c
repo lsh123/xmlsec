@@ -84,8 +84,8 @@
  *
  *   * We don't simply manipulate the XML tree, but do an XML tree -> output bytes transformation,
  *     because we never write characters inside XML elements, we implicitly remove all character
- *     contents, as required by step 3, points 1-4. It also simplifies the task of the situation that
- *     realistically the input of the transformation is always a document that conforms to the OOXML
+ *     contents, as required by step 3, points 1-4. It also simplifies the processing: realistically
+ *     the input of the transformation is always a document that conforms to the OOXML
  *     relationships XML schema, so in practice it'll never happen that the input document has e.g.
  *     characters, as the schema requires that the document has only XML elements and attributes,
  *     but no characters.
@@ -99,6 +99,8 @@
  *     writes that theoretical attribute, the implementation doesn't handle it. If such an input is ever
  *     encountered in the real world, support for it can be added easily. The current implementation was
  *     deliberately kept free of details that don't seem to be used in practice.
+ *
+ * Relationships Transform
  *
  * xmlSecTransform + xmlSecRelationshipCtx
  *
@@ -318,7 +320,8 @@ xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSec
          * only fail on an out-of-memory condition. */
         attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrSourceId, transformCtx);
         if(attr == NULL) {
-            xmlSecInvalidNodeAttributeError(cur, xmlSecRelationshipAttrSourceId, NULL, "missing");
+            xmlSecInvalidNodeAttributeError(cur, xmlSecRelationshipAttrSourceId,
+                xmlSecTransformGetName(transform), "missing");
             return(-1);
         }
 
@@ -383,7 +386,9 @@ static xmlSecPtrListKlass xmlSecRelationshipListItemKlass = {
  * @brief Creates a new list item for @p node.
  * @details The Id attribute of @p node is read once and cached in the new
  * item. Caller is responsible for freeing the returned item by calling
- * #xmlSecRelationshipListItemDestroy function.
+ * #xmlSecRelationshipListItemDestroy function, unless the item gets added to
+ * a list created with xmlSecRelationshipListItemKlass: in that case the list
+ * owns the item and destroys it when the list is finalized or emptied.
  * @param node the pointer to the Relationship element.
  * @param index the original document position of @p node (used as a sort tie-break).
  * @param transformCtx the transform's chain processing context (may be NULL); used
@@ -1085,7 +1090,7 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
      * Write attributes.
      *
      * Step 2, point 2: attributes bound to the Relationships namespace with a
-     * prefix (e.g. <rel:Id/>) are the same attributes as the unprefixed ones, so
+     * prefix (e.g. rel:Id="...") are the same attributes as the unprefixed ones, so
      * in non-legacy mode they are serialized unprefixed to keep the output well
      * formed; when both forms are present the unprefixed one takes precedence.
      * (In legacy mode a prefixed TargetMode is also serialized unprefixed to

@@ -333,6 +333,10 @@ xmlSecPtrListGetItem(xmlSecPtrListPtr list, xmlSecSize pos) {
 
 /**
  * @brief Adds @p item to the end of the @p list.
+ * @details Note that a list whose klass provides a destroyItem method owns its
+ * items: on success the list takes ownership of @p item and destroys it when
+ * the list is emptied, finalized or the item is removed. On failure the caller
+ * still owns @p item and must destroy it.
  * @param list the pointer to list.
  * @param item the item.
  * @return 0 on success or a negative value if an error occurs.
@@ -360,6 +364,9 @@ xmlSecPtrListAdd(xmlSecPtrListPtr list, xmlSecPtr item) {
  * @details Inserts @p item at the position @p pos in the @p list. If @p pos
  * is greater than or equal to the number of items in the @p list, the item
  * is appended at the end of the list.
+ * Note that a list whose klass provides a destroyItem method owns its items:
+ * on success the list takes ownership of @p item; on failure the caller still
+ * owns @p item and must destroy it.
  * @param list the pointer to list.
  * @param item the item.
  * @param pos the position to insert at.
@@ -398,6 +405,9 @@ xmlSecPtrListInsert(xmlSecPtrListPtr list, xmlSecPtr item, xmlSecSize pos) {
  * @details Sets the value of list item at position @p pos. The old value
  * is destroyed if the list klass provides a destroyItem method and the
  * current value is not NULL.
+ * Note that a list whose klass provides a destroyItem method owns its items:
+ * on success the list takes ownership of @p item; on failure the caller still
+ * owns @p item and must destroy it.
  * @param list the pointer to list.
  * @param item the item.
  * @param pos the position.

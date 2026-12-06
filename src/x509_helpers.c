@@ -158,8 +158,12 @@ static int                      xmlSecKeyX509DataValueIsEmpty               (xml
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr node,
-    xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyDataX509Read readFunc
+xmlSecKeyDataX509XmlRead(
+    xmlSecKeyPtr key,
+    xmlSecKeyDataPtr data,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    xmlSecKeyDataX509Read readFunc
 ) {
     xmlSecKeyX509DataValue x509Value;
     int x509ValueInitialized = 0;
@@ -226,14 +230,29 @@ xmlSecKeyDataX509XmlRead(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlNodePtr nod
      * keys are not swapped and @p key is left untouched. Note that @p data may
      * still have been partially filled by readFunc() before the failure, so the
      * caller is expected to discard the key (and its data) when this function
-     * reports an error */
+     * reports an error
+     *
+     * swap the found key into the output key only if it matches the key requirements;
+     * otherwise leave the output key untouched so that subsequent <ds:KeyInfo/> children
+     * can still provide a matching key value (consistent with the first-value-wins policy
+     * enforced by xmlSecKeyCheckAndSetValue()) */
     if(foundKey != NULL) {
-        ret = xmlSecKeySwap(key, foundKey);
+        ret = xmlSecKeyMatch(foundKey, NULL, &(keyInfoCtx->keyReq));
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeySwap", NULL);
+            xmlSecInternalError("xmlSecKeyMatch", NULL);
             goto done;
         }
-        /* the found key was swapped into the output key, we will cleanup old key value later */
+        if(ret == 1) {
+            /* use xmlSecKeySwap instead of xmlSecKeyCheckAndSetValue since the key might have
+             * come from the keys manager; we lose other KeyInfo data (like KeyName) */
+            ret = xmlSecKeySwap(key, foundKey);
+            if(ret < 0) {
+                xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, NULL,
+                    "key data does not match the key requirements");
+                goto done;
+            }
+            /* the found key was swapped into the output key, we will cleanup old key value later */
+        }
     }
 
     /* success */

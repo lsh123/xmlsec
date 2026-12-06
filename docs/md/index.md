@@ -50,6 +50,9 @@ see the Copyright file in the distribution for details.
     `--keyinfo-flags` option with the value `no-retrieval-method-stop-on-mismatch-href` or clear
     XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF flag in the `flags` field of the `xmlSecKeyInfoCtx`
     struct in your application code.
+  - (xmlsec-core, **not backward compatible**) Enforced the `<dsig:KeyInfo/>` node processing rule: the first
+    key value matching the key requirements wins and subsequent key values are ignored; a key value not matching
+    the key requirements is rejected with an error.
   - (xmlsec-core, **not backward compatible**) Improved URIs classification for local URIs: URIs without
     a scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and
     all case-insensitive forms of the `file:` URI (`file:/...`, `file://...`) are now classified as `local`

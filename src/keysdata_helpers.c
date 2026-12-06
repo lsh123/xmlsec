@@ -172,13 +172,15 @@ xmlSecKeyDataBinaryValueXmlRead(
 
     xmlSecAssert2(id != xmlSecKeyDataIdUnknown, -1);
     xmlSecAssert2(key != NULL, -1);
-    if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
-            "key already has a value");
-        goto done;
-    }
     xmlSecAssert2(node != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
+        return(0);
+    }
 
     str = xmlSecGetNodeContentAndTrim(node);
     if(str == NULL) {
@@ -213,18 +215,13 @@ xmlSecKeyDataBinaryValueXmlRead(
         goto done;
     }
 
-    /* check if the key value matches the key requirements. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
-        goto done;
-    }
-
-    ret = xmlSecKeySetValue(key, data);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    data = NULL; /* data is owned by key */
+    data = NULL; /* ownership transferred to the key */
 
     /* success */
     res = 0;
@@ -346,14 +343,16 @@ xmlSecKeyDataBinaryValueBinRead(
 
     xmlSecAssert2(id != xmlSecKeyDataIdUnknown, -1);
     xmlSecAssert2(key != NULL, -1);
-    if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
-            "key already has a value");
-        return(-1);
-    }
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
+        return(0);
+    }
 
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
@@ -369,20 +368,15 @@ xmlSecKeyDataBinaryValueBinRead(
         return(-1);
     }
 
-    /* check if the key value matches the key requirements. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
-        xmlSecKeyDataDestroy(data);
-        return(-1);
-    }
-
-    ret = xmlSecKeySetValue(key, data);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
 
+    /* done */
     return(0);
 }
 
@@ -605,10 +599,11 @@ xmlSecKeyDataEcXmlRead(
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(readFunc != NULL, -1);
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
-            "key already has a value");
-        goto done;
+        return(0);
     }
 
     ret = xmlSecKeyValueEcInitialize(&ecValue);
@@ -630,19 +625,13 @@ xmlSecKeyDataEcXmlRead(
         goto done;
     }
 
-    /* check if the key value matches the key requirements. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
-        goto done;
-    }
-
-    /* set key value */
-    ret = xmlSecKeySetValue(key, data);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    data = NULL; /* data is owned by key now */
+    data = NULL; /* ownership transferred to the key */
 
     /* success */
     res = 0;
@@ -1189,10 +1178,11 @@ xmlSecKeyDataDhXmlRead(
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(readFunc != NULL, -1);
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
-            "key already has a value");
-        goto done;
+        return(0);
     }
 
     ret = xmlSecKeyValueDhInitialize(&dhValue);
@@ -1210,24 +1200,17 @@ xmlSecKeyDataDhXmlRead(
 
     data = readFunc(id, &dhValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataDhRead",
-            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataDhRead", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 
-    /* check if the key value matches the key requirements. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
-        goto done;
-    }
-
-    /* set key value */
-    ret = xmlSecKeySetValue(key, data);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    data = NULL; /* data is owned by key now */
+    data = NULL; /* ownership transferred to the key */
 
     /* success */
     res = 0;
@@ -1978,10 +1961,11 @@ xmlSecKeyDataDsaXmlRead(
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(readFunc != NULL, -1);
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
-            "key already has a value");
-        goto done;
+        return(0);
     }
 
     ret = xmlSecKeyValueDsaInitialize(&dsaValue);
@@ -2003,19 +1987,13 @@ xmlSecKeyDataDsaXmlRead(
         goto done;
     }
 
-    /* check if the key value matches the key requirements. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
-        goto done;
-    }
-
-    /* set key value */
-    ret = xmlSecKeySetValue(key, data);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    data = NULL; /* data is owned by key now */
+    data = NULL; /* ownership transferred to the key */
 
     /* success */
     res = 0;
@@ -2650,10 +2628,11 @@ xmlSecKeyDataRsaXmlRead(
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(readFunc != NULL, -1);
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
     if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id),
-            "key already has a value");
-        goto done;
+        return(0);
     }
 
     ret = xmlSecKeyValueRsaInitialize(&rsaValue);
@@ -2675,19 +2654,13 @@ xmlSecKeyDataRsaXmlRead(
         goto done;
     }
 
-    /* check if the key value matches the key requirements. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), data) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataKlassGetName(id));
-        goto done;
-    }
-
-    /* set key value */
-    ret = xmlSecKeySetValue(key, data);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    data = NULL; /* data is owned by key now */
+    data = NULL; /* ownership transferred to the key */
 
     /* success */
     res = 0;

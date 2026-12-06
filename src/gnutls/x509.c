@@ -526,8 +526,12 @@ xmlSecGnuTLSKeyDataX509Finalize(xmlSecKeyDataPtr data) {
 }
 
 static int
-xmlSecGnuTLSKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                                xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecGnuTLSKeyDataX509XmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecKeyDataPtr data;
     int ret;
 
@@ -547,13 +551,7 @@ xmlSecGnuTLSKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         return(-1);
     }
 
-    /* did we find the key already? */
-    if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecKeyDataDestroy(data);
-        return(0);
-    }
-
-    /* if not, then try to extract the key from certificates */
+    /* try to extract the key from certificates */
     ret = xmlSecGnuTLSVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecGnuTLSVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
@@ -571,8 +569,12 @@ xmlSecGnuTLSKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 }
 
 static int
-xmlSecGnuTLSKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
-                                xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecGnuTLSKeyDataX509XmlWrite(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecKeyDataPtr data;
     xmlSecGnuTLSKeyDataX509Context context;
     int ret;
@@ -994,8 +996,15 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->keyCert == NULL, -1);
 
-    if((xmlSecPtrListGetSize(&(ctx->certsList)) == 0) || (xmlSecKeyGetValue(key) != NULL)) {
-        /* no certs or key was already found -> nothing to do (this shouldn't really happen) */
+    if(xmlSecPtrListGetSize(&(ctx->certsList)) == 0) {
+        /* no certs -> nothing to do (this shouldn't really happen) */
+        return(0);
+    }
+
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
         return(0);
     }
 
@@ -1037,11 +1046,6 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
         xmlSecInternalError("xmlSecGnuTLSX509CertGetKey", xmlSecKeyDataGetName(data));
         return(-1);
     }
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), keyValue) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataGetName(data));
-        xmlSecKeyDataDestroy(keyValue);
-        return(-1);
-    }
     /*
      * from this point on we mutate the caller's key (set its value and validity
      * times). save the original validity times so we can restore the key if a
@@ -1051,9 +1055,14 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
     origNotValidBefore = key->notValidBefore;
     origNotValidAfter = key->notValidAfter;
 
-    ret = xmlSecKeySetValue(key, keyValue);
+    /* set the key value only if it matches the key requirements; note that a
+     * clean non-match (return 0) is folded into the error branch on purpose:
+     * at this point a certificate has already been verified, so a key that
+     * does not satisfy keyReq is treated as a hard failure (fail-closed)
+     * rather than the lenient not-found used above for unverified certs */
+    ret = xmlSecKeyCheckAndSetValue(key, keyValue, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataGetName(data));
         xmlSecKeyDataDestroy(keyValue);
         return(-1);
     }

@@ -880,6 +880,58 @@ xmlSecKeySetValue(xmlSecKeyPtr key, xmlSecKeyDataPtr value) {
 }
 
 /**
+ * @brief Sets the key value if the key doesn't have a value yet.
+ * @details If @p key already has a value, @p value is destroyed and @p key is
+ * left untouched (the first value wins) and the function returns success.
+ * Otherwise @p value is matched against @p keyReq. Only a matching value is
+ * set as the key value (see also #xmlSecKeySetValue()).
+ *
+ * @param key the pointer to key.
+ * @param value the pointer to the new value.
+ * @param keyReq the pointer to the key requirements.
+ *
+ * @return 0 on success (value is destroyed because key already has a value or ownership is taken)
+ * or a negative value if an error occurs (caller is responsible for destroying @p value).
+ */
+int
+xmlSecKeyCheckAndSetValue(xmlSecKeyPtr key, xmlSecKeyDataPtr value, xmlSecKeyReqPtr keyReq) {
+    int ret;
+
+    xmlSecAssert2(key != NULL, -1);
+    xmlSecAssert2(value != NULL, -1);
+    xmlSecAssert2(xmlSecKeyDataIsValid(value), -1);
+    xmlSecAssert2(keyReq != NULL, -1);
+
+    /* do nothing if the same value is set again */
+    if(value == key->value) {
+        return(0);
+    }
+
+    /* the key already has a value: keep it and drop the new value */
+    if(key->value != NULL) {
+        xmlSecKeyDataDestroy(value);
+        return(0);
+    }
+
+    /* the key has no value: set the new value only if it matches the requirements */
+    if(xmlSecKeyReqMatchKeyValue(keyReq, value) != 1) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(value->id),
+            "key data does not match the key requirements");
+        return(-1);
+    }
+
+    /* key value matches the requirements, set it */
+    ret = xmlSecKeySetValue(key, value);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(value->id));
+        return(-1);
+    }
+
+    /* success */
+    return(0);
+}
+
+/**
  * @brief Gets the key size in bits.
  * @details Gets key size (in bits). Also see #xmlSecKeyDataGetSize function.
  * @param key the pointer to key.

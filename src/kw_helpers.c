@@ -170,6 +170,23 @@ xmlSecTransformKWDes3Execute(xmlSecTransformPtr transform, xmlSecTransformKWDes3
             return(-1);
         }
 
+        /* bound the size before allocating the output buffer and doing any work:
+         * for the decrypt direction the input is an attacker controlled wrapped blob
+         * whose only integrity check (the CMS key checksum) is reached after the whole
+         * blob is processed (see XMLSEC_KW_DES3_MIN/MAX_OUTPUT_SIZE) */
+        if(transform->operation == xmlSecTransformOperationDecrypt) {
+            if(inSize < XMLSEC_KW_DES3_MIN_OUTPUT_SIZE) {
+                xmlSecInvalidSizeLessThanError("Input data", inSize,
+                    XMLSEC_KW_DES3_MIN_OUTPUT_SIZE, xmlSecTransformGetName(transform));
+                return(-1);
+            }
+            if(inSize > XMLSEC_KW_DES3_MAX_OUTPUT_SIZE) {
+                xmlSecInvalidSizeMoreThanError("Input data", inSize,
+                    XMLSEC_KW_DES3_MAX_OUTPUT_SIZE, xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        }
+
         xmlSecAssert2(outSize == 0, -1);
         if(transform->operation == xmlSecTransformOperationEncrypt) {
             /* the encoded key might be 16 bytes longer plus one block just in case */
@@ -190,6 +207,10 @@ xmlSecTransformKWDes3Execute(xmlSecTransformPtr transform, xmlSecTransformKWDes3
         }
 
         if(transform->operation == xmlSecTransformOperationEncrypt) {
+            /* the plaintext key is staged into the output buffer before encryption;
+             * mark it secure so the memory is cleansed (not just memset) on release */
+            xmlSecBufferMakeSecure(out);
+
             ret = xmlSecKWDes3Encode(ctx->kwDes3Id, transform, xmlSecBufferGetData(in), inSize,
                 xmlSecBufferGetData(out), outSize, &outSize);
             if(ret < 0) {
@@ -470,6 +491,10 @@ xmlSecKWDes3Decode(
         xmlSecInternalError2("xmlSecBufferCreate", xmlSecTransformGetName(transform), "inSize=" XMLSEC_SIZE_FMT, inSize);
         goto done;
     }
+    /* the temp buffer holds the random IV and the CBC ciphertext of WKCKS (no
+     * plaintext key material), but mark it secure so it is cleansed with
+     * xmlSecMemCleanse() on destroy, consistent with the other buffers here */
+    xmlSecBufferMakeSecure(tmp);
     tmpBuf = xmlSecBufferGetData(tmp);
     tmpSize = xmlSecBufferGetMaxSize(tmp);
 
@@ -754,6 +779,10 @@ xmlSecTransformKWRfc3394Execute(xmlSecTransformPtr transform, xmlSecTransformKWR
         }
 
         if(transform->operation == xmlSecTransformOperationEncrypt) {
+            /* the plaintext key is staged into the output buffer before encryption;
+             * mark it secure so the memory is cleansed (not just memset) on release */
+            xmlSecBufferMakeSecure(out);
+
             ret = xmlSecKWRfc3394Encode(ctx->kwRfc3394Id, transform,
                 xmlSecBufferGetData(in), inSize,
                 xmlSecBufferGetData(out), outSize,

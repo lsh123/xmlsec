@@ -59,7 +59,7 @@ static xmlSecKeyDataKlass xmlSecOpenSSLKeyDataDEREncodedKeyValueKlass = {
     /* data */
     xmlSecNameDEREncodedKeyValue,
     xmlSecKeyDataUsageKeyInfoNode | xmlSecKeyDataUsageRetrievalMethodNodeXml, /* xmlSecKeyDataUsage usage; */
-    NULL,                                       /* const xmlChar* href; */
+    xmlSecHrefDEREncodedKeyValue,               /* const xmlChar* href; */
     xmlSecNodeDEREncodedKeyValue,               /* const xmlChar* dataNodeName; */
     xmlSecDSig11Ns,                             /* const xmlChar* dataNodeNs; */
 

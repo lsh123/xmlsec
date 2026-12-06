@@ -554,8 +554,13 @@ done:
  * @details Loads an XML document from the memory @p buffer. The caller owns
  * the returned document and must free it with xmlFreeDoc().
  * @param buffer the input buffer.
- * @param size the input buffer size.
- * @param recovery the recovery flag.
+ * @param size the input buffer size; must be greater than 0.
+ * @param recovery the recovery flag: if non-zero, libxml2 recovery mode is
+ * enabled and a document recovered from a failing parse is returned as a
+ * successful result. Such a document may be incomplete (e.g. when the parse
+ * was halted by a parser security limit) or may have no root element at
+ * all, so a successful return does not guarantee that the whole input was
+ * parsed; the parse failure is reported through the xmlsec error callback.
  * @return pointer to the loaded XML document or NULL if an error occurs.
  */
 xmlDocPtr
@@ -566,6 +571,15 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
     int ret;
 
     xmlSecAssert2(buffer != NULL, NULL);
+
+    /* libxml2 <= 2.12 rejects a zero size in xmlCreateMemoryParserCtxt()
+     * while newer versions accept it and fail later with "Document is
+     * empty"; check it here so the diagnostics are identical across
+     * libxml2 versions */
+    if(size == 0) {
+        xmlSecInvalidSizeDataError("size", size, "non-zero", NULL);
+        return(NULL);
+    }
 
     XMLSEC_SAFE_CAST_SIZE_TO_INT(size, len, return(NULL), NULL);
     ctxt = xmlCreateMemoryParserCtxt((const char*)buffer, len);
@@ -584,7 +598,7 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
         if(ret != 0) {
             /* libxml2 ignores the unknown options and returns their mask */
             xmlSecXmlError2("xmlCtxtSetOptions", NULL,
-                "unknown options mask=0x%lx", (unsigned long)ret);
+                "unknown options mask=0x%lx were not applied", (unsigned long)ret);
         }
 #endif /* (LIBXML_VERSION < 21300) */
     }
@@ -594,6 +608,13 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
         /* in recovery mode xmlParseDocument() returns -1 even when a (partial)
          * document was recovered; accept the recovered document if present */
         if((recovery != 0) && (ctxt->myDoc != NULL)) {
+            /* log the failure: the recovered document may be incomplete (e.g.
+             * when the parse was halted by a parser security limit) or may
+             * have no root element, so a successful return must not be taken
+             * as "the whole input was parsed" */
+            xmlSecXmlParserError2("xmlParseDocument", ctxt, NULL,
+                "recovery mode: the recovered document may be incomplete or have no root element (wellFormed=%d)",
+                ctxt->wellFormed);
             res = ctxt->myDoc;
             ctxt->myDoc = NULL;
             xmlFreeParserCtxt(ctxt);
@@ -638,8 +659,15 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
  * @details Applies xmlsec's parser options to @p ctxt: the process-wide mask
  * from #xmlSecParserGetDefaultOptions(), which is where the XXE and network
  * hardening bits live. Note that libxml2 ignores options it does not
- * understand and returns their mask: this case is detected and reported
- * through the xmlsec error callback.
+ * understand and returns their mask: a non-zero return means those bits were
+ * not applied, so the hardening mask can only be partial. This case is
+ * detected and reported through the xmlsec error callback, but this function
+ * returns void (changing the return type would break the ABI of this
+ * exported function) and cannot make the callers fail closed: parsing
+ * proceeds with the remaining bits applied. xmlsec's own default mask
+ * contains no bits unknown to the supported libxml2 versions, so this can
+ * only happen for a mask installed by the application via
+ * #xmlSecParserSetDefaultOptions().
  *
  * @param ctxt the parser context.
  */
@@ -654,14 +682,14 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
     if(ret != 0) {
         /* libxml2 ignores the unknown options and returns their mask */
         xmlSecXmlError2("xmlCtxtUseOptions", NULL,
-            "unknown options mask=0x%lx", (unsigned long)ret);
+            "unknown options mask=0x%lx were not applied", (unsigned long)ret);
     }
 #else  /* (LIBXML_VERSION < 21300) */
     ret = xmlCtxtSetOptions(ctxt, xmlSecParserGetDefaultOptions());
     if(ret != 0) {
         /* libxml2 ignores the unknown options and returns their mask */
         xmlSecXmlError2("xmlCtxtSetOptions", NULL,
-            "unknown options mask=0x%lx", (unsigned long)ret);
+            "unknown options mask=0x%lx were not applied", (unsigned long)ret);
     }
 #endif /* (LIBXML_VERSION < 21300) */
 }
@@ -686,7 +714,18 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
  *
  * Note: for libxml2 < 2.13 (which lacks XML_PARSE_NO_XXE), XXE is mitigated by
  * the custom external entity loader installed by xmlSecInit() (see xmlsec.c,
- * xmlSecNoXxeExternalEntityLoader), not by XML_PARSE_NONET alone.
+ * xmlSecNoXxeExternalEntityLoader), not by XML_PARSE_NONET alone. That
+ * mitigation lives in process-wide global state (libxml2's global external
+ * entity loader) that the parser contexts created by this file do not own:
+ * they are created without a SAX handler and inherit whatever global loader
+ * happens to be installed at parse time. So if the application clears the
+ * loader (xmlSecSetExternalEntityLoader(NULL)), calls xmlSecShutdown(), or
+ * never calls xmlSecInit(), external entities and DTD subsets in
+ * XML_PARSE_NOENT | XML_PARSE_DTDLOAD input are resolved by libxml2's
+ * permissive default loader instead. Also note that XML_PARSE_NONET has no
+ * effect on libxml2 >= 2.15 (the built-in network clients were removed
+ * there), so on those versions XML_PARSE_NO_XXE is the only XXE/network
+ * hardening bit in the mask.
  */
 #if (LIBXML_VERSION < 21300)
 static int g_xmlsec_parser_default_options = XML_PARSE_NONET | XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_NODICT | XML_PARSE_HUGE;
@@ -706,6 +745,20 @@ xmlSecParserGetDefaultOptions(void) {
 
 /**
  * @brief Sets default LibXML2 parser options.
+ * @details This function replaces the whole mask, it does not add bits to
+ * the current value. To weaken a single hardening bit while keeping the
+ * rest, mask that bit out of the current value instead; the in-tree pattern
+ * in apps/xmlsec.c is:
+ * @code
+ * int options = xmlSecParserGetDefaultOptions();
+ * options &= (~(XML_PARSE_NO_XXE));
+ * xmlSecParserSetDefaultOptions(options);
+ * @endcode
+ * Replacing the mask with an externally sourced option recipe silently drops
+ * the XXE/network hardening bits (XML_PARSE_NO_XXE, XML_PARSE_NONET) and the
+ * other defaults (XML_PARSE_NODICT, XML_PARSE_HUGE), with no diagnostic; on
+ * libxml2 >= 2.13 XML_PARSE_NO_XXE is the only XXE mitigation (see the note
+ * above the default options mask in parser.c).
  * @note Not thread-safe: the value is a process-wide global. Call this
  * function before any concurrent use of the XML parsing APIs
  * (e.g. during application initialization) and do not change it while other

@@ -86,8 +86,8 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
 
     /* a hex string decodes to half its length: bound the encoded length before
      * xmlSecBufferHexRead() allocates memory for the decoded value (the decoded
-     * size is additionally checked after the decode) */
-    attrLen = (xmlSecSize)xmlStrlen(attrValue);
+     * size is additionally checked after the decode). */
+    attrLen = xmlSecStrlen(attrValue);
     if(attrLen > XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE * 2) {
         xmlSecInvalidSizeMoreThanError("ConcatKDF bits attribute length",
             attrLen, XMLSEC_TRANSFORM_CONCATKDF_MAX_BIT_STRING_ATTR_SIZE * 2, NULL);
@@ -420,7 +420,9 @@ xmlSecTransformReadKeyInfoNode(xmlSecKeyDataType keyType, xmlNodePtr node,
         xmlSecOtherError(XMLSEC_ERRORS_R_KEY_NOT_FOUND, xmlSecNodeGetName(node), "key not found");
         goto done;
     }
-    if(!xmlSecKeyMatch(key, NULL, &(keyInfoCtx.keyReq))) {
+    /* xmlSecKeyMatch() is tri-state (1 = match, 0 = no match, negative = error),
+     * so only 1 counts as a match */
+    if(xmlSecKeyMatch(key, NULL, &(keyInfoCtx.keyReq)) != 1) {
         xmlSecOtherError(XMLSEC_ERRORS_R_KEY_NOT_FOUND, xmlSecNodeGetName(node), "key doesn't match requirements");
         goto done;
     }
@@ -1356,6 +1358,20 @@ xmlSecTransformReadContextStringFromObjectGetSignatureNode(xmlNodePtr signatureM
  * which is a child of the <ds:Signature> element. If the structure is not
  * as expected (the function called outside of the standard <ds:Signature>
  * processing flow), there is nothing to read.
+ *
+ * Note that <ds:Object> is outside of <ds:SignedInfo> and is therefore not
+ * integrity-protected by the signature value unless some <ds:Reference> of
+ * the containing <ds:Signature> explicitly targets it. An attacker able to
+ * modify the document can add a context string element there (or, when the
+ * signer used the <ds:SignatureMethod> placement, inject a duplicate that
+ * trips the "not more than one SignatureContext element" check below) and
+ * change or invalidate the effective context string of an otherwise untouched
+ * signature. This cannot lead to a forgery: the context string participates
+ * in the signature computation, so a changed context string makes the
+ * verification fail, and a duplicate context element is rejected with an
+ * error. The practical impact is malleability/availability, so callers
+ * relying on the <ds:Object> placement should require the <ds:Object> to be
+ * covered by a <ds:Reference>.
  */
 static int
 xmlSecTransformReadContextStringFromObject(
@@ -2222,7 +2238,7 @@ xmlSecTransformChaCha20Poly1305ParamsRead(xmlNodePtr node, xmlSecBufferPtr aad,
 
     /* second optional AAD node (plain text string) */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeChaCha20Poly1305AAD, xmlSecDSig2021MoreNs))) {
-        int aadContentLen;
+        xmlSecSize aadContentLen;
         xmlChar* aadContent;
 
         /* xmlNodeGetContent returns NULL only on allocation failure
@@ -2235,22 +2251,22 @@ xmlSecTransformChaCha20Poly1305ParamsRead(xmlNodePtr node, xmlSecBufferPtr aad,
             return(-1);
         }
 
-        aadContentLen = xmlStrlen(aadContent);
+        aadContentLen = xmlSecStrlen(aadContent);
         if(aadContentLen > 0) {
-            if((xmlSecSize)aadContentLen > XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE) {
+            if(aadContentLen > XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE) {
                 /* this is the only bound on the AAD size: libxml2 has to materialize
                  * the node content before it can be measured (and entity references,
                  * only present in the tree if the caller disables XML_PARSE_NOENT, can
                  * make it much bigger than the serialized text), so this check must
                  * not be removed as a "duplicate" */
-                xmlSecInvalidSizeMoreThanError("AAD content length", (xmlSecSize)aadContentLen,
+                xmlSecInvalidSizeMoreThanError("AAD content length", aadContentLen,
                     XMLSEC_CHACHA20_POLY1305_AAD_MAX_SIZE, NULL);
                 xmlFree(aadContent);
                 xmlSecBufferFinalize(&buf);
                 return(-1);
             }
 
-            ret = xmlSecBufferSetData(aad, aadContent, (xmlSecSize)aadContentLen);
+            ret = xmlSecBufferSetData(aad, aadContent, aadContentLen);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecBufferSetData(aad)", NULL);
                 xmlFree(aadContent);

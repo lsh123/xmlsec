@@ -580,7 +580,8 @@ xmlSecEncShouldReplaceOriginalNode(xmlSecEncCtxPtr encCtx) {
  * @details Decrypts @p node and if necessary replaces @p node with decrypted data.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
  * @param node the pointer to &lt;enc:EncryptedData/&gt; node.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. In case of an error,
+ * the XML tree state is undefined and might include partially replaced nodes.
  */
 int
 xmlSecEncCtxDecrypt(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
@@ -732,8 +733,11 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
     xmlSecAssert2((encCtx->operation == xmlSecTransformOperationEncrypt) || (encCtx->operation == xmlSecTransformOperationDecrypt), -1);
     xmlSecAssert2(node != NULL, -1);
 
-    /* track the EncryptedData/EncryptedKey node being processed */
+    /* the context must be reset before a new operation */
+    xmlSecAssert2(encCtx->encMethod == NULL, -1);
     xmlSecAssert2(encCtx->encDataNode == NULL, -1);
+
+    /* track the EncryptedData/EncryptedKey node being processed */
     encCtx->encDataNode = node;
 
     switch(encCtx->mode) {
@@ -749,6 +753,11 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
                 return(-1);
             }
             break;
+        default:
+            /* fail-closed: an unknown mode must not skip the node name check */
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                "invalid encryption context mode=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(encCtx->mode));
+            return(-1);
     }
 
     /* first read node data */
@@ -829,7 +838,6 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
     }
 
     /* now read the encryption method node */
-    xmlSecAssert2(encCtx->encMethod == NULL, -1);
     if(encCtx->encMethodNode != NULL) {
         encCtx->encMethod = xmlSecTransformCtxNodeRead(&(encCtx->transformCtx), encCtx->encMethodNode,
                                                 xmlSecTransformUsageEncryptionMethod);
@@ -842,8 +850,7 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
         encCtx->encMethod = xmlSecTransformCtxCreateAndAppend(&(encCtx->transformCtx),
                                                               encCtx->defEncMethodId);
         if(encCtx->encMethod == NULL) {
-            xmlSecInternalError("xmlSecTransformCtxCreateAndAppend",
-                    xmlSecTransformKlassGetName(encCtx->defEncMethodId));
+            xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", xmlSecTransformKlassGetName(encCtx->defEncMethodId));
             return(-1);
         }
     } else {
@@ -857,18 +864,19 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
     /* we have encryption method, find key */
     ret = xmlSecTransformSetKeyReq(encCtx->encMethod, &(encCtx->keyInfoReadCtx.keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformSetKeyReq",
-                xmlSecTransformGetName(encCtx->encMethod));
+        xmlSecInternalError("xmlSecTransformSetKeyReq", xmlSecTransformGetName(encCtx->encMethod));
         return(-1);
     }
 
     /* if the uplevel key info context is available, the expected key size is
-     * determined by the requirements from the uplevel key info; key transport
-     * transforms (e.g. ML-KEM) use it to trim the shared secret to the CEK size */
-    if((encCtx->operation == xmlSecTransformOperationDecrypt) && (encCtx->transformCtx.parentKeyInfoCtx != NULL)) {
+     * determined by the requirements from the uplevel key info for both
+     * encryption and decryption; key transport transforms (e.g. ML-KEM) use
+     * it to trim the shared secret to the CEK size */
+    if(encCtx->transformCtx.parentKeyInfoCtx != NULL) {
         /* round up: a key bit size that is not a multiple of 8 must still leave
          * enough space for the full key (all supported algorithms use byte
-         * aligned key sizes today) */
+         * aligned key sizes today); 0 (no size requirement) leaves the
+         * transform output untouched */
         encCtx->encMethod->expectedOutputSize = XMLSEC_BITS_TO_BYTES(encCtx->transformCtx.parentKeyInfoCtx->keyReq.keyBitsSize);
     }
 
@@ -876,13 +884,12 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
         encCtx->encKey = (encCtx->keyInfoReadCtx.keysMngr->getKey)(encCtx->keyInfoNode, &(encCtx->keyInfoReadCtx));
     }
 
-    /* check that we have exactly what we want */
-    if((encCtx->encKey == NULL) ||
-       (!xmlSecKeyMatch(encCtx->encKey, NULL, &(encCtx->keyInfoReadCtx.keyReq)))) {
+    /* check that we have exactly what we want; xmlSecKeyMatch() is tri-state
+     * (1 = match, 0 = no match, negative = error), so only 1 counts as a match */
+    if((encCtx->encKey == NULL) || (xmlSecKeyMatch(encCtx->encKey, NULL, &(encCtx->keyInfoReadCtx.keyReq)) != 1)) {
 
-        xmlSecOtherError2(XMLSEC_ERRORS_R_KEY_NOT_FOUND, NULL,
-                          "encMethod=%s",
-                          xmlSecErrorsSafeString(xmlSecTransformGetName(encCtx->encMethod)));
+        xmlSecOtherError2(XMLSEC_ERRORS_R_KEY_NOT_FOUND, NULL, "encMethod=%s",
+            xmlSecErrorsSafeString(xmlSecTransformGetName(encCtx->encMethod)));
         xmlSecEncCtxMarkAsFailed(encCtx, xmlSecEncFailureReasonKeyNotFound);
         return(-1);
     }
@@ -951,7 +958,9 @@ xmlSecEncCtxEncDataNodeWrite(xmlSecEncCtxPtr encCtx) {
         XMLSEC_SAFE_CAST_SIZE_TO_INT(inSize, inLen, return(-1), NULL);
 
 #if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContentLen(encCtx->cipherValueNode, inBuf, inLen) < 0) {
+        /* xmlNodeSetContentLen() returns 0 on success, 1 on error and
+         * -1 if a memory allocation failed */
+        if(xmlNodeSetContentLen(encCtx->cipherValueNode, inBuf, inLen) != 0) {
             xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(encCtx->cipherValueNode));
             return(-1);
         }
@@ -1113,6 +1122,10 @@ xmlSecEncCtxDebugDump(xmlSecEncCtxPtr encCtx, FILE* output) {
                 fprintf(output, "= KEY DECRYPTION CONTEXT\n");
             }
             break;
+        default:
+            /* xmlSecEncCtxMode only has the EncryptedData and EncryptedKey values */
+            fprintf(output, "= UNKNOWN ENCRYPTION CONTEXT\n");
+            break;
     }
     fprintf(output, "== Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx->failureReason));
 
@@ -1207,6 +1220,10 @@ xmlSecEncCtxDebugXmlDump(xmlSecEncCtxPtr encCtx, FILE* output) {
                 fprintf(output, "<KeyDecryptionContext");
             }
             break;
+        default:
+            /* xmlSecEncCtxMode only has the EncryptedData and EncryptedKey values */
+            fprintf(output, "<UnknownEncryptionContext");
+            break;
     }
     fprintf(output, " status=\"%s\"", (encCtx->resultReplaced) ? "replaced" : "not-replaced" );
     fprintf(output, " failureReason=\"%s\"", xmlSecEncCtxGetFailureReasonString(encCtx->failureReason));
@@ -1296,6 +1313,10 @@ xmlSecEncCtxDebugXmlDump(xmlSecEncCtxPtr encCtx, FILE* output) {
             } else {
                 fprintf(output, "</KeyDecryptionContext>\n");
             }
+            break;
+        default:
+            /* xmlSecEncCtxMode only has the EncryptedData and EncryptedKey values */
+            fprintf(output, "</UnknownEncryptionContext>\n");
             break;
     }
 }
@@ -1511,7 +1532,9 @@ xmlSecEncCtxDerivedKeyGenerate(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xm
     if((encCtx->encKey == NULL) && (encCtx->keyInfoReadCtx.keysMngr != NULL)) {
         encCtx->encKey = xmlSecKeysMngrFindKey(encCtx->keyInfoReadCtx.keysMngr, masterKeyName, &(encCtx->keyInfoReadCtx));
     }
-    if((encCtx->encKey == NULL) || (!xmlSecKeyMatch(encCtx->encKey, NULL, &(encCtx->keyInfoReadCtx.keyReq)))) {
+    /* xmlSecKeyMatch() is tri-state (1 = match, 0 = no match, negative =
+     * error), so only 1 counts as a match */
+    if((encCtx->encKey == NULL) || (xmlSecKeyMatch(encCtx->encKey, NULL, &(encCtx->keyInfoReadCtx.keyReq)) != 1)) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_KEY_NOT_FOUND, NULL,
             "encMethod=%s", xmlSecErrorsSafeString(xmlSecTransformGetName(encCtx->encMethod)));
         xmlSecEncCtxMarkAsFailed(encCtx, xmlSecEncFailureReasonKeyNotFound);

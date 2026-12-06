@@ -756,13 +756,15 @@ xmlSecTransformXPathGetKlass(void) {
 #define XMLSEC_TRANSFORM_XPATH_TMPL "(//. | //@* | //namespace::*)[boolean(%s)]"
 
 static int
-xmlSecTransformXPathNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformXPathNodeRead(
+    xmlSecTransformPtr transform,
+    xmlNodePtr node,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecPtrListPtr dataList;
     xmlSecXPathDataPtr data;
     xmlNodePtr cur;
     xmlChar* tmp;
-    int totalLen, dataLen, tmplLen;
-    xmlSecSize totalSize;
     int ret;
 
     xmlSecAssert2(xmlSecTransformCheckId(transform, xmlSecTransformXPathId), -1);
@@ -776,23 +778,20 @@ xmlSecTransformXPathNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlS
     /* there is only one required node */
     cur = xmlSecGetNextElementNode(node->children);
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodeXPath, xmlSecDSigNs))) {
-        xmlSecInvalidNodeError(cur, xmlSecNodeXPath,
-                               xmlSecTransformGetName(transform));
+        xmlSecInvalidNodeError(cur, xmlSecNodeXPath, xmlSecTransformGetName(transform));
         return(-1);
     }
 
     /* read information from the node */
     data = xmlSecXPathDataCreate(xmlSecXPathDataTypeXPath);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecXPathDataCreate",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecXPathDataCreate", xmlSecTransformGetName(transform));
         return(-1);
     }
 
     ret = xmlSecXPathDataNodeRead(data, cur);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecXPathDataNodeRead",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecXPathDataNodeRead", xmlSecTransformGetName(transform));
         xmlSecXPathDataDestroy(data);
         return(-1);
     }
@@ -800,33 +799,16 @@ xmlSecTransformXPathNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlS
     /* append it to the list */
     ret = xmlSecPtrListAdd(dataList, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformGetName(transform));
         xmlSecXPathDataDestroy(data);
         return(-1);
     }
+    /* data now owned by dataList which is owned by transform */
 
     /* create full XPath expression */
-    xmlSecAssert2(data->expr != NULL, -1);
-    dataLen = xmlStrlen(data->expr);
-    tmplLen = xmlStrlen(BAD_CAST XMLSEC_TRANSFORM_XPATH_TMPL);
-    if(dataLen > (INT_MAX - tmplLen - 1)) {
-        xmlSecInvalidSizeMoreThanError("expression length", (xmlSecSize)dataLen,
-            (xmlSecSize)(INT_MAX - tmplLen - 1), NULL);
-        return(-1);
-    }
-    totalLen = dataLen + tmplLen + 1;
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(totalLen, totalSize, return(-1), NULL);
-
-    tmp = (xmlChar*) xmlMalloc(sizeof(xmlChar) * totalSize);
+    tmp = xmlSecPrintfOneString(BAD_CAST XMLSEC_TRANSFORM_XPATH_TMPL, data->expr);
     if(tmp == NULL) {
-        xmlSecMallocError(sizeof(xmlChar) * totalSize, xmlSecTransformGetName(transform));
-        return(-1);
-    }
-    ret = xmlStrPrintf(tmp, totalLen, XMLSEC_TRANSFORM_XPATH_TMPL, (char*)data->expr);
-    if(ret < 0) {
-        xmlSecXmlError("xmlStrPrintf", xmlSecTransformGetName(transform));
-        xmlFree(tmp);
+        xmlSecInternalError("xmlSecPrintfOneString", xmlSecTransformGetName(transform));
         return(-1);
     }
     xmlFree(data->expr);

@@ -1138,19 +1138,20 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         nodeSetType = xmlSecNodeSetTreeWithoutComments;
         useVisa3DHack = 1;
     } else {
-        xmlSecSize size;
         const xmlChar* p;
-        int len, xptrLen, tmplLen;
 
         /* the remaining fragment forms are treated as a "barename" (shortname)
          * XPointer, i.e. an element ID value (XML-DSIG sec. 4.3.3.1). Reject
          * fragments containing characters that would escape the id('...') string
          * literal or the function call in the template below and smuggle an
-         * arbitrary XPath expression into it (full "#xpointer(...)"/"#xmlns(...)"
+         * arbitrary XPath expression into it; also reject '%' so that a future
+         * percent-decoding step could not turn "%XX" escapes into such
+         * characters (XML IDs per the Name production never contain '%', so no
+         * legitimate document is affected; full "#xpointer(...)"/"#xmlns(...)"
          * expressions are accepted verbatim above, so this closes no capability
          * gap -- it just keeps templating strictly fail-closed) */
         for(p = xptr + 1; *p != '\0'; ++p) {
-            if((*p == '\'') || (*p == '(') || (*p == ')')) {
+            if((*p == '\'') || (*p == '(') || (*p == ')') || (*p == '%')) {
                 xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_FORMAT, NULL,
                     "invalid character in barename xpointer fragment: uri=%s",
                     xmlSecErrorsSafeString(uri));
@@ -1160,22 +1161,9 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
 
         /* we need to add "xpointer(id('..'))" because otherwise we have
          * problems with numeric ("111" and so on) and other "strange" ids */
-        tmplLen = xmlStrlen(BAD_CAST XMLSEC_TRANSFORM_XPOINTER_TMPL);
-        xptrLen = xmlStrlen(xptr);
-        if(xptrLen > (INT_MAX - tmplLen - 1)) {
-            xmlSecInvalidSizeMoreThanError("xptrLen", (xmlSecSize)xptrLen, (xmlSecSize)(INT_MAX - tmplLen - 1), NULL);
-            goto done;
-        }
-        len = tmplLen + xptrLen + 1;
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, goto done, NULL);
-        buf = (xmlChar*)xmlMalloc(size * sizeof(xmlChar));
+        buf = xmlSecPrintfOneString(BAD_CAST XMLSEC_TRANSFORM_XPOINTER_TMPL, xptr + 1);
         if(buf == NULL) {
-            xmlSecMallocError(size * sizeof(xmlChar), NULL);
-            goto done;
-        }
-        ret = xmlStrPrintf(buf, len, XMLSEC_TRANSFORM_XPOINTER_TMPL, xptr + 1);
-        if(ret < 0) {
-            xmlSecXmlError("xmlStrPrintf", NULL);
+            xmlSecInternalError("xmlSecPrintfOneString", xmlSecErrorsSafeString(uri));
             goto done;
         }
         xptr = buf;
@@ -1286,12 +1274,12 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
         /* roll back the appended transform so that a retry of this function
          * starts from the same chain state (without the membuf transform) */
         if(transform->prev != NULL) {
-            transform->prev->next = NULL;
             ctx->last = transform->prev;
         } else {
             ctx->first = NULL;
             ctx->last = NULL;
         }
+        xmlSecTransformRemove(transform);
         xmlSecTransformDestroy(transform);
         return(-1);
     }

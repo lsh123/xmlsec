@@ -310,6 +310,11 @@ xmlSecKeyStoreDestroy(xmlSecKeyStorePtr store) {
  * @brief Looks up a key in the store by name.
  * @details Looks up key in the store. The caller is responsible for destroying
  * the returned key using #xmlSecKeyDestroy method.
+ * If several keys match, the first match in adoption order is returned (keys
+ * with duplicate names are accepted by #xmlSecSimpleKeysStoreAdoptKey, so
+ * later keys with the same name are shadowed). A NULL @p name makes the
+ * lookup degenerate to the context key requirements match, so a permissive
+ * requirements object can return the first key in the store.
  * @param store the pointer to keys store.
  * @param name the desired key name.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; node processing context.
@@ -322,6 +327,10 @@ xmlSecKeyStoreFindKey(xmlSecKeyStorePtr store, const xmlChar* name, xmlSecKeyInf
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
 
     if(store->id->findKey == NULL) {
+        /* make "this store type cannot do name-based lookup" distinguishable
+         * from "no key matched" */
+        xmlSecNotImplementedError2("keys store \"%s\" does not support name-based key lookup",
+            xmlSecErrorsSafeString(xmlSecKeyStoreGetName(store)));
         return(NULL);
     }
     return(store->id->findKey(store, name, keyInfoCtx));
@@ -344,6 +353,11 @@ xmlSecKeyStoreFindKeyFromX509Data(xmlSecKeyStorePtr store, xmlSecKeyX509DataValu
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
 
     if(store->id->findKeyFromX509Data == NULL) {
+        /* make "this store type cannot do X.509 data-based lookup" (e.g. the
+         * simple keys store, which only matches by name) distinguishable from
+         * "no key matched" */
+        xmlSecNotImplementedError2("keys store \"%s\" does not support X.509 data-based key lookup",
+            xmlSecErrorsSafeString(xmlSecKeyStoreGetName(store)));
         return(NULL);
     }
     return(store->id->findKeyFromX509Data(store, x509Data, keyInfoCtx));
@@ -397,8 +411,9 @@ xmlSecSimpleKeysStoreGetKlass(void) {
  * @details The function adopts the given key into the simple keys store.
  * The key becomes owned by the store and should not be freed by the caller.
  * If an error occurs, the ownership of the @p key object is not transferred
- * and the caller must destroy it.
- * Do not add the same key to the store more than once.
+ * and the caller must destroy it. Do not add to the store the same key twice
+ * since the store will take ownership of the key and destroy it on finalize.
+ *
  * @param store the pointer to simple keys store.
  * @param key the pointer to key.
  *
@@ -470,7 +485,10 @@ xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     size = xmlSecPtrListGetSize(list);
     for(ii = 0; ii < size; ++ii) {
         dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, ii);
-        xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, -1);
+        if(dataId == xmlSecKeyDataIdUnknown) {
+            xmlSecInvalidDataError("unknown key data klass in the keys data ids list", NULL);
+            return(-1);
+        }
 
         ret = xmlSecPtrListAdd(&(keyInfoCtx->enabledKeyData), (const xmlSecPtr)dataId);
         if(ret < 0) {
@@ -655,12 +673,7 @@ xmlSecSimpleKeysStoreNameIsBlank(const xmlChar* name) {
  * #xmlSecKeyDataTypePublic or #xmlSecKeyDataTypePrivate (and private key material
  * only when @p type includes #xmlSecKeyDataTypePrivate), while a symmetric klass
  * (e.g. the HMAC or AES key data) writes only when @p type includes
- * #xmlSecKeyDataTypeSymmetric. A @p type that selects no key type at all
- * (e.g. #xmlSecKeyDataTypeUnknown) makes every klass skip writing its content,
- * silently producing a keys file whose &lt;dsig:KeyInfo/&gt; elements contain
- * only the placeholders: an empty &lt;dsig:KeyName/&gt; (emitted only for a key
- * with a non-blank name) and an empty child element for every key data the key
- * has but @p type skips.
+ * #xmlSecKeyDataTypeSymmetric.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -736,7 +749,15 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
                 return(-1);
             }
 
-            if((dataId->dataNodeName == NULL) || (dataId->xmlWrite == NULL)) {
+            /* skip the klasses that cannot fill a <dsig:KeyInfo/> child: the
+             * writer matches nodes by name, namespace and the
+             * xmlSecKeyDataUsageKeyInfoNodeWrite usage (see
+             * xmlSecKeyInfoNodeWrite() in keyinfo.c), so emitting a placeholder
+             * for a klass without that usage would leave an empty element that
+             * later surfaces as an unexpected-node error when the keys file is
+             * loaded back */
+            if((dataId->dataNodeName == NULL) || (dataId->xmlWrite == NULL) ||
+               ((dataId->usage & xmlSecKeyDataUsageKeyInfoNodeWrite) == 0)) {
                 continue;
             }
 

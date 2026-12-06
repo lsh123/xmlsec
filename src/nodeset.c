@@ -39,7 +39,11 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
  * @param nodes the list of nodes; the node set takes ownership of this list
  * and frees it (with xmlXPathFreeNodeSet, so the XML nodes the list points
  * to are left alone) when the node set is destroyed, the caller must not
- * free the list itself or use it after #xmlSecNodeSetDestroy.
+ * free the list itself or use it after #xmlSecNodeSetDestroy. The list must
+ * not contain NULL entries: they can only appear in a manually built list or
+ * after an allocation failure in an older libxml2 version, and the membership
+ * and walk code paths dereference the entries without a NULL check, so such
+ * a list crashes instead of failing cleanly.
  * @param type the nodes set type.
  * @return pointer to newly allocated node set or NULL if an error occurs.
  */
@@ -692,7 +696,11 @@ xmlSecNodeSetWalkSlow(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc,
 /**
  * @brief Walks all nodes in a set calling a callback function.
  * @details Calls the function @p walkFunc for each node in the nodes set @p nset.
- * Element and attribute nodes are reported once each. A namespace node is
+ * Element and attribute nodes are reported once each. This holds as long as
+ * the node list does not contain the same node pointer twice; libxml2's own
+ * set-building APIs deduplicate entries, so a repeated pointer can only come
+ * from a hand-crafted list, in which case the fast walk path may report that
+ * node more than once. A namespace node is
  * reported once for every walked element the set contains it for, with that
  * element passed as the parent: the walk asks about every in-scope namespace
  * declaration of every element it visits, so a declaration stays reported

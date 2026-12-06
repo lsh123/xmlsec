@@ -45,6 +45,10 @@
 #error "XMLSEC_DL_LIBLTDL and XMLSEC_DL_WIN32 are mutually exclusive: exactly one dynamic loading backend must be enabled"
 #endif /* defined(XMLSEC_DL_LIBLTDL) && defined(XMLSEC_DL_WIN32) */
 
+#if !defined(XMLSEC_DL_LIBLTDL) && !defined(XMLSEC_DL_WIN32)
+#error "no dynamic loading backend selected: exactly one of XMLSEC_DL_LIBLTDL or XMLSEC_DL_WIN32 must be enabled"
+#endif /* !defined(XMLSEC_DL_LIBLTDL) && !defined(XMLSEC_DL_WIN32) */
+
 #include "cast_helpers.h"
 
 /******************************************************************************
@@ -390,27 +394,12 @@ xmlSecCryptoDLLibraryConstructFilename(const xmlChar* name) {
 static xmlChar*
 xmlSecCryptoDLLibraryConstructGetFunctionsName(const xmlChar* name) {
     xmlChar* res;
-    int len;
-    xmlSecSize size;
-    int ret;
 
     xmlSecAssert2(name != NULL, NULL);
 
-    size = xmlSecStrlen(name) +
-           xmlSecStrlen(BAD_CAST XMLSEC_CRYPTO_DL_GET_FUNCTIONS_TMPL) +
-           1; /* the terminating NULL */
-    XMLSEC_SAFE_CAST_SIZE_TO_INT(size, len, return(NULL), NULL);
-
-    res = (xmlChar*)xmlMalloc(size);
+    res = xmlSecPrintfOneString(BAD_CAST XMLSEC_CRYPTO_DL_GET_FUNCTIONS_TMPL, name);
     if(res == NULL) {
-        xmlSecMallocError(size, NULL);
-        return(NULL);
-    }
-
-    ret = xmlStrPrintf(res, len, XMLSEC_CRYPTO_DL_GET_FUNCTIONS_TMPL, name);
-    if(ret < 0) {
-        xmlSecXmlError("xmlStrPrintf", NULL);
-        xmlFree(res);
+        xmlSecInternalError("xmlSecPrintfOneString", NULL);
         return(NULL);
     }
 
@@ -480,6 +469,8 @@ xmlSecCryptoDLInit(void) {
 
     /* prevent double initialization */
     if(xmlSecPtrListIsValid(&gXmlSecCryptoDLLibraries)) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
+            "the dynamic loading engine is already initialized (xmlSecInit() was called more than once)");
         return(-1);
     }
 
@@ -493,8 +484,11 @@ xmlSecCryptoDLInit(void) {
 #ifdef XMLSEC_DL_LIBLTDL
     ret = lt_dlinit();
     if(ret != 0) {
-        /* critical failure, do not attempt to recover */
+        /* critical failure, do not attempt to recover; roll the list back so
+         * that the "engine initialized" sentinel stays consistent with the
+         * failed state and a retry does not see a valid but uninitialized list */
         xmlSecDLErrorLibLTDL("lt_dlinit", NULL);
+        xmlSecPtrListFinalize(&gXmlSecCryptoDLLibraries);
         return(-1);
     }
     gXmlSecCryptoDLEngineInitialized = 1;
@@ -736,22 +730,28 @@ xmlSecCryptoDLGetFunctions(void) {
 
 
 #define XMLSEC_REGISTER_KEY_DATA(name)      \
-    if((functions->keyData ## name ## GetKlass != NULL) && (xmlSecKeyDataIdsRegister(functions->keyData ## name ## GetKlass()) < 0)) {    \
-        xmlSecInternalError("xmlSecKeyDataIdsRegister", xmlSecKeyDataKlassGetName(functions->keyData ## name ## GetKlass()));             \
-        return(-1);                                                                                                                       \
-    }                                                                                                                                     \
+    do {                                    \
+        if((functions->keyData ## name ## GetKlass != NULL) && (xmlSecKeyDataIdsRegister(functions->keyData ## name ## GetKlass()) < 0)) {    \
+            xmlSecInternalError("xmlSecKeyDataIdsRegister", xmlSecKeyDataKlassGetName(functions->keyData ## name ## GetKlass()));             \
+            return(-1);                                                                                                                       \
+        }                                                                                                                                     \
+    } while(0)
 
 #define XMLSEC_REGISTER_DISABLED_KEY_DATA(name)      \
-    if((functions->keyData ## name ## GetKlass != NULL) && (xmlSecKeyDataIdsRegisterDisabled(functions->keyData ## name ## GetKlass()) < 0)) {    \
-        xmlSecInternalError("xmlSecKeyDataIdsRegisterDisabled", xmlSecKeyDataKlassGetName(functions->keyData ## name ## GetKlass()));             \
-        return(-1);                                                                                                                       \
-    }                                                                                                                                     \
+    do {                                             \
+        if((functions->keyData ## name ## GetKlass != NULL) && (xmlSecKeyDataIdsRegisterDisabled(functions->keyData ## name ## GetKlass()) < 0)) {    \
+            xmlSecInternalError("xmlSecKeyDataIdsRegisterDisabled", xmlSecKeyDataKlassGetName(functions->keyData ## name ## GetKlass()));             \
+            return(-1);                                                                                                                       \
+        }                                                                                                                                     \
+    } while(0)
 
 #define XMLSEC_REGISTER_TRANSFORM(name)     \
-    if((functions->transform ## name ## GetKlass != NULL) && (xmlSecTransformIdsRegister(functions->transform ## name ## GetKlass()) < 0)) {   \
-        xmlSecInternalError("xmlSecTransformIdsRegister", xmlSecTransformKlassGetName(functions->transform ## name ## GetKlass()));          \
-        return(-1);                                                                                                                          \
-    }                                                                                                                                        \
+    do {                                    \
+        if((functions->transform ## name ## GetKlass != NULL) && (xmlSecTransformIdsRegister(functions->transform ## name ## GetKlass()) < 0)) {   \
+            xmlSecInternalError("xmlSecTransformIdsRegister", xmlSecTransformKlassGetName(functions->transform ## name ## GetKlass()));          \
+            return(-1);                                                                                                                          \
+        }                                                                                                                                        \
+    } while(0)
 
 
 /**

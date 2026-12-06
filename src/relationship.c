@@ -227,6 +227,20 @@ xmlSecRelationshipFinalize(xmlSecTransformPtr transform) {
  * the unprefixed one, see step 2, point 2), and ignore attributes bound to any
  * other namespace.
  *
+ * Note: a Relationships-namespace attribute is accepted here regardless of
+ * whether it carries a prefix, while the serializer's generic branch
+ * (xmlSecTransformRelationshipProcessElementNode()) requires a prefix and
+ * drops a prefix-less attribute bound to the Relationships namespace via
+ * xmlSecTransformRelationshipIsOutputAttr() (the TargetMode branch,
+ * conversely, serializes such an attribute unprefixed). For parser-produced
+ * documents this asymmetry is unreachable because libxml2 leaves unprefixed
+ * attributes with ns == NULL; it can only arise in a programmatically built
+ * tree, where an element could then be selected or sorted by an Id value
+ * that never reaches the output. The check is kept as is, in the same
+ * defensive class as the xml: prefix checks in
+ * xmlSecTransformRelationshipIsOutputAttr() and
+ * xmlSecTransformRelationshipHasPrecedingPrefixedRelNsAttr().
+ *
  * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old
  * behavior of matching by local name only, regardless of the namespace, for
  * backward compatibility with documents processed by older xmlsec versions.
@@ -1097,6 +1111,17 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
      * preserve the historical output, while other prefixed attributes are kept
      * as is.) A prefixed or unprefixed TargetMode counts as present and
      * suppresses the default value (step 3, point 6).
+     *
+     * Diagnostic note for legacy mode: the namespace section above writes at
+     * most a single default xmlns="..." declaration, so a prefixed attribute
+     * kept as is (e.g. foo:Target="x") can reference a prefix that the output
+     * never declares, making the output not re-parseable. Since the chain
+     * inserts a parser between this transform's binary output and the
+     * following c14n transform, this surfaces as an obscure namespace parse
+     * error there rather than a clear error from this transform. This is the
+     * documented historical 1.2.x behavior and it fails closed (verification
+     * fails rather than passing wrongly), so it is noted here only to aid
+     * diagnostics and interop debugging.
      */
     for(attr = cur->properties; attr != NULL; attr = attr->next) {
         if(xmlStrcmp(attr->name, xmlSecRelationshipAttrTargetMode) != 0) {

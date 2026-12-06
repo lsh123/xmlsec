@@ -705,20 +705,13 @@ xmlSecBnAdd(xmlSecBnPtr bn, int delta) {
             return (-1);
         }
 
-        /* trim leading zeros to keep the canonical form, keeping at least one byte;
-         * count them first and remove them in one call because every
-         * xmlSecBufferRemoveHead() shifts the whole remaining buffer */
-        size = xmlSecBufferGetSize(bn);
-        data = xmlSecBufferGetData(bn);
-        for(ii = 0; (size > 1) && (data != NULL) && (ii + 1 < size) && (data[ii] == 0x00); ++ii) {
-            /* empty */
-        }
-        if(ii > 0) {
-            ret = xmlSecBufferRemoveHead(bn, ii);
-            if(ret < 0) {
-                xmlSecInternalError2("xmlSecBufferRemoveHead", NULL, "size=" XMLSEC_SIZE_FMT, ii);
-                return (-1);
-            }
+        /* normalize the result: remove leading zeros and ensure the buffer is
+         * not empty for a zero value, reusing the shared helper exactly as
+         * xmlSecBnDiv does (see the function docs) */
+        ret = xmlSecBnNormalize(bn);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecBnNormalize", NULL);
+            return (-1);
         }
     }
     return(0);

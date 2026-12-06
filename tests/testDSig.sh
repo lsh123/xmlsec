@@ -755,6 +755,21 @@ execDSigTest $res_success \
     "--enabled-key-data der-encoded-key-value,key-name,eddsa $eddsa_priv_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-key.$eddsa_priv_key_format --pwd secret123" \
     "--enabled-key-data der-encoded-key-value,eddsa"
 
+# The <dsig:X509Data/> child finds the RSA key in the keys manager (it does not match the
+# ecdsa-sha256 key requirements, so the <dsig:KeyInfo/> read continues with the next child)
+# and the <dsig11:DEREncodedKeyValue/> child must then fail with "key already has a value"
+# (as the <dsig:KeyValue/> readers do) instead of replacing the found key value with the EC
+# key from the document.
+if [ "z$xmlsec_feature_x509_data_lookup" = "zyes" ] ; then
+    extra_message="Negative test: DEREncodedKeyValue must not replace the key found by X509Data, should fail"
+    execDSigTest $res_fail \
+        "" \
+        "aleksey-xmldsig-01/enveloping-sha256-ec-prime256v1-x509-data-der-encoded-key-value" \
+        "sha256 ecdsa-sha256" \
+        "x509 der-encoded-key-value ec" \
+        "--pubkey-cert-$cert_format:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-cert.$cert_format --enabled-key-data x509,der-encoded-key-value,ec"
+fi
+
 
 if [ "z$xmlsec_feature_x509_data_lookup" = "zyes" ] ; then
     execDSigTest $res_success \

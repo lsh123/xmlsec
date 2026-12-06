@@ -804,6 +804,10 @@ xmlSecKeySetNameEx(xmlSecKeyPtr key, const xmlChar* name, xmlSecSize nameSize) {
 
     /* prepare the new name first so that a failure leaves the old name intact */
     if((name != NULL) && (nameSize > 0)) {
+        /* nameSize might include the terminating NUL byte, ignore it */
+        if(name[nameSize - 1] == '\0') {
+            --nameSize;
+        }
         XMLSEC_SAFE_CAST_SIZE_TO_INT(nameSize, nameLen, return(-1), NULL);
 
         /* the key name is an identity used for store lookups that compare

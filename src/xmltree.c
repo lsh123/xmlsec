@@ -1102,7 +1102,7 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         /* the replacement must be exactly one element node */
         if((results->next != NULL) || (results->type != XML_ELEMENT_NODE)) {
             xmlSecInvalidDataError("cannot replace the document root element with a non element fragment",
-                                   xmlSecNodeGetName(node));
+                xmlSecNodeGetName(node));
             xmlFreeNodeList(results);
             return(-1);
         }
@@ -1120,6 +1120,7 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             xmlFreeNodeList(results);
             return(-1);
         }
+#if LIBXML_VERSION >= 21300
     } else if(node->next != NULL) {
         xmlNodePtr nextSibling = node->next;
 
@@ -1163,6 +1164,52 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             results = next;
         }
     }
+#else /* LIBXML_VERSION >= 21300 */
+    } else {
+        xmlNodePtr dummy;
+
+        /* libxml2 < 2.13.0 coalesce the text nodes after the node is unlinked which produces
+         * wrong results. Fix it by first inserting a dummy and then replacing the node.
+         * Use a comment node to keep this safe for top-level document children. */
+        dummy = xmlNewDocComment(node->doc, BAD_CAST "xmlsec-temp");
+        if(dummy == NULL) {
+            xmlSecXmlError("xmlNewDocComment", NULL);
+            xmlSecFreeNodesList(results);
+            return(-1);
+        }
+        if(xmlAddNextSibling(node, dummy) == NULL) {
+            xmlSecXmlError("xmlAddNextSibling", NULL);
+            xmlFreeNode(dummy);
+            xmlSecFreeNodesList(results);
+            return(-1);
+        }
+
+        /* now we can remove node */
+        xmlUnlinkNode(node);
+
+        /* add new nodes */
+        while (results != NULL) {
+            next = results->next;
+            if(xmlAddPrevSibling(dummy, results) == NULL) {
+                xmlSecXmlError("xmlAddPrevSibling", NULL);
+                /* release the current node and all remaining parsed nodes */
+                xmlFreeNode(results);
+                xmlSecFreeNodesList(next);
+                /* release the old node */
+                xmlFreeNode(node);
+                /* release dummy node */
+                xmlUnlinkNode(dummy);
+                xmlFreeNode(dummy);
+                return(-1);
+            }
+            results = next;
+        }
+
+        /* remove the dummy node */
+        xmlUnlinkNode(dummy);
+        xmlFreeNode(dummy);
+    }
+#endif /* LIBXML_VERSION >= 21300 */
 
     /* return the old node if requested */
     if(replaced != NULL) {

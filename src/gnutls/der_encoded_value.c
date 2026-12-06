@@ -197,6 +197,13 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr ke
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
+        return(0);
+    }
+
     ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
@@ -255,12 +262,13 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr ke
     }
     pubkey = NULL; /* owned by key data now */
 
-    ret = xmlSecKeySetValue(key, keyData);
+    /* set the key value only if it matches the key requirements */
+    ret = xmlSecKeyCheckAndSetValue(key, keyData, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    keyData = NULL; /* owned by key now */
+    keyData = NULL; /* ownership transferred to the key */
 
     /* success! */
     res = 0;

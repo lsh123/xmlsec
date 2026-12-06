@@ -1830,10 +1830,12 @@ xmlSecEncCtxEncryptedKeyXmlRead(
         return(-1);
     }
 
-    ret = xmlSecKeyDataBinRead(keyInfoCtx->keyReq.keyId, key,
-                           xmlSecBufferGetData(result),
-                           xmlSecBufferGetSize(result),
-                           keyInfoCtx);
+    ret = xmlSecKeyDataBinRead(
+        keyInfoCtx->keyReq.keyId, key,
+        xmlSecBufferGetData(result),
+        xmlSecBufferGetSize(result),
+        keyInfoCtx
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataBinRead", NULL);
         return(-1);

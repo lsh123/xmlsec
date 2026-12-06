@@ -191,6 +191,10 @@ XMLSEC_EXPORT xmlSecKeyDataType xmlSecKeyGetType        (xmlSecKeyPtr key);
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyGetValue       (xmlSecKeyPtr key);
 XMLSEC_EXPORT int               xmlSecKeySetValue       (xmlSecKeyPtr key,
                                                          xmlSecKeyDataPtr value);
+XMLSEC_EXPORT int               xmlSecKeyCheckAndSetValue
+                                                        (xmlSecKeyPtr key,
+                                                         xmlSecKeyDataPtr value,
+                                                         xmlSecKeyReqPtr keyReq);
 
 XMLSEC_EXPORT xmlSecSize        xmlSecKeyGetSize        (xmlSecKeyPtr key);
 

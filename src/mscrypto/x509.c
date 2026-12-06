@@ -43,8 +43,8 @@
  * X509 utility functions
  *
  *****************************************************************************/
-static int              xmlSecMSCryptoKeyDataX509VerifyAndExtractKey(xmlSecKeyDataPtr data,
-                                                                xmlSecKeyPtr key,
+static int              xmlSecMSCryptoVerifyAndAdoptX509KeyData(xmlSecKeyPtr key,
+                                                                xmlSecKeyDataPtr data,
                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
 
 static PCCERT_CONTEXT   xmlSecMSCryptoX509CertDerRead           (const xmlSecByte* buf,
@@ -543,31 +543,18 @@ xmlSecMSCryptoKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         return(-1);
     }
 
-    /* did we find the key already? */
-    if (xmlSecKeyGetValue(key) != NULL) {
+    /* try to extract the key from certificates */
+    ret = xmlSecMSCryptoVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
+    if (ret < 0) {
+        xmlSecInternalError("xmlSecMSCryptoVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecKeyDataDestroy(data);
+        return(-1);
+    } else if (ret != 1) {
+        /* no errors but key was not found and data was not adopted */
         xmlSecKeyDataDestroy(data);
         return(0);
     }
-
-    /* if not, then try to extract the key from certificates */
-    ret = xmlSecMSCryptoKeyDataX509VerifyAndExtractKey(data, key, keyInfoCtx);
-    if (ret < 0) {
-        xmlSecInternalError("xmlSecMSCryptoKeyDataX509VerifyAndExtractKey", xmlSecKeyDataKlassGetName(id));
-        xmlSecKeyDataDestroy(data);
-        return(-1);
-    }
-
-    if (xmlSecKeyGetValue(key) != NULL) {
-        ret = xmlSecKeyAdoptData(key, data);
-        if (ret < 0) {
-            xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataKlassGetName(id));
-            xmlSecKeyDataDestroy(data);
-            return(-1);
-        }
-        data = NULL; /* owned by key now */
-    } else {
-        xmlSecKeyDataDestroy(data);
-    }
+    data = NULL; /* owned by key now */
 
     /* success */
     return(0);
@@ -976,14 +963,14 @@ xmlSecMSCryptoKeyDataX509Write(
     return(0);
 }
 
-/* Returns 0 on success (whether or not a key was extracted), or a negative value on error
- * (in case of error, the key state is undefined and the caller should not use it).
- */
+/* returns 1 if cert was found and verified and also data was adopted, 0 if not, or negative value if an error occurs */
 static int
-xmlSecMSCryptoKeyDataX509VerifyAndExtractKey(xmlSecKeyDataPtr data, xmlSecKeyPtr key,
-                                              xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecMSCryptoVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecMSCryptoX509DataCtxPtr ctx;
     xmlSecKeyDataStorePtr x509Store;
+    xmlSecKeyDataPtr keyValue;
+    PCCERT_CONTEXT cert;
+    PCCERT_CONTEXT pCert;
     int ret;
 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecMSCryptoKeyDataX509Id), -1);
@@ -995,95 +982,107 @@ xmlSecMSCryptoKeyDataX509VerifyAndExtractKey(xmlSecKeyDataPtr data, xmlSecKeyPtr
         return(0);
     }
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
+        return(0);
+    }
+
+
     ctx = xmlSecMSCryptoX509DataGetCtx(data);
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->hMemStore != 0, -1);
+    xmlSecAssert2(ctx->keyCert == NULL, -1);
 
+    /* let's find a cert we can verify */
     x509Store = xmlSecKeysMngrGetDataStore(keyInfoCtx->keysMngr, xmlSecMSCryptoX509StoreId);
     if(x509Store == NULL) {
         xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
         return(-1);
     }
-
-    if((ctx->keyCert == NULL) && (xmlSecKeyGetValue(key) == NULL)) {
-        PCCERT_CONTEXT cert;
-
-        cert = xmlSecMSCryptoX509StoreVerify(x509Store, ctx->hMemStore, keyInfoCtx);
-        if(cert != NULL) {
-            xmlSecKeyDataPtr keyValue = NULL;
-            PCCERT_CONTEXT pCert = NULL;
-
-            ctx->keyCert = CertDuplicateCertificateContext(cert);
-            if(ctx->keyCert == NULL) {
-                xmlSecMSCryptoError("CertDuplicateCertificateContext", xmlSecKeyDataGetName(data));
-                CertFreeCertificateContext(cert);
-                return(-1);
-            }
-            CertFreeCertificateContext(cert);
-
-            /* search key according to KeyReq */
-            pCert = CertDuplicateCertificateContext(ctx->keyCert);
-            if(pCert == NULL) {
-                xmlSecMSCryptoError("CertDuplicateCertificateContext", xmlSecKeyDataGetName(data));
-                return(-1);
-            }
-
-            if((keyInfoCtx->keyReq.keyType & xmlSecKeyDataTypePrivate) == xmlSecKeyDataTypePrivate) {
-                keyValue = xmlSecMSCryptoCertAdopt(pCert, xmlSecKeyDataTypePrivate);
-                if(keyValue == NULL) {
-                    xmlSecInternalError("xmlSecMSCryptoCertAdopt", xmlSecKeyDataGetName(data));
-                    CertFreeCertificateContext(pCert);
-                    return(-1);
-                }
-                pCert = NULL;
-            } else {
-                keyValue = xmlSecMSCryptoCertAdopt(pCert, xmlSecKeyDataTypePublic);
-                if(keyValue == NULL) {
-                    xmlSecInternalError("xmlSecMSCryptoCertAdopt", xmlSecKeyDataGetName(data));
-                    CertFreeCertificateContext(pCert);
-                    return(-1);
-                }
-                pCert = NULL;
-            }
-
-            /* verify that the key matches our expectations */
-            if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), keyValue) != 1) {
-                xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataGetName(data));
-                xmlSecKeyDataDestroy(keyValue);
-                return(-1);
-            }
-
-            ret = xmlSecKeySetValue(key, keyValue);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
-                xmlSecKeyDataDestroy(keyValue);
-                return(-1);
-            }
-
-            if (ctx->keyCert->pCertInfo == NULL) {
-                xmlSecInternalError("ctx->keyCert->pCertInfo is NULL", xmlSecKeyDataGetName(data));
-                return(-1);
-            }
-
-            ret = xmlSecMSCryptoX509CertGetTime(ctx->keyCert->pCertInfo->NotBefore, &(key->notValidBefore));
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecMSCryptoX509CertGetTime(notValidBefore)", xmlSecKeyDataGetName(data));
-                return(-1);
-            }
-
-            ret = xmlSecMSCryptoX509CertGetTime(ctx->keyCert->pCertInfo->NotAfter, &(key->notValidAfter));
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecMSCryptoX509CertGetTime(notValidAfter)", xmlSecKeyDataGetName(data));
-                return(-1);
-            }
-        } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_STOP_ON_INVALID_CERT) != 0) {
+    cert = xmlSecMSCryptoX509StoreVerify(x509Store, ctx->hMemStore, keyInfoCtx);
+    if(cert == NULL) {
+        /* check if we want to fail if cert is not found */
+        if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_STOP_ON_INVALID_CERT) != 0) {
             xmlSecOtherError(XMLSEC_ERRORS_R_CERT_NOT_FOUND, xmlSecKeyDataGetName(data), NULL);
             return(-1);
         }
+        return(0);
     }
 
-    /* success */
-    return(0);
+    ctx->keyCert = CertDuplicateCertificateContext(cert);
+    if(ctx->keyCert == NULL) {
+        xmlSecMSCryptoError("CertDuplicateCertificateContext", xmlSecKeyDataGetName(data));
+        CertFreeCertificateContext(cert);
+        return(-1);
+    }
+    CertFreeCertificateContext(cert);
+    cert = NULL; /* we should be using ctx->keyCert for everything */
+
+    /* search key according to KeyReq */
+    pCert = CertDuplicateCertificateContext(ctx->keyCert);
+    if(pCert == NULL) {
+        xmlSecMSCryptoError("CertDuplicateCertificateContext", xmlSecKeyDataGetName(data));
+        return(-1);
+    }
+
+    if((keyInfoCtx->keyReq.keyType & xmlSecKeyDataTypePrivate) == xmlSecKeyDataTypePrivate) {
+        keyValue = xmlSecMSCryptoCertAdopt(pCert, xmlSecKeyDataTypePrivate);
+        if(keyValue == NULL) {
+            xmlSecInternalError("xmlSecMSCryptoCertAdopt", xmlSecKeyDataGetName(data));
+            CertFreeCertificateContext(pCert);
+            return(-1);
+        }
+        pCert = NULL;
+    } else {
+        keyValue = xmlSecMSCryptoCertAdopt(pCert, xmlSecKeyDataTypePublic);
+        if(keyValue == NULL) {
+            xmlSecInternalError("xmlSecMSCryptoCertAdopt", xmlSecKeyDataGetName(data));
+            CertFreeCertificateContext(pCert);
+            return(-1);
+        }
+        pCert = NULL;
+    }
+
+    /* set the key value only if it matches the key requirement; not matching
+    * requirements is a hard failure since we don't expect unrelated keys in the KeyInfo */
+    ret = xmlSecKeyCheckAndSetValue(key, keyValue, &(keyInfoCtx->keyReq));
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataGetName(data));
+        xmlSecKeyDataDestroy(keyValue);
+        return(-1);
+    }
+    keyValue = NULL; /* owned by key now */
+
+    if (ctx->keyCert->pCertInfo == NULL) {
+        xmlSecInternalError("ctx->keyCert->pCertInfo is NULL", xmlSecKeyDataGetName(data));
+        return(-1);
+    }
+
+    ret = xmlSecMSCryptoX509CertGetTime(ctx->keyCert->pCertInfo->NotBefore, &(key->notValidBefore));
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCryptoX509CertGetTime(notValidBefore)", xmlSecKeyDataGetName(data));
+        return(-1);
+    }
+
+    ret = xmlSecMSCryptoX509CertGetTime(ctx->keyCert->pCertInfo->NotAfter, &(key->notValidAfter));
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCryptoX509CertGetTime(notValidAfter)", xmlSecKeyDataGetName(data));
+        return(-1);
+    }
+
+    /* THIS MUST BE THE LAST THING WE DO: add data to the key
+     * if we do it sooner and fail later then both the caller and the key will free data
+     * which would lead to double free */
+    ret = xmlSecKeyAdoptData(key, data);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(data));
+        return(-1);
+    }
+
+    /* success: cert found and data was adopted */
+    return(1);
 }
 
 static int
@@ -1444,10 +1443,9 @@ xmlSecMSCryptoKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         return(-1);
     }
 
-    data = xmlSecKeyEnsureData(key, xmlSecMSCryptoKeyDataX509Id);
+    data = xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData",
-                            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
         CertFreeCertificateContext(cert);
         return(-1);
     }
@@ -1459,13 +1457,21 @@ xmlSecMSCryptoKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         CertFreeCertificateContext(cert);
         return(-1);
     }
+    cert = NULL; /* owned by data now */
 
-    ret = xmlSecMSCryptoKeyDataX509VerifyAndExtractKey(data, key, keyInfoCtx);
+    ret = xmlSecMSCryptoVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCryptoKeyDataX509VerifyAndExtractKey",
-                            xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCryptoVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecKeyDataDestroy(data);
         return(-1);
+    } else if(ret != 1) {
+        /* no errors but key was not found and data was not adopted */
+        xmlSecKeyDataDestroy(data);
+        return(0);
     }
+    data = NULL; /* owned by key now */
+
+    /* success */
     return(0);
 }
 

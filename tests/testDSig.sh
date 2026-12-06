@@ -755,6 +755,22 @@ execDSigTest $res_success \
     "--enabled-key-data der-encoded-key-value,key-name,eddsa $eddsa_priv_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-key.$eddsa_priv_key_format --pwd secret123" \
     "--enabled-key-data der-encoded-key-value,eddsa"
 
+# Ensure the "first key wins" logic: the <dsig:X509Data/> child (the first <dsig:KeyInfo/> child)
+# finds the EC signing key in the keys manager and the <dsig11:DEREncodedKeyValue/> child carries
+# different EC key of the same type. Verification must succeed because the first matching
+# key value wins and the DER-encoded key must not replace the key found by X509Data
+# (verification would fail if the DER key were used instead of the signing key).
+if [ "z$xmlsec_feature_x509_data_lookup" = "zyes" ] ; then
+    execDSigTest $res_success \
+        "" \
+        "aleksey-xmldsig-01/enveloping-sha256-ec-prime256v1-x509-data-der-encoded-key-value" \
+        "sha256 ecdsa-sha256" \
+        "x509 der-encoded-key-value ec" \
+        "--keyinfo-flags dont-stop-on-key-found --enabled-key-data x509,der-encoded-key-value,ec --pubkey-cert-$cert_format:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-cert.$cert_format" \
+        "--keyinfo-flags dont-stop-on-key-found --enabled-key-data key-name,der-encoded-key-value,ec $priv_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+        "--keyinfo-flags dont-stop-on-key-found --enabled-key-data x509,der-encoded-key-value,ec --pubkey-cert-$cert_format:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-cert.$cert_format"
+fi
+
 
 if [ "z$xmlsec_feature_x509_data_lookup" = "zyes" ] ; then
     execDSigTest $res_success \

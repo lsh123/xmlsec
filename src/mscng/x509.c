@@ -395,16 +395,17 @@ xmlSecMSCngVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xm
         return(0);
     }
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
+        return(0);
+    }
+
     ctx = xmlSecMSCngX509DataGetCtx(data);
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->hMemStore != 0, -1);
     xmlSecAssert2(ctx->keyCert == NULL, -1);
-
-
-    if (xmlSecKeyGetValue(key) != NULL) {
-        /* key was already found -> nothing to do (this shouldn't really happen) */
-        return(0);
-    }
 
     /* let's find a cert we can verify */
     x509Store = xmlSecKeysMngrGetDataStore(keyInfoCtx->keysMngr, xmlSecMSCngX509StoreId);
@@ -456,17 +457,11 @@ xmlSecMSCngVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xm
     }
     certCopy = NULL; /* owned by key value now */
 
-    /* verify that keyValue matches the key requirements */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), keyValue) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataGetName(data));
-        xmlSecKeyDataDestroy(keyValue);
-        return(-1);
-    }
-
-    /* set key value */
-    ret = xmlSecKeySetValue(key, keyValue);
+    /* set the key value only if it matches the key requirement; not matching
+    * requirements is a hard failure since we don't expect unrelated keys in the KeyInfo */
+    ret = xmlSecKeyCheckAndSetValue(key, keyValue, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataGetName(data));
         xmlSecKeyDataDestroy(keyValue);
         return(-1);
     }
@@ -612,13 +607,7 @@ xmlSecMSCngKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         return(-1);
     }
 
-    /* did we find the key already? */
-    if (xmlSecKeyGetValue(key) != NULL) {
-        xmlSecKeyDataDestroy(data);
-        return(0);
-    }
-
-    /* if not, then try to extract the key from certificates */
+    /* try to extract the key from certificates */
     ret = xmlSecMSCngVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if (ret < 0) {
         xmlSecInternalError("xmlSecMSCngVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));

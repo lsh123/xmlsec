@@ -818,7 +818,8 @@ xmlSecKeyDataNameXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, 
 
         tmpKey = xmlSecKeysMngrFindKey(keyInfoCtx->keysMngr, newName, keyInfoCtx);
         if(tmpKey != NULL) {
-            /* set results */
+            /* set results, do not use xmlSecKeyCheckAndSetValue() because key from keys manager wins
+             * and we already checked key requirements */
             ret = xmlSecKeySwap(key, tmpKey);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
@@ -1851,10 +1852,10 @@ xmlSecKeyDataEncryptedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePt
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
-    /* the key value may already be set by an earlier
-     * <enc:EncryptedKey> element in the same <ds:KeyInfo>; skip
-     * this element in that case */
-    if(key->value != NULL) {
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
         return(0);
     }
 
@@ -2020,10 +2021,10 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
-    /* the key value may already be set by an earlier element in the same
-     * <ds:KeyInfo>; skip this element in that case (same behavior as
-     * <enc:EncryptedKey> above) */
-    if(key->value != NULL) {
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
         return(0);
     }
 
@@ -2064,6 +2065,9 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
      * BTW this should happen even if the key doesn't match the current request
      * (https://github.com/lsh123/xmlsec/issues/515)
      */
+
+     /* explicitly check requirements and use xmlSecKeySwap instead of xmlSecKeyCheckAndSetValue
+     * since all generated keys should not carry any other data from the XML */
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), generatedKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataKlassGetName(id));
@@ -2188,10 +2192,10 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
-    /* the key value may already be set by an earlier element in the same
-     * <ds:KeyInfo>; skip this element in that case (same behavior as
-     * <enc:EncryptedKey> above) */
-    if(key->value != NULL) {
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
         return(0);
     }
 
@@ -2227,6 +2231,8 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         return(0);
     }
 
+    /* explicitly check requirements and use xmlSecKeySwap instead of xmlSecKeyCheckAndSetValue
+     * since all generated keys should not carry any other data from the XML */
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), generatedKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataKlassGetName(id));

@@ -654,7 +654,12 @@ xmlSecOpenSSLKeyDataX509Duplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
 
 
 static int
-xmlSecOpenSSLKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecOpenSSLKeyDataX509XmlRead(
+    xmlSecKeyDataId id,
+    xmlSecKeyPtr key,
+    xmlNodePtr node,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecKeyDataPtr data;
     int ret;
 
@@ -674,13 +679,7 @@ xmlSecOpenSSLKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr
         return(-1);
     }
 
-    /* did we find the key already? */
-    if(xmlSecKeyGetValue(key) != NULL) {
-        xmlSecKeyDataDestroy(data);
-        return(0);
-    }
-
-    /* if not, then try to extract the key from certificates */
+    /* try to extract the key from certificates */
     ret = xmlSecOpenSSLVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
@@ -1648,12 +1647,19 @@ xmlSecOpenSSLVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, 
         return(0);
     }
 
+    /* optimization (see xmlSecKeyCheckAndSetValue): the key value may already be set by
+     * an earlier element in the same <ds:KeyInfo>; skip this element in that case
+     */
+    if(xmlSecKeyGetValue(key) != NULL) {
+        return(0);
+    }
+
     ctx = xmlSecOpenSSLX509DataGetCtx(data);
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->keyCert == NULL, -1);
 
-    if((ctx->certsList == NULL) || (xmlSecKeyGetValue(key) != NULL)) {
-        /* no certs or key was already found -> nothing to do (this shouldn't really happen) */
+    if(ctx->certsList == NULL) {
+        /* no certs -> nothing to do (this shouldn't really happen) */
         return(0);
     }
 
@@ -1698,15 +1704,6 @@ xmlSecOpenSSLVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, 
         xmlSecInternalError("xmlSecOpenSSLX509CertGetKey", xmlSecKeyDataGetName(data));
         return(-1);
     }
-    /* note: a clean non-match (return 0) is folded into the error branch on
-     * purpose: at this point a certificate has already been verified, so a key
-     * that does not satisfy keyReq is treated as a hard failure (fail-closed)
-     * rather than the lenient not-found used above for unverified certs. */
-    if(xmlSecKeyReqMatchKeyValue(&(keyInfoCtx->keyReq), keyValue) != 1) {
-        xmlSecInternalError("xmlSecKeyReqMatchKeyValue", xmlSecKeyDataGetName(data));
-        xmlSecKeyDataDestroy(keyValue);
-        return(-1);
-    }
     /*
      * from this point on we mutate the caller's key (set its value and validity
      * times). save the original validity times so we can restore the key if a
@@ -1716,9 +1713,11 @@ xmlSecOpenSSLVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, 
     origNotValidBefore = key->notValidBefore;
     origNotValidAfter = key->notValidAfter;
 
-    ret = xmlSecKeySetValue(key, keyValue);
+    /* set the key value only if it matches the key requirement; not matching
+    * requirements is a hard failure since we don't expect unrelated keys in the KeyInfo */
+    ret = xmlSecKeyCheckAndSetValue(key, keyValue, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataGetName(data));
         xmlSecKeyDataDestroy(keyValue);
         return(-1);
     }

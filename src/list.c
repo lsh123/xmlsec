@@ -35,6 +35,12 @@ static xmlSecSize gInitialSize = 64;
  * use time). If @p defInitialSize is zero then the assertion fails, an
  * error is reported through the error callback and both globals are left
  * unchanged (the same as in #xmlSecBufferSetDefaultAllocMode).
+ * Note: the two globals are read without any synchronization: the allocation
+ * mode is captured by each list when it is initialized, while the minimal
+ * initial size is applied every time a list grows (so it also affects lists
+ * created before this call). Calling this function while other threads
+ * initialize or grow lists is a data race; call it during setup only, before
+ * starting threads that use lists.
  * @param defAllocMode the new default memory allocation mode.
  * @param defInitialSize the new default minimal initial size.
  */
@@ -135,6 +141,10 @@ xmlSecPtrListFinalize(xmlSecPtrListPtr list) {
 
 /**
  * @brief Removes all items from @p list (if any).
+ * @details Destroys the items and then releases the backing array: the capacity
+ * grown by earlier inserts is discarded (refilling the list pays a fresh
+ * allocation plus the usual regrowth cycle) and the item pointers are erased
+ * along with it, which is deliberate for a security library.
  * @param list the pointer to list.
  */
 void
@@ -314,6 +324,11 @@ xmlSecPtrListGetSize(xmlSecPtrListPtr list) {
 
 /**
  * @brief Gets item from the list.
+ * @details Note that a NULL return value does not distinguish "out of range"
+ * or error from a legitimate NULL item stored at @p pos (the list functions
+ * accept NULL items): callers that dereference the result must either know
+ * that their list never contains NULL items or check @p pos against
+ * #xmlSecPtrListGetSize() first.
  * @param list the pointer to list.
  * @param pos the item position.
  * @return the list item at position @p pos or NULL if @p pos is greater
@@ -484,6 +499,11 @@ xmlSecPtrListRemoveAndReturn(xmlSecPtrListPtr list, xmlSecSize pos) {
 
 /**
  * @brief Removes and returns the last item from the list.
+ * @details Note that a NULL return value does not distinguish "empty list"
+ * or error from a legitimate NULL item stored as the last item (the list
+ * functions accept NULL items): callers that dereference the result must
+ * know that their list never contains NULL items or check
+ * #xmlSecPtrListGetSize() first.
  * @param list the pointer to list.
  * @return the pointer to the last list item, or NULL if the list is empty or an error occurs. The caller is
  * responsible for destroying the returned item.
@@ -554,7 +574,9 @@ xmlSecPtrListHeapSiftDown(xmlSecPtr* data, xmlSecSize size, xmlSecSize root, xml
  * The items are compared with the @p compare function, which must return a
  * value less than zero, zero, or greater than zero depending on whether the
  * first item should sort before, is equal to, or should sort after the second
- * item, respectively.
+ * item, respectively. Note that @p list must not contain NULL items: they are
+ * passed to @p compare as-is, so a comparator that dereferences its arguments
+ * (as most do) would crash on them.
  * @param list the pointer to list.
  * @param compare the comparison function (see #xmlSecPtrListCompareMethod).
  * @return 0 on success or a negative value if an error occurs.

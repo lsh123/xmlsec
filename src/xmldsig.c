@@ -324,7 +324,9 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
     outSize = xmlSecBufferGetSize(dsigCtx->result);
     XMLSEC_SAFE_CAST_SIZE_TO_INT(outSize, outLen, return(-1), NULL);
 #if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContentLen(dsigCtx->signValueNode, outBuf, outLen) < 0) {
+    /* xmlNodeSetContentLen() returns 0 on success, 1 on error and
+     * -1 if a memory allocation failed */
+    if(xmlNodeSetContentLen(dsigCtx->signValueNode, outBuf, outLen) != 0) {
         xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(dsigCtx->signValueNode));
         return(-1);
     }
@@ -779,6 +781,7 @@ xmlSecDSigCtxProcessSignedInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node, xm
         xmlSecInvalidNodeError(cur, xmlSecNodeSignatureMethod, NULL);
         return(-1);
     }
+    dsigCtx->c14nMethod->operation = dsigCtx->operation;
     dsigCtx->signMethod->operation = dsigCtx->operation;
 
     /* read references */
@@ -884,8 +887,9 @@ xmlSecDSigCtxProcessKeyInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
         dsigCtx->signKey = (dsigCtx->keyInfoReadCtx.keysMngr->getKey)(node, &(dsigCtx->keyInfoReadCtx));
     }
 
-    /* check that we have exactly what we want */
-    if((dsigCtx->signKey == NULL) || (!xmlSecKeyMatch(dsigCtx->signKey, NULL, &(dsigCtx->keyInfoReadCtx.keyReq)))) {
+    /* check that we have exactly what we want; xmlSecKeyMatch() is tri-state
+     * (1 = match, 0 = no match, negative = error), so only 1 counts as a match */
+    if((dsigCtx->signKey == NULL) || (xmlSecKeyMatch(dsigCtx->signKey, NULL, &(dsigCtx->keyInfoReadCtx.keyReq)) != 1)) {
         xmlSecOtherError(XMLSEC_ERRORS_R_KEY_NOT_FOUND, NULL, NULL);
         /* record the failure reason before propagating this as a hard error: status and
          * failureReason remain meaningful to the application even though a negative value
@@ -1156,7 +1160,7 @@ xmlSecDSigCtxDebugDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
         fprintf(output, "== Result - start buffer:\n");
         xmlSecBufferDebugHexDump(dsigCtx->result, output);
-        fprintf(output, "\n== Result - end buffer\n");
+        fprintf(output, "\n== Result - end buffer:\n");
     }
     if(((dsigCtx->flags & XMLSEC_DSIG_FLAGS_STORE_SIGNATURE) != 0) &&
        (xmlSecDSigCtxGetPreSignBuffer(dsigCtx) != NULL) &&
@@ -1164,7 +1168,7 @@ xmlSecDSigCtxDebugDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
         fprintf(output, "== PreSign data - start buffer:\n");
         xmlSecBufferDebugHexDump(xmlSecDSigCtxGetPreSignBuffer(dsigCtx), output);
-        fprintf(output, "\n== PreSign data - end buffer\n");
+        fprintf(output, "\n== PreSign data - end buffer:\n");
     }
 }
 
@@ -1310,8 +1314,11 @@ xmlSecDSigReferenceCtxDestroy(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecDSigReferenceCtxInitialize(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlSecDSigCtxPtr dsigCtx,
-                                xmlSecDSigReferenceOrigin origin) {
+xmlSecDSigReferenceCtxInitialize(
+    xmlSecDSigReferenceCtxPtr dsigRefCtx,
+    xmlSecDSigCtxPtr dsigCtx,
+    xmlSecDSigReferenceOrigin origin
+) {
     int ret;
 
     xmlSecAssert2(dsigCtx != NULL, -1);
@@ -1324,6 +1331,7 @@ xmlSecDSigReferenceCtxInitialize(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlSecDSi
 
     dsigRefCtx->dsigCtx = dsigCtx;
     dsigRefCtx->origin = origin;
+    dsigRefCtx->userData = dsigCtx->userData;
 
     /* initialize the reference transform context */
     ret = xmlSecTransformCtxInitialize(&(dsigRefCtx->transformCtx));
@@ -1586,7 +1594,9 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
         outSize = xmlSecBufferGetSize(dsigRefCtx->result);
         XMLSEC_SAFE_CAST_SIZE_TO_INT(outSize, outLen, return(-1), NULL);
 #if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContentLen(digestValueNode, outBuf, outLen) < 0) {
+        /* xmlNodeSetContentLen() returns 0 on success, 1 on error and
+         * -1 if a memory allocation failed */
+        if(xmlNodeSetContentLen(digestValueNode, outBuf, outLen) != 0) {
             xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(digestValueNode));
             return(-1);
         }
@@ -1659,7 +1669,7 @@ xmlSecDSigReferenceCtxDebugDump(xmlSecDSigReferenceCtxPtr dsigRefCtx, FILE* outp
 
         fprintf(output, "== Result - start buffer:\n");
         xmlSecBufferDebugHexDump(dsigRefCtx->result, output);
-        fprintf(output, "\n== Result - end buffer\n");
+        fprintf(output, "\n== Result - end buffer:\n");
     }
 
     if((xmlSecDSigReferenceCtxGetPreDigestBuffer(dsigRefCtx) != NULL) &&
@@ -1667,7 +1677,7 @@ xmlSecDSigReferenceCtxDebugDump(xmlSecDSigReferenceCtxPtr dsigRefCtx, FILE* outp
 
         fprintf(output, "== PreDigest data - start buffer:\n");
         xmlSecBufferDebugHexDump(xmlSecDSigReferenceCtxGetPreDigestBuffer(dsigRefCtx), output);
-        fprintf(output, "\n== PreDigest data - end buffer\n");
+        fprintf(output, "\n== PreDigest data - end buffer:\n");
     }
 }
 

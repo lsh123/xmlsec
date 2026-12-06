@@ -1248,7 +1248,9 @@ done:
  * @details Writes the DH key value to @p node. @p writeFunc must fill the
  * required components: &lt;enc:Public/&gt;, &lt;enc:P/&gt; and
  * &lt;enc:Generator/&gt;; if any of them is empty the value is rejected
- * (it could not be read back).
+ * (it could not be read back). The optional &lt;enc:seed/&gt; and
+ * &lt;enc:pgenCounter/&gt; components must be filled together as well:
+ * a value carrying only one of them is rejected too.
  * @param id the data id.
  * @param key the key.
  * @param node the pointer to data's value XML node.
@@ -1321,6 +1323,15 @@ xmlSecKeyDataDhXmlWrite(
      * so emitting it would produce XML that cannot be read back */
     if((xmlSecBufferGetSize(&dhValue.p) == 0) || (xmlSecBufferGetSize(&dhValue.generator) == 0)) {
         xmlSecInvalidDataError("DH key value is missing the P or Generator component",
+            xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
+    /* seed and pgenCounter are an all-or-nothing group as well
+     * (xmlSecKeyValueDhXmlRead() requires both or neither): a value carrying
+     * only one of them would be rejected when read back */
+    if((xmlSecBufferGetSize(&dhValue.seed) > 0) != (xmlSecBufferGetSize(&dhValue.pgenCounter) > 0)) {
+        xmlSecInvalidDataError("DH key value has only one of the seed or pgenCounter components",
             xmlSecKeyDataKlassGetName(id));
         goto done;
     }

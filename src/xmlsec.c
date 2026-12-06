@@ -22,6 +22,7 @@
 #include <xmlsec/io.h>
 #include <xmlsec/errors.h>
 
+#include "cast_helpers.h"
 
 /* default external entity loader, pointer saved during xmlSecInit */
 static xmlExternalEntityLoader xmlSecDefaultExternalEntityLoader = NULL;
@@ -144,8 +145,14 @@ xmlSecInit(void) {
      * limited to libxml2 < 2.13: that is the only case where xmlSecInit()
      * replaces the global loader with its own XXE protection loader
      * and so has to undo it */
-    if(!xmlSecDefaultExternalEntityLoader) {
+    if(xmlSecDefaultExternalEntityLoader == NULL) {
         xmlSecDefaultExternalEntityLoader = xmlGetExternalEntityLoader();
+#if LIBXML_VERSION < 21300
+        /* never save xmlsec's own XXE protection loader as the "default" */
+        if(xmlSecDefaultExternalEntityLoader == xmlSecNoXxeExternalEntityLoader) {
+            xmlSecDefaultExternalEntityLoader = NULL;
+        }
+#endif /* LIBXML_VERSION < 21300 */
     }
 
     /* libxml2 >= 2.13.0 provides the XML_PARSE_NO_XXE parser option, which is
@@ -289,4 +296,62 @@ xmlSecStrlen(const xmlChar* str) {
         return(0);
     }
     return(strlen((const char*)str));
+}
+
+/**
+ * @brief Formats a string using a template and a fragment.
+ * @details The function takes a template string and a fragment string, calculates the required
+ * buffer size, and formats the resulting string into a newly allocated buffer.
+ * @param tmpl the template string (must contain a single "%s" placeholder).
+ * @param str the fragment string.
+ *
+ * @return a newly allocated string containing the formatted result, or NULL if an error occurs.
+ * The caller is responsible for freeing the returned string.
+ */
+xmlChar *
+xmlSecPrintfOneString(const xmlChar* tmpl, const xmlChar* str) {
+    const xmlChar* insertionPoint;
+    int templateLen, fragmentLen, len;
+    xmlSecSize insertionPointPos, templateSize, fragmentSize, size;
+    xmlChar* buf;
+
+    xmlSecAssert2(tmpl != NULL, NULL);
+    xmlSecAssert2(str != NULL, NULL);
+
+    insertionPoint = xmlStrstr(tmpl, (const xmlChar*)"%s");
+    xmlSecAssert2(insertionPoint != NULL, NULL);
+    XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE((insertionPoint - tmpl), insertionPointPos, return(NULL), NULL);
+
+    /* exact size: the template minus the 2 chars of "%s", plus the fragment, plus the terminating NUL */
+    templateLen = xmlStrlen(tmpl);
+    fragmentLen = xmlStrlen(str);
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(templateLen, templateSize, return(NULL), NULL);
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(fragmentLen, fragmentSize, return(NULL), NULL);
+    xmlSecAssert2(templateSize >= (insertionPointPos + 2), NULL);
+    if(templateLen > (INT_MAX - 1)) {
+        xmlSecInvalidSizeMoreThanError("templateLen", (xmlSecSize)templateLen, (xmlSecSize)(INT_MAX - 1), NULL);
+        return(NULL);
+    }
+    if(fragmentLen > (INT_MAX - templateLen + 1)) {
+        xmlSecInvalidSizeMoreThanError("fragmentLen", (xmlSecSize)fragmentLen, (xmlSecSize)(INT_MAX - templateLen + 1), NULL);
+        return(NULL);
+    }
+    len = (templateLen - 2) + fragmentLen + 1;
+
+    /* allocate output buffer and write the result */
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(NULL), NULL);
+    buf = (xmlChar*)xmlMalloc(size);
+    if(buf == NULL) {
+        xmlSecMallocError(size, NULL);
+        return(NULL);
+    }
+
+    /* avoid xmlStrPrintf since it generates warnings for format */
+    memcpy(buf, tmpl, insertionPointPos);
+    memcpy(buf + insertionPointPos, str, fragmentSize);
+    memcpy(buf + insertionPointPos + fragmentLen, insertionPoint + 2, templateSize - insertionPointPos - 2);
+    buf[len - 1] = '\0';
+
+    /* done */
+    return(buf);
 }

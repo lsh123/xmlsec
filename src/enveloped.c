@@ -114,6 +114,17 @@ xmlSecTransformEnvelopedExecute(xmlSecTransformPtr transform, int last, xmlSecTr
         return(-1);
     }
 
+    /* the nodes set below is built from the signature node's document, so make
+     * sure that it is the document of the transform's "here" node too: doc
+     * pointers can go stale after manual tree surgery (unlink or re-parent
+     * without a recursive doc fix-up) and the mismatch would otherwise be
+     * caught only by an internal assert inside xmlSecNodeSetAdd() */
+    if(signatureNode->doc != transform->hereNode->doc) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_TRANSFORM_SAME_DOCUMENT_REQUIRED, xmlSecTransformGetName(transform),
+            "enveloped transform signature node must be from the same document as the transform node");
+        return(-1);
+    }
+
     nodesExceptSignature = xmlSecNodeSetGetChildren(signatureNode->doc, signatureNode, 1, 1);
     if(nodesExceptSignature == NULL) {
         xmlSecInternalError2("xmlSecNodeSetGetChildren", xmlSecTransformGetName(transform),

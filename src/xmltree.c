@@ -49,11 +49,13 @@ xmlSecGetDefaultLineFeed(void)
  * @brief Sets the current default linefeed.
  * @details The caller must ensure that the linefeed
  * string exists for the lifetime of the program or until the new linefeed is set.
- * @param linefeed default linefeed.
+ * @param linefeed default linefeed (must not be NULL).
  */
 void
 xmlSecSetDefaultLineFeed(const xmlChar *linefeed)
 {
+    xmlSecAssert(linefeed != NULL);
+
     g_xmlsec_xmltree_default_linefeed = linefeed;
 }
 
@@ -523,6 +525,8 @@ xmlSecAddChild(xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) {
 
 /**
  * @brief Adds @p child node to the @p parent node.
+ * @details If @p child is attached to another parent, it is first detached
+ * from it.
  * @param parent the pointer to an XML node.
  * @param child the new node.
  *
@@ -539,6 +543,15 @@ xmlSecAddChildNode(xmlNodePtr parent, xmlNodePtr child) {
 
     xmlSecAssert2(parent != NULL, NULL);
     xmlSecAssert2(child != NULL, NULL);
+    xmlSecAssert2(child != parent, NULL);
+
+    /* LibXML2's xmlAddChild() does not unlink a node that is attached to a
+     * different parent, which would corrupt the old parent's children list,
+     * so detach the child from that parent first (a no-op for a detached
+     * child or for a child of @p parent) */
+    if((child->parent != NULL) && (child->parent != parent)) {
+        xmlUnlinkNode(child);
+    }
 
     /* LibXML2 merges adjacent TEXT nodes into a single node, so we need to track if the child is a text node */
     textNode = (child->type == XML_TEXT_NODE) ? 1 : 0;
@@ -990,13 +1003,26 @@ xmlSecReplaceContentAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr *r
     return(0);
 }
 
+static inline
+void xmlSecFreeNodesList(xmlNodePtr cur) {
+    xmlNodePtr next;
+
+    while(cur != NULL) {
+        next = cur->next;
+        xmlUnlinkNode(cur);
+        xmlFreeNode(cur);
+        cur = next;
+    }
+}
+
 /**
  * @brief Replaces a node with parsed XML data from a buffer.
  * @details Swaps the @p node and the parsed XML data from the @p buffer in the XML tree.
  * @param node the current node.
  * @param buffer the XML data.
  * @param size the XML data size.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. In case of an error, the XML tree
+ * state is undefined and might include partially replaced nodes.
  */
 int
 xmlSecReplaceNodeBuffer(xmlNodePtr node, const xmlSecByte *buffer, xmlSecSize size) {
@@ -1015,7 +1041,8 @@ xmlSecReplaceNodeBuffer(xmlNodePtr node, const xmlSecByte *buffer, xmlSecSize si
  * @param size the XML data size.
  * @param replaced the pointer to receive the replaced node; when NULL is given,
  * the replaced node is released internally
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. In case of an error, the XML tree
+ * state is undefined and might include partially replaced nodes.
  */
 int
 xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlSecSize size, xmlNodePtr *replaced) {
@@ -1075,7 +1102,7 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         /* the replacement must be exactly one element node */
         if((results->next != NULL) || (results->type != XML_ELEMENT_NODE)) {
             xmlSecInvalidDataError("cannot replace the document root element with a non element fragment",
-                                   xmlSecNodeGetName(node));
+                xmlSecNodeGetName(node));
             xmlFreeNodeList(results);
             return(-1);
         }
@@ -1083,32 +1110,106 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         /* this unlinks the old root element and returns it to us */
         oldRoot = xmlDocSetRootElement(node->doc, results);
         if(oldRoot == NULL) {
+            /* this should not happen: node is a top level element node, so an
+             * old root element must exist; note that xmlDocSetRootElement()
+             * links the new root into the document even when it returns NULL
+             * (no old root element found), so detach the parsed nodes before
+             * releasing them to avoid leaving a dangling doc->children pointer */
             xmlSecXmlError("xmlDocSetRootElement", xmlSecNodeGetName(node));
+            xmlUnlinkNode(results);
             xmlFreeNodeList(results);
             return(-1);
         }
-    } else {
+#if LIBXML_VERSION >= 21300
+    } else if(node->next != NULL) {
+        xmlNodePtr nextSibling = node->next;
+
+        /* we have next sibling, unlink the current node first
+         * and then add nodes before next sibling */
+        xmlUnlinkNode(node);
+
         /* add new nodes */
         while (results != NULL) {
             next = results->next;
-            if(xmlAddPrevSibling(node, results) == NULL) {
+            if(xmlAddPrevSibling(nextSibling, results) == NULL) {
                 xmlSecXmlError("xmlAddPrevSibling", NULL);
                 /* release the current node and all remaining parsed nodes */
                 xmlFreeNode(results);
-                results = next;
-                while(results != NULL) {
-                    next = results->next;
-                    xmlFreeNode(results);
-                    results = next;
-                }
+                xmlSecFreeNodesList(next);
+                /* release the old node */
+                xmlFreeNode(node);
+                return(-1);
+            }
+            results = next;
+        }
+    } else {
+        xmlNodePtr parent = node->parent;
+
+        /* this is the last sibling, unlink the current node first
+         * and then add nodes as children at the end */
+        xmlUnlinkNode(node);
+
+        /* add new nodes */
+        while (results != NULL) {
+            next = results->next;
+            if(xmlAddChild(parent, results) == NULL) {
+                xmlSecXmlError("xmlAddChild", NULL);
+                /* release the current node and all remaining parsed nodes */
+                xmlFreeNode(results);
+                xmlSecFreeNodesList(next);
+                /* release the old node */
+                xmlFreeNode(node);
+                return(-1);
+            }
+            results = next;
+        }
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    } else {
+        xmlNodePtr dummy;
+
+        /* libxml2 < 2.13.0 coalesce the text nodes after the node is unlinked which produces
+         * wrong results. Fix it by first inserting a dummy and then replacing the node.
+         * Use a comment node to keep this safe for top-level document children. */
+        dummy = xmlNewDocComment(node->doc, BAD_CAST "xmlsec-temp");
+        if(dummy == NULL) {
+            xmlSecXmlError("xmlNewDocComment", NULL);
+            xmlSecFreeNodesList(results);
+            return(-1);
+        }
+        if(xmlAddNextSibling(node, dummy) == NULL) {
+            xmlSecXmlError("xmlAddNextSibling", NULL);
+            xmlFreeNode(dummy);
+            xmlSecFreeNodesList(results);
+            return(-1);
+        }
+
+        /* now we can remove node */
+        xmlUnlinkNode(node);
+
+        /* add new nodes */
+        while (results != NULL) {
+            next = results->next;
+            if(xmlAddPrevSibling(dummy, results) == NULL) {
+                xmlSecXmlError("xmlAddPrevSibling", NULL);
+                /* release the current node and all remaining parsed nodes */
+                xmlFreeNode(results);
+                xmlSecFreeNodesList(next);
+                /* release the old node */
+                xmlFreeNode(node);
+                /* release dummy node */
+                xmlUnlinkNode(dummy);
+                xmlFreeNode(dummy);
                 return(-1);
             }
             results = next;
         }
 
-        /* remove old node */
-        xmlUnlinkNode(node);
+        /* remove the dummy node */
+        xmlUnlinkNode(dummy);
+        xmlFreeNode(dummy);
     }
+#endif /* LIBXML_VERSION >= 21300 */
 
     /* return the old node if requested */
     if(replaced != NULL) {
@@ -2678,7 +2779,7 @@ xmlSecWin32ConvertLocaleToUtf8(const char * str) {
         return(NULL);
     }
     len = ret;
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(NULL), NULL);
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, { xmlFree(strW); return(NULL); }, NULL);
 
     /* allocate buffer */
     res = (xmlChar*)xmlMalloc(sizeof(xmlChar) * size);
@@ -2731,7 +2832,7 @@ xmlSecWin32ConvertUtf8ToLocale(const xmlChar* str) {
         return(NULL);
     }
     len = ret;
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(NULL), NULL);
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, { xmlFree(strW); return(NULL); }, NULL);
 
     /* allocate buffer */
     res = (char*)xmlMalloc(sizeof(char) * size);

@@ -140,6 +140,12 @@ static int                      xmlSecKeyX509DataValueIsEmpty               (xml
  * @brief X509 Key data method for reading XML node.
  * @details The child nodes of @p node are read and validated; a key matching the
  * collected X509 data is then looked up in the keys manager and swapped into @p key.
+ * The function does not verify that all child nodes refer to the same
+ * certificate (XML-DSig requires that the X509IssuerSerial, X509SKI and
+ * X509SubjectName elements of one X509Data refer to the certificate containing
+ * the validation key): each child node is read and validated on its own, and
+ * checking that the child nodes are consistent with each other and with the
+ * found key is left to the crypto backends and the callers.
  * The keys manager (@p keyInfoCtx-&gt;keysMngr) is optional: when it is NULL the XML
  * is still read and validated, but no key is looked up and no read function is called,
  * so the output key and @p data are left untouched and the function returns 0. Callers
@@ -1451,8 +1457,11 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
         }
         ++str; --strSize;
 
-        /* skip spaces after '=' */
-        while((strSize > 0) && xmlIsBlank_ch(*str)) {
+        /* skip spaces after '=': per RFC 4514 only the space character may
+         * appear unescaped after '=' (any other whitespace, e.g. a tab, a
+         * carriage return or a line feed, must be escaped and is therefore
+         * significant); see xmlSecX509HelpersIsIgnorableSpace() */
+        while((strSize > 0) && xmlSecX509HelpersIsIgnorableSpace(*str)) {
             ++str; --strSize;
         }
 
@@ -1552,6 +1561,11 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
         /* we expect either end of string or comma separating name / value pairs */
         if((strSize > 0) && ((*str) == ',')) {
             ++str; --strSize;
+            /* a single ',' at the very end of the string is intentionally
+             * accepted: the loop simply terminates after consuming it. Any
+             * other comma placement is rejected: a leading or doubled ',' is
+             * caught by the attribute name pre-scan above and a ',' followed by
+             * whitespace or anything else fails as an empty or invalid RDN. */
         } else if (strSize > 0) {
             xmlSecInvalidDataError("A comma ',' is expected between name/value pairs", NULL);
             return(-1);

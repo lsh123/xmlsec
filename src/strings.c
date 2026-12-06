@@ -261,6 +261,23 @@ const xmlChar xmlSecHrefKWDes3[]                = "http://www.w3.org/2001/04/xml
  *
  * GOST2001 strings
  *
+ * Note for the GOST KeyValue triples below (and for the GOST R 34.10-2012
+ * KeyValue triples further down): unlike the other KeyValue constants, the
+ * namespace part of the href does not match the namespace the key data
+ * klasses pair the element name with. The mscrypto klasses pass
+ * xmlSecDSigNs as dataNodeNs (see src/mscrypto/certkeys.c), so xmlsec
+ * writes the key as <ds:gostr34102001-gostr3411> inside <ds:KeyValue> and
+ * matches only that exact name/namespace pair on read. These identifiers
+ * are xmlsec's de facto dialect (they match the test vectors under
+ * tests/aleksey-xmldsig-01/ and the backend klass tables) and differ from
+ * the wire form of draft-chudov-cryptopro-cpxmldsig, which defines a
+ * cpxmlsec:GOSTKeyValue element in the urn:ietf:params:xml:ns:cpxmlsec
+ * namespace instead; a ds:-namespaced KeyValue child is also not valid per
+ * the XML Signature KeyValueType content model (##other excludes the ds:
+ * target namespace), so other implementations may not accept the output.
+ * Do not change the values without updating the klasses and the test
+ * vectors in lockstep.
+ *
  *****************************************************************************/
 const xmlChar xmlSecNameGOST2001KeyValue[]              = "gost2001";
 const xmlChar xmlSecNodeGOST2001KeyValue[]              = "gostr34102001-gostr3411";
@@ -272,6 +289,11 @@ const xmlChar xmlSecHrefGost2001GostR3411_94[]          = "http://www.w3.org/200
 /******************************************************************************
  *
  * GOST R 34.10-2012 strings
+ *
+ * See the note above the GOST2001 section: the KeyValue href namespaces
+ * below do not match the xmlSecDSigNs namespace the klasses use for the
+ * element name, and the values follow xmlsec's de facto dialect rather
+ * than draft-chudov-cryptopro-cpxmldsig's cpxmlsec:GOSTKeyValue form.
  *
  *****************************************************************************/
 const xmlChar xmlSecNameGostR3410_2012_256KeyValue[]              = "gostr34102012-256";
@@ -427,6 +449,14 @@ const xmlChar xmlSecNameMLDSAKeyValue[]       = "ml-dsa";
  *
  * ML-DSA signature transform strings (https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/)
  *
+ * Note: the SignatureContext element name/namespace below comes from a
+ * draft-only, date-stamped namespace (2026/08); the draft defines exactly
+ * one SignatureContext element in exactly one namespace, so the same pair
+ * is repeated verbatim for SLH-DSA and EdDSA further down (a namespace
+ * bump in the draft would require coordinated edits in all three places).
+ * Also note that the element is called "SignatureContext" even though the
+ * constant names say ContextString.
+ *
  *****************************************************************************/
 const xmlChar xmlSecNsMLDSAContextString[]    = "http://www.w3.org/2026/08/xmldsig-more#";
 const xmlChar xmlSecNodeMLDSAContextString[]  = "SignatureContext";
@@ -472,6 +502,10 @@ const xmlChar xmlSecNameSLHDSAKeyValue[]      = "slh-dsa";
  *
  * SLH-DSA signature transform strings (https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/)
  *
+ * See the note above the ML-DSA signature transform strings section
+ * regarding the SignatureContext element name and the draft-only,
+ * date-stamped namespace.
+ *
  *****************************************************************************/
 const xmlChar xmlSecNsSLHDSAContextString[]   = "http://www.w3.org/2026/08/xmldsig-more#";
 const xmlChar xmlSecNodeSLHDSAContextString[] = "SignatureContext";
@@ -504,6 +538,12 @@ const xmlChar xmlSecNameEdDSAKeyValue[]       = "eddsa";
 /******************************************************************************
  *
  * EdDSA signature transform strings
+ *
+ * Note: the SignatureContext namespace below is the draft-only,
+ * date-stamped one from draft-eastlake-rfc9231bis-xmlsec-uris (see the
+ * note above the ML-DSA signature transform strings section); it
+ * intentionally differs from the 2021/04 namespace used by the EdDSA
+ * algorithm hrefs below.
  *
  *****************************************************************************/
 const xmlChar xmlSecNsEdDSAContextString[]    = "http://www.w3.org/2026/08/xmldsig-more#";
@@ -924,5 +964,8 @@ const xmlChar xmlSecHrefXslt[]                  = "http://www.w3.org/TR/1999/REC
  *
  *****************************************************************************/
 const xmlChar xmlSecStringEmpty[]               = "";
-const xmlChar xmlSecStringCR[]                  = "\n"; /* this is backward compatible with previous definition */
+/* NOTE: the value is a line feed ("\n"), not a carriage return; the symbol
+ * is kept for backward compatibility with the previous (misnamed)
+ * definition and for ABI stability. Use xmlSecStringLF instead. */
+const xmlChar xmlSecStringCR[]                  = "\n";
 const xmlChar xmlSecStringLF[]                  = "\n";

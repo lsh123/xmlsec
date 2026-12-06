@@ -348,6 +348,8 @@ xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransfor
     }
     cur = node->children;
     while(cur != NULL) {
+        /* xmlNodeDump(buffer, doc, node, level, format): dump at level 0 and
+         * without formatting (no indentation) */
         if(xmlNodeDump(buffer, cur->doc, cur, 0, 0) < 0) {
             xmlSecXmlError("xmlNodeDump", xmlSecTransformGetName(transform));
             goto done;
@@ -397,9 +399,12 @@ done:
  * Security: unbounded output. The size of the serialized transformation output is not
  * limited by xmlsec (the output buffer grows as needed); the XSLT security preferences
  * only forbid file and network access. A malicious "billion-laughs"-style stylesheet
- * can produce arbitrarily large output. Applications processing untrusted stylesheets
- * or documents must enforce their own limits (e.g. libxml2 parser limits or external
- * resource caps).
+ * can produce arbitrarily large output. Do not count on libxml2's hardcoded parser
+ * limits (nesting depth, token length, etc.) to bound the input either: xmlsec parses
+ * with #xmlSecParserGetDefaultOptions(), which includes XML_PARSE_HUGE by default and
+ * thereby relaxes those limits. Applications processing untrusted stylesheets or
+ * documents must enforce their own external limits (e.g. a cap on the reference data
+ * size and on the size of the transformation output).
  */
 static int
 xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
@@ -627,9 +632,12 @@ xmlSecXsltExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr 
  * Security: unbounded output. The size of the serialized transformation output is not
  * limited by xmlsec (the output buffer grows as needed); the XSLT security preferences
  * only forbid file and network access. A malicious "billion-laughs"-style stylesheet
- * can produce arbitrarily large output. Applications processing untrusted stylesheets
- * or documents must enforce their own limits (e.g. libxml2 parser limits or external
- * resource caps).
+ * can produce arbitrarily large output. Do not count on libxml2's hardcoded parser
+ * limits (nesting depth, token length, etc.) to bound the input either: xmlsec parses
+ * with #xmlSecParserGetDefaultOptions(), which includes XML_PARSE_HUGE by default and
+ * thereby relaxes those limits. Applications processing untrusted stylesheets or
+ * documents must enforce their own external limits (e.g. a cap on the reference
+ * data size and on the size of the transformation output).
  */
 static int
 xmlSecXsltProcess(xmlSecXsltCtxPtr ctx, xmlSecBufferPtr in, xmlSecBufferPtr out) {
@@ -725,16 +733,19 @@ xmlSecXsltApplyStylesheet(xmlSecXsltCtxPtr ctx, xmlDocPtr doc) {
         xmlSecXsltError("xsltApplyStylesheetUser", NULL);
         goto done;
     }
+    /* there are multiple cases when XSLT can produce a document that
+     * would serialize into an empty output downstream (e.g. only a DOCTYPE
+     * node is present alone). Check for the simplest case and let the
+     * downstream handle more complex errors. */
     if(res->children == NULL) {
-        /* the stylesheet produced an empty result tree: the serialized output
-         * will be an empty octet stream (xsltSaveResultTo() reports this as
-         * success), so log it here to make such documents diagnosable: a later
-         * "empty input is not allowed" failure in the next transform
-         * (xmlSecTransformCheckNonEmptyInput()) would not point back at this
-         * transform */
         xmlSecOtherError(XMLSEC_ERRORS_R_XMLSEC_FAILED, NULL,
             "the stylesheet produced no output (the result tree is empty)");
+        xmlFreeDoc(res);
+        res = NULL;
+        goto done;
     }
+
+    /* success */
 
 done:
     if(xsltCtx != NULL) {

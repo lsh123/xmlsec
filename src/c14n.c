@@ -149,9 +149,15 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
              * whether the unqualified attribute really exists: it matches
              * on the local name ignoring the namespace, so the attribute is
              * unqualified only when the returned xmlAttr has no namespace
-             * (if it did, xmlGetNoNsProp() above would have returned it) */
+             * (if it did, xmlGetNoNsProp() above would have returned it).
+             * Note that xmlHasProp() may also return a DTD attribute
+             * declaration cast to xmlAttrPtr when the DTD declares a default
+             * or #FIXED value for the attribute: such a declaration is not an
+             * attribute node of the element and its fields are laid out
+             * differently, so the node type must be checked before reading
+             * any other field of it */
             attr = xmlHasProp(cur, xmlSecAttrPrefixList);
-            if((attr != NULL) && (attr->ns == NULL)) {
+            if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->ns == NULL)) {
                 xmlSecXmlError("xmlGetNoNsProp", xmlSecTransformGetName(transform));
                 return(-1);
             }

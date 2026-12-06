@@ -83,8 +83,9 @@ xmlSecKeyDataIdsGetEnabled(void) {
  * @details Initializes the key data klasses. This function is called from the
  * #xmlSecInit function and the application should not call it directly.
  *
- * Note: in case of failure the key data registry is left partially
- * initialized and this state is not recoverable.
+ * Note: in case of failure the key data registry is left uninitialized: the
+ * lists allocated up to that point are finalized, so this state is recoverable
+ * by calling this function again.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -101,12 +102,18 @@ xmlSecKeyDataIdsInit(void) {
     ret = xmlSecPtrListInitialize(&xmlSecEnabledKeyDataIds, xmlSecKeyDataIdListId);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListInitialize(&xmlSecEnabledKeyDataIds)", NULL);
+        xmlSecPtrListFinalize(&xmlSecAllKeyDataIds);
         return(-1);
     }
 
     ret = xmlSecKeyDataIdsRegisterDefault();
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataIdsRegisterDefault", NULL);
+
+        /* undo the list initialization: xmlSecShutdown() does not run when
+         * xmlSecInit() fails, so the two list arrays would leak otherwise */
+        xmlSecPtrListFinalize(&xmlSecAllKeyDataIds);
+        xmlSecPtrListFinalize(&xmlSecEnabledKeyDataIds);
         return(-1);
     }
 
@@ -165,9 +172,8 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
         /* roll back the add to the "all" list: the klass was just appended,
          * so it is the last item in the list (callers must serialize
          * registrations, see the notes for the global key data lists) */
-        ret = xmlSecPtrListRemove(&xmlSecAllKeyDataIds, xmlSecPtrListGetSize(&xmlSecAllKeyDataIds) - 1);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecPtrListRemove(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+        if(xmlSecPtrListPopLast(&xmlSecAllKeyDataIds) == NULL) {
+            xmlSecInternalError("xmlSecPtrListPopLast(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
         }
         return(-1);
     }
@@ -347,13 +353,19 @@ xmlSecKeyDataDuplicate(xmlSecKeyDataPtr data) {
  */
 void
 xmlSecKeyDataDestroy(xmlSecKeyDataPtr data) {
+    xmlSecSize objSize;
+
     xmlSecAssert(xmlSecKeyDataIsValid(data));
     xmlSecAssert(data->id->objSize > 0);
 
+    /* cache the size before finalize() runs: a finalize() that clears or frees
+     * anything reachable through data->id would otherwise turn the zeroization
+     * below into a NULL dereference or a cleanse with a bogus size */
+    objSize = data->id->objSize;
     if(data->id->finalize != NULL) {
         (data->id->finalize)(data);
     }
-    xmlSecMemCleanse(data, data->id->objSize);
+    xmlSecMemCleanse(data, objSize);
     xmlFree(data);
 }
 
@@ -698,19 +710,28 @@ xmlSecKeyDataIdListFind(xmlSecPtrListPtr list, xmlSecKeyDataId dataId) {
  * @return the key data klass if found and xmlSecKeyDataIdUnknown otherwise.
  */
 xmlSecKeyDataId
-xmlSecKeyDataIdListFindByNode(xmlSecPtrListPtr list, const xmlChar* nodeName,
-                            const xmlChar* nodeNs, xmlSecKeyDataUsage usage) {
+xmlSecKeyDataIdListFindByNode(
+    xmlSecPtrListPtr list,
+    const xmlChar* nodeName,
+    const xmlChar* nodeNs,
+    xmlSecKeyDataUsage usage
+) {
     xmlSecKeyDataId dataId;
-    xmlSecSize i, size;
+    xmlSecSize ii, size;
 
     xmlSecAssert2(xmlSecPtrListCheckId(list, xmlSecKeyDataIdListId), xmlSecKeyDataIdUnknown);
     xmlSecAssert2(nodeName != NULL, xmlSecKeyDataIdUnknown);
 
     size = xmlSecPtrListGetSize(list);
-    for(i = 0; i < size; ++i) {
-        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, i);
+    for(ii = 0; ii < size; ++ii) {
+        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, ii);
         /* a NULL entry means the ids list is corrupted */
         xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, xmlSecKeyDataIdUnknown);
+
+        /* klasses without an XML node name can never match a document node */
+        if(dataId->dataNodeName == NULL) {
+            continue;
+        }
 
         if(((usage & dataId->usage) != 0) &&
            xmlStrEqual(nodeName, dataId->dataNodeName) &&
@@ -733,17 +754,20 @@ xmlSecKeyDataIdListFindByNode(xmlSecPtrListPtr list, const xmlChar* nodeName,
  * @return the key data klass if found and xmlSecKeyDataIdUnknown otherwise.
  */
 xmlSecKeyDataId
-xmlSecKeyDataIdListFindByHref(xmlSecPtrListPtr list, const xmlChar* href,
-                            xmlSecKeyDataUsage usage) {
+xmlSecKeyDataIdListFindByHref(
+    xmlSecPtrListPtr list,
+    const xmlChar* href,
+    xmlSecKeyDataUsage usage
+) {
     xmlSecKeyDataId dataId;
-    xmlSecSize i, size;
+    xmlSecSize ii, size;
 
     xmlSecAssert2(xmlSecPtrListCheckId(list, xmlSecKeyDataIdListId), xmlSecKeyDataIdUnknown);
     xmlSecAssert2(href != NULL, xmlSecKeyDataIdUnknown);
 
     size = xmlSecPtrListGetSize(list);
-    for(i = 0; i < size; ++i) {
-        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, i);
+    for(ii = 0; ii < size; ++ii) {
+        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, ii);
         xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, xmlSecKeyDataIdUnknown);
 
         if(((usage & dataId->usage) != 0) && (dataId->href != NULL) &&
@@ -811,18 +835,18 @@ xmlSecKeyDataIdListFindByName(
 void
 xmlSecKeyDataIdListDebugDump(xmlSecPtrListPtr list, FILE* output) {
     xmlSecKeyDataId dataId;
-    xmlSecSize i, size;
+    xmlSecSize ii, size;
 
     xmlSecAssert(xmlSecPtrListCheckId(list, xmlSecKeyDataIdListId));
     xmlSecAssert(output != NULL);
 
     size = xmlSecPtrListGetSize(list);
-    for(i = 0; i < size; ++i) {
-        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, i);
+    for(ii = 0; ii < size; ++ii) {
+        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, ii);
         xmlSecAssert(dataId != NULL);
         xmlSecAssert(dataId->name != NULL);
 
-        if(i > 0) {
+        if(ii > 0) {
             fprintf(output, ",\"%s\"", (const char*)dataId->name);
         } else {
             fprintf(output, "\"%s\"", (const char*)dataId->name);
@@ -840,15 +864,15 @@ xmlSecKeyDataIdListDebugDump(xmlSecPtrListPtr list, FILE* output) {
 void
 xmlSecKeyDataIdListDebugXmlDump(xmlSecPtrListPtr list, FILE* output) {
     xmlSecKeyDataId dataId;
-    xmlSecSize i, size;
+    xmlSecSize ii, size;
 
     xmlSecAssert(xmlSecPtrListCheckId(list, xmlSecKeyDataIdListId));
     xmlSecAssert(output != NULL);
 
     fprintf(output, "<KeyDataIdsList>\n");
     size = xmlSecPtrListGetSize(list);
-    for(i = 0; i < size; ++i) {
-        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, i);
+    for(ii = 0; ii < size; ++ii) {
+        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, ii);
         xmlSecAssert(dataId != NULL);
         xmlSecAssert(dataId->name != NULL);
 
@@ -886,8 +910,7 @@ xmlSecKeyDataStoreCreate(xmlSecKeyDataStoreId id) {
     /* Allocate a new xmlSecKeyDataStore and fill the fields. */
     store = (xmlSecKeyDataStorePtr)xmlMalloc(id->objSize);
     if(store == NULL) {
-        xmlSecMallocError(id->objSize,
-                          xmlSecKeyDataStoreKlassGetName(id));
+        xmlSecMallocError(id->objSize, xmlSecKeyDataStoreKlassGetName(id));
         return(NULL);
     }
     memset(store, 0, id->objSize);
@@ -896,8 +919,7 @@ xmlSecKeyDataStoreCreate(xmlSecKeyDataStoreId id) {
     if(id->initialize != NULL) {
         ret = (id->initialize)(store);
         if(ret < 0) {
-            xmlSecInternalError("id->initialize",
-                                xmlSecKeyDataStoreKlassGetName(id));
+            xmlSecInternalError("id->initialize", xmlSecKeyDataStoreKlassGetName(id));
             xmlSecKeyDataStoreDestroy(store);
             return(NULL);
         }
@@ -914,13 +936,19 @@ xmlSecKeyDataStoreCreate(xmlSecKeyDataStoreId id) {
  */
 void
 xmlSecKeyDataStoreDestroy(xmlSecKeyDataStorePtr store) {
+    xmlSecSize objSize;
+
     xmlSecAssert(xmlSecKeyDataStoreIsValid(store));
     xmlSecAssert(store->id->objSize > 0);
 
+    /* cache the size before finalize() runs: a finalize() that clears or frees
+     * anything reachable through store->id would otherwise turn the zeroization
+     * below into a NULL dereference or a cleanse with a bogus size */
+    objSize = store->id->objSize;
     if(store->id->finalize != NULL) {
         (store->id->finalize)(store);
     }
-    xmlSecMemCleanse(store, store->id->objSize);
+    xmlSecMemCleanse(store, objSize);
     xmlFree(store);
 }
 

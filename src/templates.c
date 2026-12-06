@@ -25,6 +25,13 @@
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
 
+/* The XSLT stylesheet namespace defined by the XSLT specification: the root
+ * element of a real stylesheet must be named "stylesheet" or "transform" in
+ * this namespace. Not the same as xmlSecHrefXslt from strings.h, which refers
+ * to the older "REC-xslt-19991116" namespace. Only used to validate the root
+ * element in xmlSecTmplTransformAddXsltStylesheet(). */
+#define xmlSecTmplXsltNs               BAD_CAST "http://www.w3.org/1999/XSL/Transform"
+
 
 static xmlNodePtr       xmlSecTmplAddReference              (xmlNodePtr parentNode,
                                                              xmlSecTransformId digestMethodId,
@@ -1835,7 +1842,9 @@ xmlSecTmplTransformAddRsaDigest(xmlNodePtr transformNode, const xmlChar *algorit
  * @brief Writes an XSLT transform expression to the &lt;dsig:Transform/&gt; node.
  * @details Writes the XSLT transform expression to the @p transformNode.
  * The expression is parsed with the standard xmlSecParserGetDefaultOptions()
- * parser options; malformed expressions are still rejected by the parser itself.
+ * parser options; malformed expressions are still rejected by the parser itself
+ * and the root element must be an XSLT "stylesheet" or "transform" element in
+ * the XSLT namespace.
  * @param transformNode the pointer to &lt;dsig:Transform/&gt; node.
  * @param xslt the XSLT transform expression.
  *
@@ -1863,6 +1872,18 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
     xsltRoot = xmlDocGetRootElement(xsltDoc);
     if(xsltRoot == NULL) {
         xmlSecXmlError("xmlDocGetRootElement", NULL);
+        xmlFreeDoc(xsltDoc);
+        return(-1);
+    }
+
+    /* the root element must be a real XSLT stylesheet element: per the XSLT
+     * specification only "stylesheet" or "transform" in the XSLT namespace is
+     * recognized as a stylesheet (libxslt treats anything else as a literal
+     * result document instead), so reject anything else rather than embedding
+     * it as invalid <dsig:Transform> content */
+    if((!xmlSecCheckNodeName(xsltRoot, BAD_CAST "stylesheet", xmlSecTmplXsltNs)) &&
+       (!xmlSecCheckNodeName(xsltRoot, BAD_CAST "transform", xmlSecTmplXsltNs))) {
+        xmlSecInvalidNodeError(xsltRoot, BAD_CAST "stylesheet or transform", NULL);
         xmlFreeDoc(xsltDoc);
         return(-1);
     }

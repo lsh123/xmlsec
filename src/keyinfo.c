@@ -1046,12 +1046,16 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
         /* nothing to write */
         return(0);
     }
-    if((xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) &&
-        (xmlSecKeyDataIdListFind(&(keyInfoCtx->enabledKeyData), key->value->id) != 1)
-    ) {
-
-        /* we are not enabled to write out key data with this id */
-        return(0);
+    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
+        ret = xmlSecKeyDataIdListFind(&(keyInfoCtx->enabledKeyData), key->value->id);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecKeyDataIdListFind", xmlSecKeyDataKlassGetName(id));
+            return(-1);
+        }
+        if(ret == 0) {
+            /* we are not enabled to write out key data with this id */
+            return(0);
+        }
     }
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), key);
     if(ret < 0) {
@@ -1710,6 +1714,7 @@ xmlSecKeyDataKeyInfoReferenceReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr 
     xmlDocPtr doc;
     xmlNodePtr cur;
     int bufferLen;
+    int options;
     int ret;
 
     xmlSecAssert2(key != NULL, -1);
@@ -1723,7 +1728,9 @@ xmlSecKeyDataKeyInfoReferenceReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr 
 
     /* Note: the dereferenced data is parsed strictly (without XML_PARSE_RECOVER): the key data
      * must not be extracted from a malformed document by guessing its structure. */
-    doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, xmlSecParserGetDefaultOptions());
+    options = xmlSecParserGetDefaultOptions();
+    options &= ~(XML_PARSE_RECOVER);
+    doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
     if(doc == NULL) {
         xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));
         return(-1);

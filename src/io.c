@@ -283,6 +283,20 @@ xmlSecIORegisterCallbacks(
  *
  *****************************************************************************/
 
+/* Locale-independent ASCII checks for the RFC 3986 scheme scanner below: the
+ * locale-aware isalpha()/isdigit() macros could classify bytes >= 0x80 as
+ * alphabetic in a non-C locale and misread a UTF-8 path as having a scheme
+ * (the RFC 3986 scheme characters are pure ASCII). */
+static inline int
+xmlSecIOUriIsAsciiAlpha(xmlChar ch) {
+    return(((ch >= 'a') && (ch <= 'z')) || ((ch >= 'A') && (ch <= 'Z')));
+}
+
+static inline int
+xmlSecIOUriIsAsciiDigit(xmlChar ch) {
+    return((ch >= '0') && (ch <= '9'));
+}
+
 /**
  * @brief Checks if @p uri starts with a URI scheme.
  * @details Checks if @p uri starts with a URI scheme as defined by RFC 3986:
@@ -302,7 +316,7 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
     xmlSecAssert2(uri != NULL, 0);
 
     /* a scheme always starts with a letter */
-    if(isalpha((unsigned char)uri[0]) == 0) {
+    if(xmlSecIOUriIsAsciiAlpha(uri[0]) == 0) {
         return(0);
     }
 
@@ -316,7 +330,7 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
             /* on all other platforms, single letter schemes are supported (e.g. "a:foo") */
             return(1);
 #endif /* defined(XMLSEC_WINDOWS) */
-        } else if((isalpha(ch) == 0) && (isdigit(ch) == 0) && (ch != '+') && (ch != '-') && (ch != '.')) {
+        } else if((xmlSecIOUriIsAsciiAlpha(ch) == 0) && (xmlSecIOUriIsAsciiDigit(ch) == 0) && (ch != '+') && (ch != '-') && (ch != '.')) {
             /* not a scheme character: there is no scheme */
             return(0);
         }
@@ -335,6 +349,11 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
  * "file:path", "file:/path", "file://path", "file:///path" or
  * "FILE://localhost/path"). Uris with any other scheme (e.g. "http:")
  * are considered remote and are not dereferenced by the file I/O callback.
+ * On Windows a uri without a scheme that starts with "//" or "\\" is not
+ * considered local either: fopen() would resolve such a path to a UNC
+ * network share (e.g. \\attacker.example\share) and trigger an outbound
+ * connection, so such uris are rejected instead of being dereferenced to a
+ * local file.
  * @param uri the uri for checking (must not be NULL).
  * @param out the output parameter that will hold the local file path when the URI
  *        is local, or NULL otherwise. For a uri with no scheme this is @p uri
@@ -351,6 +370,20 @@ xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
     xmlSecAssert2(out != NULL, 0);
 
     if(xmlSecIOUriHasScheme(uri) == 0) {
+#ifdef XMLSEC_WINDOWS
+        /* On Windows a scheme-less path that starts with "//" or "\\" is a UNC
+         * path: fopen() resolves it to a network share (e.g.
+         * \\attacker.example\share) and triggers an outbound SMB connection
+         * authenticated with the credentials of the verifying process, even
+         * when the application deliberately allows local uris only. Do not
+         * treat such paths as local files. On all other platforms a leading
+         * "//" or "\\" is an ordinary local path (a backslash is a regular
+         * file name character on Unix), so such paths are accepted there. */
+        if(((uri[0] == '/') && (uri[1] == '/')) || ((uri[0] == '\\') && (uri[1] == '\\'))) {
+            (*out) = NULL;
+            return(0);
+        }
+#endif /* XMLSEC_WINDOWS */
         (*out) = uri;
         return(1);
     } else if (!xmlStrncasecmp(uri, BAD_CAST "file://localhost/", 17)) {
@@ -497,8 +530,12 @@ xmlSecIOFileOpen(char const* filename) {
         filename = tmp;
     }
 
-    /* open file */
-#if defined(XMLSEC_WINDOWS) && defined(UNICODE)
+    /* open file; Note: the secure CRT functions (_wfopen_s()/fopen_s() and
+     * errno_t) are available on MSVC and MinGW only: Cygwin's libc does not
+     * implement the Microsoft/Annex-K secure CRT, so Cygwin builds (for which
+     * XMLSEC_WINDOWS is also defined, see include/xmlsec/exports.h) fall
+     * through to the plain fopen() branch below */
+#if defined(XMLSEC_WINDOWS) && defined(UNICODE) && !defined(__CYGWIN__)
     {
         LPTSTR wpath;
         errno_t err;
@@ -518,7 +555,7 @@ xmlSecIOFileOpen(char const* filename) {
         }
         xmlFree(wpath);
     }
-#elif defined(XMLSEC_WINDOWS)
+#elif defined(XMLSEC_WINDOWS) && !defined(__CYGWIN__)
     {
         errno_t err;
         err = fopen_s(&fd, filename, "rb");
@@ -528,14 +565,14 @@ xmlSecIOFileOpen(char const* filename) {
             return(NULL);
         }
     }
-#else /* !defined(XMLSEC_WINDOWS) || !defined(UNICODE) */
+#else /* non-Windows or Cygwin builds */
     fd = fopen(filename, "rb");
     if (fd == NULL) {
         xmlSecIOError("fopen", filename, NULL);
         xmlFree(tmp);
         return(NULL);
     }
-#endif /* defined(XMLSEC_WINDOWS) && defined(UNICODE) */
+#endif /* defined(XMLSEC_WINDOWS) && defined(UNICODE) && !defined(__CYGWIN__) */
 
     /* done */
     xmlFree(tmp);
@@ -942,8 +979,13 @@ xmlSecTransformInputURIPopBin(
         ctx->totalReadSize += (*dataSize);
     }
 
-    /* check the limit (if it is enabled); use >= to catch limit=XMLSEC_SIZE_MAX case */
-    if((transformCtx->uriReadBytesLimit != 0) && (ctx->totalReadSize >= transformCtx->uriReadBytesLimit)) {
+    /* check the limit (if it is enabled); use > so that a resource whose total
+     * size is exactly the limit is accepted, and check the counter saturated at
+     * XMLSEC_SIZE_MAX separately to keep protecting against the
+     * limit=XMLSEC_SIZE_MAX case (the saturating branch above never lets
+     * totalReadSize exceed XMLSEC_SIZE_MAX) */
+    if((transformCtx->uriReadBytesLimit != 0) &&
+       ((ctx->totalReadSize == XMLSEC_SIZE_MAX) || (ctx->totalReadSize > transformCtx->uriReadBytesLimit))) {
         xmlSecOtherError3(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
             "number of bytes read from uri=" XMLSEC_SIZE_FMT " at or above limit=" XMLSEC_SIZE_FMT,
             ctx->totalReadSize, transformCtx->uriReadBytesLimit);

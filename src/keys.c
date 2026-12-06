@@ -457,7 +457,10 @@ xmlSecKeyReqMatchKeyValue(xmlSecKeyReqPtr keyReq, xmlSecKeyDataPtr value) {
         xmlSecSize valueSize;
 
         /* not all key data klasses implement the getSize method (crypto library dependent),
-         * check only if we actually have the size */
+         * check only if we actually have the size; note that keyBitsSize acts as a minimum
+         * size: oversized values match as well and the consumer is expected to use or trim
+         * to the leading bytes (rejecting them could break documents that rely on this
+         * tolerance) */
         valueSize = xmlSecKeyDataGetSize(value);
         if((valueSize > 0) && (valueSize < keyReq->keyBitsSize)) {
             return(0);
@@ -485,6 +488,10 @@ xmlSecKeyReqDebugDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "==== keyType: 0x%08x\n", keyReq->keyType);
     fprintf(output, "==== keyUsage: 0x%08x\n", keyReq->keyUsage);
     fprintf(output, "==== keyBitsSize: " XMLSEC_SIZE_FMT "\n", keyReq->keyBitsSize);
+    if(xmlSecPtrListIsValid(&(keyReq->keyUseWithList))) {
+        fprintf(output, "==== keyUseWithList:\n");
+        xmlSecPtrListDebugDump(&(keyReq->keyUseWithList), output);
+    }
 }
 
 /**
@@ -507,6 +514,9 @@ xmlSecKeyReqDebugXmlDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "<KeyType>0x%08x</KeyType>\n", keyReq->keyType);
     fprintf(output, "<KeyUsage>0x%08x</KeyUsage>\n", keyReq->keyUsage);
     fprintf(output, "<KeyBitsSize>" XMLSEC_SIZE_FMT "</KeyBitsSize>\n", keyReq->keyBitsSize);
+    if(xmlSecPtrListIsValid(&(keyReq->keyUseWithList))) {
+        xmlSecPtrListDebugXmlDump(&(keyReq->keyUseWithList), output);
+    }
     fprintf(output, "</KeyReq>\n");
 }
 
@@ -687,7 +697,10 @@ xmlSecKeyDuplicate(xmlSecKeyPtr key) {
 
 /**
  * @brief Checks whether a key matches the given criteria.
- * @details Checks whether the @p key matches the given criteria.
+ * @details Checks whether the @p key matches the given criteria. The result
+ * is tri-state: only 1 means the key matches; callers must test the result
+ * against 1 instead of using it as a boolean, otherwise an error (a negative
+ * value) would be treated as a match.
  * @param key the pointer to key.
  * @param name the pointer to key name (may be NULL).
  * @param keyReq the pointer to key requirements.
@@ -773,7 +786,9 @@ xmlSecKeySetName(xmlSecKeyPtr key, const xmlChar* name) {
 
 /**
  * @brief Sets the key name with a specific length.
- * @details Sets key name (see also #xmlSecKeyGetName function).
+ * @details Sets key name (see also #xmlSecKeyGetName function). Names with
+ * embedded NUL bytes are rejected because the key name is used as an identity
+ * for store lookups that compare NUL-terminated strings.
  * @param key the pointer to key.
  * @param name the new key name.
  * @param nameSize the size of @p name.
@@ -790,6 +805,15 @@ xmlSecKeySetNameEx(xmlSecKeyPtr key, const xmlChar* name, xmlSecSize nameSize) {
     /* prepare the new name first so that a failure leaves the old name intact */
     if((name != NULL) && (nameSize > 0)) {
         XMLSEC_SAFE_CAST_SIZE_TO_INT(nameSize, nameLen, return(-1), NULL);
+
+        /* the key name is an identity used for store lookups that compare
+         * NUL-terminated strings (see xmlSecKeyMatch()), so reject names with
+         * embedded NUL bytes instead of storing a name that would ambiguously
+         * match a shorter requested name */
+        if(memchr(name, 0, nameSize) != NULL) {
+            xmlSecInvalidDataError("the key name contains an embedded NUL byte", NULL);
+            return(-1);
+        }
 
         newName = xmlStrndup(name, nameLen);
         if(newName == NULL) {
@@ -947,9 +971,11 @@ xmlSecKeyEnsureData(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
 /**
  * @brief Adds key data to a key object (takes ownership on success).
  * @details Adds @p data to the @p key. On success the @p data object will be
- * destroyed by @p key. If an error occurs, the ownership of the @p data object
- * is not transferred and the caller must destroy it with
- * xmlSecKeyDataDestroy().
+ * destroyed by @p key. If the key already holds data of the same klass (or
+ * @p data is the key value), the previously attached object is replaced and
+ * destroyed, so any pointer the caller kept to it becomes dangling. If an
+ * error occurs, the ownership of the @p data object is not transferred and
+ * the caller must destroy it with xmlSecKeyDataDestroy().
  * @param key the pointer to key.
  * @param data the pointer to key data.
  *

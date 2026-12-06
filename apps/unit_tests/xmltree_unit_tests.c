@@ -2666,6 +2666,219 @@ test_xmlSecReplaceNodeBuffer_plain_text_replaces_with_text_node(void) {
     testFinishedSuccess();
 }
 
+/*
+ * The replaced node may have siblings: the parsed fragment must take its
+ * exact place in the parent's children list, between the previous and the
+ * next sibling. This is the common case for the decrypt flow, where the
+ * EncryptedData element is often followed by other elements.
+ */
+static void
+test_xmlSecReplaceNodeBuffer_node_with_next_sibling_replaced_by_fragment(void) {
+    static const xmlChar buffer[] = "<x/><y/>";
+    xmlDocPtr doc = NULL;
+    xmlNodePtr root;
+    xmlNodePtr target;
+    xmlNodePtr cur;
+    int len;
+    int ret;
+
+    testStart("xmlSecReplaceNodeBuffer: a node with a next sibling is replaced by the parsed fragment in place");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    /* build <root><a/><target/><b/></root>: the target node has both a
+     * previous and a next sibling, which must survive the replacement */
+    cur = xmlNewChild(root, NULL, BAD_CAST "a", NULL);
+    if(cur == NULL) {
+        testLog("Error: failed to create the first child node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    target = xmlNewChild(root, NULL, BAD_CAST "target", NULL);
+    if(target == NULL) {
+        testLog("Error: failed to create target node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    cur = xmlNewChild(root, NULL, BAD_CAST "b", NULL);
+    if(cur == NULL) {
+        testLog("Error: failed to create the last child node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    len = xmlStrlen(buffer);
+    if(len <= 0) {
+        testLog("Error: buffer length is zero\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBuffer(target, buffer, (xmlSecSize)len);
+    if(ret < 0) {
+        testLog("Error: xmlSecReplaceNodeBuffer returned %d\n", ret);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the children must be exactly <a/>, <x/>, <y/>, <b/> in that order */
+    cur = root->children;
+    if((cur == NULL) || (xmlSecCheckNodeName(cur, BAD_CAST "a", NULL) != 1)) {
+        testLog("Error: the first child is not <a/>\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    cur = cur->next;
+    if((cur == NULL) || (xmlSecCheckNodeName(cur, BAD_CAST "x", NULL) != 1)) {
+        testLog("Error: the second child is not <x/>\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    cur = cur->next;
+    if((cur == NULL) || (xmlSecCheckNodeName(cur, BAD_CAST "y", NULL) != 1)) {
+        testLog("Error: the third child is not <y/>\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    cur = cur->next;
+    if((cur == NULL) || (xmlSecCheckNodeName(cur, BAD_CAST "b", NULL) != 1)) {
+        testLog("Error: the fourth child is not <b/>\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(cur->next != NULL) {
+        testLog("Error: the root node has unexpected extra children\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecReplaceNodeBufferAndReturn_node_with_next_sibling_returns_old_node(void) {
+    static const xmlChar buffer[] = "<x/>";
+    xmlDocPtr doc = NULL;
+    xmlNodePtr root;
+    xmlNodePtr target;
+    xmlNodePtr replaced = NULL;
+    xmlNodePtr cur;
+    int len;
+    int ret;
+
+    testStart("xmlSecReplaceNodeBufferAndReturn: a node with a next sibling is replaced and the old node is returned");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    /* build <root><target/><b/></root>: the target node has a next sibling,
+     * which must survive the replacement */
+    target = xmlNewChild(root, NULL, BAD_CAST "target", NULL);
+    if(target == NULL) {
+        testLog("Error: failed to create target node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    cur = xmlNewChild(root, NULL, BAD_CAST "b", NULL);
+    if(cur == NULL) {
+        testLog("Error: failed to create the last child node\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    len = xmlStrlen(buffer);
+    if(len <= 0) {
+        testLog("Error: buffer length is zero\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBufferAndReturn(target, buffer, (xmlSecSize)len, &replaced);
+    if(ret < 0) {
+        testLog("Error: xmlSecReplaceNodeBufferAndReturn returned %d\n", ret);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the original node must be returned and detached from the tree */
+    if(replaced != target) {
+        testLog("Error: expected the original node to be returned\n");
+        /* on success the function detaches the target node from the tree,
+         * so release it explicitly: neither xmlFreeNode(replaced) nor
+         * xmlFreeDoc(doc) would free it in that case */
+        xmlUnlinkNode(target);
+        xmlFreeNode(target);
+        xmlFreeNode(replaced);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecFindChild(root, BAD_CAST "target", NULL) != NULL) {
+        testLog("Error: the returned node is still attached to the tree\n");
+        /* here replaced == target and the node is still attached to the
+         * document, so xmlFreeDoc() releases it; freeing it explicitly as
+         * well would be a double-free */
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the parsed node must take the target's place, before the next sibling */
+    cur = root->children;
+    if((cur == NULL) || (xmlSecCheckNodeName(cur, BAD_CAST "x", NULL) != 1)) {
+        testLog("Error: the first child is not <x/>\n");
+        /* here replaced == target is detached from the tree, so release it
+         * explicitly: xmlFreeDoc(doc) would not free it */
+        xmlFreeNode(replaced);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    cur = cur->next;
+    if((cur == NULL) || (xmlSecCheckNodeName(cur, BAD_CAST "b", NULL) != 1)) {
+        testLog("Error: the second child is not <b/>\n");
+        xmlFreeNode(replaced);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(cur->next != NULL) {
+        testLog("Error: the root node has unexpected extra children\n");
+        xmlFreeNode(replaced);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeNode(replaced);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 static void
 test_xmlSecReplaceNodeBufferAndReturn_empty_buffer_returns_node(void) {
     xmlDocPtr doc = NULL;
@@ -4537,6 +4750,8 @@ test_xmltree(void) {
     test_xmlSecReplaceNodeBuffer_empty_buffer_removes_node();
     test_xmlSecReplaceNodeBuffer_nonempty_buffer_replaces_node();
     test_xmlSecReplaceNodeBuffer_plain_text_replaces_with_text_node();
+    test_xmlSecReplaceNodeBuffer_node_with_next_sibling_replaced_by_fragment();
+    test_xmlSecReplaceNodeBufferAndReturn_node_with_next_sibling_returns_old_node();
     test_xmlSecReplaceNodeBufferAndReturn_empty_buffer_returns_node();
     test_xmlSecReplaceNodeBufferAndReturn_null_buffer_zero_size();
     test_xmlSecReplaceNodeBuffer_root_element_replaced_by_element();

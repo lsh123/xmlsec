@@ -732,6 +732,70 @@ xmlSecMSCngCheckRevocation(
     return(1);
 }
 
+/* Returns 1 if @p issuerCert is allowed to sign other certificates: the basic
+ * constraints extension must have the cA flag set and, if the key usage extension
+ * is present, it must include keyCertSign (RFC 5280, sections 4.2.1.3 and 4.2.1.9).
+ * A version 1 self-signed certificate (no extensions) is accepted as an issuer,
+ * as the other backends do for old-style root certificates.
+ * Returns 0 if @p issuerCert can't sign certificates or a negative value if an error occurs. */
+static int
+xmlSecMSCngX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {
+    PCERT_EXTENSION ext;
+    CERT_BASIC_CONSTRAINTS2_INFO basicConstraints;
+    DWORD basicConstraintsSize = sizeof(basicConstraints);
+    BYTE keyUsage = 0;
+    BOOL ret;
+
+    xmlSecAssert2(issuerCert != NULL, -1);
+    xmlSecAssert2(issuerCert->pCertInfo != NULL, -1);
+
+    /* key usage (if present) must allow signing certificates */
+    ext = CertFindExtension(szOID_KEY_USAGE, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext != NULL) {
+        ret = CertGetIntendedKeyUsage(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+            issuerCert->pCertInfo, &keyUsage, sizeof(keyUsage));
+        if((ret != TRUE) || ((keyUsage & CERT_KEY_CERT_SIGN_KEY_USAGE) == 0)) {
+            xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+                "issuer certificate key usage does not allow signing certificates");
+            return(0);
+        }
+    }
+
+    /* basic constraints must be present and have the cA flag set */
+    ext = CertFindExtension(szOID_BASIC_CONSTRAINTS2, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext == NULL) {
+        if((issuerCert->pCertInfo->dwVersion == CERT_V1) &&
+           (CertCompareCertificateName(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                &(issuerCert->pCertInfo->Subject), &(issuerCert->pCertInfo->Issuer)) == TRUE)
+        ) {
+            return(1);
+        }
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "issuer certificate has no basic constraints extension");
+        return(0);
+    }
+    memset(&basicConstraints, 0, sizeof(basicConstraints));
+    ret = CryptDecodeObjectEx(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+        X509_BASIC_CONSTRAINTS2, ext->Value.pbData, ext->Value.cbData,
+        0, NULL, &basicConstraints, &basicConstraintsSize);
+    if(ret != TRUE) {
+        /* a malformed extension in a certificate from the document is a verification
+         * failure rather than an error */
+        xmlSecMSCngLastError("CryptDecodeObjectEx(X509_BASIC_CONSTRAINTS2)", NULL);
+        return(0);
+    }
+    if(basicConstraints.fCA != TRUE) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "issuer certificate is not a CA certificate");
+        return(0);
+    }
+
+    /* success */
+    return(1);
+}
+
 /* this function does NOT check for time validity (see
  * xmlSecMSCngX509StoreVerifyCertificateValidityAndRevocation)
  * returns <0 if there is an error; 0 if verification failed and >0 if verification succeeded */
@@ -763,6 +827,25 @@ xmlSecMSCngX509StoreVerifySubject(PCCERT_CONTEXT cert, PCCERT_CONTEXT issuerCert
             NULL,
             "CertVerifySubjectCertificateContext: CERT_STORE_REVOCATION_FLAG");
         return(0);
+    }
+
+    /* CertVerifySubjectCertificateContext() only checks the signature and the
+     * revocation status: unless @p cert is verified against itself (a self-signed
+     * trusted certificate), make sure @p issuerCert is allowed to issue certificates.
+     * Otherwise, the holder of any end-entity certificate from a trusted CA can
+     * issue a certificate for an arbitrary subject and get it accepted. */
+    if((cert->cbCertEncoded != issuerCert->cbCertEncoded) ||
+       (memcmp(cert->pbCertEncoded, issuerCert->pbCertEncoded, cert->cbCertEncoded) != 0)
+    ) {
+        int res;
+
+        res = xmlSecMSCngX509StoreIsCaCert(issuerCert);
+        if(res < 0) {
+            xmlSecInternalError("xmlSecMSCngX509StoreIsCaCert", NULL);
+            return(-1);
+        } else if(res == 0) {
+            return(0);
+        }
     }
 
     /* success */

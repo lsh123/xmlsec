@@ -277,6 +277,15 @@ typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecT
  */
 #define XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT             0x00000008
 
+/**
+ * @brief Accept RSA PKCS#1 v1.5 signatures with absent DigestInfo parameters.
+ * @details By default RSA PKCS#1 v1.5 signature verification requires the digest
+ * algorithm parameters in the signature's DigestInfo to be encoded as ASN.1 NULL.
+ * If this flag is set then signatures where the parameters are absent are also
+ * accepted. Currently only the OpenSSL backend supports this flag.
+ */
+#define XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS 0x00000010
+
 
 /**
  * @brief The transform execution context.

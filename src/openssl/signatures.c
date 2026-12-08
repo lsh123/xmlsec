@@ -1161,6 +1161,131 @@ error:
     return(NULL);
 }
 
+#ifndef XMLSEC_NO_RSA
+
+/* The DER encoded DigestInfo is built with short form lengths only. */
+#define XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN    127
+
+/*
+ * RFC 8017 section 9.2 encodes the DigestInfo digest algorithm parameters as ASN.1 NULL,
+ * which OpenSSL requires. Some older implementations omitted the parameters instead: this
+ * function recovers the DigestInfo from the signature and accepts it only if it matches
+ * exactly the DER encoding of the expected digest with absent parameters.
+ *
+ * Returns 1 if the signature matches, 0 if it does not match, or a negative value if an error occurs.
+ */
+static int
+xmlSecOpenSSLEvpSignatureRsaPkcs1VerifyAbsentDigestParams(xmlSecTransformPtr transform,
+        xmlSecOpenSSLEvpSignatureCtxPtr ctx, const xmlSecByte* data, unsigned int dataLen,
+        const xmlSecByte* digest, xmlSecSize digestSize) {
+    xmlSecByte expected[XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN + 2];
+    xmlSecByte * expectedPtr;
+    const ASN1_OBJECT * digestOid;
+    EVP_PKEY_CTX *pKeyCtx = NULL;
+    xmlSecByte * recovered = NULL;
+    size_t recoveredLen = 0;
+    size_t expectedLen;
+    xmlSecSize oidSize;
+    int oidLen;
+    int ret;
+    int res = -1;
+
+    xmlSecAssert2(transform != NULL, -1);
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->pKey != NULL, -1);
+    xmlSecAssert2(ctx->digest != NULL, -1);
+    xmlSecAssert2(data != NULL, -1);
+    xmlSecAssert2(digest != NULL, -1);
+    xmlSecAssert2(digestSize > 0, -1);
+
+    /* build the expected DigestInfo: SEQUENCE { SEQUENCE { OID }, OCTET STRING digest } */
+    digestOid = OBJ_nid2obj(EVP_MD_type(ctx->digest));
+    if(digestOid == NULL) {
+        xmlSecOpenSSLError("OBJ_nid2obj", xmlSecTransformGetName(transform));
+        goto done;
+    }
+    oidLen = i2d_ASN1_OBJECT(digestOid, NULL);
+    if(oidLen <= 0) {
+        xmlSecOpenSSLError("i2d_ASN1_OBJECT", xmlSecTransformGetName(transform));
+        goto done;
+    }
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(oidLen, oidSize, goto done, xmlSecTransformGetName(transform));
+    if((oidSize > XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN) ||
+       (digestSize > XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN) ||
+       (oidSize + digestSize + 4 > XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN)) {
+        xmlSecInvalidSizeMoreThanError("DigestInfo", oidSize + digestSize + 4,
+            (xmlSecSize)XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN, xmlSecTransformGetName(transform));
+        goto done;
+    }
+    expectedPtr = expected;
+    *(expectedPtr++) = 0x30; /* SEQUENCE */
+    *(expectedPtr++) = (xmlSecByte)(oidSize + digestSize + 4);
+    *(expectedPtr++) = 0x30; /* SEQUENCE */
+    *(expectedPtr++) = (xmlSecByte)oidSize;
+    ret = i2d_ASN1_OBJECT(digestOid, &expectedPtr);
+    if(ret != oidLen) {
+        xmlSecOpenSSLError("i2d_ASN1_OBJECT", xmlSecTransformGetName(transform));
+        goto done;
+    }
+    *(expectedPtr++) = 0x04; /* OCTET STRING */
+    *(expectedPtr++) = (xmlSecByte)digestSize;
+    memcpy(expectedPtr, digest, digestSize);
+    expectedLen = oidSize + digestSize + 6;
+
+    /* recover the DigestInfo from the signature */
+    pKeyCtx = EVP_PKEY_CTX_new_from_pkey(xmlSecOpenSSLGetLibCtx(), ctx->pKey, NULL);
+    if(pKeyCtx == NULL) {
+        xmlSecOpenSSLError("EVP_PKEY_CTX_new_from_pkey", xmlSecTransformGetName(transform));
+        goto done;
+    }
+    ret = EVP_PKEY_verify_recover_init(pKeyCtx);
+    if(ret <= 0) {
+        xmlSecOpenSSLError2("EVP_PKEY_verify_recover_init", xmlSecTransformGetName(transform),
+            "ret=%d", ret);
+        goto done;
+    }
+    ret = EVP_PKEY_CTX_set_rsa_padding(pKeyCtx, RSA_PKCS1_PADDING);
+    if(ret <= 0) {
+        xmlSecOpenSSLError2("EVP_PKEY_CTX_set_rsa_padding", xmlSecTransformGetName(transform),
+            "ret=%d", ret);
+        goto done;
+    }
+    ret = EVP_PKEY_verify_recover(pKeyCtx, NULL, &recoveredLen, data, dataLen);
+    if((ret <= 0) || (recoveredLen == 0)) {
+        xmlSecOpenSSLError2("EVP_PKEY_verify_recover", xmlSecTransformGetName(transform),
+            "ret=%d", ret);
+        goto done;
+    }
+    recovered = (xmlSecByte*)OPENSSL_malloc(recoveredLen);
+    if(recovered == NULL) {
+        xmlSecOpenSSLError("OPENSSL_malloc", xmlSecTransformGetName(transform));
+        goto done;
+    }
+    ret = EVP_PKEY_verify_recover(pKeyCtx, recovered, &recoveredLen, data, dataLen);
+    if(ret <= 0) {
+        /* invalid padding: the signature does not match */
+        res = 0;
+        goto done;
+    }
+
+    if((recoveredLen == expectedLen) && (CRYPTO_memcmp(recovered, expected, expectedLen) == 0)) {
+        res = 1;
+    } else {
+        res = 0;
+    }
+
+done:
+    if(recovered != NULL) {
+        OPENSSL_free(recovered);
+    }
+    if(pKeyCtx != NULL) {
+        EVP_PKEY_CTX_free(pKeyCtx);
+    }
+    return(res);
+}
+
+#endif /* XMLSEC_NO_RSA */
+
 static int
 xmlSecOpenSSLEvpSignatureVerify(xmlSecTransformPtr transform,
                         const xmlSecByte* data, xmlSecSize dataSize,
@@ -1214,6 +1339,13 @@ xmlSecOpenSSLEvpSignatureVerify(xmlSecTransformPtr transform,
         /* signature is saved to XML as it was generated by OpenSSL */
         XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, dataLen, goto done, xmlSecTransformGetName(transform));
         ret = EVP_PKEY_verify(pKeyCtx, data, dataLen, dataToSign, dataToSignSize);
+#ifndef XMLSEC_NO_RSA
+        if((ret == 0) && (ctx->rsaPadding == RSA_PKCS1_PADDING) && (ctx->digest != NULL) &&
+           ((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS) != 0)) {
+            ret = xmlSecOpenSSLEvpSignatureRsaPkcs1VerifyAbsentDigestParams(transform, ctx,
+                data, dataLen, dataToSign, dataToSignSize);
+        }
+#endif /* XMLSEC_NO_RSA */
         break;
 
     case xmlSecOpenSSLEvpSignatureFormat_Dsa:

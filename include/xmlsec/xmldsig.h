@@ -133,6 +133,18 @@ typedef enum {
 #define XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT                     0x00000080
 
 /**
+ * @brief If set, accept RSA PKCS#1 v1.5 signatures with absent DigestInfo parameters.
+ * @details By default RSA PKCS#1 v1.5 signature verification requires the digest
+ * algorithm parameters in the signature's DigestInfo to be encoded as ASN.1 NULL.
+ * If this flag is set then signatures where the parameters are absent are also
+ * accepted (see #XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS).
+ * This is propagated to the <dsig:SignedInfo/> processing context. It exists purely
+ * for backward compatibility with signatures created by some older implementations
+ * and is off by default.
+ */
+#define XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS  0x00000100
+
+/**
  * @brief XML DSig processing context.
  */
 struct _xmlSecDSigCtx {

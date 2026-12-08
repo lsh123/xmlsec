@@ -81,6 +81,11 @@ see the Copyright file in the distribution for details.
   - (xmlsec-openssl, **not backward compatible**) Bumped the minimum supported version of LibreSSL to 4.0.0
     and BoringSSL to later than Oct 2024.
   - (xmlsec-openssl) Refactored RSA-OAEP implementation and added support for AWS-LC and BoringSSL.
+  - (xmlsec-openssl) Added the `--rsa-pkcs1-allow-absent-digest-params` option (and the
+    `XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS` flag in the `xmlSecDSigCtx` struct / the
+    `XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS` flag in the `xmlSecTransformCtx` struct)
+    to accept RSA PKCS#1 v1.5 signatures where the DigestInfo digest algorithm parameters are absent
+    instead of ASN.1 NULL, as created by some older implementations. This is off by default.
   - (xmlsec-nss) Added support for ML-DSA signature and ML-KEM key transport algorithms (requires NSS 3.129 or newer).
   - (xmlsec-mscng) Added support for ML-DSA signature (requires Windows 11 version 25H2 or Windows Server 2025)
     and ChaCha20-Poly1305 encryption algorithm (requires Windows 10 version 1803 or newer).

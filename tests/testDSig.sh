@@ -1638,6 +1638,43 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
 
+# The RSA PKCS#1 v1.5 signatures in these documents encode the DigestInfo without the
+# ASN.1 NULL digest algorithm parameters. Only the OpenSSL backend implements the
+# --rsa-pkcs1-allow-absent-digest-params option.
+if [ "z$crypto" = "zopenssl" ] ; then
+    extra_message="Negative test: DigestInfo digest algorithm parameters are absent, should fail"
+    execDSigTest $res_fail \
+        "" \
+        "aleksey-xmldsig-01/enveloping-sha256-rsa-sha256-absent-digest-params" \
+        "sha256 rsa-sha256" \
+        "rsa x509" \
+        "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
+    extra_message="DigestInfo digest algorithm parameters are absent, accepted with --rsa-pkcs1-allow-absent-digest-params"
+    execDSigTest $res_success \
+        "" \
+        "aleksey-xmldsig-01/enveloping-sha256-rsa-sha256-absent-digest-params" \
+        "sha256 rsa-sha256" \
+        "rsa x509" \
+        "--rsa-pkcs1-allow-absent-digest-params --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
+    extra_message="Negative test: DigestInfo digest does not match, should fail with --rsa-pkcs1-allow-absent-digest-params"
+    execDSigTest $res_fail \
+        "" \
+        "aleksey-xmldsig-01/enveloping-sha256-rsa-sha256-absent-digest-params-bad-digest" \
+        "sha256 rsa-sha256" \
+        "rsa x509" \
+        "--rsa-pkcs1-allow-absent-digest-params --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
+    extra_message="DigestInfo with ASN.1 NULL parameters is still accepted with --rsa-pkcs1-allow-absent-digest-params"
+    execDSigTest $res_success \
+        "" \
+        "aleksey-xmldsig-01/enveloping-sha256-rsa-sha256" \
+        "sha256 rsa-sha256" \
+        "rsa x509" \
+        "--rsa-pkcs1-allow-absent-digest-params --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+fi
+
 # Exclusive C14N (2001) canonicalization method for SignedInfo and for the reference data.
 execDSigTest $res_success \
     "" \

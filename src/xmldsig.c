@@ -512,6 +512,9 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT) != 0) {
         dsigCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
     }
+    if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS) != 0) {
+        dsigCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS;
+    }
 
     /* read node data */
     xmlSecAssert2(dsigCtx->id == NULL, -1);

@@ -960,6 +960,19 @@ static xmlSecAppCmdLineParam allowEmptyInputParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam rsaPkcs1AllowAbsentDigestParamsParam = {
+    xmlSecAppCmdLineTopicDSigCommon,
+    "--rsa-pkcs1-allow-absent-digest-params",
+    NULL,
+    "--rsa-pkcs1-allow-absent-digest-params"
+    "\n\taccept RSA PKCS#1 v1.5 signatures where the DigestInfo digest algorithm"
+    "\n\tparameters are absent instead of ASN.1 NULL, as created by some older"
+    "\n\timplementations (currently only supported by the OpenSSL backend).",
+    xmlSecAppCmdLineParamTypeFlag,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 
 #endif /* XMLSEC_NO_XMLDSIG */
 
@@ -1215,6 +1228,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &enableAsn1SignaturesHackParam,
     &relationshipLegacyParam,
     &allowEmptyInputParam,
+    &rsaPkcs1AllowAbsentDigestParamsParam,
 
 #ifndef XMLSEC_NO_HMAC
     &hmacMinOutputLenParam,
@@ -2101,6 +2115,9 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     }
     if(xmlSecAppCmdLineParamIsSet(&allowEmptyInputParam)) {
         dsigCtx->flags |= XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT;
+    }
+    if(xmlSecAppCmdLineParamIsSet(&rsaPkcs1AllowAbsentDigestParamsParam)) {
+        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS;
     }
 
 #ifndef XMLSEC_NO_HMAC

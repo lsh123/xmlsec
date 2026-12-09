@@ -311,6 +311,18 @@ openssl rsa -in same-subj-key2.pem -out same-subj-key2.der --outform DER
 ```
 
 
+### Generate the key material for the "issuer cert is not a CA" test
+This creates an end-entity certificate (basic constraints CA:FALSE) signed by the
+root CA and a certificate for an arbitrary subject signed by that end-entity key.
+Both are only used to create the `aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.xml`
+test file (see `tests/testDSig.sh` for the `xmlsec1 sign` command), the tests
+themselves don't reference them.
+
+```
+./scripts/create-non-ca-issuer.sh
+```
+
+
 ### Generate and sign GOST2001 and GOST2012 keys with second level CA
 To enable GOST support, modify openssl.cnf file:
 - uncomment the `# gost = gost_section` line

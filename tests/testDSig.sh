@@ -2866,6 +2866,13 @@ execDSigTest $res_success \
 # constraints CA:FALSE) issued by keys/cacert.pem and a certificate issued by
 # this end-entity certificate. The document is signed with the key of the
 # second certificate.
+#
+# The keys and certificates were created using the following command:
+# cd tests/keys && ./scripts/create-non-ca-issuer.sh
+#
+# Test was created using the following command:
+# xmlsec1 sign --lax-key-search --privkey-pem tests/keys/non-ca-issued-key.pem,tests/keys/non-ca-issued-cert.pem,tests/keys/non-ca-cert.pem --output tests/aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.xml tests/aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.tmpl
+#
 
 # this should succeed when certificates are not verified (the signature itself is good)
 extra_message="Cert chain is not verified"

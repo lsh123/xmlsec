@@ -735,8 +735,11 @@ xmlSecMSCngCheckRevocation(
 /* Returns 1 if @p issuerCert is allowed to sign other certificates: the basic
  * constraints extension must have the cA flag set and, if the key usage extension
  * is present, it must include keyCertSign (RFC 5280, sections 4.2.1.3 and 4.2.1.9).
- * A version 1 self-signed certificate (no extensions) is accepted as an issuer,
- * as the other backends do for old-style root certificates.
+ * A version 1 certificate whose subject and issuer names match (version 1
+ * certificates can't have extensions) is accepted as an issuer, as the other
+ * backends do for old-style root certificates; the self-signature is not
+ * verified, but this is safe because a certificate chain must still reach the
+ * trusted store to be accepted.
  * Returns 0 if @p issuerCert can't sign certificates or a negative value if an error occurs. */
 static int
 xmlSecMSCngX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {

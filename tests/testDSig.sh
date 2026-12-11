@@ -2866,21 +2866,17 @@ execDSigTest $res_success \
 # constraints CA:FALSE) issued by keys/cacert.pem and a certificate issued by
 # this end-entity certificate. The document is signed with the key of the
 # second certificate.
-#
-# The keys and certificates were created using the following command:
-# cd tests/keys && ./scripts/create-non-ca-issuer.sh
-#
-# Test was created using the following command:
-# xmlsec1 sign --lax-key-search --privkey-pem tests/keys/non-ca-issued-key.pem,tests/keys/non-ca-issued-cert.pem,tests/keys/non-ca-cert.pem --output tests/aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.xml tests/aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.tmpl
-#
 
-# this should succeed when certificates are not verified (the signature itself is good)
+# this should succeed when certificates are not verified because '--insecure' flag is used
+# (the signature itself is good)
 extra_message="Cert chain is not verified"
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloped-x509-non-ca-issuer" \
     "sha256 rsa-sha256" \
     "x509" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509 --insecure" \
+    "$priv_key_option:TestKeyName-non-ca-issued $topfolder/keys/non-ca-issued-key$priv_key_suffix.$priv_key_format --pwd secret123 --lax-key-search" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509 --insecure"
 
 # this should fail: the issuer of the signing certificate is not a CA
@@ -2891,7 +2887,6 @@ execDSigTest $res_fail \
     "sha256 rsa-sha256" \
     "x509" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
-
 
 # Test was created using the following command:
 # xmlsec1 sign --lax-key-search --privkey-pem tests/keys/rsa/rsa-2048-key.pem,tests/keys/rsa/rsa-2048-cert.pem --output tests/aleksey-xmldsig-01/enveloped-x509-missing-cert.xml tests/aleksey-xmldsig-01/enveloped-x509-missing-cert.tmpl

@@ -314,9 +314,13 @@ openssl rsa -in same-subj-key2.pem -out same-subj-key2.der --outform DER
 ### Generate the key material for the "issuer cert is not a CA" test
 This creates an end-entity certificate (basic constraints CA:FALSE) signed by the
 root CA and a certificate for an arbitrary subject signed by that end-entity key.
-Both are only used to create the `aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.xml`
-test file (see `tests/testDSig.sh` for the `xmlsec1 sign` command), the tests
-themselves don't reference them.
+The certificates are used to create the
+`aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.xml` test file (see
+`tests/testDSig.sh` for the `xmlsec1 sign` command). The script also creates the
+PKCS12 files `non-ca-issued-key.p12` and `non-ca-issued-key-win.p12`, which
+contain the "non-ca-issued" key together with the full certificate chain (the
+leaf certificate, its non-CA issuer and the root CA); they are used by the
+sign->verify round trip in the "Cert chain is not verified" test.
 
 ```
 ./scripts/create-non-ca-issuer.sh

@@ -84,6 +84,11 @@ see the Copyright file in the distribution for details.
   - (xmlsec-nss) Added support for ML-DSA signature and ML-KEM key transport algorithms (requires NSS 3.129 or newer).
   - (xmlsec-mscng) Added support for ML-DSA signature (requires Windows 11 version 25H2 or Windows Server 2025)
     and ChaCha20-Poly1305 encryption algorithm (requires Windows 10 version 1803 or newer).
+  - (xmlsec-mscng, xmlsec-mscrypto, **not backward compatible**) Hardened certificates verification:
+    an issuer certificate must now be a CA certificate (the basic constraints extension must have
+    the cA flag set and, if the key usage extension is present, it must include the keyCertSign bit;
+    RFC 5280, sections 4.2.1.3 and 4.2.1.9). Documents signed with certificates issued by non-CA
+    certificates are now rejected, matching the behaviour of the other crypto backends.
   - (xmlsec-gnutls, **not backward compatible**) Bumped the minimum supported GnuTLS version from
     3.8.3 to 3.8.4.
   - (xmlsec-gcrypt, **not backward compatible**) Bumped the minimum supported libgcrypt version from

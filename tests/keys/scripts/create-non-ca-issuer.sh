@@ -5,9 +5,12 @@
 #   - "non-ca": an end-entity certificate (basic constraints CA:FALSE) signed by the root CA.
 #   - "non-ca-issued": a certificate for an arbitrary subject signed by the "non-ca" key.
 #
-# Both certificates are only used to create the
+# The certificates are only used to create the
 # aleksey-xmldsig-01/enveloped-x509-non-ca-issuer.xml test file, they are not
-# used by the tests directly.
+# used by the tests directly. The PKCS12 files for the "non-ca-issued" key
+# (containing the key and the full certificate chain) are used by the
+# sign->verify round trip in the "Cert chain is not verified" test
+# (see tests/testDSig.sh).
 #
 
 # load include
@@ -70,6 +73,40 @@ create_non_ca_cert "non-ca-issued" \
     "./non-ca-cert.pem" "./non-ca-key.pem" ""
 if [ $? -ne 0 ]; then
     rm -f "${ext_file}"
+    exit 1
+fi
+
+### The PKCS12 files with the signing key and the full certificate chain:
+### they are used by the sign->verify round trip in the "Cert chain is not
+### verified" test (see tests/testDSig.sh); the naming follows
+### create_pkcs12_from_private_key_and_cert() from include.sh.
+create_pkcs12_for_non_ca_issued() {
+    local keyname="non-ca-issued"
+    local pkcs12_name="TestKeyName-${keyname}"
+    local ms_csp="Microsoft Enhanced Cryptographic Provider v1.0"
+    local all_file="all-${keyname}.pem"
+
+    echo
+    echo "*** Creating PKCS12 files..."
+    echo
+    cat "${keyname}-key.pem" "${keyname}-cert.pem" "non-ca-cert.pem" "${ca_file}" > "${all_file}" || return $?
+    openssl pkcs12 -export -in "${all_file}" -name "${pkcs12_name}" \
+        -out "${keyname}-key.p12" -passout pass:"${password}" || return $?
+
+    ### Add Crypto Service Provider (CSP) for Windows,
+    ### see create_pkcs12_from_private_key_and_cert() in include.sh for details
+    openssl pkcs12 -export -in "${all_file}" -name "${pkcs12_name}" \
+        -out "${keyname}-key-win.p12" -CSP "${ms_csp}" -passout pass:"${password}" || return $?
+
+    ### cleanup
+    rm -f "${all_file}"
+
+    echo "*** PKCS12 files '${keyname}-key.p12' and '${keyname}-key-win.p12' with key name '${pkcs12_name}' were created successfully"
+}
+
+create_pkcs12_for_non_ca_issued
+if [ $? -ne 0 ]; then
+    rm -f "all-non-ca-issued.pem" "${ext_file}"
     exit 1
 fi
 

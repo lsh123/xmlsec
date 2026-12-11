@@ -1252,8 +1252,12 @@ xmlSecOpenSSLEvpSignatureRsaPkcs1VerifyAbsentDigestParams(xmlSecTransformPtr tra
     }
     ret = EVP_PKEY_verify_recover(pKeyCtx, NULL, &recoveredLen, data, dataLen);
     if((ret <= 0) || (recoveredLen == 0)) {
+        /* recovery is not possible for this key (e.g. the operation is not
+         * supported): the signature can't be confirmed with the absent DigestInfo
+         * parameters encoding, so treat it as a mismatch rather than an error */
         xmlSecOpenSSLError2("EVP_PKEY_verify_recover", xmlSecTransformGetName(transform),
             "ret=%d", ret);
+        res = 0;
         goto done;
     }
     recovered = (xmlSecByte*)OPENSSL_malloc(recoveredLen);
@@ -1340,7 +1344,10 @@ xmlSecOpenSSLEvpSignatureVerify(xmlSecTransformPtr transform,
         XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, dataLen, goto done, xmlSecTransformGetName(transform));
         ret = EVP_PKEY_verify(pKeyCtx, data, dataLen, dataToSign, dataToSignSize);
 #ifndef XMLSEC_NO_RSA
-        if((ret == 0) && (ctx->rsaPadding == RSA_PKCS1_PADDING) && (ctx->digest != NULL) &&
+        /* the GOST transforms also use RSA_PKCS1_PADDING, so the key type must
+         * be checked in addition to the padding */
+        if((ret == 0) && (ctx->keyId == xmlSecOpenSSLKeyDataRsaId) &&
+           (ctx->rsaPadding == RSA_PKCS1_PADDING) && (ctx->digest != NULL) &&
            ((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS) != 0)) {
             ret = xmlSecOpenSSLEvpSignatureRsaPkcs1VerifyAbsentDigestParams(transform, ctx,
                 data, dataLen, dataToSign, dataToSignSize);

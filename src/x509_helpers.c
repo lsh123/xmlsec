@@ -752,14 +752,21 @@ xmlSecKeyX509DataValueXmlReadIssuerSerial(xmlSecKeyX509DataValuePtr x509Value, x
 
     /* if exactly one of the components is empty (and was intentionally ignored
      * above because XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE is not set) then
-     * the writer, which requires both components to be non-NULL, skips the
-     * whole X509IssuerSerial block on a read/write round trip. */
+     * the X509IssuerSerial node is incomplete: ignore the whole node (leave
+     * both components NULL, as the empty node cases above do) instead of
+     * failing; the consumers only use the pair when both components are
+     * non-NULL (see xmlSecOpenSSLX509FindCertCtxInitialize()) */
     if(((x509Value->issuerName == NULL) && (x509Value->issuerSerial != NULL)) ||
        ((x509Value->issuerName != NULL) && (x509Value->issuerSerial == NULL))) {
-        xmlSecInvalidNodeContentError(node, NULL,
-            "only one of the X509IssuerName or X509SerialNumber child nodes is empty:"
-            " the X509IssuerSerial node will be skipped when the data is written back");
-        return(-1);
+        if(x509Value->issuerName != NULL) {
+            xmlFree(x509Value->issuerName);
+            x509Value->issuerName = NULL;
+        }
+        if(x509Value->issuerSerial != NULL) {
+            xmlFree(x509Value->issuerSerial);
+            x509Value->issuerSerial = NULL;
+        }
+        return(0);
     }
 
     /* success */
@@ -1030,8 +1037,10 @@ xmlSecKeyX509DataValueXmlWrite(
     }
     /* both components are required by the X509IssuerSerialType schema, so the
      * whole X509IssuerSerial node is skipped unless both of them are present
-     * (see also xmlSecKeyX509DataValueXmlReadIssuerSerial(), which reports the
-     * problem when only one of the components is empty) */
+     * (xmlSecKeyX509DataValueXmlReadIssuerSerial() maintains the same "both or
+     * neither" invariant when reading: it fails on an empty component with
+     * XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE and drops the whole node in the
+     * lax mode, so the value never ends up half-empty here) */
     if((x509Value->issuerName != NULL) && (x509Value->issuerSerial != NULL)) {
         xmlNodePtr issuerSerial;
         int ret;

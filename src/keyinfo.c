@@ -1239,11 +1239,14 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         }
     }
 
-    /* lax schema validation but application can disable it */
-    if((dataId == xmlSecKeyDataIdUnknown) &&
-       ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_UNKNOWN_HREF) != 0)) {
+    /* lax schema validation but application can disable it; with the flag set
+     * a missing Type is rejected too (fail-closed, see the flag documentation) */
+    if(
+        (dataId == xmlSecKeyDataIdUnknown) &&
+        ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_UNKNOWN_HREF) != 0)
+    ) {
         xmlSecInvalidNodeAttributeError(node, xmlSecAttrType, xmlSecKeyDataKlassGetName(id),
-            "retrieval type is unknown");
+            (retrType != NULL) ? "retrieval type is unknown" : "missing");
         goto done;
     }
 

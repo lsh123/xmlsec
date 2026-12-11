@@ -419,6 +419,15 @@ xmlSecKeyReqMatchKey(xmlSecKeyReqPtr keyReq, xmlSecKeyPtr key) {
     if((keyReq->keyType != xmlSecKeyDataTypeUnknown) && ((xmlSecKeyGetType(key) & keyReq->keyType) == 0)) {
         return(0);
     }
+    /* the usage gate rejects the key only if its usage mask has none of the
+     * bits requested by keyReq. Note that the gate is inert for the keys this
+     * library produces: every key starts as xmlSecKeyUsageAny (see
+     * xmlSecKeyCreate()) and nothing in the core restricts the usage
+     * afterwards (no backend derives it from the certificate's X.509 KeyUsage
+     * extension), so enforcing usage core-side would flip accept to reject for
+     * keys and documents that verify today; applications that need a usage
+     * policy must set key->usage themselves. Also note that a zero-initialized
+     * keyReq (keyUsage == xmlSecKeyUsageUnknown) skips the check altogether */
     if((keyReq->keyUsage != xmlSecKeyUsageUnknown) && ((keyReq->keyUsage & key->usage) == 0)) {
         return(0);
     }
@@ -545,6 +554,9 @@ xmlSecKeyCreate(void) {
         return(NULL);
     }
     memset(key, 0, sizeof(xmlSecKey));
+    /* by default a new key can be used for any operation; the library never
+     * restricts the usage afterwards, so applications that need usage
+     * restrictions must set key->usage explicitly (see xmlSecKeyReqMatchKey()) */
     key->usage = xmlSecKeyUsageAny;
     return(key);
 }
@@ -568,6 +580,7 @@ xmlSecKeyEmpty(xmlSecKeyPtr key) {
     }
 
     memset(key, 0, sizeof(xmlSecKey));
+    /* restore the default usage (see xmlSecKeyCreate()) */
     key->usage = xmlSecKeyUsageAny;
 }
 

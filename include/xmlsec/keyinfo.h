@@ -222,7 +222,7 @@ struct _xmlSecKeyInfoCtx {
 
 #ifndef XMLSEC_NO_X509
     /* x509 certificates */
-    time_t                              certsVerificationTime;  /**< the time to use for X509 certificates verification ("not valid before" and "not valid after" checks); if equal to 0 (default) then we verify certificates against the system's clock "now". */
+    time_t                              certsVerificationTime;  /**< the time to use for X509 certificates verification ("not valid before" and "not valid after" checks); if not positive (0 by default) then we verify certificates against the system's clock "now". */
     int                                 certsVerificationDepth;  /**< the max certificate chain length (default is 9). */
 #endif /* XMLSEC_NO_X509 */
 

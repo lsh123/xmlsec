@@ -2556,6 +2556,14 @@ xmlSecMSCngAppKeyReadPubKeyFromDer(const xmlSecByte* derData, xmlSecSize derData
             goto done;
         }
 
+        /* The DH SubjectPublicKey BIT STRING has no unused bits; a non-zero value
+         * would make the trailing padding bits part of the parsed Y value, so
+         * reject such SPKIs (matching the other SPKI parsers in this backend). */
+        if(spki->PublicKey.cUnusedBits != 0) {
+            xmlSecInvalidDataError("DH SPKI: PublicKey BIT STRING has unused bits", NULL);
+            goto done;
+        }
+
         const xmlSecByte* pQ = NULL;
         DWORD pQLen = 0;
 

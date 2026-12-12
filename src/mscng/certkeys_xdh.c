@@ -637,9 +637,11 @@ done:
     /* wipe the derived public key u-coordinate from the stack */
     SecureZeroMemory(pubKeyU, sizeof(pubKeyU));
 
-    /* Retry-on-failure, not a double-destroy: hPrivKeyTemp is only non-NULL here if the
-     * earlier BCryptDestroyKey(hPrivKeyTemp) failed (on success it is set to NULL above),
-     * in which case the handle is still valid and this is a legitimate retry. */
+    /* Destroy the temp key. hPrivKeyTemp is non-NULL here only when the step that
+     * destroys it did not run or failed: DerivePubKeyU failed (the handle was never
+     * destroyed and is still valid, so this is its first destroy), or the
+     * BCryptDestroyKey above failed (a legitimate retry). On success hPrivKeyTemp is
+     * set to NULL, so this block is skipped and there is no double-destroy. */
     if(hPrivKeyTemp != NULL) {
         status = BCryptDestroyKey(hPrivKeyTemp);
         if(status != STATUS_SUCCESS) {

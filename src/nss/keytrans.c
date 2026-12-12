@@ -496,7 +496,7 @@ xmlSecNssKeyTransportCtxUpdate(xmlSecNssKeyTransportCtxPtr ctx, xmlSecBufferPtr 
         return(-1);
     }
     if((xmlSecBufferGetSize(ctx->material) + xmlSecBufferGetSize(in)) > blockSize) {
-        xmlSecInvalidSizeMoreThanError("Input data",
+        xmlSecInvalidSizeMoreThanError("Accumulated input data",
             (xmlSecBufferGetSize(ctx->material) + xmlSecBufferGetSize(in)), blockSize, NULL);
         return(-1);
     }
@@ -578,10 +578,16 @@ xmlSecNssKeyTransportLoadSymKeyUsingPublicKeySlot(
         }
     }
 
-    /* pay attention to mechanism */
+    /* the symKey is only a raw-value carrier for the wrap: the actual wrap
+     * mechanism is passed separately to PK11_PubWrapSymKey* below, so import
+     * the key as a generic secret key (mirroring the unwrap side) instead of
+     * the wrap mechanism itself; importing CKM_RSA_PKCS would create a
+     * CKK_RSA-typed secret-key object that a strict PKCS#11 token may reject
+     * (CKM_RSA_PKCS_OAEP would fall back to CKK_GENERIC_SECRET anyway, so
+     * the generic import keeps both mechanisms uniform) */
     symKey = PK11_ImportSymKey(
         ctx->pubkey->pkcs11Slot != NULL ? ctx->pubkey->pkcs11Slot : slot,
-        ctx->cipher,
+        CKM_GENERIC_SECRET_KEY_GEN,
         PK11_OriginUnwrap,
         CKA_WRAP,
         oriskv,
@@ -637,7 +643,7 @@ xmlSecNssKeyTransportCtxFinal(
         return(-1);
     }
     if((xmlSecBufferGetSize(ctx->material) + xmlSecBufferGetSize(in)) > blockSize) {
-        xmlSecInvalidSizeMoreThanError("Input data",
+        xmlSecInvalidSizeMoreThanError("Accumulated input data",
             (xmlSecBufferGetSize(ctx->material) + xmlSecBufferGetSize(in)), blockSize, NULL);
         return(-1);
     }
@@ -1041,6 +1047,7 @@ xmlSecNssRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
 
     ctx = xmlSecNssKeyTransportGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecBufferGetSize(&(ctx->oaepParams)) == 0, -1);
 
     ret = xmlSecTransformRsaOaepParamsInitialize(&oaepParams);
     if (ret < 0) {

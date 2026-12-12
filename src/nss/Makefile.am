@@ -18,7 +18,7 @@ libxmlsec1_nss_la_CPPFLAGS = \
 	$(LIBXML_CFLAGS) \
 	$(NULL)
 
-libxmlsec1_nss_la_SOURCES =\
+libxmlsec1_nss_la_SOURCES = \
 	app.c \
 	ciphers_cbc.c \
 	ciphers_aead.c \

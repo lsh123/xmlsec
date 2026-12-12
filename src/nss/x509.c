@@ -194,23 +194,6 @@ xmlSecNssKeyDataX509GetKeyCert(xmlSecKeyDataPtr data) {
 }
 
 /**
- * @brief Gets the list of certificates in @p data.
- * @param data the pointer to X509 key data.
- * @return the list of certificates or NULL if there are no certificates.
- */
-CERTCertList*
-xmlSecNssKeyDataX509GetCerts(xmlSecKeyDataPtr data) {
-    xmlSecNssX509DataCtxPtr ctx;
-
-    xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataX509Id), NULL);
-
-    ctx = xmlSecNssX509DataGetCtx(data);
-    xmlSecAssert2(ctx != NULL, NULL);
-
-    return(ctx->certsList);
-}
-
-/**
  * @brief Gets the list of CRLs in @p data.
  * @param data the pointer to X509 key data.
  * @return the list of CRLs or NULL if there are no CRLs.
@@ -452,7 +435,7 @@ xmlSecNssKeyDataX509GetCert(xmlSecKeyDataPtr data, xmlSecSize pos) {
     /* to ensure that key cert is always first we put it at the top of the list
      * in xmlSecNssKeyDataX509AddCertInternal */
     for(cur = CERT_LIST_HEAD(ctx->certsList); !CERT_LIST_END(cur, ctx->certsList); cur = CERT_LIST_NEXT(cur)) {
-        if(pos <= 0) {
+        if(pos == 0) {
             return(cur->cert);
         }
         --pos;
@@ -1431,13 +1414,14 @@ xmlSecNssX509DigestWrite(CERTCertificate* cert, const xmlChar* algorithm, xmlSec
     SECOidTag digestAlg;
     xmlSecByte digest[XMLSEC_NSS_MAX_DIGEST_SIZE];
     unsigned int digestLen;
+    PRInt32 derCertLen;
     SECStatus status;
     int ret;
 
     xmlSecAssert2(cert != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
 
-    if((cert->derCert.type != siBuffer) || (cert->derCert.data == NULL) || (cert->derCert.len <= 0)) {
+    if((cert->derCert.type != siBuffer) || (cert->derCert.data == NULL) || (cert->derCert.len == 0)) {
         xmlSecInternalError("cert->derCert is invalid", NULL);
         return(-1);
     }
@@ -1454,7 +1438,8 @@ xmlSecNssX509DigestWrite(CERTCertificate* cert, const xmlChar* algorithm, xmlSec
             "digestAlgOid=%d; len=%u", (int)digestAlg, digestLen);
         return(-1);
     }
-    status = PK11_HashBuf(digestAlg, digest, cert->derCert.data, (PRInt32)cert->derCert.len);
+    XMLSEC_SAFE_CAST_UINT_TO_INT(cert->derCert.len, derCertLen, return(-1), NULL);
+    status = PK11_HashBuf(digestAlg, digest, cert->derCert.data, derCertLen);
     if (status != SECSuccess) {
         xmlSecNssError2("PK11_HashBuf(cert->derCert)", NULL,
             "digestAlgOid=%d", (int)digestAlg);

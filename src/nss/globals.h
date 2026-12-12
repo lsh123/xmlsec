@@ -36,6 +36,10 @@
 /**
  * @brief Macro. Reports NSS crypto errors.
  * @details Macro. The XMLSec library macro for reporting NSS crypto errors.
+ * The reported error is the calling thread's most recent NSPR error
+ * (PR_GetError()); if the failing call did not set a new error (e.g. on
+ * out-of-memory), the reported code may come from an earlier, unrelated
+ * call in the same thread.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  */
@@ -54,6 +58,10 @@
 /**
  * @brief Macro. Reports NSS crypto errors.
  * @details Macro. The XMLSec library macro for reporting NSS crypto errors.
+ * The reported error is the calling thread's most recent NSPR error
+ * (PR_GetError()); if the failing call did not set a new error (e.g. on
+ * out-of-memory), the reported code may come from an earlier, unrelated
+ * call in the same thread.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param msg the extra message (must be a string literal, it is concatenated with the backend error suffix at compile time).
@@ -75,6 +83,10 @@
 /**
  * @brief Macro. Reports NSS crypto errors.
  * @details Macro. The XMLSec library macro for reporting NSS crypto errors.
+ * The reported error is the calling thread's most recent NSPR error
+ * (PR_GetError()); if the failing call did not set a new error (e.g. on
+ * out-of-memory), the reported code may come from an earlier, unrelated
+ * call in the same thread.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param msg the extra message (must be a string literal, it is concatenated with the backend error suffix at compile time).

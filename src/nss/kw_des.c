@@ -342,7 +342,7 @@ xmlSecNssKWDes3Sha1(xmlSecTransformPtr transform XMLSEC_ATTRIBUTE_UNUSED,
     }
 
     if (outLen != SHA1_LENGTH) {
-        xmlSecInternalError3("xmlSecNssKWDes3Sha1", NULL,
+        xmlSecInternalError3("PK11_DigestFinal", NULL,
             "digest length=" XMLSEC_SIZE_FMT ", expected " XMLSEC_SIZE_FMT,
             (xmlSecSize)outLen, (xmlSecSize)SHA1_LENGTH);
         PK11_DestroyContext(pk11ctx, PR_TRUE);
@@ -561,12 +561,9 @@ xmlSecNssKWDes3Encrypt(
        output, so stage the input through the scratch buffer in the transform
        context. The buffer holds the entire input to the cipher call (WK||CKS
        on wrap, the ciphertext on unwrap), which is processed in a single
-       PK11_CipherOp call. The buffer is secure memory: between wipes (on any
-       resize and on context finalization) it retains the last input
-       processed (plaintext key material during wrap), so the exposure window
-       is bounded to a single wrap/unwrap operation; a per-operation cleanse
-       was considered but not adopted to keep the change minimal (the sibling
-       kw_rfc_3394.c cleanses its scratch buffer on every path instead) */
+       PK11_CipherOp call. The buffer is secure memory and is cleansed at the
+       done: label on every path, so no plaintext key material lingers in it
+       between operations (matching the sibling kw_rfc_3394.c) */
     if(xmlSecBufferSetSize(&(ctx->scratchIn), inSize) < 0) {
         xmlSecInternalError2("xmlSecBufferSetSize", NULL, "size=" XMLSEC_SIZE_FMT, inSize);
         goto done;
@@ -581,6 +578,12 @@ xmlSecNssKWDes3Encrypt(
     status = PK11_CipherOp(pk11ctx, out, &outLen, maxOutLen, scratchIn, inLen);
     if (status != SECSuccess) {
         xmlSecNssError("PK11_CipherOp", NULL);
+        goto done;
+    }
+
+    /* CKM_DES3_CBC without padding always writes exactly inLen bytes */
+    if (outLen != inLen) {
+        xmlSecInternalError3("PK11_CipherOp", NULL, "outLen=%d, inLen=%d", outLen, inLen);
         goto done;
     }
 
@@ -601,6 +604,10 @@ done:
     if (pk11ctx) {
         PK11_DestroyContext(pk11ctx, PR_TRUE);
     }
+
+    /* cleanse the secure scratch buffer on every exit path: the staged input
+     * includes plaintext key material during wrap */
+    xmlSecBufferEmpty(&(ctx->scratchIn));
 
     return(res);
 }

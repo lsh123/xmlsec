@@ -146,7 +146,7 @@ xmlSecNssCbcCipherCtxInit(
         return(-1);
     }
 
-    symKey = PK11_ImportSymKey(slot, ctx->cipher, PK11_OriginDerive,
+    symKey = PK11_ImportSymKey(slot, ctx->cipher, PK11_OriginUnwrap,
         (encrypt != 0) ? CKA_ENCRYPT : CKA_DECRYPT, &keyItem, NULL);
     if(symKey == NULL) {
         xmlSecNssError("PK11_ImportSymKey", cipherName);
@@ -284,6 +284,26 @@ xmlSecNssCbcCipherCtxFinal(xmlSecNssCbcCipherCtxPtr ctx,
     inSize = xmlSecBufferGetSize(in);
     outSize = xmlSecBufferGetSize(out);
 
+    /*
+     * The padding used in XML Encryption is not the standard PKCS#7
+     * padding (or the PEM-style padding that crypto libraries typically
+     * implement). It is defined by the XML Encryption specification:
+     * the plain text is padded with N-1 arbitrary pad bytes followed by
+     * a final byte whose value is N, where N is the smallest non-zero
+     * number of octets that brings the plain text up to a multiple of
+     * the block size (so N is in the range of 1 to blockSize).
+     *
+     * On encryption the N-1 pad bytes are generated randomly. On
+     * decryption only the final byte is sanity checked (that N is in
+     * the range of 1 to blockSize) before stripping N bytes: the other
+     * pad bytes are arbitrary by specification, so their values must
+     * not be validated - doing so would reject conformant ciphertext,
+     * including the output of this very implementation.
+     *
+     * https://www.w3.org/TR/2002/REC-xmlenc-core-20021210/Overview.html#sec-Alg-Block
+     * (the same scheme is specified in XML Encryption 1.1:
+     * https://www.w3.org/TR/xmlenc-core1/#sec-Alg-Block)
+     */
     if(encrypt != 0) {
         xmlSecAssert2(inSize < blockSize, -1);
 
@@ -349,8 +369,11 @@ xmlSecNssCbcCipherCtxFinal(xmlSecNssCbcCipherCtxPtr ctx,
     if(encrypt == 0) {
         xmlSecSize padding;
 
-        /* check padding: a single generic error is used for both the zero
-         * and the out-of-range padding values so that the two failure
+        /* check padding: only the padding length is validated - the pad
+         * bytes are arbitrary per the XML Encryption specification (see
+         * the padding scheme comment above), so their values must not be
+         * checked. A single generic error is used for both the zero and
+         * the out-of-range padding values so that the two failure
          * outcomes are not distinguishable (padding oracle mitigation) */
         padding = (xmlSecSize)outBuf[blockLen - 1];
         if((padding == 0) || (outSize2 < padding)) {

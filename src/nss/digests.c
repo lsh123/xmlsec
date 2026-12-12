@@ -215,7 +215,7 @@ xmlSecNssDigestCheckId(xmlSecTransformPtr transform) {
 static int
 xmlSecNssDigestInitialize(xmlSecTransformPtr transform) {
     xmlSecNssDigestCtxPtr ctx;
-    SECOidData* digest = NULL;
+    SECOidTag digestTag = SEC_OID_UNKNOWN;
 
     xmlSecAssert2(xmlSecNssDigestCheckId(transform), -1);
     xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssDigestSize), -1);
@@ -228,46 +228,46 @@ xmlSecNssDigestInitialize(xmlSecTransformPtr transform) {
 
 #ifndef XMLSEC_NO_SHA1
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha1Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA1);
+        digestTag = SEC_OID_SHA1;
     } else
 #endif /* XMLSEC_NO_SHA1 */
 
 #ifndef XMLSEC_NO_SHA224
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha224Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA224);
+        digestTag = SEC_OID_SHA224;
     } else
 #endif /* XMLSEC_NO_SHA224 */
 
 #ifndef XMLSEC_NO_SHA256
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha256Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA256);
+        digestTag = SEC_OID_SHA256;
     } else
 #endif /* XMLSEC_NO_SHA256 */
 
 #ifndef XMLSEC_NO_SHA384
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha384Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA384);
+        digestTag = SEC_OID_SHA384;
     } else
 #endif /* XMLSEC_NO_SHA384 */
 
 #ifndef XMLSEC_NO_SHA512
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha512Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA512);
+        digestTag = SEC_OID_SHA512;
     } else
 #endif /* XMLSEC_NO_SHA512 */
 
 #ifndef XMLSEC_NO_SHA3
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_224Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA3_224);
+        digestTag = SEC_OID_SHA3_224;
     } else
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_256Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA3_256);
+        digestTag = SEC_OID_SHA3_256;
     } else
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_384Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA3_384);
+        digestTag = SEC_OID_SHA3_384;
     } else
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_512Id)) {
-        digest = SECOID_FindOIDByTag(SEC_OID_SHA3_512);
+        digestTag = SEC_OID_SHA3_512;
     } else
 #endif /* XMLSEC_NO_SHA3 */
 
@@ -276,12 +276,7 @@ xmlSecNssDigestInitialize(xmlSecTransformPtr transform) {
         return(-1);
     }
 
-    if(digest == NULL) {
-        xmlSecNssError("SECOID_FindOIDByTag", xmlSecTransformGetName(transform));
-        return(-1);
-    }
-
-    ctx->digestCtx = PK11_CreateDigestContext(digest->offset);
+    ctx->digestCtx = PK11_CreateDigestContext(digestTag);
     if(ctx->digestCtx == NULL) {
         xmlSecNssError("PK11_CreateDigestContext", xmlSecTransformGetName(transform));
         return(-1);

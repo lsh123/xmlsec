@@ -81,6 +81,6 @@ application. (Note from Aleksey: Not sure that I understand this point but that'
 what Tej wrote).
 
 7) NSS doesn't support `emailAddress` in the cert subject. There is a hack
-that needs to be removed in `xmlSecNssGetCertName` function (`nss/x509vfy.c`).
+that needs to be removed in `xmlSecNssGetCertName` function (`src/nss/x509vfy.c`).
  Also see:
     - [NSS bug](https://bugzilla.mozilla.org/show_bug.cgi?id=561689)

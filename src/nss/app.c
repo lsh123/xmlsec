@@ -529,8 +529,7 @@ xmlSecNssAppReadSECItem(SECItem *contents, const char *fn) {
 
     numBytes = PR_Read(file, contents->data, (PRInt32)ulen);
     if (numBytes != (PRInt32)ulen) {
-        xmlSecNssError2("PR_Read", NULL,
-                        "filename=%s", xmlSecErrorsSafeString(fn));
+        xmlSecNssError2("PR_Read", NULL, "filename=%s", xmlSecErrorsSafeString(fn));
         SECITEM_FreeItem(contents, PR_FALSE);
         goto done;
     }
@@ -545,25 +544,32 @@ done:
 }
 
 static PRBool
-xmlSecNssAppAscii2UCS2Conv(PRBool toUnicode,
-                           unsigned char *inBuf,
-                           unsigned int   inBufLen,
-                           unsigned char *outBuf,
-                           unsigned int   maxOutBufLen,
-                           unsigned int  *outBufLen,
-                           PRBool         swapBytes XMLSEC_ATTRIBUTE_UNUSED)
-{
-    SECItem it = { siBuffer, NULL, 0 };
+xmlSecNssAppAscii2UCS2Conv(
+    PRBool toUnicode,
+    unsigned char *inBuf,
+    unsigned int   inBufLen,
+    unsigned char *outBuf,
+    unsigned int   maxOutBufLen,
+    unsigned int  *outBufLen,
+    PRBool         swapBytes XMLSEC_ATTRIBUTE_UNUSED
+) {
+    PRBool ret;
+
+    xmlSecAssert2(inBuf != NULL, PR_FALSE);
+    xmlSecAssert2(outBuf != NULL, PR_FALSE);
+    xmlSecAssert2(outBufLen != NULL, PR_FALSE);
+    XMLSEC_UNREFERENCED(swapBytes);
 
     if (toUnicode == PR_FALSE) {
         return (PR_FALSE);
     }
 
-    it.data = inBuf;
-    it.len = inBufLen;
-
-    return(PORT_UCS2_UTF8Conversion(toUnicode, it.data, it.len,
-                                    outBuf, maxOutBufLen, outBufLen));
+    ret = PORT_UCS2_UTF8Conversion(toUnicode, inBuf, inBufLen, outBuf, maxOutBufLen, outBufLen);
+    if(ret == PR_FALSE) {
+        xmlSecNssError("PORT_UCS2_UTF8Conversion", NULL);
+        return(PR_FALSE);
+    }
+    return(PR_TRUE);
 }
 
 #ifndef XMLSEC_NO_X509
@@ -580,7 +586,7 @@ xmlSecNssAppNicknameCollisionCallback(
 
     xmlSecAssert2(cancel != NULL, NULL);
     xmlSecAssert2(cert != NULL, NULL);
-
+    XMLSEC_UNREFERENCED(old_nick);
 
     /*
      * NSS's sec_pkcs12_validate_cert_nickname() (lib/pkcs12/p12d.c) loops
@@ -1296,7 +1302,6 @@ xmlSecNssAppPkcs12LoadSECItem(SECItem* secItem, const char *pwd,
     if(resolvedPwd == NULL) {
         goto done;
     }
-    memset(&uc2_pwditem, 0, sizeof(uc2_pwditem));
 
     /* we're importing a key about which we know nothing yet, just use the
      * internal slot. We have no criteria to choose a slot.

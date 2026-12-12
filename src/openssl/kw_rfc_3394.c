@@ -624,7 +624,6 @@ xmlSecOpenSSLKWRfc3394BlockDecrypt(xmlSecTransformPtr transform, const xmlSecByt
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
 
-
 /******************************************************************************
  *
  * AES KW transform classes
@@ -685,8 +684,6 @@ done:
     return(res);
 }
 #endif /* defined(XMLSEC_OPENSSL_API_111) */
-
-
 
 
 XMLSEC_OPENSSL_KW_RFC3394_KLASS(Aes128)

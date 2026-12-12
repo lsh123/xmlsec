@@ -78,7 +78,7 @@ struct _xmlSecOpenSSLEvpSignatureCtx {
     xmlSecSize          keySizeBits;
 
     /* digest (if any) */
-    EVP_MD*             digest;
+    const EVP_MD*       digest;
     int                 digestNeedsToBeFreed;
     EVP_MD_CTX*         digestCtx;
 
@@ -477,7 +477,7 @@ xmlSecOpenSSLEvpSignatureSetByName(xmlSecOpenSSLEvpSignatureCtxPtr ctx, const ch
 #else /* !defined(XMLSEC_OPENSSL_API_111) */
 
 #define XMLSEC_OPENSSL_EVP_SIGNATURE_SET_DIGEST(transform, ctx, digestVal, digestName)          \
-    (ctx)->digest = (EVP_MD*)(digestVal)
+    (ctx)->digest = (digestVal)
 
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
@@ -489,7 +489,7 @@ xmlSecOpenSSLEvpSignatureSetGostDigestByName(xmlSecOpenSSLEvpSignatureCtxPtr ctx
     xmlSecAssert2(ctx->digest == NULL, -1);
     xmlSecAssert2(digestName != NULL, -1);
 
-    ctx->digest = (EVP_MD*)EVP_get_digestbyname(digestName);
+    ctx->digest = EVP_get_digestbyname(digestName);
     if (ctx->digest == NULL) {
         xmlSecOpenSSLError2("EVP_get_digestbyname", NULL, "digestName=%s", xmlSecErrorsSafeString(digestName));
         return(-1);
@@ -877,7 +877,7 @@ xmlSecOpenSSLEvpSignatureInitialize(xmlSecTransformPtr transform) {
         XMLSEC_OPENSSL_EVP_SIGNATURE_SET_GOST_DIGEST(transform, ctx, XMLSEC_OPENSSL_DIGEST_NAME_GOST94);
         ctx->keyId           = xmlSecOpenSSLKeyDataGost2001Id;
         ctx->signatureFormat = xmlSecOpenSSLEvpSignatureFormat_DoNothing;
-        ctx->rsaPadding      = RSA_PKCS1_PADDING;
+        ctx->rsaPadding      = RSA_PKCS1_PADDING; /* this is not RSA but it works */
     } else
 #endif /* XMLSEC_NO_GOST */
 
@@ -886,13 +886,13 @@ xmlSecOpenSSLEvpSignatureInitialize(xmlSecTransformPtr transform) {
         XMLSEC_OPENSSL_EVP_SIGNATURE_SET_GOST_DIGEST(transform, ctx, XMLSEC_OPENSSL_DIGEST_NAME_GOST12_256);
         ctx->keyId           = xmlSecOpenSSLKeyDataGostR3410_2012_256Id;
         ctx->signatureFormat = xmlSecOpenSSLEvpSignatureFormat_DoNothing;
-        ctx->rsaPadding      = RSA_PKCS1_PADDING;
+        ctx->rsaPadding      = RSA_PKCS1_PADDING; /* this is not RSA but it works */
     } else
     if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformGostR3410_2012GostR3411_2012_512Id)) {
         XMLSEC_OPENSSL_EVP_SIGNATURE_SET_GOST_DIGEST(transform, ctx, XMLSEC_OPENSSL_DIGEST_NAME_GOST12_512);
         ctx->keyId           = xmlSecOpenSSLKeyDataGostR3410_2012_512Id;
         ctx->signatureFormat = xmlSecOpenSSLEvpSignatureFormat_DoNothing;
-        ctx->rsaPadding      = RSA_PKCS1_PADDING;
+        ctx->rsaPadding      = RSA_PKCS1_PADDING; /* this is not RSA but it works */
     } else
 #endif /* XMLSEC_NO_GOST2012 */
 
@@ -954,7 +954,7 @@ xmlSecOpenSSLEvpSignatureFinalize(xmlSecTransformPtr transform) {
     }
 #if !defined(XMLSEC_OPENSSL_API_111)
     if((ctx->digest != NULL) && (ctx->digestNeedsToBeFreed == 1)) {
-        EVP_MD_free(ctx->digest);
+        EVP_MD_free((EVP_MD*)ctx->digest);
     }
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
@@ -1344,8 +1344,8 @@ xmlSecOpenSSLEvpSignatureVerify(xmlSecTransformPtr transform,
         XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, dataLen, goto done, xmlSecTransformGetName(transform));
         ret = EVP_PKEY_verify(pKeyCtx, data, dataLen, dataToSign, dataToSignSize);
 #ifndef XMLSEC_NO_RSA
-        /* the GOST transforms also use RSA_PKCS1_PADDING, so the key type must
-         * be checked in addition to the padding */
+        /* the key type is checked in addition to the padding to make sure
+         * that the fallback is applied to RSA keys only */
         if((ret == 0) && (ctx->keyId == xmlSecOpenSSLKeyDataRsaId) &&
            (ctx->rsaPadding == RSA_PKCS1_PADDING) && (ctx->digest != NULL) &&
            ((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS) != 0)) {
@@ -2155,7 +2155,7 @@ xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(const xmlSecTransformId transformId
         goto done;
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     consumed = buf - xmlSecBufferGetData(data);
     XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, NULL);
     if(consumedSize < bufSize) {
@@ -2299,7 +2299,7 @@ xmlSecOpenSSLEvpSignatureEcdsa_XmlDSig2OpenSSL_WithASN1(const xmlSecByte * data,
         goto done;
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     consumed = signData - data;
     XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, NULL);
     if(consumedSize < dataSize) {
@@ -2489,7 +2489,7 @@ xmlSecOpenSSLEvpSignatureEcdsa_OpenSSL2XmlDSig(xmlSecTransformCtxPtr transformCt
         goto done;
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     consumed = buf - xmlSecBufferGetData(data);
     XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, NULL);
     if(consumedSize < bufSize) {

@@ -970,13 +970,15 @@ xmlSecOpenSSLRsaOaepProcessImpl(
     if(encrypt != 0) {
         ret = EVP_PKEY_encrypt(ctx->pKeyCtx, outBuf, &outSizeT, inBuf, inSize);
         if (ret <= 0) {
-            xmlSecOpenSSLError("EVP_PKEY_encrypt", NULL);
+            xmlSecOpenSSLError2("EVP_PKEY_encrypt", NULL,
+                "size=" XMLSEC_SIZE_FMT, inSize);
             return(-1);
         }
     } else {
         ret = EVP_PKEY_decrypt(ctx->pKeyCtx, outBuf, &outSizeT, inBuf, inSize);
         if (ret <= 0) {
-            xmlSecOpenSSLError("EVP_PKEY_decrypt", NULL);
+            xmlSecOpenSSLError2("EVP_PKEY_decrypt", NULL,
+                "size=" XMLSEC_SIZE_FMT, inSize);
             return(-1);
         }
     }
@@ -1359,6 +1361,8 @@ xmlSecOpenSSLRsaOaepProcess(xmlSecTransformPtr transform) {
     }
 
     if(encrypt != 0) {
+        xmlSecSize maxPayloadSize;
+
         /* empty input is not a valid message to encrypt; without this
          * check ProcessImpl would fail on its inSize > 0 assertion */
         if(inSize == 0) {
@@ -1375,9 +1379,12 @@ xmlSecOpenSSLRsaOaepProcess(xmlSecTransformPtr transform) {
          * We simply check that the input size is at most
          * (keySize - 2), which is always above the true OAEP maximum,
          * and the exact padding-size enforcement is delegated to OpenSSL.
+         * The subtraction is clamped to zero for the hypothetical
+         * keySize < 2 case, mirroring the PKCS#1 v1.5 bound above.
          */
-        if(inSize > (ctx->keySize - 2)) {
-            xmlSecInvalidSizeMoreThanError("Input data", inSize, (ctx->keySize - 2),
+        maxPayloadSize = (ctx->keySize > 2) ? ctx->keySize - 2 : 0;
+        if(inSize > maxPayloadSize) {
+            xmlSecInvalidSizeMoreThanError("Input data", inSize, maxPayloadSize,
                 xmlSecTransformGetName(transform));
             return(-1);
         }

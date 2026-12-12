@@ -27,10 +27,6 @@
 #include <openssl/evp.h>
 #include <openssl/x509.h>
 
-#if !defined(XMLSEC_OPENSSL_API_111)
-#include <openssl/provider.h>
-#endif /* !defined(XMLSEC_OPENSSL_API_111) */
-
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"
 #include "private.h"
@@ -115,6 +111,77 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueGetKlass(void) {
     return(&xmlSecOpenSSLKeyDataDEREncodedKeyValueKlass);
 }
 
+/**
+ * @brief Checks that the data consists of a single complete DER TLV
+ * (tag, length and value) that consumes all input bytes.
+ * @param data the pointer to the data.
+ * @param dataSize the size of the data.
+ * @return 1 if the data is a single complete DER TLV or 0 otherwise.
+ */
+static int
+xmlSecOpenSSLDerSingleTlvCheck(const xmlSecByte* data, xmlSecSize dataSize) {
+    xmlSecSize pos = 0;
+    xmlSecSize length = 0;
+    xmlSecSize numLenBytes;
+    xmlSecSize ii;
+
+    xmlSecAssert2(data != NULL, 0);
+
+    /* tag: at least one tag byte and at least one length byte are required */
+    if(dataSize < 2) {
+        return(0);
+    }
+    pos = 1; /* skip the first tag byte */
+    /* a multi-byte tag number uses continuation bytes with the high bit set */
+    if((data[0] & 0x1F) == 0x1F) {
+        while((pos < dataSize) && (data[pos] & 0x80)) {
+            pos++;
+        }
+        if(pos >= dataSize) {
+            /* no length field follows the tag continuation */
+            return(0);
+        }
+        pos++; /* skip the last tag byte (the first byte with the high bit clear) */
+        if(pos >= dataSize) {
+            /* no length field follows the tag */
+            return(0);
+        }
+    }
+
+    /* length */
+    if(data[pos] < 0x80) {
+        length = data[pos];
+        pos += 1;
+    } else if(data[pos] == 0x80) {
+        /* indefinite length is not allowed in DER */
+        return(0);
+    } else {
+        /* DER technically allows lengths of arbitrary size, but we limit to 4 bytes
+         * since this is sufficient for all real key / certificate sizes */
+        numLenBytes = data[pos] & 0x7F;
+        if((numLenBytes > 4) || ((pos + numLenBytes + 1) > dataSize)) {
+            return(0);
+        }
+        /* strict DER requires minimal length encoding: the first length
+         * byte must be non-zero, and the long form is only used when the
+         * length does not fit in a single byte */
+        if((data[pos + 1] == 0) || ((numLenBytes == 1) && (data[pos + 1] < 0x80))) {
+            return(0);
+        }
+        for(ii = 0; ii < numLenBytes; ++ii) {
+            length = (length << 8) | data[pos + 1 + ii];
+        }
+        pos += 1 + numLenBytes;
+    }
+
+    /* value: must consume the rest of the data exactly */
+    if((length > dataSize) || ((pos + length) != dataSize)) {
+        return(0);
+    }
+
+    return(1);
+}
+
 static int
 xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecBuffer buffer;
@@ -170,6 +237,18 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
         goto done;
     }
 
+    /*
+     * OpenSSL's d2i_PUBKEY()/d2i_PUBKEY_ex() machinery is BER-tolerant: it
+     * accepts indefinite-length and non-minimally length-encoded top-level
+     * SEQUENCES. The xmldsig11 spec requires strict DER, so validate the
+     * top-level TLV explicitly before parsing, consistent with the GnuTLS
+     * and MSCng back-ends.
+     */
+    if(xmlSecOpenSSLDerSingleTlvCheck(data, dataSize) == 0) {
+        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER TLV", xmlSecKeyDataKlassGetName(id));
+        goto done;
+    }
+
     /* read pkey */
     XMLSEC_SAFE_CAST_SIZE_TO_LONG(dataSize, dataLen, goto done, xmlSecKeyDataKlassGetName(id));
 
@@ -189,7 +268,7 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
     }
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     consumed = data - (xmlSecBufferGetData(&buffer));
     XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, xmlSecKeyDataKlassGetName(id));
     if(consumedSize < dataSize) {

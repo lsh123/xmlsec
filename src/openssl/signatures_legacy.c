@@ -710,7 +710,7 @@ xmlSecOpenSSLSignatureLegacyEcdsa_OpenSSLToXmlDsig(
             xmlSecOpenSSLError("i2d_ECDSA_SIG", NULL);
             return(-1);
         }
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, outSize, return(-1), NULL);
+        XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, outSize, { OPENSSL_free(outData); return(-1); }, NULL);
 
         ret = xmlSecBufferSetData(out, outData, outSize);
         if(ret < 0) {
@@ -741,13 +741,15 @@ xmlSecOpenSSLSignatureLegacyEcdsa_OpenSSLToXmlDsig(
     /* check sizes */
     rLen = BN_num_bytes(rr);
     if ((rLen <= 0) || (rLen > signHalfLen)) {
-        xmlSecInvalidDataError("Signature r length is zero or greater than expected based on key size", NULL);
+        xmlSecInvalidIntegerDataError("Signature r length", (int)rLen,
+            "greater than 0 and less than or equal to the signature half length", NULL);
         return(-1);
     }
 
     sLen = BN_num_bytes(ss);
     if ((sLen <= 0) || (sLen > signHalfLen)) {
-        xmlSecInvalidDataError("Signature s length is zero or greater than expected based on key size", NULL);
+        xmlSecInvalidIntegerDataError("Signature s length", (int)sLen,
+            "greater than 0 and less than or equal to the signature half length", NULL);
         return(-1);
     }
 
@@ -854,7 +856,7 @@ xmlSecOpenSSLSignatureLegacyEcdsa_XmlDSigToOpenSSL(
             goto done;
         }
 
-        /* check if any bytes remaining */
+        /* check that no bytes remain */
         consumed = data - signData;
         XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, NULL);
         if(consumedSize < signSize) {
@@ -885,7 +887,9 @@ xmlSecOpenSSLSignatureLegacyEcdsa_XmlDSigToOpenSSL(
              * https://github.com/lsh123/xmlsec/issues/941 */
             signHalfLen = signLen / 2;
         } else {
-            xmlSecInvalidDataError("Signature length doesn't match key size", NULL);
+            xmlSecInvalidIntegerDataError2("Signature length", (int)signLen,
+                "Signature half length", (int)signHalfLen,
+                "exactly twice the signature half length", NULL);
             goto done;
         }
 
@@ -914,7 +918,9 @@ xmlSecOpenSSLSignatureLegacyEcdsa_XmlDSigToOpenSSL(
         XMLSEC_OPENSSL_SAFE_CAST_UINT_TO_SIZE(BN_num_bytes(rr), rLen, goto done, NULL);
         XMLSEC_OPENSSL_SAFE_CAST_UINT_TO_SIZE(BN_num_bytes(ss), sLen, goto done, NULL);
         if((rLen <= 0) || (rLen > keyHalfLen) || (sLen <= 0) || (sLen > keyHalfLen)) {
-            xmlSecInvalidDataError("Signature r or s length is zero or greater than expected based on key size", NULL);
+            xmlSecInvalidIntegerDataError2("Signature r length", (int)rLen,
+                "Signature s length", (int)sLen,
+                "greater than 0 and less than or equal to the key half length", NULL);
             goto done;
         }
 

@@ -468,10 +468,11 @@ xmlSecOpenSSLEvpKeyDataGetKeySize(xmlSecKeyDataPtr data) {
 #endif /* XMLSEC_NO_GOST */
 
 #ifndef XMLSEC_NO_GOST2012
+    /* key sizes match the values returned by EVP_PKEY_get_bits() on OpenSSL 3.0+ */
     case NID_id_GostR3410_2012_256:
-        return(512);
+        return(256);
     case NID_id_GostR3410_2012_512:
-        return(1024);
+        return(512);
 #endif /* XMLSEC_NO_GOST2012 */
 
 #ifndef XMLSEC_NO_EDDSA

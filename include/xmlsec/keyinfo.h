@@ -86,6 +86,11 @@ typedef enum {
  * @brief Abort on unknown RetrievalMethod href.
  * @details If flag is set then we abort if an unknown href attribute
  * of <dsig:RetrievalMethod /> element is found.
+ *
+ * With this flag set the "Type" attribute is also required: a
+ * <dsig:RetrievalMethod /> element without it is rejected as well (the
+ * referenced element's own type can not be validated against the enabled
+ * key data types in that case), so the flag is fail-closed.
  */
 #define XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_UNKNOWN_HREF    0x00000010
 

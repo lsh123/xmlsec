@@ -407,7 +407,10 @@ xmlSecXPathNodeSetCollectCb(
 }
 
 /* materializes @p nset into a libxml2 node list containing every node of the
- * set; returns NULL on error */
+ * set; returns NULL on error. Note that the materialization is unbounded (O(n)
+ * time and memory for an n-node input) and the collected node set feeds the
+ * quadratic membership-test fallback of xmlSecNodeSetWalk(); see the
+ * performance note for XMLSEC_TRANSFORM_XPATH_TMPL */
 static xmlNodeSetPtr
 xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset) {
     xmlSecXPathNodeSetCollectCtx ctx;
@@ -512,6 +515,12 @@ xmlSecXPathNodeSetIsFullDocument(xmlSecNodeSetPtr nset) {
  * (A ∪ S') ∩ I = (A ∩ I) ∪ (S' ∩ I) for union. A single intersection with I at
  * the end of the chain is therefore equivalent to clipping after every union,
  * and it makes the chain evaluate to I ∩ F = O per the spec.
+ *
+ * Note that the clip materializes the whole input node set and the resulting
+ * chain hits the node-set layer's quadratic fallback, so verifying an
+ * attacker-chosen large document with an XPath2 union transform can consume
+ * unbounded CPU and memory (see the performance note for
+ * XMLSEC_TRANSFORM_XPATH_TMPL).
  */
 static xmlSecNodeSetPtr
 xmlSecXPathDataListExecute(
@@ -752,7 +761,21 @@ xmlSecTransformXPathGetKlass(void) {
  * node's index in that walk and the context size is the number of nodes, not
  * the 1/1 pair used by other implementations, so expressions relying on
  * position() or last() may select different nodes (and so produce a different
- * digest) than with another XMLDSig implementation. */
+ * digest) than with another XMLDSig implementation.
+ *
+ * Performance note (known limitation): the template result is a fully
+ * materialized node set holding every node of the document (elements,
+ * attributes, text, comments, PIs and namespace nodes), and the XPath2 union
+ * clip in xmlSecXPathNodeSetDuplicateForClip() materializes the whole input
+ * as well. Node sets with namespace nodes or non-intersection operations
+ * cannot use the fast path, so xmlSecNodeSetWalk() falls back to its
+ * quadratic membership tests: verifying an attacker-chosen large document
+ * with an XPath/XPath2 transform can consume unbounded CPU and memory
+ * (transformCtx->xpathOpsLimit bounds only libxml2's expression evaluation
+ * and does not apply here). A fix requires a node-set layer redesign (lazy
+ * predicate evaluation, non-linear membership tests or a node-count cap that
+ * would reject currently valid documents on large inputs) and is deferred to
+ * a dedicated design pass. */
 #define XMLSEC_TRANSFORM_XPATH_TMPL "(//. | //@* | //namespace::*)[boolean(%s)]"
 
 static int

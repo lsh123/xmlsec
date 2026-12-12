@@ -50,7 +50,7 @@ typedef enum {
  * @brief Binary data buffer.
  */
 struct _xmlSecBuffer {
-    xmlSecByte*         data;  /**< the pointer to buffer data. */
+    xmlSecByte*         data;  /**< the pointer to buffer data; the allocated area past the current size is always zeroed when the buffer grows. */
     xmlSecSize          size;  /**< the current data size. */
     xmlSecSize          maxSize;  /**< the max data size (allocated buffer size). */
     xmlSecAllocMode     allocMode;  /**< the memory allocation mode, default xmlSecAllocModeExact. */

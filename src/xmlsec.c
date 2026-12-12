@@ -38,6 +38,11 @@ static int gXmlSecIsInitialized = 0;
  * the load of the initial document we're parsing. It relies on undocumented
  * LibXML2 behavior in the historical versions (<2.13.0). Newer LibXML2
  * versions use the documented / supported XML_PARSE_NO_XXE parser option.
+ *
+ * Limitation: the "initial document" detection below is a heuristic that libxml2
+ * < 2.13 cannot make precise; it has two known limitations (XInclude fetches
+ * are admitted and initial loads on reused parser contexts are rejected),
+ * documented at the heuristic itself.
  */
 static xmlParserInputPtr
 xmlSecNoXxeExternalEntityLoader(
@@ -49,6 +54,30 @@ xmlSecNoXxeExternalEntityLoader(
                              xmlSecErrorsSafeString(URL));
         return(NULL);
     }
+    /* Known limitation of this heuristic: libxml2 < 2.13 offers no hook or
+     * signal that distinguishes the initial document load from other loads
+     * that reach a fresh parser context, so the check both over-admits and
+     * over-blocks:
+     * - XInclude fetches bypass it: xmlXIncludeParseFile() and
+     *   xmlXIncludeLoadTxt() create a fresh parser context and load every
+     *   include through the global loader, so each XInclude target passes
+     *   this check and is forwarded to the saved loader; an untrusted
+     *   document processed with XInclude enabled can therefore pull
+     *   arbitrary files or URLs on these libxml2 versions.
+     * - Reused contexts over-block: xmlCtxtReset() does not reset
+     *   input_id, so xmlCtxtReadFile()/xmlCtxtReadMemory()/
+     *   xmlCtxtReadIO() on a context that already parsed a document enter
+     *   with input_id >= 2 and their legitimate initial loads are rejected
+     *   here; the failure direction is fail-closed (spurious parse failures,
+     *   not a bypass).
+     * Blocking the XInclude fetches would require rejecting all loads
+     * through contexts xmlsec did not create, which would break legitimate
+     * initial loads; a correct fix is an admission state machine that tracks
+     * the loads started by xmlsec itself, and that security-critical
+     * redesign is deferred to a dedicated change. Note that on libxml2
+     * >= 2.13 this loader is not installed at all and the documented
+     * XML_PARSE_NO_XXE parser option is used instead.
+     */
     if((ctxt->input == NULL) && (ctxt->input_id <= 1)) {
         if(xmlSecDefaultExternalEntityLoader == NULL) {
             xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,

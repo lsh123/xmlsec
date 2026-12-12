@@ -196,7 +196,17 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
 #if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
     /* the application is responsible for the policy of loading DLLs (e.g., prevent DLL
      * preloading attacks from the current directory) because we always load the back-end by
-     * its bare module name */
+     * its bare module name.
+     *
+     * Note: the default flags value 0 keeps the legacy LoadLibrary search order, which
+     * still includes the current directory (after the application/system directories but
+     * before the PATH directories), so a back-end DLL planted by an attacker in a writable
+     * working directory could be loaded and executed in-process. Hardened flags such as
+     * LOAD_LIBRARY_SEARCH_DEFAULT_DIRS would exclude the current directory out of the box,
+     * but changing the default could break deployments that rely on the current-directory
+     * resolution of the back-end DLL, so the secure default is deferred; applications can
+     * already select a hardened search order at compile time by defining
+     * XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS */
     lib->handle = LoadLibraryExW(wcLibFilename, NULL,  XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS);
     if(lib->handle == NULL) {
         xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);

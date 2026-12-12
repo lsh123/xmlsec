@@ -28,7 +28,13 @@
  *****************************************************************************/
 /* These lists hold raw pointers to key data klass structs owned by xmlsec
  * itself and by dynamically loaded crypto backends. When a backend module is unloaded,
- * the pointers become dangling.
+ * the pointers become dangling: there is no unregister API (no
+ * xmlSecKeyDataIdsUnregister() exists) that could purge a backend's klasses, so
+ * xmlSecCryptoDLUnloadLibrary() cannot clean up after itself and any later key
+ * data lookup (by name, href or node) would dereference unmapped memory. A
+ * backend that has registered klasses must therefore not be unloaded; a proper
+ * fix (an unregister entry point or owner/generation tags that invalidate the
+ * entries) would require a new public API and is deferred.
  *
  * The lists below are plain mutable state that is read and written without any
  * synchronization, so xmlSecKeyDataIdsRegister(), xmlSecKeyDataIdsRegisterDisabled(),
@@ -48,6 +54,10 @@ static int xmlSecImportPersistKey = 0;
  * Note: the returned list is owned by the library and is intended for read-only
  * access; adding, replacing or removing items can corrupt the key data registry.
  *
+ * Limitation: there is no way to unregister a klass from this list; unloading a
+ * crypto backend leaves dangling pointers in it (see the notes for the global
+ * key data lists).
+ *
  * The list is not synchronized with #xmlSecKeyDataIdsRegister() or
  * #xmlSecKeyDataIdsRegisterDisabled(): walking it while another thread registers
  * a key data klass (e.g. while loading a crypto backend) is a data race
@@ -65,6 +75,10 @@ xmlSecKeyDataIdsGet(void) {
  *
  * Note: the returned list is owned by the library and is intended for read-only
  * access; adding, replacing or removing items can corrupt the key data registry.
+ *
+ * Limitation: there is no way to unregister a klass from this list; unloading a
+ * crypto backend leaves dangling pointers in it (see the notes for the global
+ * key data lists).
  *
  * Note: the list is not synchronized with #xmlSecKeyDataIdsRegister(): walking it
  * while another thread registers a key data klass (e.g. while loading a crypto

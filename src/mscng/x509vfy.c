@@ -733,8 +733,9 @@ xmlSecMSCngCheckRevocation(
 }
 
 /* Returns 1 if @p issuerCert is allowed to sign other certificates: the basic
- * constraints extension must have the cA flag set and, if the key usage extension
- * is present, it must include keyCertSign (RFC 5280, sections 4.2.1.3 and 4.2.1.9).
+ * constraints extension (RFC 5280, section 4.2.1.9) must have the cA flag set and,
+ * if the key usage extension (RFC 5280, section 4.2.1.3) is present, it must include
+ * keyCertSign.
  * A version 1 certificate whose subject and issuer names match (version 1
  * certificates can't have extensions) is accepted as an issuer, as the other
  * backends do for old-style root certificates; the self-signature is not
@@ -792,6 +793,55 @@ xmlSecMSCngX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {
     if(basicConstraints.fCA != TRUE) {
         xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
             "issuer certificate is not a CA certificate");
+        return(0);
+    }
+
+    /* success */
+    return(1);
+}
+
+/* Checks the basicConstraints pathLenConstraint of the issuer certificate @p issuerCert
+ * against the number of non-self-issued intermediate CA certificates below it on the
+ * current chain branch. @p intermediatesBelow is the depth of the certificate that
+ * @p issuerCert issued: by the time this function is called, every certificate between
+ * the branch's start certificate and that issuer (both excluded) has been validated as
+ * a non-self-issued CA certificate, so the count equals the depth.
+ * Returns 1 if the constraint is satisfied or absent, 0 if it is violated, or a negative
+ * value if an error occurs. */
+static int
+xmlSecMSCngX509StoreVerifyPathLenConstraint(
+    PCCERT_CONTEXT issuerCert,
+    xmlSecSize intermediatesBelow
+) {
+    PCERT_EXTENSION ext;
+    CERT_BASIC_CONSTRAINTS2_INFO basicConstraints;
+    DWORD basicConstraintsSize = sizeof(basicConstraints);
+    BOOL ret;
+
+    xmlSecAssert2(issuerCert != NULL, -1);
+    xmlSecAssert2(issuerCert->pCertInfo != NULL, -1);
+
+    /* no basic constraints extension means no pathLenConstraint (the issuer has already
+     * been validated as a CA certificate by xmlSecMSCngX509StoreIsCaCert) */
+    ext = CertFindExtension(szOID_BASIC_CONSTRAINTS2, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext == NULL) {
+        return(1);
+    }
+
+    memset(&basicConstraints, 0, sizeof(basicConstraints));
+    ret = CryptDecodeObjectEx(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+        X509_BASIC_CONSTRAINTS2, ext->Value.pbData, ext->Value.cbData,
+        0, NULL, &basicConstraints, &basicConstraintsSize);
+    if(ret != TRUE) {
+        xmlSecMSCngLastError("CryptDecodeObjectEx(X509_BASIC_CONSTRAINTS2)", NULL);
+        return(-1);
+    }
+
+    if(basicConstraints.fPathLenConstraint &&
+       (basicConstraints.dwPathLenConstraint < intermediatesBelow)) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "issuer certificate pathLenConstraint is exceeded");
         return(0);
     }
 
@@ -861,13 +911,21 @@ xmlSecMSCngX509StoreVerifySubject(PCCERT_CONTEXT cert, PCCERT_CONTEXT issuerCert
  * @param store the certificate store
  * @param name the name of the subject to search for
  * @param cert the certificate
+ * @param ppStoreCert if not NULL and a matching certificate is found, receives the
+ * matched store certificate; the caller then owns it and must release it with
+ * CertFreeCertificateContext(). If NULL, the matched certificate is released
+ * internally. Only meaningful on a return value of 1.
  * @return 1 if a certificate with the subject name @p name is found and
  * successfully signs @p cert (xmlSecMSCngX509StoreVerifySubject), 0 if no
  * such certificate exists, or a negative value if an error occurs.
  */
 static int
-xmlSecMSCngX509StoreContainsCert(HCERTSTORE store, CERT_NAME_BLOB* name, PCCERT_CONTEXT cert)
-{
+xmlSecMSCngX509StoreContainsCert(
+    HCERTSTORE store,
+    CERT_NAME_BLOB* name,
+    PCCERT_CONTEXT cert,
+    PCCERT_CONTEXT* ppStoreCert
+) {
     PCCERT_CONTEXT storeCert = NULL;
     int ret;
 
@@ -899,7 +957,11 @@ xmlSecMSCngX509StoreContainsCert(HCERTSTORE store, CERT_NAME_BLOB* name, PCCERT_
         }
 
         /* success */
-        CertFreeCertificateContext(storeCert);
+        if(ppStoreCert != NULL) {
+            (*ppStoreCert) = storeCert;
+        } else {
+            CertFreeCertificateContext(storeCert);
+        }
         return(1);
     }
 }
@@ -962,33 +1024,68 @@ xmlSecMSCngX509StoreVerifyCertificateValidityAndRevocation(
     return(1);
 }
 
-/* returns 1 if verified, 0 if not, or a negative value if an error occurs */
+/* returns 1 if verified, 0 if not, or a negative value if an error occurs;
+ * @p depth is the depth of @p cert on the current chain branch, equal to the
+ * number of non-self-issued intermediate CA certificates below the issuer of
+ * @p cert; used to enforce the basicConstraints pathLenConstraint of a
+ * trusted issuer certificate */
 static int
-xmlSecMSCngX509StoreVerifyCertificateTrust(PCCERT_CONTEXT cert, HCERTSTORE trustedStore)
+xmlSecMSCngX509StoreVerifyCertificateTrust(PCCERT_CONTEXT cert, HCERTSTORE trustedStore, xmlSecSize depth)
 {
+    PCCERT_CONTEXT issuerCert = NULL;
     int ret;
 
     xmlSecAssert2(cert != NULL, -1);
     xmlSecAssert2(trustedStore != NULL, -1);
 
     /* does trustedStore contain cert directly? */
-    ret = xmlSecMSCngX509StoreContainsCert(trustedStore, &(cert->pCertInfo->Subject), cert);
+    ret = xmlSecMSCngX509StoreContainsCert(trustedStore, &(cert->pCertInfo->Subject), cert, NULL);
     if(ret < 0) {
         xmlSecInternalError("xmlSecMSCngX509StoreContainsCert", NULL);
         return(-1);
     } else if(ret == 1) {
-        /* success */
-        return(1);
+        /* Enforce basicConstraints pathLenConstraint against the number of
+         * non-self-issued intermediate CA certificates below it (equal to
+         * @p depth) */
+        ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(cert, depth);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngX509StoreVerifyPathLenConstraint", NULL);
+            return(-1);
+        }
+        if(ret == 1) {
+            /* success */
+            return(1);
+        }
+        /* pathLenConstraint violated: this trusted issuer cannot anchor a
+         * chain of this length; report no trust so that the caller keeps
+         * searching for an issuer in the document stores */
+        return(0);
     }
 
     /* does trustedStore contain the issuer cert? */
-    ret = xmlSecMSCngX509StoreContainsCert(trustedStore, &(cert->pCertInfo->Issuer), cert);
+    ret = xmlSecMSCngX509StoreContainsCert(trustedStore, &(cert->pCertInfo->Issuer), cert, &issuerCert);
     if(ret < 0) {
         xmlSecInternalError("xmlSecMSCngX509StoreContainsCert", NULL);
         return(-1);
     } else if(ret == 1) {
-        /* success */
-        return(1);
+        /* Enforce basicConstraints pathLenConstraint against the number of
+         * non-self-issued intermediate CA certificates below it (equal to
+         * @p depth) */
+        ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert, depth);
+        CertFreeCertificateContext(issuerCert);
+        issuerCert = NULL;
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngX509StoreVerifyPathLenConstraint", NULL);
+            return(-1);
+        }
+        if(ret == 1) {
+            /* success */
+            return(1);
+        }
+        /* pathLenConstraint violated: this trusted issuer cannot anchor a
+         * chain of this length; report no trust so that the caller keeps
+         * searching for an issuer in the document stores */
+        return(0);
     }
 
     /* no luck */
@@ -1043,6 +1140,7 @@ xmlSecMSCngX509StoreFindIssuer(HCERTSTORE store, PCCERT_CONTEXT cert) {
 struct xmlSecMSCngX509StoreVerifyCertificateChainStep {
     PCCERT_CONTEXT cert;
     BOOL freeCert;
+    xmlSecSize depth; /* 0 for the initial certificate; each pushed issuer is one deeper */
 };
 #define XMLSEC_MSCNG_X509_STORE_VERIFY_CERTIFICATE_CHAIN_STEP_SIZE 32
 #define XMLSEC_MSCNG_X509_STORE_VERIFY_CERTIFICATE_CHAIN_MAX_DEPTH 100
@@ -1068,6 +1166,13 @@ xmlSecMSCngX509GetCertHash(PCCERT_CONTEXT pCert, BYTE* pHash, DWORD* hashSize) {
 /**
  * @brief Verifies @p cert against the trusted store.
  * @details Verifies @p cert based on trustedStore (ignoring system trusted certificates).
+ * Each issuer certificate's basicConstraints pathLenConstraint is enforced against the
+ * number of non-self-issued intermediate CA certificates below it on the current branch.
+ * Note: the RFC 5280 name constraints extension (section 4.2.1.10) is not checked on any
+ * certificate in the chain: subject names are not validated against any CA's
+ * nameConstraints, so a chain falling outside a trusted CA's name constraints is accepted
+ * as long as it reaches a certificate in the trusted store (the CAPI chain-engine based
+ * verification of system trusted certificates does enforce name constraints).
  * @param cert the certificate to verify.
  * @param time pointer to FILETIME that we are interested in (if NULL, don't check certificate notBefore/notAfter)
  * @param trustedStore trusted certificates added via xmlSecMSCngX509StoreAdoptCert().
@@ -1114,15 +1219,18 @@ xmlSecMSCngX509StoreVerifyCertificateChain(
 
     queue[0].cert = cert;
     queue[0].freeCert = FALSE;
+    queue[0].depth = 0;
     queueSize = 1;
 
     while(queueSize > 0) {
         PCCERT_CONTEXT issuerCert = NULL;
         xmlSecSize ii;
+        xmlSecSize depth;
         BOOL alreadySeen = FALSE;
 
         currentCert = queue[queueSize - 1].cert;
         freeCurrentCert = queue[queueSize - 1].freeCert;
+        depth = queue[queueSize - 1].depth;
         --queueSize;
 
         /* limit the chain depth to avoid excessive work on crafted inputs */
@@ -1179,7 +1287,7 @@ xmlSecMSCngX509StoreVerifyCertificateChain(
             freeCurrentCert = FALSE;
             continue;
         }
-        ret = xmlSecMSCngX509StoreVerifyCertificateTrust(currentCert, trustedStore);
+        ret = xmlSecMSCngX509StoreVerifyCertificateTrust(currentCert, trustedStore, depth);
         if(ret < 0) {
             xmlSecInternalError("xmlSecMSCngX509StoreVerifyCertificateTrust", NULL);
             goto done;
@@ -1212,23 +1320,52 @@ xmlSecMSCngX509StoreVerifyCertificateChain(
             /* try issuer in certStore */
             issuerCert = xmlSecMSCngX509StoreFindIssuer(certStore, currentCert);
             if(issuerCert != NULL) {
-                queue[queueSize].cert = issuerCert;
-                queue[queueSize].freeCert = TRUE;
-                ++queueSize;
+                /* enforce the issuer's basicConstraints pathLenConstraint: the number of
+                 * non-self-issued intermediate CA certificates below it on this branch is
+                 * equal to the depth of the certificate it issued */
+                ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert, depth);
+                if(ret < 0) {
+                    CertFreeCertificateContext(issuerCert);
+                    xmlSecInternalError("xmlSecMSCngX509StoreVerifyPathLenConstraint", NULL);
+                    goto done;
+                }
+                if(ret == 1) {
+                    queue[queueSize].cert = issuerCert;
+                    queue[queueSize].freeCert = TRUE;
+                    queue[queueSize].depth = depth + 1;
+                    ++queueSize;
+                } else {
+                    /* pathLenConstraint violated on this branch; skip this issuer and
+                     * try the other store below */
+                    CertFreeCertificateContext(issuerCert);
+                }
             }
 
             /* try issuer in untrustedStore */
             issuerCert = xmlSecMSCngX509StoreFindIssuer(untrustedStore, currentCert);
             if(issuerCert != NULL) {
-                if(queueSize >= queueMaxSize) {
-                    /* can't happen: the queue was resized above to fit two more entries */
+                /* see the pathLenConstraint check for the certStore issuer above */
+                ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert, depth);
+                if(ret < 0) {
                     CertFreeCertificateContext(issuerCert);
-                    xmlSecInternalError("queue is full", NULL);
+                    xmlSecInternalError("xmlSecMSCngX509StoreVerifyPathLenConstraint", NULL);
                     goto done;
                 }
-                queue[queueSize].cert = issuerCert;
-                queue[queueSize].freeCert = TRUE;
-                ++queueSize;
+                if(ret == 1) {
+                    if(queueSize >= queueMaxSize) {
+                        /* can't happen: the queue was resized above to fit two more entries */
+                        CertFreeCertificateContext(issuerCert);
+                        xmlSecInternalError("queue is full", NULL);
+                        goto done;
+                    }
+                    queue[queueSize].cert = issuerCert;
+                    queue[queueSize].freeCert = TRUE;
+                    queue[queueSize].depth = depth + 1;
+                    ++queueSize;
+                } else {
+                    /* pathLenConstraint violated on this branch; skip this issuer and try the other store below */
+                    CertFreeCertificateContext(issuerCert);
+                }
             }
         }
 

@@ -108,6 +108,15 @@ xmlSecMSCngAppParseConfig(const char* config, LPTSTR* pCurrentUserStoreName, LPT
         }
     }
 
+    if((*pCurrentUserStoreName == NULL) && (*pLocalMachineStoreName == NULL)) {
+        /* a config that specifies no cert store names at all (e.g. ":") is invalid:
+         * reject it so that the double-initialization guard in xmlSecMSCngAppInit
+         * cannot be bypassed by a degenerate config */
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_CONFIG, NULL,
+            "config=%s does not specify any cert store names", xmlSecErrorsSafeString(config));
+        return(-1);
+    }
+
     return(0);
 }
 

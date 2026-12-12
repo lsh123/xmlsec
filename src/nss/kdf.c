@@ -402,7 +402,6 @@ xmlSecNssConcatKdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecB
     xmlSecByte* fixedInfoData;
     xmlSecSize fixedInfoSize;
     xmlSecByte* outData;
-    SECOidData* oidData;
     unsigned int hashLen;
     unsigned int keyLen;
     xmlSecSize pos;
@@ -431,12 +430,6 @@ xmlSecNssConcatKdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecB
     fixedInfoData = xmlSecBufferGetData(&(ctx->u.concatKdf.fixedInfo));
     fixedInfoSize = xmlSecBufferGetSize(&(ctx->u.concatKdf.fixedInfo));
 
-    oidData = SECOID_FindOIDByTag(ctx->u.concatKdf.digestAlgo);
-    if(oidData == NULL) {
-        xmlSecNssError("SECOID_FindOIDByTag", NULL);
-        return(-1);
-    }
-
     ret = xmlSecBufferSetSize(out, outLen);
     if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferSetSize", NULL,
@@ -448,8 +441,10 @@ xmlSecNssConcatKdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecB
 
     /* one digest context is reused for all counter blocks: PK11_DigestBegin
      * starts a fresh operation on each block, since PK11_DigestFinal clears
-     * the previous one (Begin after Final is an explicit NSS-supported pattern) */
-    hashCtx = PK11_CreateDigestContext(oidData->offset);
+     * the previous one (Begin after Final is an explicit NSS-supported
+     * pattern); PK11_CreateDigestContext takes the SECOidTag directly (the
+     * tag is validated in SetKeyReq and an invalid one fails here) */
+    hashCtx = PK11_CreateDigestContext(ctx->u.concatKdf.digestAlgo);
     if(hashCtx == NULL) {
         xmlSecNssError("PK11_CreateDigestContext", NULL);
         goto done;
@@ -912,10 +907,11 @@ xmlSecNssHkdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecBuffer
 
     XMLSEC_SAFE_CAST_SIZE_TO_INT(outLen, outputLen, goto done, NULL);
     /*
-     * CKM_HKDF_DATA produces a CKO_DATA object, which does not support
-     * cryptographic operation attributes (CKA_SIGN/CKA_VERIFY), so pass
-     * no operation flags; the derived key is used only as a raw-value
-     * carrier via PK11_ExtractKeyValue/PK11_GetKeyData below.
+     * CKM_HKDF_DATA produces a CKO_DATA object. NSS ignores the operation
+     * attribute for CKO_DATA output (PK11_DeriveWithTemplate skips it for
+     * CKM_HKDF_DATA), so CKA_DERIVE is passed here only for symmetry with
+     * NSS's own usage (e.g. tls13hkdf.c); the derived key is used only as
+     * a raw-value carrier via PK11_ExtractKeyValue/PK11_GetKeyData below.
      */
     derived = PK11_Derive(ikm, CKM_HKDF_DATA, &paramsItem,
                 CKM_HKDF_DERIVE, CKA_DERIVE, outputLen);
@@ -998,7 +994,7 @@ xmlSecNssKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
     }
 
     if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
-        if(transform->expectedOutputSize <= 0) {
+        if(transform->expectedOutputSize == 0) {
             xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL, "KDF output key size is not specified");
             return(-1);
         }

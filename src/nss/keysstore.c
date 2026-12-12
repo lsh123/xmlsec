@@ -328,13 +328,17 @@ xmlSecNssKeysStoreFindKey(xmlSecKeyStorePtr store, const xmlChar* name, xmlSecKe
         }
 
         /* the key built from the NSS DB might not satisfy the request
-         * (e.g. a different key data klass or a public-only key when a
-         * private one was required); filter it out the same way the
-         * simple keys store does, so callers do not have to discard it.
-         * xmlSecKeyMatch can return -1 on an internal error (its asserts
-         * log and return instead of aborting), so the "match < 0" branch
-         * below is live defensive code, consistent with the codebase idiom
-         * of checking every return value */
+         * (e.g. a different key data klass or key bits size); filter it
+         * out the same way the simple keys store does, so callers do not
+         * have to discard it. Note that the guard above only rejects a
+         * lookup that produced no key at all: a Public|Private request
+         * with a missing private key still yields a public-only key that
+         * reaches this filter, and since the type check in xmlSecKeyMatch
+         * is AND-based, only the keyId/keyBitsSize checks can filter such
+         * a key out. xmlSecKeyMatch can return -1 on an internal error
+         * (its asserts log and return instead of aborting), so the
+         * "match < 0" branch below is live defensive code, consistent
+         * with the codebase idiom of checking every return value */
         match = xmlSecKeyMatch(key, name, keyReq);
         if(match < 0) {
             xmlSecInternalError("xmlSecKeyMatch", xmlSecKeyStoreGetName(store));

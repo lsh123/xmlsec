@@ -963,12 +963,7 @@ xmlSecNssX509VerifyCRLTimeValidity(const CERTSignedCrl* crl, xmlSecKeyInfoCtxPtr
     }
 
     /* Get verification time */
-    if(keyInfoCtx->certsVerificationTime > 0) {
-        /* convert the time since epoch in seconds to microseconds */
-        verification_time = (PRTime)keyInfoCtx->certsVerificationTime * PR_USEC_PER_SEC;
-    } else {
-        verification_time = PR_Now();
-    }
+    verification_time = xmlSecNssX509StoreGetVerificationTime(keyInfoCtx);
 
     /* Get thisUpdate: thisUpdate is a required field in a CRL (RFC 5280) */
     if(crl->crl.lastUpdate.data == NULL) {

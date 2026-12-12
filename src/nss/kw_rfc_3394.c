@@ -506,8 +506,12 @@ xmlSecNssKWRfc3394CipherOp(xmlSecNssKWRfc3394CtxPtr ctx, const xmlSecByte * in, 
         goto done;
     }
     XMLSEC_SAFE_CAST_INT_TO_SIZE(outlen, outLen, goto done, NULL);
+
+    /* the cipher call must write exactly one block */
     if (outLen != sizeof(ctx->scratchIn)) {
-        xmlSecNssError("PK11_CipherOp", NULL);
+        xmlSecInternalError3("PK11_CipherOp", NULL,
+            "outLen=" XMLSEC_SIZE_FMT ", expected " XMLSEC_SIZE_FMT,
+            outLen, (xmlSecSize)sizeof(ctx->scratchIn));
         goto done;
     }
 

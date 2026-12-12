@@ -40,7 +40,7 @@ extern "C" {
 /**
  * Maximum digest output size in bytes
  */
-#define XMLSEC_NSS_MAX_DIGEST_SIZE              128
+#define XMLSEC_NSS_MAX_DIGEST_SIZE              ((xmlSecSize)128)
 
 SECOidTag   xmlSecNssGetDigestFromHref                  (const xmlChar* href);
 
@@ -118,12 +118,12 @@ CERTSignedCrl*   xmlSecNssX509CrlDerRead                (xmlSecByte* buf,
 int              xmlSecNssX509CertGetTime               (PRTime* t,
                                                          time_t* res);
 
-CERTCertList*   xmlSecNssKeyDataX509GetCerts            (xmlSecKeyDataPtr data);
 xmlSecNssX509CrlNodePtr xmlSecNssKeyDataX509GetCrls     (xmlSecKeyDataPtr data);
-int              xmlSecNssX509DataVerifyAndCopyKeyInfoCrls (xmlSecKeyDataStorePtr store,
-                                                           xmlSecKeyDataPtr data,
-                                                           xmlSecKeyInfoCtxPtr keyInfoCtx,
-                                                           const CERTSignedCrl* const** res);
+int              xmlSecNssX509DataVerifyAndCopyKeyInfoCrls
+                                                        (xmlSecKeyDataStorePtr store,
+                                                         xmlSecKeyDataPtr data,
+                                                         xmlSecKeyInfoCtxPtr keyInfoCtx,
+                                                         const CERTSignedCrl* const** res);
 
 
 CERTCertificate*    xmlSecNssX509StoreVerifyCerts       (xmlSecKeyDataStorePtr store,

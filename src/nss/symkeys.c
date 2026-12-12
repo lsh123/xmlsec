@@ -326,6 +326,8 @@ xmlSecNssKeyDataAesSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSize 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataAesId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
+    /* The exact key size is validated by the cipher transform rather than
+     * here, consistent with the other crypto backends. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -365,6 +367,8 @@ xmlSecNssKeyDataCamelliaSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSec
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataCamelliaId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
+    /* The exact key size is validated by the cipher transform rather than
+     * here, consistent with the other crypto backends. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -404,6 +408,8 @@ xmlSecNssKeyDataDesSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSize 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataDesId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
+    /* The exact key size is validated by the cipher transform rather than
+     * here, consistent with the other crypto backends. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -444,6 +450,8 @@ xmlSecNssKeyDataChaCha20Set(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSec
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataChaCha20Id), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
+    /* The exact key size is validated by the cipher transform rather than
+     * here, consistent with the other crypto backends. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -542,8 +550,8 @@ xmlSecNssKeyDataPbkdf2Set(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSi
 XMLSEC_NSS_SYMKEY_KLASS(KeyDataConcatKdf, xmlSecNameConcatKdf, xmlSecHrefConcatKdf)
 
 /**
- * @brief The ConcatKDF key data klass.
- * @return ConcatKDF key data klass.
+ * @brief The ConcatKdf key data klass.
+ * @return ConcatKdf key data klass.
  */
 xmlSecKeyDataId
 xmlSecNssKeyDataConcatKdfGetKlass(void) {
@@ -551,8 +559,8 @@ xmlSecNssKeyDataConcatKdfGetKlass(void) {
 }
 
 /**
- * @brief Sets the value of ConcatKDF key data.
- * @param data the pointer to ConcatKDF key data.
+ * @brief Sets the value of ConcatKdf key data.
+ * @param data the pointer to ConcatKdf key data.
  * @param buf the pointer to key value.
  * @param bufSize the key value size (in bytes).
  * @return 0 on success or a negative value if an error occurs.

@@ -42,8 +42,12 @@
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"
 
-/* The ML-KEM APIs used below (kyber.h) require NSS >= 3.129; on older NSS
-   XMLSEC_NO_MLKEM is defined (include/xmlsec/nss/crypto.h) and this file
+/* ML-KEM key transport requires NSS >= 3.129: that release added ML-KEM-512
+   support to freebl and softoken (older NSS already supports the ML-KEM-768
+   and ML-KEM-1024 variants, but XMLSEC_NO_MLKEM is defined for all NSS
+   versions below 3.129; the kyber.h and pk11pub.h declarations used below
+   are present earlier and are not the limiting factor). When
+   XMLSEC_NO_MLKEM is defined (include/xmlsec/nss/crypto.h) this file
    compiles to a no-op */
 #ifndef XMLSEC_NO_MLKEM
 

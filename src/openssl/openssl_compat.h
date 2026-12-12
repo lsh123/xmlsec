@@ -49,6 +49,11 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 #endif /* EVP_read_pw_string */
 
 /* simply return success */
+#ifndef PKCS12_mac_present
+#define PKCS12_mac_present(p12)           (1)
+#endif  /* PKCS12_mac_present */
+
+/* simply return success */
 #ifndef sk_X509_reserve
 #define sk_X509_reserve(crts, num)        (1)
 #endif  /* sk_X509_reserve */
@@ -70,6 +75,11 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 #define XMLSEC_OPENSSL_NO_STORE                    1
 #define XMLSEC_OPENSSL_NO_DEEP_COPY                1
 #define XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS  1
+
+/* simply return success */
+#ifndef PKCS12_mac_present
+#define PKCS12_mac_present(p12)           (1)
+#endif  /* PKCS12_mac_present */
 
 /* simply return success */
 #ifndef sk_X509_reserve

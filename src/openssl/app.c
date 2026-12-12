@@ -406,7 +406,7 @@ xmlSecOpenSSLAppKeyLoadMemory(
         return(NULL);
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, format) != 1) {
         xmlSecInternalError("xmlSecOpenSSLAppCheckMemoryBioConsumed", NULL);
         xmlSecKeyDestroy(key);
@@ -638,10 +638,6 @@ xmlSecOpenSSLAppEngineKeyLoad(const char *engineName, const char *engineKeyId,
 
     if(ENGINE_ctrl_cmd(engine, "SET_USER_INTERFACE", 0, (void *)UI_null(), 0, 1) <= 0) {
         xmlSecOpenSSLError("ENGINE_ctrl_cmd(SET_USER_INTERFACE)", NULL);
-        goto done;
-    }
-    if(!ENGINE_set_default(engine, ENGINE_METHOD_ALL)) {
-        xmlSecOpenSSLError("ENGINE_set_default", NULL);
         goto done;
     }
     if(!ENGINE_init(engine)) {
@@ -971,6 +967,9 @@ xmlSecOpenSSLAppStoreKeyLoad(const char *uri, xmlSecKeyDataType type, const char
         goto done;
     }
 
+    /* Discard any stale OpenSSL errors left on the thread error queue */
+    ERR_clear_error();
+
     /* load everything from store */
     while (!OSSL_STORE_eof(storeCtx)) {
         info = OSSL_STORE_load(storeCtx);
@@ -1286,7 +1285,7 @@ xmlSecOpenSSLAppKeyCertLoadMemory(
         return(-1);
     }
 
-    /* check if any bytes remaining before adopting the cert into the key */
+    /* check that no bytes remain before adopting the cert into the key */
     if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, certFormat) != 1) {
         X509_free(cert);
         BIO_free_all(bio);
@@ -1435,7 +1434,7 @@ xmlSecOpenSSLAppPkcs12LoadMemory(
         return(NULL);
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, xmlSecKeyDataFormatPkcs12) != 1) {
         xmlSecInternalError("xmlSecOpenSSLAppCheckMemoryBioConsumed", NULL);
         xmlSecKeyDestroy(key);
@@ -1507,12 +1506,20 @@ xmlSecOpenSSLAppPkcs12LoadBIO(
     pwdSize = (pwd != NULL) ? strlen(pwd) : 0;
     XMLSEC_SAFE_CAST_SIZE_T_TO_INT(pwdSize, pwdLen, goto done, NULL);
 
-    XMLSEC_OPENSSL_PUSH_LIB_CTX(goto done);
-    ret = PKCS12_verify_mac(p12, pwd, ((pwd != NULL) ? pwdLen : 0));
-    XMLSEC_OPENSSL_POP_LIB_CTX();
-    if(ret != 1) {
-        xmlSecOpenSSLError("PKCS12_verify_mac", NULL);
-        goto done;
+    /*
+     * The MAC is optional in PKCS#12 (RFC 7292). PKCS12_parse() below
+     * verifies it only when one is present, so run the explicit check only
+     * when a MAC actually exists; otherwise valid MAC-less files would be
+     * rejected here because PKCS12_verify_mac() fails with MAC absent.
+     */
+    if(PKCS12_mac_present(p12)) {
+        XMLSEC_OPENSSL_PUSH_LIB_CTX(goto done);
+        ret = PKCS12_verify_mac(p12, pwd, ((pwd != NULL) ? pwdLen : 0));
+        XMLSEC_OPENSSL_POP_LIB_CTX();
+        if(ret != 1) {
+            xmlSecOpenSSLError("PKCS12_verify_mac", NULL);
+            goto done;
+        }
     }
 
     XMLSEC_OPENSSL_PUSH_LIB_CTX(goto done);
@@ -1799,7 +1806,7 @@ xmlSecOpenSSLAppKeysMngrCertLoadMemory(
         return(-1);
     }
 
-    /* check if any bytes remaining before adding the cert to the store */
+    /* check that no bytes remain before adding the cert to the store */
     if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, format) != 1) {
         X509_free(cert);
         BIO_free_all(bio);
@@ -1942,7 +1949,7 @@ xmlSecOpenSSLAppKeysMngrCrlLoadMemory(
         return(-1);
     }
 
-    /* check if any bytes remaining before adding the CRL to the store */
+    /* check that no bytes remain before adding the CRL to the store */
     if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, format) != 1) {
         X509_CRL_free(crl);
         BIO_free_all(bio);
@@ -2043,7 +2050,7 @@ xmlSecOpenSSLAppKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *fil
         goto done;
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     if(xmlSecOpenSSLAppCheckFileBioConsumed(bio, format) != 1) {
         xmlSecInternalError2("xmlSecOpenSSLAppCheckFileBioConsumed", NULL, "filename=%s", xmlSecErrorsSafeString(filename));
         goto done;

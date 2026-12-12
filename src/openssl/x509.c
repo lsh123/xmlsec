@@ -932,7 +932,8 @@ xmlSecOpenSSLX509CertDerWrite(X509* cert, xmlSecBufferPtr buf) {
 
     ret = xmlSecBufferSetData(buf, data, size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferSetData", NULL);
+        xmlSecInternalError2("xmlSecBufferSetData", NULL,
+            "size=" XMLSEC_SIZE_FMT, size);
         goto done;
     }
 
@@ -1067,8 +1068,8 @@ xmlSecOpenSSLX509GetDigestFromAlgorithm(const xmlChar* href) {
 #ifndef XMLSEC_NO_SHA256
         return(EVP_sha256());
 #else  /* XMLSEC_NO_SHA256 */
-        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
-            "SHA256 is disabled; href=%s", xmlSecErrorsSafeString(href));
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "SHA256 is disabled");
         return(NULL);
 #endif /* XMLSEC_NO_SHA256 */
     } else
@@ -1914,9 +1915,9 @@ xmlSecOpenSSLX509CertDerRead(const xmlSecByte* buf, xmlSecSize size) {
         goto done;
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     if(BIO_ctrl_pending(bio) > 0) {
-        xmlSecInvalidSizeDataError("Remaining in buffer", BIO_ctrl_pending(bio), "0 bytes",  NULL);
+        xmlSecInvalidSizeDataError("Remaining in buffer", (xmlSecSize)BIO_ctrl_pending(bio), "0 bytes",  NULL);
         X509_free(cert);
         cert = NULL;
         goto done;
@@ -1949,9 +1950,9 @@ xmlSecOpenSSLX509CrlDerRead(const xmlSecByte* buf, xmlSecSize size) {
         goto done;
     }
 
-    /* check if any bytes remaining */
+    /* check that no bytes remain */
     if(BIO_ctrl_pending(bio) > 0) {
-        xmlSecInvalidSizeDataError("Remaining in buffer", BIO_ctrl_pending(bio), "0 bytes",  NULL);
+        xmlSecInvalidSizeDataError("Remaining in buffer", (xmlSecSize)BIO_ctrl_pending(bio), "0 bytes",  NULL);
         goto done;
     }
 
@@ -2058,7 +2059,7 @@ xmlSecOpenSSLX509NameToString(XMLSEC_OPENSSL400_CONST X509_NAME* name, char* buf
 
 done:
     if(mem != NULL) {
-        BIO_free(mem);
+        BIO_free_all(mem);
     }
     return(res);
 }

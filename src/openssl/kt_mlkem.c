@@ -260,8 +260,11 @@ xmlSecOpenSSLMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         expectedKL = 512;
     } else if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformMLKEM768Id)) {
         expectedKL = 768;
-    } else {
+    } else if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformMLKEM1024Id)) {
         expectedKL = 1024;
+    } else {
+        xmlSecInvalidTransformError(transform);
+        return(-1);
     }
     if(xmlSecOpenSSLKeyDataMLKEMGetKL(xmlSecKeyGetValue(key)) != expectedKL) {
         xmlSecInvalidTypeError("ML-KEM key parameter set mismatch",
@@ -360,7 +363,7 @@ xmlSecOpenSSLMLKEMEncapsulate(xmlSecOpenSSLMLKEMCtxPtr ctx, xmlSecBufferPtr ciph
         goto done;
     }
     if(ssSize > sizeof(ssBuf)) {
-        xmlSecInternalError2("Shared secret size is too big", NULL, "size=" XMLSEC_SIZE_T_FMT, ssSize);
+        xmlSecInvalidSizeMoreThanError("Shared secret size", ssSize, sizeof(ssBuf), NULL);
         goto done;
     }
     queriedSsSize = ssSize;
@@ -393,8 +396,7 @@ xmlSecOpenSSLMLKEMEncapsulate(xmlSecOpenSSLMLKEMCtxPtr ctx, xmlSecBufferPtr ciph
     }
     /* the actual sizes must match the sizes reported by the size query */
     if(ssSize != queriedSsSize || ssSize > sizeof(ssBuf)) {
-        xmlSecInternalError3("Shared secret size changed after encapsulation", NULL,
-            "queried=" XMLSEC_SIZE_FMT " actual=" XMLSEC_SIZE_FMT, queriedSsSize, ssSize);
+        xmlSecInvalidSizeError("Shared secret size", ssSize, queriedSsSize, NULL);
         goto done;
     }
 
@@ -410,6 +412,10 @@ xmlSecOpenSSLMLKEMEncapsulate(xmlSecOpenSSLMLKEMCtxPtr ctx, xmlSecBufferPtr ciph
 
 done:
     OPENSSL_cleanse(ssBuf, sizeof(ssBuf));
+
+    if(res != 0) {
+        xmlSecBufferEmpty(cipherTextOut);
+    }
 
     if(pKeyCtx != NULL) {
         EVP_PKEY_CTX_free(pKeyCtx);
@@ -462,7 +468,7 @@ xmlSecOpenSSLMLKEMDecapsulate(xmlSecOpenSSLMLKEMCtxPtr ctx, xmlSecBufferPtr ciph
         goto done;
     }
     if(ssLen > sizeof(ssBuf)) {
-        xmlSecInternalError2("Unexpected shared secret size", NULL, "size=" XMLSEC_SIZE_T_FMT, ssLen);
+        xmlSecInvalidSizeMoreThanError("Shared secret size", ssLen, sizeof(ssBuf), NULL);
         goto done;
     }
 
@@ -476,8 +482,7 @@ xmlSecOpenSSLMLKEMDecapsulate(xmlSecOpenSSLMLKEMCtxPtr ctx, xmlSecBufferPtr ciph
     }
     /* the actual size must match the size reported by the size query */
     if(ssLen2 != ssLen) {
-        xmlSecInternalError3("Shared secret size changed after decapsulation", NULL,
-            "queried=" XMLSEC_SIZE_T_FMT " actual=" XMLSEC_SIZE_T_FMT, ssLen, ssLen2);
+        xmlSecInvalidSizeError("Shared secret size", ssLen2, ssLen, NULL);
         goto done;
     }
 

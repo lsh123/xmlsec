@@ -57,7 +57,7 @@ static char gXmlSecOpenSSLErrorsLibName[] = "xmlsec lib";
 static char gXmlSecOpenSSLErrorsDefault[] = "xmlsec routines";
 
 static ERR_STRING_DATA xmlSecOpenSSLStrLib[2];
-static ERR_STRING_DATA xmlSecOpenSSLStrDefReason[2];
+static ERR_STRING_DATA xmlSecOpenSSLStrDefFunc[2];
 static ERR_STRING_DATA xmlSecOpenSSLStrReasons[XMLSEC_OPENSSL_ERRORS_MAX_NUMBER + 1];
 #endif /* defined(XMLSEC_OPENSSL_API_111) && !defined(XMLSEC_OPENSSL_IS_BORINGSSL) && !defined(XMLSEC_OPENSSL_IS_AWSLC) && !defined(OPENSSL_NO_ERR) */
 
@@ -776,10 +776,10 @@ xmlSecOpenSSLErrorsInit(void) {
     xmlSecOpenSSLStrLib[0].error = ERR_PACK(gXmlSecOpenSSLErrorsLib, 0, 0);
     xmlSecOpenSSLStrLib[0].string = gXmlSecOpenSSLErrorsLibName;
 
-    /* initialize xmlsec default error array */
-    memset(xmlSecOpenSSLStrDefReason, 0, sizeof(xmlSecOpenSSLStrDefReason));
-    xmlSecOpenSSLStrDefReason[0].error = ERR_PACK(gXmlSecOpenSSLErrorsLib, XMLSEC_OPENSSL_ERRORS_FUNCTION, 0);
-    xmlSecOpenSSLStrDefReason[0].string = gXmlSecOpenSSLErrorsDefault;
+    /* initialize xmlsec default function string array */
+    memset(xmlSecOpenSSLStrDefFunc, 0, sizeof(xmlSecOpenSSLStrDefFunc));
+    xmlSecOpenSSLStrDefFunc[0].error = ERR_PACK(gXmlSecOpenSSLErrorsLib, XMLSEC_OPENSSL_ERRORS_FUNCTION, 0);
+    xmlSecOpenSSLStrDefFunc[0].string = gXmlSecOpenSSLErrorsDefault;
 
     /* initialize reasons array */
     memset(xmlSecOpenSSLStrReasons, 0, sizeof(xmlSecOpenSSLStrReasons));
@@ -793,7 +793,7 @@ xmlSecOpenSSLErrorsInit(void) {
 
     /* Load xmlsec strings in OpenSSL: this is a best-effort initialization. */
     (void) ERR_load_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrLib); /* define xmlsec lib name */
-    (void) ERR_load_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrDefReason); /* define default reason */
+    (void) ERR_load_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrDefFunc); /* define default function string */
     (void) ERR_load_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrReasons);
 #endif /* defined(XMLSEC_OPENSSL_API_111) && !defined(XMLSEC_OPENSSL_IS_BORINGSSL) && !defined(XMLSEC_OPENSSL_IS_AWSLC) && !defined(OPENSSL_NO_ERR) */
 
@@ -812,7 +812,7 @@ xmlSecOpenSSLErrorsShutdown(void) {
 #if defined(XMLSEC_OPENSSL_API_111) && !defined(XMLSEC_OPENSSL_IS_BORINGSSL) && !defined(XMLSEC_OPENSSL_IS_AWSLC) && !defined(OPENSSL_NO_ERR)
     /* Unload the xmlsec strings from OpenSSL: this is a best-effort cleanup. */
     (void) ERR_unload_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrLib);
-    (void) ERR_unload_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrDefReason);
+    (void) ERR_unload_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrDefFunc);
     (void) ERR_unload_strings(gXmlSecOpenSSLErrorsLib, xmlSecOpenSSLStrReasons);
 #endif /* defined(XMLSEC_OPENSSL_API_111) && !defined(XMLSEC_OPENSSL_IS_BORINGSSL) && !defined(XMLSEC_OPENSSL_IS_AWSLC) && !defined(OPENSSL_NO_ERR) */
 }

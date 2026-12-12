@@ -366,7 +366,8 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(xmlSecOpenSSLKeyAgreementCtxPtr ctx, xml
      * EVP_PKEY_derive() path validates the secret size only for
      * x25519/x448 (32/56 bytes) and not at all for ecdh-es/dh-es. Note that
      * the x25519/x448 cross-mismatch (both are XDH key data) is not caught
-     * here and is caught by the secret size check below. */
+     * here; it is rejected by EVP_PKEY_derive_set_peer() below, which
+     * refuses a peer key of a different type or length. */
     if(!xmlSecKeyDataCheckId(myKeyValue, ctx->keyDataId)) {
         xmlSecInvalidTransformError2(transform,
             "key data \"%s\" is not compatible with this key agreement transform",

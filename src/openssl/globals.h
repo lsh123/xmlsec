@@ -59,8 +59,10 @@ typedef unsigned long xmlSecOpenSSLErrorType;
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @note The reported error is the most recent OpenSSL error queue entry
  * (ERR_peek_last_error()); if the failing call did not push a new error
- * (e.g. on out-of-memory) or the queue is empty, the reported message may
- * come from an earlier, unrelated call in the same thread.
+ * (e.g. on out-of-memory) and the queue still holds older entries, the
+ * reported message may come from an earlier, unrelated call in the same
+ * thread; if the queue is empty, a placeholder message (e.g.
+ * "error:00000000:lib(0)::reason(0)") is reported instead.
  */
 #define xmlSecOpenSSLError(errorFunction, errorObject)      \
     do {                                                    \
@@ -86,8 +88,10 @@ typedef unsigned long xmlSecOpenSSLErrorType;
  * @param param the extra message param.
  * @note The reported error is the most recent OpenSSL error queue entry
  * (ERR_peek_last_error()); if the failing call did not push a new error
- * (e.g. on out-of-memory) or the queue is empty, the reported message may
- * come from an earlier, unrelated call in the same thread.
+ * (e.g. on out-of-memory) and the queue still holds older entries, the
+ * reported message may come from an earlier, unrelated call in the same
+ * thread; if the queue is empty, a placeholder message (e.g.
+ * "error:00000000:lib(0)::reason(0)") is reported instead.
  */
 #define xmlSecOpenSSLError2(errorFunction, errorObject, msg, param) \
     do {                                                            \
@@ -114,8 +118,10 @@ typedef unsigned long xmlSecOpenSSLErrorType;
  * @param param2 the extra message param2.
  * @note The reported error is the most recent OpenSSL error queue entry
  * (ERR_peek_last_error()); if the failing call did not push a new error
- * (e.g. on out-of-memory) or the queue is empty, the reported message may
- * come from an earlier, unrelated call in the same thread.
+ * (e.g. on out-of-memory) and the queue still holds older entries, the
+ * reported message may come from an earlier, unrelated call in the same
+ * thread; if the queue is empty, a placeholder message (e.g.
+ * "error:00000000:lib(0)::reason(0)") is reported instead.
  */
 #define xmlSecOpenSSLError3(errorFunction, errorObject, msg, param1, param2) \
     do {                                                                    \

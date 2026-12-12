@@ -711,12 +711,22 @@ xmlSecOpenSSLX509StoreSetCtx(X509_STORE_CTX* xsc, xmlSecKeyInfoCtx* keyInfoCtx) 
     }
     vpm_flags = X509_VERIFY_PARAM_get_flags(vpm);
     vpm_flags &= (~((unsigned long)X509_V_FLAG_CRL_CHECK));
+    if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0) {
+        /*
+         * SKIP_TIME_CHECKS takes precedence over certsVerificationTime: setting
+         * both X509_V_FLAG_USE_CHECK_TIME and X509_V_FLAG_NO_CHECK_TIME on the
+         * same param is a contradictory combination that OpenSSL resolves
+         * differently across versions (1.1.1t/3.x check the cert against the
+         * given time, 4.x skips the check altogether). Skipping the time checks
+         * is what the flag explicitly requests and matches the CRL time checks
+         * in xmlSecOpenSSLX509VerifyCRLTimeValidity() as well as the GnuTLS and
+         * MSCrypto backends.
+         */
+        vpm_flags |= X509_V_FLAG_NO_CHECK_TIME;
+    } else
     if(keyInfoCtx->certsVerificationTime > 0) {
         vpm_flags |= X509_V_FLAG_USE_CHECK_TIME;
         X509_VERIFY_PARAM_set_time(vpm, keyInfoCtx->certsVerificationTime);
-    }
-    if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0) {
-        vpm_flags |= X509_V_FLAG_NO_CHECK_TIME;
     }
 
     /* X509_VERIFY_PARAM_set_time() and X509_VERIFY_PARAM_set_depth() return void
@@ -1449,7 +1459,7 @@ xmlSecOpenSSLX509StoreInitialize(xmlSecKeyDataStorePtr store) {
         xmlSecOpenSSLError("X509_VERIFY_PARAM_new", xmlSecKeyDataStoreGetName(store));
         return(-1);
     }
-    X509_VERIFY_PARAM_set_depth(ctx->vpm, 9); /* the default maximum cert verification depth in xmlsec (see XMLSEC_KEYINFO_DEFAULT_MAX_CERT_VERIFICATION_DEPTH) */
+    X509_VERIFY_PARAM_set_depth(ctx->vpm, XMLSEC_KEYINFO_DEFAULT_MAX_CERT_VERIFICATION_DEPTH); /* the default maximum cert verification depth in xmlsec */
     ret = X509_STORE_set1_param(ctx->xst, ctx->vpm);
     if(ret != 1) {
         xmlSecOpenSSLError("X509_STORE_set1_param", xmlSecKeyDataStoreGetName(store));
@@ -2122,12 +2132,12 @@ xmlSecOpenSSLX509MatchByDigest(X509* cert, const xmlSecByte * digestValue, unsig
 
     xmlSecAssert2(cert != NULL, -1);
 
-    if((digestValue == NULL) || (digestLen <= 0) || (digest == NULL)) {
+    if((digestValue == NULL) || (digestLen == 0) || (digest == NULL)) {
         return(0);
     }
 
     ret = X509_digest(cert, digest, md, &len);
-    if((ret != 1) || (len <= 0)) {
+    if((ret != 1) || (len == 0)) {
         xmlSecOpenSSLError("X509_digest", NULL);
         return(-1);
     }

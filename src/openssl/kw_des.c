@@ -169,10 +169,15 @@ xmlSecOpenSSLKWDes3Initialize(xmlSecTransformPtr transform) {
     xmlSecAssert2(ctx != NULL, -1);
     memset(ctx, 0, sizeof(xmlSecOpenSSLKWDes3Ctx));
 
-    ret = xmlSecTransformKWDes3Initialize(transform, &(ctx->parentCtx), &xmlSecOpenSSLKWDes3ImplKlass,
-        xmlSecOpenSSLKeyDataDesId);
+    ret = xmlSecTransformKWDes3Initialize(
+        transform,
+        &(ctx->parentCtx),
+        &xmlSecOpenSSLKWDes3ImplKlass,
+        xmlSecOpenSSLKeyDataDesId
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformKWDes3Initialize", xmlSecTransformGetName(transform));
+        xmlSecOpenSSLKWDes3Finalize(transform);
         return(-1);
     }
 
@@ -290,7 +295,7 @@ xmlSecOpenSSLKWDes3Sha1(xmlSecTransformPtr transform XMLSEC_ATTRIBUTE_UNUSED,
     xmlSecAssert2(outSize >= SHA_DIGEST_LENGTH, -1);
     xmlSecAssert2(outWritten != NULL, -1);
 
-    /* set outWritten to the maximum available size for EVP_Q_digest */
+    /* set outWritten to the maximum available size for EVP_Q_digest call */
     (*outWritten) = outSize;
     ret = EVP_Q_digest(xmlSecOpenSSLGetLibCtx(), OSSL_DIGEST_NAME_SHA1, NULL, in, inSize, out, outWritten);
     if(ret != 1) {

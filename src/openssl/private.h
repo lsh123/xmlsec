@@ -18,7 +18,6 @@
 
 #include <time.h>
 
-#include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/list.h>
 #include <xmlsec/openssl/crypto.h>
@@ -66,7 +65,7 @@ typedef struct _xmlSecOpenSSLX509FindCertCtx {
 
     const xmlSecByte * digestValue; /* NOT OWNED */
     unsigned int digestLen;
-    const EVP_MD * digestMd;
+    const EVP_MD * digestMd; /* NOT OWNED */
 } xmlSecOpenSSLX509FindCertCtx, *xmlSecOpenSSLX509FindCertCtxPtr;
 
 int             xmlSecOpenSSLX509FindCertCtxInitialize          (xmlSecOpenSSLX509FindCertCtxPtr ctx,

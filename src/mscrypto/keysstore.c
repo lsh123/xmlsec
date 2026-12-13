@@ -44,6 +44,16 @@
 #define XMLSEC_MSCRYPTO_APP_DEFAULT_CERT_STORE_NAME XMLSEC_MSCRYPTO_APP_DEFAULT_CERT_STORE_NAME_A
 #endif /* UNICODE */
 
+/* CERT_STORE_PROV_SYSTEM is a TCHAR-based macro: it expands to
+ * CERT_STORE_PROV_SYSTEM_W in Unicode builds and CERT_STORE_PROV_SYSTEM_A in
+ * ANSI builds.  In a non-Unicode (ANSI) build LPCTSTR is char*, so select the
+ * TCHAR-correct variant explicitly to avoid silently passing the wrong type. */
+#ifdef UNICODE
+#define XMLSEC_MSCRYPTO_CERT_STORE_PROV_SYSTEM CERT_STORE_PROV_SYSTEM_W
+#else  /* UNICODE */
+#define XMLSEC_MSCRYPTO_CERT_STORE_PROV_SYSTEM CERT_STORE_PROV_SYSTEM_A
+#endif /* UNICODE */
+
 /******************************************************************************
  *
  * MSCrypto Keys Store. Uses Simple Keys Store under the hood
@@ -156,15 +166,29 @@ xmlSecMSCryptoOpenDefaultCertStore(void) {
         storeName = XMLSEC_MSCRYPTO_APP_DEFAULT_CERT_STORE_NAME;
     }
 
-    hStoreHandle = CertOpenSystemStore(0, storeName);
+    /* open the store read-only: the keys store never writes to the
+     * certificate store (see the file header comment). The flags match the
+     * mscng backend: CERT_STORE_OPEN_EXISTING_FLAG makes the open fail if the
+     * named store does not exist (no accidental store creation), and
+     * CERT_STORE_READONLY_FLAG avoids opening the registry subkey read/write.
+     * CERT_SYSTEM_STORE_CURRENT_USER preserves the CertOpenSystemStore()
+     * scope (current-user system stores).
+     * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certopenstore */
+    hStoreHandle = CertOpenStore(
+        XMLSEC_MSCRYPTO_CERT_STORE_PROV_SYSTEM,
+        0,
+        0,
+        CERT_SYSTEM_STORE_CURRENT_USER | CERT_STORE_OPEN_EXISTING_FLAG | CERT_STORE_READONLY_FLAG,
+        storeName
+    );
     if (NULL == hStoreHandle) {
         xmlChar* storeNameUtf8;
 
         /* the conversion to UTF-8 may have overwritten GetLastError()
-         * for CertOpenSystemStore() failure. This is an edge case
+         * for CertOpenStore() failure. This is an edge case
          * we ignore */
         storeNameUtf8 = xmlSecWin32ConvertTstrToUtf8(storeName);
-        xmlSecMSCryptoError2("CertOpenSystemStore", NULL,
+        xmlSecMSCryptoError2("CertOpenStore", NULL,
             "storeName=%s", xmlSecErrorsSafeString(storeNameUtf8));
         if(storeNameUtf8 != NULL) {
             xmlFree(storeNameUtf8);
@@ -353,13 +377,29 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
     /* We don't give up easily, now try to find cert with part of the name.
      * This is an indexed lookup. */
     if (NULL == pCertContext) {
+        LPWSTR lpwName;
+
+        /* CertFindCertificateInStore has no _A/_W variants and
+         * CERT_FIND_SUBJECT_STR is unconditionally defined as the wide variant
+         * (CERT_FIND_SUBJECT_STR_W) in the Windows SDK and MinGW-w64, so the
+         * lookup string must always be UTF-16 regardless of the TCHAR width. */
+        lpwName = xmlSecWin32ConvertUtf8ToUnicode(name);
+        if (lpwName == NULL) {
+            xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(name)",
+                                xmlSecKeyStoreGetName(store));
+            xmlFree(tstrName);
+            return(NULL);
+        }
+
         pCertContext = CertFindCertificateInStore(
             hStoreHandle,
             X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
             0,
-            CERT_FIND_SUBJECT_STR,
-            tstrName,
+            CERT_FIND_SUBJECT_STR_W,
+            lpwName,
             NULL);
+
+        xmlFree(lpwName);
     }
 
     /* We could do the following here:

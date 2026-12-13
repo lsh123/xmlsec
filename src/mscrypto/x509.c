@@ -1164,7 +1164,10 @@ xmlSecMSCryptoX509NameWrite(PCERT_NAME_BLOB nm) {
         return (NULL);
     }
 
-    csz = CertNameToStr(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, nm, CERT_X500_NAME_STR | CERT_NAME_STR_REVERSE_FLAG, resT, csz + 1);
+    /* widen csz to xmlSecSize before adding 1 (mirroring the allocation guard
+     * above) and narrow back to the DWORD parameter; the csz == 0xFFFFFFFF wrap
+     * case is unreachable since it would require a multi-GB allocation */
+    csz = CertNameToStr(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, nm, CERT_X500_NAME_STR | CERT_NAME_STR_REVERSE_FLAG, resT, (DWORD)((xmlSecSize)csz + 1));
     if (csz <= 0) {
         xmlSecMSCryptoError("CertNameToStr", NULL);
         xmlFree(resT);
@@ -1182,6 +1185,14 @@ xmlSecMSCryptoX509NameWrite(PCERT_NAME_BLOB nm) {
     return(res);
 }
 
+/* Writes the certificate/CRL serial number as a decimal string. The CAPI
+ * serial content octets are little-endian and are treated as an unsigned
+ * magnitude (xmlSecBnToDecString has no notion of sign; the core BN contract
+ * rejects signed input and RFC 5280 requires positive serials), so a
+ * certificate with a negative serial (MSB set in the DER INTEGER content
+ * octets) is written as its unsigned magnitude and may not round-trip through
+ * the serial-number lookup path (x509vfy.c prepends a 0x00 byte for MSB-set
+ * values). The mscng backend behaves identically. */
 static xmlChar*
 xmlSecMSCryptoASN1IntegerWrite(PCRYPT_INTEGER_BLOB num) {
     xmlSecBn bn;
@@ -1455,6 +1466,7 @@ xmlSecMSCryptoKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
         xmlSecInternalError("xmlSecMSCryptoKeyDataX509AdoptCert",
                             xmlSecKeyDataKlassGetName(id));
         CertFreeCertificateContext(cert);
+        xmlSecKeyDataDestroy(data);
         return(-1);
     }
     cert = NULL; /* owned by data now */

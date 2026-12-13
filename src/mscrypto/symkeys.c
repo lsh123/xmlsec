@@ -226,7 +226,7 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
 {
     HCRYPTKEY hKey = 0;
     LPBYTE keyBlob = NULL;
-    DWORD keyBlobLen = 0;
+    DWORD keyBlobLen = 0, keyBlobAllocLen = 0;
     PUBLICKEYSTRUC* pubKeyStruc;
     RSAPUBKEY* rsaPubKey;
     DWORD bitLen, n;
@@ -266,9 +266,14 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
         goto done;
     }
 
-    keyBlob = (LPBYTE)xmlMalloc(sizeof(BYTE) * keyBlobLen);
+    /* remember the probed size: keyBlobLen is an in/out parameter that
+     * CryptExportKey may overwrite with a larger required size on failure
+     * (ERROR_MORE_DATA), so the cleanup wipe length below must not rely
+     * on it */
+    keyBlobAllocLen = keyBlobLen;
+    keyBlob = (LPBYTE)xmlMalloc(sizeof(BYTE) * keyBlobAllocLen);
     if(keyBlob == NULL) {
-        xmlSecMallocError(sizeof(BYTE) * keyBlobLen, NULL);
+        xmlSecMallocError(sizeof(BYTE) * keyBlobAllocLen, NULL);
         goto done;
     }
 
@@ -365,7 +370,11 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
 
 done:
     if(keyBlob != NULL) {
-        xmlSecMemCleanse(keyBlob, keyBlobLen);
+        /* never wipe past the allocated buffer: the second CryptExportKey
+         * may have overwritten keyBlobLen with a larger required size
+         * (ERROR_MORE_DATA) */
+        xmlSecMemCleanse(keyBlob,
+            (keyBlobLen < keyBlobAllocLen) ? keyBlobLen : keyBlobAllocLen);
         xmlFree(keyBlob);
     }
     if (hKey != 0) {
@@ -414,7 +423,12 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         dwFlags = 0;
     }
     if(!fFound) {
-        if(GetLastError() != (DWORD)NTE_NO_MORE_ITEMS) {
+        /* End of enumeration may be signalled by either NTE_NO_MORE_ITEMS or
+         * ERROR_NO_MORE_ITEMS depending on the CSP (the CryptGetProvParam docs
+         * are self-contradictory about PP_ENUMALGS_EX); treat both as "algId
+         * not supported" rather than a CAPI failure. */
+        DWORD dwLastError = GetLastError();
+        if((dwLastError != (DWORD)NTE_NO_MORE_ITEMS) && (dwLastError != (DWORD)ERROR_NO_MORE_ITEMS)) {
             xmlSecMSCryptoError("CryptGetProvParam", NULL);
         } else {
             xmlSecMSCryptoError2("CryptGetProvParam", NULL, "algId=%u is not supported", algId);
@@ -426,7 +440,7 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         HCRYPTKEY hTempKey = 0;
         DWORD dwProvSessionKeySize = 0;
 
-        /* We have to get the key size(including padding) from an HCRYPTKEY handle.
+        /* We have to get the key size (including padding) from an HCRYPTKEY handle.
          * PP_ENUMALGS_EX contains the key size without the padding so we can't use it.
          */
         if(!CryptGenKey(hProv, algId, 0, &hTempKey)) {
@@ -442,11 +456,15 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         }
         CryptDestroyKey(hTempKey);
 
-        /* yell if key is too big (use 64-bit arithmetic to avoid overflow) */
+        /* yell if key is too big (use 64-bit arithmetic to avoid overflow);
+         * report a plain size error: this is a logical validation failure,
+         * not a CryptGetKeyParam API failure, and GetLastError() would be
+         * stale here */
         if ((8 * (LONGLONG)dwKeyMaterialLen) > (LONGLONG)dwProvSessionKeySize) {
-            xmlSecMSCryptoError3("CryptGetKeyParam(KP_KEYLEN)", NULL,
-                "8*dwKeyMaterialLen=%llu; dwProvSessionKeySize=%lu",
-                (unsigned long long)(8 * (LONGLONG)dwKeyMaterialLen), dwProvSessionKeySize);
+            xmlSecInvalidSizeMoreThanError("session key size in bits",
+                (xmlSecSize)(8 * (LONGLONG)dwKeyMaterialLen),
+                (xmlSecSize)dwProvSessionKeySize,
+                NULL);
             goto done;
         }
     }
@@ -454,23 +472,26 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
     /* Get private key's algorithm */
     dwSize = sizeof(ALG_ID);
     if(!CryptGetKeyParam(hPrivateKey, KP_ALGID, (LPBYTE)&dwPrivKeyAlg, &dwSize, 0)) {
-        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_ALGID)", NULL, "session key algId=%u", algId);
+        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_ALGID)", NULL, "failed to get private key algorithm for session key algId=%u", algId);
         goto done;
     }
 
     /* Get private key's length in bits */
     dwSize = sizeof(dwPublicKeySize);
     if(!CryptGetKeyParam(hPrivateKey, KP_KEYLEN, (LPBYTE)&dwPublicKeySize, &dwSize, 0)) {
-        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_KEYLEN)", NULL, "session key algId=%u", algId);
+        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_KEYLEN)", NULL, "failed to get private key length for session key algId=%u", algId);
         goto done;
     }
 
     /* 3 is for the first reserved byte after the key material and the 2 reserved bytes at the end
-     * (use 64-bit arithmetic to avoid overflow in 'dwKeyMaterialLen + 3') */
+     * (use 64-bit arithmetic to avoid overflow in 'dwKeyMaterialLen + 3');
+     * report a plain size error: this is a logical validation failure, not a
+     * CryptGetKeyParam API failure, and GetLastError() would be stale here */
     if((LONGLONG)(dwPublicKeySize / 8) < ((LONGLONG)dwKeyMaterialLen + 3)) {
-        xmlSecMSCryptoError3("CryptGetKeyParam(KP_KEYLEN)", NULL,
-            "dwKeyMaterialLen+3=%llu; dwPublicKeySize/8=%lu",
-            (unsigned long long)((LONGLONG)dwKeyMaterialLen + 3), (unsigned long)(dwPublicKeySize / 8));
+        xmlSecInvalidSizeLessThanError("private key modulus size in bytes",
+            (xmlSecSize)(dwPublicKeySize / 8),
+            (xmlSecSize)((LONGLONG)dwKeyMaterialLen + 3),
+            NULL);
         goto done;
     }
     rndBlobSize = (DWORD)((LONGLONG)(dwPublicKeySize / 8) - ((LONGLONG)dwKeyMaterialLen + 3));

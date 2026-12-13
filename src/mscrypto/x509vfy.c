@@ -219,10 +219,11 @@ xmlSecMSCryptoVerifyCrlTime(PCCRL_CONTEXT pCrl, LPFILETIME pfTime) {
 }
 
 /* Returns 1 if the CRL signature verifies against a trusted issuer
- * certificate, 0 if it does not, or a negative value on error. Issuers found
- * outside the trusted store must still chain to trust, but that chain
- * validation skips revocation to avoid recursively consulting the CRL being
- * verified. */
+ * certificate, 0 if it does not, or a negative value on error. An issuer
+ * found in the trusted store must additionally be time valid when pfTime is
+ * not NULL. Issuers found outside the trusted store must still chain to
+ * trust, but that chain validation skips revocation to avoid recursively
+ * consulting the CRL being verified. */
 static int
 xmlSecMSCryptoVerifyCrlSignature(
     HCERTSTORE trustedStore,
@@ -247,14 +248,23 @@ xmlSecMSCryptoVerifyCrlSignature(
         &(pCrl->pCrlInfo->Issuer),
         NULL);
     while (issuerCert != NULL) {
-        if (CryptVerifyCertificateSignatureEx(
-            (HCRYPTPROV_LEGACY)NULL,
-            X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
-            CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)pCrl,
-            CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
-            0, NULL) == TRUE) {
-            CertFreeCertificateContext(issuerCert);
-            return(1);
+        int timeRet;
+
+        /* an issuer found in the trusted store must be time valid when a
+         * verification time is in effect (matches the mscng backend); an
+         * issuer that is not time valid is skipped and the next matching
+         * certificate is tried */
+        timeRet = xmlSecMSCryptoVerifyCertTime(issuerCert, pfTime);
+        if(timeRet > 0) {
+            if (CryptVerifyCertificateSignatureEx(
+                (HCRYPTPROV_LEGACY)NULL,
+                X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)pCrl,
+                CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
+                0, NULL) == TRUE) {
+                CertFreeCertificateContext(issuerCert);
+                return(1);
+            }
         }
 
         /* try next matching cert; CertFindCertificateInStore frees issuerCert
@@ -431,7 +441,13 @@ xmlSecMSCryptoBuildChainUsingWinapi (PCCERT_CONTEXT cert, LPFILETIME pfTime,
     }
 
     /* Build a chain using CertGetCertificateChain
-     and the certificate retrieved. */
+     and the certificate retrieved.
+     Note: the default chain engine (NULL engine) may retrieve missing
+     intermediate certificates via AIA and CRLs/OCSP responses via CDP over
+     the network, to URLs embedded in the supplied certificates; the retry
+     below behaves the same. This is intentional and matches the mscng
+     backend; use CERT_CHAIN_DISABLE_AIA / CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL
+     or a restricted chain engine if offline verification is required. */
     if(!CertGetCertificateChain(NULL,  /* use the default chain engine */
                                 cert,
                                 pfTime,
@@ -554,6 +570,60 @@ xmlSecMSCryptoX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {
     return(1);
 }
 
+/* Checks the basicConstraints pathLenConstraint of the issuer certificate @p issuerCert
+ * against the number of intermediate CA certificates below it on the current chain
+ * branch. @p intermediatesBelow is the depth of the certificate that @p issuerCert
+ * issued: by the time this function is called, every certificate between the branch's
+ * start certificate and that issuer (both excluded) has been validated as a CA
+ * certificate (xmlSecMSCryptoX509StoreVerifySubject checks the cA flag and the
+ * keyCertSign bit), so the count equals the depth. Note that self-issued
+ * certificates (e.g. a CA re-key pair with the same subject name) are included
+ * in the count, while RFC 5280 section 4.2.1.9 counts only non-self-issued
+ * ones, so the enforcement is deliberately stricter than the RFC and fails
+ * closed.
+ * Returns 1 if the constraint is satisfied or absent, 0 if it is violated, or a negative
+ * value if an error occurs. */
+static int
+xmlSecMSCryptoX509StoreVerifyPathLenConstraint(
+    PCCERT_CONTEXT issuerCert,
+    xmlSecSize intermediatesBelow
+) {
+    PCERT_EXTENSION ext;
+    CERT_BASIC_CONSTRAINTS2_INFO basicConstraints;
+    DWORD basicConstraintsSize = sizeof(basicConstraints);
+    BOOL ret;
+
+    xmlSecAssert2(issuerCert != NULL, -1);
+    xmlSecAssert2(issuerCert->pCertInfo != NULL, -1);
+
+    /* no basic constraints extension means no pathLenConstraint (the issuer has already
+     * been validated as a CA certificate by xmlSecMSCryptoX509StoreIsCaCert) */
+    ext = CertFindExtension(szOID_BASIC_CONSTRAINTS2, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext == NULL) {
+        return(1);
+    }
+
+    memset(&basicConstraints, 0, sizeof(basicConstraints));
+    ret = CryptDecodeObjectEx(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+        X509_BASIC_CONSTRAINTS2, ext->Value.pbData, ext->Value.cbData,
+        0, NULL, &basicConstraints, &basicConstraintsSize);
+    if(ret != TRUE) {
+        xmlSecMSCryptoError("CryptDecodeObjectEx(X509_BASIC_CONSTRAINTS2)", NULL);
+        return(-1);
+    }
+
+    if(basicConstraints.fPathLenConstraint &&
+       (basicConstraints.dwPathLenConstraint < intermediatesBelow)) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "issuer certificate pathLenConstraint is exceeded");
+        return(0);
+    }
+
+    /* success */
+    return(1);
+}
+
 /* this function does NOT check for time validity (see xmlSecMSCryptoVerifyCertTime)
 *  returns <0 if there is an error; 0 if verification failed and >0 if verification succeeded */
 static int
@@ -608,9 +678,27 @@ xmlSecMSCryptoX509StoreVerifySubject(PCCERT_CONTEXT cert, PCCERT_CONTEXT issuerC
     return(1);
 }
 
+/**
+ * @brief Searches the store for a certificate with the given subject name and
+ * checks whether it signs @p cert.
+ * @param store the certificate store
+ * @param name the name of the subject to search for
+ * @param cert the certificate
+ * @param ppStoreCert if not NULL and a matching certificate is found, receives the
+ * matched store certificate; the caller then owns it and must release it with
+ * CertFreeCertificateContext(). If NULL, the matched certificate is released
+ * internally. Only meaningful on a return value of 1.
+ * @return 1 if a certificate with the subject name @p name is found and
+ * successfully signs @p cert (xmlSecMSCryptoX509StoreVerifySubject), 0 if no
+ * such certificate exists, or a negative value if an error occurs.
+ */
 static int
-xmlSecMSCryptoX509StoreContainsCert(HCERTSTORE store, CERT_NAME_BLOB* name, PCCERT_CONTEXT cert)
-{
+xmlSecMSCryptoX509StoreContainsCert(
+    HCERTSTORE store,
+    CERT_NAME_BLOB* name,
+    PCCERT_CONTEXT cert,
+    PCCERT_CONTEXT* ppStoreCert
+) {
     PCCERT_CONTEXT storeCert = NULL;
     int ret;
 
@@ -643,7 +731,11 @@ xmlSecMSCryptoX509StoreContainsCert(HCERTSTORE store, CERT_NAME_BLOB* name, PCCE
         }
 
         /* success */
-        CertFreeCertificateContext(storeCert);
+        if(ppStoreCert != NULL) {
+            (*ppStoreCert) = storeCert;
+        } else {
+            CertFreeCertificateContext(storeCert);
+        }
         return(1);
     }
 }
@@ -672,7 +764,11 @@ xmlSecMSCryptoX509StoreFindIssuer(HCERTSTORE store, PCCERT_CONTEXT cert) {
         ret = xmlSecMSCryptoX509StoreVerifySubject(cert, issuerCert);
         if (ret < 0) {
             xmlSecInternalError("xmlSecMSCryptoX509StoreVerifySubject", NULL);
-            continue;
+            /* internal error, not a verification failure: stop scanning (align
+             * with mscng); free the handle explicitly since no further
+             * CertFindCertificateInStore call will auto-free it */
+            CertFreeCertificateContext(issuerCert);
+            return(NULL);
         } else if (ret == 0) {
             xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL, "xmlSecMSCryptoX509StoreVerifySubject");
             continue;
@@ -686,6 +782,7 @@ xmlSecMSCryptoX509StoreFindIssuer(HCERTSTORE store, PCCERT_CONTEXT cert) {
 struct xmlSecMSCryptoBuildCertChainStep {
     PCCERT_CONTEXT cert;
     BOOL freeCert;
+    xmlSecSize depth;
 };
 #define XMLSEC_MSCRYPTO_BUILD_CERT_CHAIN_STEP_SIZE 32
 #define XMLSEC_MSCRYPTO_BUILD_CERT_CHAIN_MAX_DEPTH 100
@@ -711,10 +808,15 @@ xmlSecMSCryptoX509GetCertHash(PCCERT_CONTEXT pCert, BYTE* pHash, DWORD* hashSize
 /* Builds the certificate chain for @p theCert, searching for issuers in @p certStore
  * and @p untrustedStore until a certificate (or its issuer) is found in @p trustedStore.
  * Each certificate is checked for time validity and, when @p checkRevocation is
- * non-zero, also for revocation. Passing 0 for @p checkRevocation skips the revocation
- * checks; this is used for CRL issuer certificates to avoid recursively consulting
- * the CRL currently being verified. Returns 1 if @p theCert chains to @p trustedStore,
- * 0 if no trusted chain is found, or a negative value on error. */
+ * non-zero, also for revocation; the basicConstraints pathLenConstraint of the
+ * certificates used as issuers is enforced as well (see
+ * xmlSecMSCryptoX509StoreVerifyPathLenConstraint). Passing 0 for @p checkRevocation
+ * skips the revocation checks; this is used for CRL issuer certificates to avoid
+ * recursively consulting the CRL currently being verified. Note: the RFC 5280 name
+ * constraints extension (section 4.2.1.10) is not enforced here, so a chain falling
+ * outside a trusted CA's name constraints is accepted as long as it chains to
+ * @p trustedStore. Returns 1 if @p theCert chains to @p trustedStore, 0 if no
+ * trusted chain is found, or a negative value on error. */
 static int
 xmlSecMSCryptoBuildCertChain(
     PCCERT_CONTEXT theCert,
@@ -755,15 +857,18 @@ xmlSecMSCryptoBuildCertChain(
 
     queue[0].cert = theCert;
     queue[0].freeCert = FALSE;
+    queue[0].depth = 0;
     queueSize = 1;
 
     while(queueSize > 0) {
         PCCERT_CONTEXT issuerCert = NULL;
         xmlSecSize ii;
+        xmlSecSize depth;
         BOOL alreadySeen = FALSE;
 
         currentCert = queue[queueSize - 1].cert;
         freeCurrentCert = queue[queueSize - 1].freeCert;
+        depth = queue[queueSize - 1].depth;
         --queueSize;
 
         /* limit the chain depth to avoid excessive work on crafted inputs */
@@ -851,27 +956,74 @@ xmlSecMSCryptoBuildCertChain(
         /* Trust decision: members of the trusted store are taken exactly as the
          * user declared them. A root matched by Subject/Issuer below is accepted
          * without time-window checking it against pfTime, unlike the queue-popped
-         * chain certs checked by xmlSecMSCryptoVerifyCertTime above. */
+         * chain certs checked by xmlSecMSCryptoVerifyCertTime above. This is
+         * intentional and matches the mscng backend: a user-declared trust anchor
+         * is trusted regardless of its validity window, so an expired root or
+         * intermediate deliberately added to the trusted store still anchors
+         * chains (the WinAPI chain-engine path time-checks every element
+         * instead). Note this deviates from a strict RFC 5280 section 4.1.2.5
+         * reading but matches common trust-anchor semantics. */
         /* does trustedStore contain cert directly? */
-        ret = xmlSecMSCryptoX509StoreContainsCert(trustedStore, &(currentCert->pCertInfo->Subject), currentCert);
+        ret = xmlSecMSCryptoX509StoreContainsCert(trustedStore, &(currentCert->pCertInfo->Subject), currentCert, &issuerCert);
         if (ret < 0) {
             xmlSecInternalError("xmlSecMSCryptoX509StoreContainsCert", NULL);
             goto done;
         } else if (ret == 1) {
-            /* success */
-            res = 1;
-            goto done;
+            /* Enforce the basicConstraints pathLenConstraint of the matched
+             * trusted certificate against the number of intermediate CA
+             * certificates below it on this branch. If the matched certificate
+             * is currentCert itself, @p depth includes currentCert and must be
+             * decremented so that the certificate is not counted below itself.
+             * The lookup is by subject name, so the matched certificate may
+             * instead be a different trusted certificate with the same subject
+             * that issued currentCert (e.g. a CA key-rollover renewal); in that
+             * case, @p depth already describes the CAs below the trust anchor */
+            if((issuerCert->cbCertEncoded == currentCert->cbCertEncoded) &&
+               (memcmp(issuerCert->pbCertEncoded, currentCert->pbCertEncoded, currentCert->cbCertEncoded) == 0)) {
+                ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert,
+                    (depth > 0) ? depth - 1 : 0);
+            } else {
+                ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
+            }
+            CertFreeCertificateContext(issuerCert);
+            issuerCert = NULL;
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecMSCryptoX509StoreVerifyPathLenConstraint", NULL);
+                goto done;
+            }
+            if(ret == 1) {
+                /* success */
+                res = 1;
+                goto done;
+            }
+            /* pathLenConstraint violated: this trusted certificate cannot anchor a
+             * chain of this length; report no trust and keep searching for one */
         }
 
         /* does trustedStore contain the issuer cert? */
-        ret = xmlSecMSCryptoX509StoreContainsCert(trustedStore, &(currentCert->pCertInfo->Issuer), currentCert);
+        ret = xmlSecMSCryptoX509StoreContainsCert(trustedStore, &(currentCert->pCertInfo->Issuer), currentCert, &issuerCert);
         if (ret < 0) {
             xmlSecInternalError("xmlSecMSCryptoX509StoreContainsCert", NULL);
             goto done;
         } else if (ret == 1) {
-            /* success */
-            res = 1;
-            goto done;
+            /* Enforce the basicConstraints pathLenConstraint of the trusted issuer
+             * against the number of intermediate CA certificates below it on this
+             * branch (equal to depth) */
+            ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
+            CertFreeCertificateContext(issuerCert);
+            issuerCert = NULL;
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecMSCryptoX509StoreVerifyPathLenConstraint", NULL);
+                goto done;
+            }
+            if(ret == 1) {
+                /* success */
+                res = 1;
+                goto done;
+            }
+            /* pathLenConstraint violated: this trusted issuer cannot anchor a
+             * chain of this length; report no trust so that the search continues
+             * in the document stores */
         }
 
         /* is cert self-signed? no further chain building in that case */
@@ -898,29 +1050,59 @@ xmlSecMSCryptoBuildCertChain(
             /* try the untrusted certs in the chain */
             issuerCert = xmlSecMSCryptoX509StoreFindIssuer(certStore, currentCert);
             if(issuerCert != NULL) {
-                if (queueSize >= queueMaxSize) {
-                    /* queue growth above should guarantee space; treat as internal
-                     * error routed through the done: cleanup so nothing leaks */
-                    xmlSecInternalError("xmlSecMSCryptoX509StoreFindIssuer queue capacity invariant violated", NULL);
+                /* enforce the issuer's basicConstraints pathLenConstraint: the number of
+                 * intermediate CA certificates below it on this branch is equal to the
+                 * depth of the certificate it issued */
+                ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
+                if(ret < 0) {
                     CertFreeCertificateContext(issuerCert);
+                    xmlSecInternalError("xmlSecMSCryptoX509StoreVerifyPathLenConstraint", NULL);
                     goto done;
                 }
-                queue[queueSize].cert = issuerCert;
-                queue[queueSize].freeCert = TRUE;
-                ++queueSize;
+                if(ret == 1) {
+                    if (queueSize >= queueMaxSize) {
+                        /* queue growth above should guarantee space; treat as internal
+                         * error routed through the done: cleanup so nothing leaks */
+                        xmlSecInternalError("xmlSecMSCryptoX509StoreFindIssuer queue capacity invariant violated", NULL);
+                        CertFreeCertificateContext(issuerCert);
+                        goto done;
+                    }
+                    queue[queueSize].cert = issuerCert;
+                    queue[queueSize].freeCert = TRUE;
+                    queue[queueSize].depth = depth + 1;
+                    ++queueSize;
+                } else {
+                    /* pathLenConstraint violated on this branch; skip this issuer and
+                     * try the other store below */
+                    CertFreeCertificateContext(issuerCert);
+                }
             }
 
             /* try the untrusted certs in the store */
             issuerCert = xmlSecMSCryptoX509StoreFindIssuer(untrustedStore, currentCert);
             if(issuerCert != NULL) {
-                if (queueSize >= queueMaxSize) {
-                    xmlSecInternalError("xmlSecMSCryptoX509StoreFindIssuer queue capacity invariant violated", NULL);
+                /* see the pathLenConstraint check for the certStore issuer above */
+                ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
+                if(ret < 0) {
                     CertFreeCertificateContext(issuerCert);
+                    xmlSecInternalError("xmlSecMSCryptoX509StoreVerifyPathLenConstraint", NULL);
                     goto done;
                 }
-                queue[queueSize].cert = issuerCert;
-                queue[queueSize].freeCert = TRUE;
-                ++queueSize;
+                if(ret == 1) {
+                    if (queueSize >= queueMaxSize) {
+                        xmlSecInternalError("xmlSecMSCryptoX509StoreFindIssuer queue capacity invariant violated", NULL);
+                        CertFreeCertificateContext(issuerCert);
+                        goto done;
+                    }
+                    queue[queueSize].cert = issuerCert;
+                    queue[queueSize].freeCert = TRUE;
+                    queue[queueSize].depth = depth + 1;
+                    ++queueSize;
+                } else {
+                    /* pathLenConstraint violated on this branch; skip this issuer and
+                     * try the other store below */
+                    CertFreeCertificateContext(issuerCert);
+                }
             }
         }
 
@@ -1101,7 +1283,11 @@ xmlSecMSCryptoCertIsIssuerOfAnyOtherCert(HCERTSTORE certs, PCCERT_CONTEXT cert) 
  * @param store the pointer to the X509 key data store instance.
  * @param certs the untrusted certificates stack.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
- * @return pointer to the first verified certificate from @p certs.
+ * @return pointer to the first verified certificate from @p certs; when
+ * XMLSEC_KEYINFO_FLAGS_X509DATA_DONT_VERIFY_CERTS is set in @p keyInfoCtx,
+ * certificate verification is skipped and the first eligible certificate (one
+ * that is not the issuer of any other certificate in @p certs) is returned
+ * unverified.
  */
 PCCERT_CONTEXT
 xmlSecMSCryptoX509StoreVerify(xmlSecKeyDataStorePtr store, HCERTSTORE certs,
@@ -1215,6 +1401,12 @@ xmlSecMSCryptoX509StoreAdoptKeyStore (xmlSecKeyDataStorePtr store, HCERTSTORE ke
 /**
  * @brief Adds @p trustedStore to the trusted certs list.
  * @details Adds @p trustedStore to the list of trusted certs stores.
+ * Revocation checking is best-effort: the manual chain builder only
+ * consults CRLs embedded in the document, and the WinAPI chain-engine path
+ * (which performs CDP-based revocation checking) runs only when the manual
+ * path fails. A chain anchored in a trusted store with no document CRLs
+ * therefore undergoes no revocation check. This behavior matches the mscng
+ * backend.
  * @param store the pointer to the X509 key data store instance.
  * @param trustedStore the pointer to certs store.
  * @return 0 on success or a negative value if an error occurs.
@@ -1272,9 +1464,14 @@ xmlSecMSCryptoX509StoreAdoptUntrustedStore (xmlSecKeyDataStorePtr store, HCERTST
 
 /**
  * @brief Enables/disables the system trusted certs.
+ * @details When the manual chain build fails and system trusted certs are
+ * enabled, the WinAPI chain engine builds the chain: it performs CDP-based
+ * revocation checking, but the default engine may also retrieve missing
+ * intermediates (AIA) and CRLs/OCSP responses (CDP) over the network. The
+ * manual path's revocation coverage is limited to the CRLs embedded in the
+ * document (see xmlSecMSCryptoX509StoreAdoptTrustedStore).
  * @param store the pointer to the X509 key data store instance.
  * @param val the enable/disable flag
- *
  */
 void
 xmlSecMSCryptoX509StoreEnableSystemTrustedCerts (xmlSecKeyDataStorePtr store, int val) {
@@ -1486,6 +1683,12 @@ xmlSecMSCryptoCertStrToName(DWORD dwCertEncodingType, LPCTSTR pszX500, DWORD dwS
     xmlSecAssert2(pszX500 != NULL, NULL);
     xmlSecAssert2(len != NULL, NULL);
 
+    /* CertStrToName's pcbEncoded out-parameter is a byte count (not a TCHAR count), per
+     * the SDK SAL annotation _Out_writes_bytes_to_opt_(*pcbEncoded, *pcbEncoded). So the
+     * callers can assign *len directly to CERT_NAME_BLOB.cbData / CERT_INFO.Issuer.cbData
+     * (both byte counts), even in a Unicode build where sizeof(TCHAR) == 2; the buffer
+     * below is sized as sizeof(TCHAR) * (*len + 1), which is always >= *len + 1 bytes.
+     * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certstrtoname */
     if (!CertStrToName(dwCertEncodingType, pszX500, dwStrType, NULL, NULL, len, NULL)) {
         /* this might not be an error, string might just not exist */
         return(NULL);
@@ -1907,6 +2110,11 @@ xmlSecMSCryptoX509FindCert(HCERTSTORE store, const xmlChar *subjectName,
             return(NULL);
         }
 
+        /* the decimal-string conversion assumes a positive serial number:
+         * xmlSecBnFromDecString rejects sign characters (a negative serial in
+         * the document fails closed with an internal error) and RFC 5280
+         * section 4.1.2.2 requires conforming CAs to issue positive serials;
+         * the conversion is identical to the mscng backend */
         ret = xmlSecBnFromDecString(&issuerSerialBn, issuerSerial);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBnFromDecString", NULL);

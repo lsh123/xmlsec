@@ -704,24 +704,30 @@ xmlSecMSCryptoKeyDataGetMSCryptoProviderInfo(xmlSecKeyDataPtr data) {
 
     if(!CertGetCertificateContextProperty(ctx->pCert, CERT_KEY_PROV_INFO_PROP_ID, NULL, &dwInfoDataLength)) {
         xmlSecMSCryptoError("CertGetCertificateContextProperty", NULL);
-        return NULL;
+        return (NULL);
     }
 
-    if(dwInfoDataLength > 0) {
-        pInfoData = (LPBYTE)xmlMalloc(dwInfoDataLength);
-        if(pInfoData == NULL) {
-            xmlSecMallocError(dwInfoDataLength, NULL);
-            return NULL;
-        }
-
-        if(!CertGetCertificateContextProperty(ctx->pCert, CERT_KEY_PROV_INFO_PROP_ID, pInfoData, &dwInfoDataLength)) {
-            xmlSecMSCryptoError("CertGetCertificateContextProperty", NULL);
-            xmlFree(pInfoData);
-            return NULL;
-        }
+    if(dwInfoDataLength == 0) {
+        /* the API call succeeded but reported a zero-length property: the
+         * certificate carries no key provider info; log it so that the NULL
+         * return is not mistaken for an API failure by the caller */
+        xmlSecInvalidDataError("certificate carries no key provider info", NULL);
+        return (NULL);
     }
 
-    return (PCRYPT_KEY_PROV_INFO)pInfoData;
+    pInfoData = (LPBYTE)xmlMalloc(dwInfoDataLength);
+    if(pInfoData == NULL) {
+        xmlSecMallocError(dwInfoDataLength, NULL);
+        return (NULL);
+    }
+
+    if(!CertGetCertificateContextProperty(ctx->pCert, CERT_KEY_PROV_INFO_PROP_ID, pInfoData, &dwInfoDataLength)) {
+        xmlSecMSCryptoError("CertGetCertificateContextProperty", NULL);
+        xmlFree(pInfoData);
+        return (NULL);
+    }
+
+    return ((PCRYPT_KEY_PROV_INFO)pInfoData);
 }
 
 static int
@@ -844,6 +850,7 @@ xmlSecMSCryptoKeyDataGetSize(xmlSecKeyDataPtr data) {
                 xmlSecMSCryptoError("CryptGetKeyParam", NULL);
                 return(0);
             }
+            xmlSecAssert2(lenlen == sizeof(length), 0);
         }
     } else if (xmlSecMSCryptoKeyDataCtxGetKey(ctx) != 0) {
         HCRYPTKEY cryptKey = xmlSecMSCryptoKeyDataCtxGetKey(ctx);
@@ -1722,15 +1729,15 @@ xmlSecMSCryptoKeyDataDsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xml
     }
     dwSize = ((dwSize << 16) | CRYPT_EXPORTABLE);
     if (!CryptGenKey(hProv, CALG_DSS_SIGN, dwSize, &hKey)) {
-            xmlSecMSCryptoError("CryptGenKey", xmlSecKeyDataGetName(data));
-            goto done;
+        xmlSecMSCryptoError("CryptGenKey", xmlSecKeyDataGetName(data));
+        goto done;
     }
 
     ret = xmlSecMSCryptoKeyDataAdoptKey(data, hProv, TRUE, hKey, dwKeySpec,
         xmlSecKeyDataTypePublic | xmlSecKeyDataTypePrivate);
     if(ret < 0) {
-            xmlSecInternalError("xmlSecMSCryptoKeyDataAdoptKey", xmlSecKeyDataGetName(data));
-            goto done;
+        xmlSecInternalError("xmlSecMSCryptoKeyDataAdoptKey", xmlSecKeyDataGetName(data));
+        goto done;
     }
     hProv = 0;
     hKey = 0;
@@ -2179,11 +2186,11 @@ static xmlSecKeyDataKlass xmlSecMSCryptoKeyDataGost2001Klass = {
 
     /* data */
     xmlSecNameGOST2001KeyValue,
-    xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageKeyValueNode | xmlSecKeyDataUsageRetrievalMethodNodeXml,
+    xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageRetrievalMethodNodeXml,
                                         /* xmlSecKeyDataUsage usage; */
     xmlSecHrefGOST2001KeyValue,         /* const xmlChar* href; */
-    xmlSecNodeGOST2001KeyValue,         /* const xmlChar* dataNodeName; */
-    xmlSecDSigNs,                       /* const xmlChar* dataNodeNs; */
+    NULL,                               /* const xmlChar* dataNodeName; */
+    NULL,                               /* const xmlChar* dataNodeNs; */
 
     /* constructors/destructor */
     xmlSecMSCryptoKeyDataGost2001Initialize,    /* xmlSecKeyDataInitMethod initialize; */
@@ -2325,11 +2332,11 @@ static xmlSecKeyDataKlass xmlSecMSCryptoKeyDataGost2012_256Klass = {
 
     /* data */
     xmlSecNameGostR3410_2012_256KeyValue,
-    xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageKeyValueNode | xmlSecKeyDataUsageRetrievalMethodNodeXml,
+    xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageRetrievalMethodNodeXml,
                                         /* xmlSecKeyDataUsage usage; */
     xmlSecHrefGostR3410_2012_256KeyValue,         /* const xmlChar* href; */
-    xmlSecNodeGostR3410_2012_256KeyValue,         /* const xmlChar* dataNodeName; */
-    xmlSecDSigNs,                       /* const xmlChar* dataNodeNs; */
+    NULL,                               /* const xmlChar* dataNodeName; */
+    NULL,                               /* const xmlChar* dataNodeNs; */
 
     /* constructors/destructor */
     xmlSecMSCryptoKeyDataGost2012_256Initialize,    /* xmlSecKeyDataInitMethod initialize; */
@@ -2466,11 +2473,11 @@ static xmlSecKeyDataKlass xmlSecMSCryptoKeyDataGost2012_512Klass = {
 
     /* data */
     xmlSecNameGostR3410_2012_512KeyValue,
-    xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageKeyValueNode | xmlSecKeyDataUsageRetrievalMethodNodeXml,
+    xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageRetrievalMethodNodeXml,
                                         /* xmlSecKeyDataUsage usage; */
     xmlSecHrefGostR3410_2012_512KeyValue,         /* const xmlChar* href; */
-    xmlSecNodeGostR3410_2012_512KeyValue,         /* const xmlChar* dataNodeName; */
-    xmlSecDSigNs,                       /* const xmlChar* dataNodeNs; */
+    NULL,                               /* const xmlChar* dataNodeName; */
+    NULL,                               /* const xmlChar* dataNodeNs; */
 
     /* constructors/destructor */
     xmlSecMSCryptoKeyDataGost2012_512Initialize,    /* xmlSecKeyDataInitMethod initialize; */

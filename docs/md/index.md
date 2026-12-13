@@ -92,8 +92,10 @@ see the Copyright file in the distribution for details.
   - (xmlsec-mscng, xmlsec-mscrypto, **not backward compatible**) Hardened certificates verification:
     an issuer certificate must now be a CA certificate (the basic constraints extension must have
     the cA flag set and, if the key usage extension is present, it must include the keyCertSign bit;
-    RFC 5280, sections 4.2.1.3 and 4.2.1.9). Documents signed with certificates issued by non-CA
-    certificates are now rejected, matching the behaviour of the other crypto backends.
+    RFC 5280, sections 4.2.1.3 and 4.2.1.9); and if the basic constraints extension has pathLenConstraint set
+    then the certificate chain depth should not exceed it (RFC 5280, section 4.2.1.9).
+    Documents signed with certificates that violate the above constraints are now rejected, matching
+    the behaviour of the other crypto backends.
   - (xmlsec-gnutls, **not backward compatible**) Bumped the minimum supported GnuTLS version from
     3.8.3 to 3.8.4.
   - (xmlsec-gcrypt, **not backward compatible**) Bumped the minimum supported libgcrypt version from

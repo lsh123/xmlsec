@@ -32,6 +32,8 @@
 #include "private.h"
 #include "../cast_helpers.h"
 
+#define XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN              ((xmlSecSize)20)
+
 
 /******************************************************************************
  *
@@ -313,9 +315,12 @@ static int xmlSecMSCryptoSignatureSetKeyReq(xmlSecTransformPtr transform,  xmlSe
  * Returns 1 on success, 0 if the transform id is not recognized, and
  * a negative value on error.
  */
-static int xmlSecMSCryptoSignatureGetExpectedSize(xmlSecTransformPtr transform,
-                                                  HCRYPTKEY hKey,
-                                                  xmlSecSize* expectedSize) {
+static int
+xmlSecMSCryptoSignatureGetExpectedSize(
+    xmlSecTransformPtr transform,
+    HCRYPTKEY hKey,
+    xmlSecSize* expectedSize
+) {
 #ifndef XMLSEC_NO_RSA
     DWORD dwKeyLen;
     DWORD dwKeyLenSize;
@@ -360,7 +365,7 @@ static int xmlSecMSCryptoSignatureGetExpectedSize(xmlSecTransformPtr transform,
 
 #ifndef XMLSEC_NO_DSA
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformDsaSha1Id)) {
-        *expectedSize = 40;
+        (*expectedSize) = (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN);
         return(1);
     }
 #endif /* XMLSEC_NO_DSA */
@@ -386,10 +391,12 @@ static int xmlSecMSCryptoSignatureGetExpectedSize(xmlSecTransformPtr transform,
     return(0);
 }
 
-static int xmlSecMSCryptoSignatureVerify(xmlSecTransformPtr transform,
-                                         const xmlSecByte* data,
-                                         xmlSecSize dataSize,
-                                         xmlSecTransformCtxPtr transformCtx) {
+static int xmlSecMSCryptoSignatureVerify(
+    xmlSecTransformPtr transform,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecMSCryptoSignatureCtxPtr ctx;
     xmlSecBuffer tmp;
     int tmp_buf_initialized = 0;
@@ -492,11 +499,16 @@ static int xmlSecMSCryptoSignatureVerify(xmlSecTransformPtr transform,
 #endif /* XMLSEC_NO_RSA */
 
 #ifndef XMLSEC_NO_DSA
-    if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformDsaSha1Id) && (dataSize == 40)) {
-        ret = xmlSecMSCryptoConvertEndian(data, tmpBuf, 20);
-        if(ret >= 0) {
-            ret = xmlSecMSCryptoConvertEndian(data + 20, tmpBuf + 20, 20);
+    /* dataSize is pre-validated against the algorithm's expected size (40 for
+     * DSA) above, so the size check can never fail here; it is kept as a cheap
+     * safety net mirroring the sign-path DSA size check */
+    if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformDsaSha1Id) && (dataSize == (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN))) {
+        ret = xmlSecMSCryptoConvertEndian(data, tmpBuf, XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCryptoConvertEndian(r)", xmlSecTransformGetName(transform));
+            goto done;
         }
+        ret = xmlSecMSCryptoConvertEndian(data + XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN, tmpBuf + XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN, XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN);
     } else
 #endif /* XMLSEC_NO_DSA */
 
@@ -800,10 +812,19 @@ xmlSecMSCryptoSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTra
 #endif /* XMLSEC_NO_RSA */
 
 #ifndef XMLSEC_NO_DSA
-            if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformDsaSha1Id) && (outSize == 40)) {
-                ret = xmlSecMSCryptoConvertEndian(tmpBuf, outBuf, 20);
+            if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformDsaSha1Id)) {
+                /* classic CAPI DSA signatures are always 40 bytes (r||s, 20 bytes
+                 * each); reject an unexpected size here instead of falling through
+                 * to the "Invalid signature algorithm" error below */
+                if(outSize != (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN)) {
+                    xmlSecInvalidSizeError("Signature", outSize, (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN),
+                        xmlSecTransformGetName(transform));
+                    xmlSecBufferFinalize(&tmp);
+                    return(-1);
+                }
+                ret = xmlSecMSCryptoConvertEndian(tmpBuf, outBuf, XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN);
                 if(ret >= 0) {
-                    ret = xmlSecMSCryptoConvertEndian(tmpBuf + 20, outBuf + 20, 20);
+                    ret = xmlSecMSCryptoConvertEndian(tmpBuf + XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN, outBuf + XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN, XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN);
                 }
             } else
 #endif /* XMLSEC_NO_DSA */

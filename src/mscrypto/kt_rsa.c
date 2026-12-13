@@ -357,8 +357,9 @@ xmlSecMSCryptoRsaPkcs1OaepProcess(xmlSecTransformPtr transform) {
              * the (key size - 2); the full RFC 8017 plaintext bound is enforced by
              * MSCrypto itself.
              */
-            if(inSize > (keySize - 2)) {
-                xmlSecInvalidSizeMoreThanError("Input data", inSize, (keySize - 2),
+            if((keySize <= 2) || (inSize > (keySize - 2))) {
+                xmlSecInvalidSizeMoreThanError("Input data", inSize,
+                    (keySize > 2) ? (keySize - 2) : 0,
                     xmlSecTransformGetName(transform));
                 return(-1);
             }

@@ -49,8 +49,12 @@ void xmlSecMSCryptoGetErrorMessage      (DWORD dwError,
 
 
 /**
- * @brief Macro. Reports MSCrypto crypto errors.
- * @details Macro. The XMLSec library macro for reporting MSCrypto crypto errors.
+ * @brief Macro. Reports MSCrypto errors.
+ * @details Macro. The XMLSec library macro for reporting MSCrypto errors.
+ * The reported error code and message come from GetLastError() at
+ * report time; if the failing call did not set the last error (or an
+ * intervening call overwrote it), the reported code and message may be
+ * stale and unrelated.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  */
@@ -71,8 +75,12 @@ void xmlSecMSCryptoGetErrorMessage      (DWORD dwError,
     } while(0)
 
 /**
- * @brief Macro. Reports MSCrypto crypto errors.
- * @details Macro. The XMLSec library macro for reporting MSCrypto crypto errors.
+ * @brief Macro. Reports MSCrypto errors with an extra message and one param.
+ * @details Macro. The XMLSec library macro for reporting MSCrypto errors with an extra message and one param.
+ * The reported error code and message come from GetLastError() at
+ * report time; if the failing call did not set the last error (or an
+ * intervening call overwrote it), the reported code and message may be
+ * stale and unrelated.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param msg the extra message (must be a string literal, it is concatenated with the backend error suffix at compile time).
@@ -96,8 +104,12 @@ void xmlSecMSCryptoGetErrorMessage      (DWORD dwError,
     } while(0)
 
 /**
- * @brief Macro. Reports MSCrypto crypto errors.
- * @details Macro. The XMLSec library macro for reporting MSCrypto crypto errors.
+ * @brief Macro. Reports MSCrypto errors with an extra message and two params.
+ * @details Macro. The XMLSec library macro for reporting MSCrypto errors with an extra message and two params.
+ * The reported error code and message come from GetLastError() at
+ * report time; if the failing call did not set the last error (or an
+ * intervening call overwrote it), the reported code and message may be
+ * stale and unrelated.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @param msg the extra message (must be a string literal, it is concatenated with the backend error suffix at compile time).

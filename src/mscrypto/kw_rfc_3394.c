@@ -163,16 +163,14 @@ xmlSecMSCryptoKWAesInitialize(xmlSecTransformPtr transform) {
     /* find provider */
     ctx->cryptProvider = xmlSecMSCryptoFindProvider(ctx->providers, NULL, CRYPT_VERIFYCONTEXT, TRUE);
     if(ctx->cryptProvider == 0) {
-        xmlSecInternalError("xmlSecMSCryptoFindProvider",
-                             xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecMSCryptoFindProvider", xmlSecTransformGetName(transform));
         xmlSecMSCryptoKWAesFinalize(transform);
         return(-1);
     }
 
     /* Create dummy key to be able to import plain session keys */
     if (!xmlSecMSCryptoCreatePrivateExponentOneKey(ctx->cryptProvider, &(ctx->pubPrivKey))) {
-        xmlSecMSCryptoError("xmlSecMSCryptoCreatePrivateExponentOneKey",
-                             xmlSecTransformGetName(transform));
+        xmlSecMSCryptoError("xmlSecMSCryptoCreatePrivateExponentOneKey", xmlSecTransformGetName(transform));
         xmlSecMSCryptoKWAesFinalize(transform);
         return(-1);
     }
@@ -268,9 +266,14 @@ xmlSecMSCryptoKWAesExecute(xmlSecTransformPtr transform, int last,
  *
  *****************************************************************************/
 static int
-xmlSecMSCryptoKWAesBlockEncrypt(xmlSecTransformPtr transform, const xmlSecByte * in, xmlSecSize inSize,
-                                xmlSecByte * out, xmlSecSize outSize,
-                                xmlSecSize* outWritten) {
+xmlSecMSCryptoKWAesBlockEncrypt(
+    xmlSecTransformPtr transform,
+    const xmlSecByte * in,
+    xmlSecSize inSize,
+    xmlSecByte * out,
+    xmlSecSize outSize,
+    xmlSecSize* outWritten
+) {
     xmlSecMSCryptoKWAesCtxPtr ctx;
     HCRYPTKEY cryptKey = 0;
     xmlSecByte* keyData;
@@ -288,6 +291,7 @@ xmlSecMSCryptoKWAesBlockEncrypt(xmlSecTransformPtr transform, const xmlSecByte *
 
     ctx = xmlSecMSCryptoKWAesGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->cryptProvider != 0, -1);
     xmlSecAssert2(ctx->pubPrivKey != 0, -1);
 
     keyData = xmlSecBufferGetData(&(ctx->parentCtx.keyBuffer));
@@ -339,9 +343,14 @@ done:
 }
 
 static int
-xmlSecMSCryptoKWAesBlockDecrypt(xmlSecTransformPtr transform, const xmlSecByte * in, xmlSecSize inSize,
-                                xmlSecByte * out, xmlSecSize outSize,
-                                xmlSecSize* outWritten) {
+xmlSecMSCryptoKWAesBlockDecrypt(
+    xmlSecTransformPtr transform,
+    const xmlSecByte * in,
+    xmlSecSize inSize,
+    xmlSecByte * out,
+    xmlSecSize outSize,
+    xmlSecSize* outWritten
+) {
     xmlSecMSCryptoKWAesCtxPtr ctx;
     HCRYPTKEY cryptKey = 0;
     xmlSecByte* keyData;
@@ -360,6 +369,7 @@ xmlSecMSCryptoKWAesBlockDecrypt(xmlSecTransformPtr transform, const xmlSecByte *
 
     ctx = xmlSecMSCryptoKWAesGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->cryptProvider != 0, -1);
     xmlSecAssert2(ctx->pubPrivKey != 0, -1);
 
     keyData = xmlSecBufferGetData(&(ctx->parentCtx.keyBuffer));

@@ -8,7 +8,6 @@
 /**
  * @addtogroup xmlsec_gnutls_x509
  * @brief X509 certificates implementation for GnuTLS.
- * X509 certificates implementation for GnuTLS.
  */
 #include "globals.h"
 
@@ -941,7 +940,7 @@ xmlSecGnuTLSX509CertSKIWrite(gnutls_x509_crt_t cert, xmlSecBufferPtr buf) {
 
     /* get size */
     err = gnutls_x509_crt_get_subject_key_id(cert, NULL, &bufSize, &critical);
-    if((err != GNUTLS_E_SHORT_MEMORY_BUFFER) || (bufSize <= 0)) {
+    if((err != GNUTLS_E_SHORT_MEMORY_BUFFER) || (bufSize == 0)) {
         xmlSecGnuTLSError("gnutls_x509_crt_get_subject_key_id", err, NULL);
         return(-1);
     }
@@ -1024,7 +1023,7 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
         return(0);
     }
 
-    /* set cert into the x509 data, we don't know if the cert is already in KeyData or not
+    /* set cert into the x509 data: we don't know if the cert is already in KeyData or not,
      * so assume we need to add it again.
      */
     keyCert = xmlSecGnuTLSX509CertDup(cert);
@@ -1055,11 +1054,12 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
     origNotValidBefore = key->notValidBefore;
     origNotValidAfter = key->notValidAfter;
 
-    /* set the key value only if it matches the key requirements; note that a
-     * clean non-match (return 0) is folded into the error branch on purpose:
-     * at this point a certificate has already been verified, so a key that
-     * does not satisfy keyReq is treated as a hard failure (fail-closed)
-     * rather than the lenient not-found used above for unverified certs */
+    /* set the key value only if it matches the key requirements; a key that
+     * does not satisfy keyReq makes xmlSecKeyCheckAndSetValue() return -1 (a
+     * non-match is never reported as 0), so the ret < 0 branch below treats it
+     * as a hard failure (fail-closed): at this point a certificate has already
+     * been verified, so an unrelated key is rejected rather than handled as the
+     * lenient not-found used above for unverified certs */
     ret = xmlSecKeyCheckAndSetValue(key, keyValue, &(keyInfoCtx->keyReq));
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataGetName(data));

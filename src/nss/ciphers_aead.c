@@ -590,6 +590,15 @@ xmlSecNssAeadCipherExecute(xmlSecTransformPtr transform, int last, xmlSecTransfo
     }
     if((transform->status == xmlSecTransformStatusWorking) && (last == 1)) {
         if (transform->operation == xmlSecTransformOperationEncrypt) {
+            if((ctx->isIvPrepended == 0) && (transform->hereNode == NULL)) {
+                /* The nonce is not prepended to the output: it must be written
+                 * to the XML transform node via NodeWrite. Without a node
+                 * there is no destination for the generated nonce and the
+                 * ciphertext would be undecryptable, so refuse to encrypt. */
+                xmlSecInvalidDataError("nonce is expected to be written to XML transform node",
+                    xmlSecTransformGetName(transform));
+                return(-1);
+            }
             ret = xmlSecNssAeadCipherEncrypt(ctx, in, out);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecNssAeadCipherEncrypt", xmlSecTransformGetName(transform));

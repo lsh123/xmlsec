@@ -1891,7 +1891,7 @@ xmlSecGnuTLSKeyDataMLDSAGetPrivateKey(xmlSecKeyDataPtr data) {
 }
 
 /**
- * @brief Gets ML-DSA key (k, l) value: 44 corresponds to (4,4), 65 to (6,3) or 87 to (8,7).
+ * @brief Gets ML-DSA key (k, l) value: 44 corresponds to (4,4), 65 to (6,5) or 87 to (8,7).
  * @param data the pointer to ML-DSA key data.
  * @return 44, 65, or 87 on success or a negative value otherwise.
  */

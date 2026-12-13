@@ -503,9 +503,10 @@ xmlSecGnuTLSConcatKdfGenerateKey(xmlSecGnuTLSKdfCtxPtr ctx, xmlSecSize outLen,
     xmlSecSize hashLen;
     xmlSecSize pos;
     xmlSecByte hashBuf[XMLSEC_GNUTLS_KDF_MAX_HASH_SIZE];
+    xmlSecSize toCopy;
     xmlSecByte counter[4];
     uint32_t counterVal;
-    gnutls_hash_hd_t hash;
+    gnutls_hash_hd_t hash = NULL;
     int err;
     int ret;
     int res = -1;
@@ -536,7 +537,7 @@ xmlSecGnuTLSConcatKdfGenerateKey(xmlSecGnuTLSKdfCtxPtr ctx, xmlSecSize outLen,
         return(-1);
     }
     if(hashLen > XMLSEC_GNUTLS_KDF_MAX_HASH_SIZE) {
-        xmlSecInternalError("hash output size exceeds buffer", NULL);
+        xmlSecInternalError("hash output size exceeds buffer", transformName);
         return(-1);
     }
 
@@ -570,6 +571,15 @@ xmlSecGnuTLSConcatKdfGenerateKey(xmlSecGnuTLSKdfCtxPtr ctx, xmlSecSize outLen,
         err = gnutls_hash_init(&hash, ctx->u.concatKdf.dgstAlgo);
         if(err != GNUTLS_E_SUCCESS) {
             xmlSecGnuTLSError("gnutls_hash_init", err, transformName);
+            /* Do not call gnutls_hash_deinit() on init failure: GnuTLS leaves
+             * the handle non-NULL with an uninitialized deinit function pointer,
+             * so calling deinit on it is undefined behavior. Free the
+             * partially-initialized handle directly with gnutls_free() (NULL-safe)
+             * to avoid leaking the allocation. */
+            if(hash != NULL) {
+                gnutls_free(hash);
+                hash = NULL;
+            }
             goto done;
         }
 
@@ -577,14 +587,12 @@ xmlSecGnuTLSConcatKdfGenerateKey(xmlSecGnuTLSKdfCtxPtr ctx, xmlSecSize outLen,
         err = gnutls_hash(hash, counter, 4);
         if(err != GNUTLS_E_SUCCESS) {
             xmlSecGnuTLSError("gnutls_hash(counter)", err, transformName);
-            gnutls_hash_deinit(hash, NULL);
             goto done;
         }
 
         err = gnutls_hash(hash, keyData, keySize);
         if(err != GNUTLS_E_SUCCESS) {
             xmlSecGnuTLSError("gnutls_hash(Z)", err, transformName);
-            gnutls_hash_deinit(hash, NULL);
             goto done;
         }
 
@@ -592,23 +600,21 @@ xmlSecGnuTLSConcatKdfGenerateKey(xmlSecGnuTLSKdfCtxPtr ctx, xmlSecSize outLen,
             err = gnutls_hash(hash, fixedInfoData, fixedInfoSize);
             if(err != GNUTLS_E_SUCCESS) {
                 xmlSecGnuTLSError("gnutls_hash(OtherInfo)", err, transformName);
-                gnutls_hash_deinit(hash, NULL);
                 goto done;
             }
         }
 
         /* finalize hash into hashBuf */
         gnutls_hash_deinit(hash, hashBuf);
+        hash = NULL;
 
         /* copy to output (only as many bytes as needed) */
-        {
-            xmlSecSize toCopy = outLen - pos;
-            if(toCopy > hashLen) {
-                toCopy = hashLen;
-            }
-            memcpy(outData + pos, hashBuf, toCopy);
-            pos += toCopy;
+        toCopy = outLen - pos;
+        if(toCopy > hashLen) {
+            toCopy = hashLen;
         }
+        memcpy(outData + pos, hashBuf, toCopy);
+        pos += toCopy;
 
         counterVal++;
     }
@@ -617,6 +623,9 @@ xmlSecGnuTLSConcatKdfGenerateKey(xmlSecGnuTLSKdfCtxPtr ctx, xmlSecSize outLen,
     res = 0;
 
 done:
+    if(hash != NULL) {
+        gnutls_hash_deinit(hash, NULL);
+    }
     /* securely wipe sensitive data from stack */
     xmlSecMemCleanse(hashBuf, sizeof(hashBuf));
     return(res);

@@ -382,7 +382,7 @@ xmlSecGnuTLSSignatureInitialize(xmlSecTransformPtr transform) {
         ctx->keyId       = xmlSecGnuTLSKeyDataGost2001Id;
         ctx->dgstAlgo    = GNUTLS_DIG_GOSTR_94;
         ctx->signAlgo    = GNUTLS_SIGN_GOST_94;
-        /* GOST R 34.10-94 (GOST_01) is a legacy algorithm that GnuTLS classifies as
+        /* GOST R 34.10-2001 (GOST_01) is a legacy algorithm that GnuTLS classifies as
          * "insufficient security" under the default security profile. Without the
          * GNUTLS_VERIFY_ALLOW_BROKEN flag, the signature verification would fail. */
         ctx->verifyFlags = GNUTLS_VERIFY_ALLOW_BROKEN;
@@ -560,9 +560,13 @@ xmlSecGnuTLSSignatureInitialize(xmlSecTransformPtr transform) {
              * handle non-NULL with an uninitialized deinit function pointer when
              * gnutls_hash_init() fails (verified in GnuTLS 3.8: gnutls_hash_init()
              * does not free or reset *dig on error), so calling deinit on it is
-             * undefined behavior. The small handle allocation is leaked on this
-             * rare error path as a deliberate trade-off. */
-            ctx->hash = NULL;
+             * undefined behavior. Free the partially-initialized handle directly
+             * with gnutls_free() (NULL-safe; it does not touch the uninitialized
+             * function pointers) to avoid leaking the allocation. */
+            if(ctx->hash != NULL) {
+                gnutls_free(ctx->hash);
+                ctx->hash = NULL;
+            }
             xmlSecBufferFinalize(&(ctx->preSignBuffer));
             return(-1);
         }
@@ -1157,7 +1161,7 @@ xmlSecGnuTLSSignatureVerify(
 
     /* do we need to convert signature to DER? */
     keySize = xmlSecKeyDataGetSize(ctx->keyData);
-    if(keySize <= 0) {
+    if(keySize == 0) {
         xmlSecInternalError("keySize", xmlSecTransformGetName(transform));
         return(-1);
     }
@@ -1256,7 +1260,7 @@ xmlSecGnuTLSSignatureSign(
 
     /* do we need to convert signature from DER? */
     keySize = xmlSecKeyDataGetSize(ctx->keyData);
-    if(keySize <= 0) {
+    if(keySize == 0) {
         xmlSecInternalError("keySize", xmlSecTransformGetName(transform));
         return(-1);
     }

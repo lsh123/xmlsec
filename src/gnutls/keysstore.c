@@ -141,7 +141,7 @@ xmlSecGnuTLSKeysStoreFindKeyFromX509Data(xmlSecKeyStorePtr store, xmlSecKeyX509D
 
     key = xmlSecGnuTLSX509FindKeyByValue(keysList, x509Data);
     if(key == NULL) {
-        /* not found */
+        /* not found or an error occurred (the error is already logged by the callee) */
         return(NULL);
     }
 
@@ -187,7 +187,7 @@ xmlSecGnuTLSKeysStoreAdoptKey(xmlSecKeyStorePtr store, xmlSecKeyPtr key) {
  * @brief Reads keys from an XML file.
  * @param store the pointer to the GnuTLS keys store.
  * @param uri the filename.
- * @param keysMngr the pointer to associated keys manager.
+ * @param keysMngr the pointer to associated keys manager (currently not used, kept for backward compatibility only).
  * @return 0 on success or a negative value if an error occurs.
  */
 int

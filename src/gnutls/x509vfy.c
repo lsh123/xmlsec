@@ -259,12 +259,20 @@ xmlSecGnuTLSX509CheckCrtsTime(const gnutls_x509_crt_t * cert_list, xmlSecSize ce
 /**
  * @brief Checks that the trust anchor(s) of @p certs_chain are time valid at @p ts.
  *
- * The trust anchor(s) are the certs from @p trusted that issued the topmost
- * cert of @p certs_chain (as determined by gnutls_x509_crt_check_issuer(),
- * the same issuer test GnuTLS applies when it matches the chain against the
- * store). The rest of the trusted store is irrelevant to this chain and is
- * not checked: an unrelated expired or future-dated cert in the store must
- * not break the verification of a valid chain.
+ * The anchor(s) checked here are the certs from @p trusted that issued the
+ * topmost cert of @p certs_chain (as determined by gnutls_x509_crt_check_issuer()).
+ * The rest of the trusted store is irrelevant to this chain and is not checked:
+ * an unrelated expired or future-dated cert in the store must not break the
+ * verification of a valid chain.
+ *
+ * This covers issuer-based anchoring only. GnuTLS can also anchor a chain on a
+ * trusted cert that shares a subject DN and public key with a non-topmost chain
+ * cert (its name+key chain-truncation path, e.g. a CA upgraded from intermediate
+ * CA to self-signed CA); such an anchor is not collected here, so under
+ * GNUTLS_VERIFY_DISABLE_TIME_CHECKS its validity period is not manually checked
+ * either. This is a narrow, known limitation: it requires a non-default
+ * verification time and a trusted cert that is a same-name/same-key twin of a
+ * non-topmost chain cert.
  *
  * @return 1 if at least one anchor cert is time valid (or no anchor was found
  * in the trusted store), 0 if no anchor cert is time valid, or a negative value
@@ -288,10 +296,12 @@ xmlSecGnuTLSX509CheckChainAnchorTime(
         return(-1);
     }
 
-    /* collect the trusted certs that can serve as the chain's trust anchor;
-     * gnutls_x509_crt_check_issuer() matches the issuer the same way GnuTLS
-     * matches it when building the chain (DN plus AKI/SKI comparison), so an
-     * anchor GnuTLS would use for this chain is always collected here */
+    /* collect the trusted certs that issued the topmost chain cert; these are
+     * the issuer-based trust anchors. Note that GnuTLS may also anchor the
+     * chain via its name+key truncation path (a trusted cert sharing a subject
+     * DN and public key with a non-topmost chain cert), which
+     * gnutls_x509_crt_check_issuer() does not match and which is therefore not
+     * collected here; see the function comment for the resulting limitation */
     for(ii = 0; ii < trusted_size; ++ii) {
         const gnutls_x509_crt_t crt = trusted[ii];
         gnutls_x509_crt_t* tmp;
@@ -606,7 +616,7 @@ xmlSecGnuTLSX509GetVerificationFlags(const xmlSecKeyInfoCtx* keyInfoCtx, unsigne
 
     (*flags) = 0;
 
-    /* gnutls doesn't allow to specify a "verification" timestamp, so when
+    /* gnutls doesn't allow specifying a "verification" timestamp, so when
      * one is set the gnutls time checks are disabled here and the callers
      * perform them manually: the certificate chain and trust anchor time
      * checks (xmlSecGnuTLSX509CheckCrtsTime/
@@ -625,7 +635,6 @@ xmlSecGnuTLSX509GetVerificationFlags(const xmlSecKeyInfoCtx* keyInfoCtx, unsigne
         (*flags) |= GNUTLS_VERIFY_DISABLE_TIME_CHECKS;
     }
 
-    (*flags) |= GNUTLS_VERIFY_ALLOW_UNSORTED_CHAIN;
     if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_STRICT_CHECKS) != 0) {
         /* Compatibility mode requested by the caller/test harness. */
         (*flags) |= GNUTLS_VERIFY_ALLOW_SIGN_RSA_MD2;
@@ -791,7 +800,7 @@ xmlSecGnuTLSX509StoreVerifyCert(xmlSecGnuTLSX509StoreCtxPtr ctx,
         return(0);
     }
 
-    /* gnutls doesn't allow to specify "verification" timestamp so
+    /* gnutls doesn't allow specifying a "verification" timestamp so
      * we have to do it ourselves; GNUTLS_VERIFY_DISABLE_TIME_CHECKS makes
      * gnutls skip the time checks for the trusted certs as well, so the
      * chain's trust anchor(s) have to be checked here too. The flag is also

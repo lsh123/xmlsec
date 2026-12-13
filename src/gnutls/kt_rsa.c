@@ -879,6 +879,7 @@ xmlSecGnuTLSRsaOaepDecrypt(
     xmlSecByte *labelData;
     xmlSecSize labelSize;
     xmlSecSize keySize;
+    xmlSecSize hashLen;
     xmlSecSize inSize;
     int ret;
     int err;
@@ -908,6 +909,18 @@ xmlSecGnuTLSRsaOaepDecrypt(
     }
     if(inSize != keySize) {
         xmlSecInvalidSizeError("Input data", inSize, keySize, xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* Check that the key is large enough for the OAEP digest chosen
+     * by the document (the same check that the Encrypt path performs):
+     * GnuTLS rejects such combinations only as a generic decryption failure
+     * (and can underflow for keys no larger than the digest), so validate
+     * here for a clear diagnostic. */
+    hashLen = (xmlSecSize)gnutls_hash_get_len(ctx->digestAlg);
+    if(keySize <= (2 * hashLen + 2)) {
+        xmlSecInternalError2("xmlSecGnuTLSRsaOaepDecrypt", xmlSecTransformGetName(transform),
+            "key size is too small for the OAEP digest: keySize=" XMLSEC_SIZE_FMT, keySize);
         return(-1);
     }
 

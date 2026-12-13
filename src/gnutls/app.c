@@ -284,17 +284,25 @@ xmlSecGnuTLSAppKeyCertLoad(xmlSecKeyPtr key, const char* filename, xmlSecKeyData
     }
 
     ret = xmlSecBufferReadFile(&buffer, filename);
-    if((ret < 0) || (xmlSecBufferGetData(&buffer) == NULL) || (xmlSecBufferGetSize(&buffer) <= 0)) {
+    if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferReadFile", NULL,
                              "filename=%s", xmlSecErrorsSafeString(filename));
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+            "file %s is empty", xmlSecErrorsSafeString(filename));
+        xmlSecBufferFinalize(&buffer);
+        return(-1);
+    }
 
-    ret = xmlSecGnuTLSAppKeyCertLoadMemory(key,
-                    xmlSecBufferGetData(&buffer),
-                    xmlSecBufferGetSize(&buffer),
-                    format);
+    ret = xmlSecGnuTLSAppKeyCertLoadMemory(
+        key,
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        format
+    );
     if(ret < 0) {
         xmlSecInternalError2("xmlSecGnuTLSAppKeyCertLoadMemory", NULL,
                              "filename=%s", xmlSecErrorsSafeString(filename));
@@ -499,10 +507,12 @@ done:
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecGnuTLSAppPkcs12Load(const char *filename,
-                          const char *pwd,
-                          void* pwdCallback,
-                          void* pwdCallbackCtx) {
+xmlSecGnuTLSAppPkcs12Load(
+    const char *filename,
+    const char *pwd,
+    void* pwdCallback,
+    void* pwdCallbackCtx
+) {
     return(xmlSecGnuTLSAppKeyLoadEx(filename, xmlSecKeyDataTypePrivate, xmlSecKeyDataFormatPkcs12,
         pwd, pwdCallback, pwdCallbackCtx));
 }
@@ -522,8 +532,12 @@ xmlSecGnuTLSAppPkcs12Load(const char *filename,
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecGnuTLSAppPkcs12LoadMemory(const xmlSecByte* data, xmlSecSize dataSize,
-    const char *pwd, void* pwdCallback, void* pwdCallbackCtx
+xmlSecGnuTLSAppPkcs12LoadMemory(
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    const char *pwd,
+    void* pwdCallback,
+    void* pwdCallbackCtx
 ) {
     xmlSecKeyPtr key = NULL;
     xmlSecKeyPtr res = NULL;
@@ -1025,18 +1039,26 @@ xmlSecGnuTLSAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr,
     }
 
     ret = xmlSecBufferReadFile(&buffer, filename);
-    if((ret < 0) || (xmlSecBufferGetData(&buffer) == NULL) || (xmlSecBufferGetSize(&buffer) <= 0)) {
+    if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferReadFile", NULL,
                             "filename=%s", xmlSecErrorsSafeString(filename));
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+            "file %s is empty", xmlSecErrorsSafeString(filename));
+        xmlSecBufferFinalize(&buffer);
+        return(-1);
+    }
 
-    ret = xmlSecGnuTLSAppKeysMngrCertLoadMemory(mngr,
-                    xmlSecBufferGetData(&buffer),
-                    xmlSecBufferGetSize(&buffer),
-                    format,
-                    type);
+    ret = xmlSecGnuTLSAppKeysMngrCertLoadMemory(
+        mngr,
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        format,
+        type
+    );
     if(ret < 0) {
         xmlSecInternalError2("xmlSecGnuTLSAppKeysMngrCertLoadMemory", NULL,
                              "filename=%s", xmlSecErrorsSafeString(filename));
@@ -1139,17 +1161,25 @@ xmlSecGnuTLSAppKeysMngrCrlLoad(xmlSecKeysMngrPtr mngr, const char *filename, xml
     }
 
     ret = xmlSecBufferReadFile(&buffer, filename);
-    if((ret < 0) || (xmlSecBufferGetData(&buffer) == NULL) || (xmlSecBufferGetSize(&buffer) <= 0)) {
+    if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferReadFile", NULL,
                             "filename=%s", xmlSecErrorsSafeString(filename));
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+            "file %s is empty", xmlSecErrorsSafeString(filename));
+        xmlSecBufferFinalize(&buffer);
+        return(-1);
+    }
 
-    ret = xmlSecGnuTLSAppKeysMngrCrlLoadMemory(mngr,
-                    xmlSecBufferGetData(&buffer),
-                    xmlSecBufferGetSize(&buffer),
-                    format);
+    ret = xmlSecGnuTLSAppKeysMngrCrlLoadMemory(
+        mngr,
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        format
+    );
     if(ret < 0) {
         xmlSecInternalError2("xmlSecGnuTLSAppKeysMngrCrlLoadMemory", NULL,
                              "filename=%s", xmlSecErrorsSafeString(filename));
@@ -1208,16 +1238,23 @@ xmlSecGnuTLSAppKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *file
 
     /* Load CRL from file ONCE into memory */
     ret = xmlSecBufferReadFile(&buffer, filename);
-    if((ret < 0) || (xmlSecBufferGetData(&buffer) == NULL) || (xmlSecBufferGetSize(&buffer) <= 0)) {
+    if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferReadFile", NULL,
             "filename=%s", xmlSecErrorsSafeString(filename));
         goto done;
     }
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+            "file %s is empty", xmlSecErrorsSafeString(filename));
+        goto done;
+    }
 
     /* Parse CRL from memory */
-    crl = xmlSecGnuTLSX509CrlRead(xmlSecBufferGetData(&buffer),
-                                   xmlSecBufferGetSize(&buffer),
-                                   format);
+    crl = xmlSecGnuTLSX509CrlRead(
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        format
+    );
     if(crl == NULL) {
         xmlSecInternalError2("xmlSecGnuTLSX509CrlRead", NULL,
             "filename=%s", xmlSecErrorsSafeString(filename));

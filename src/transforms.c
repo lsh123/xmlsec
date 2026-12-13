@@ -1619,7 +1619,8 @@ xmlSecTransformCtxCheckFinished(xmlSecTransformCtxPtr ctx) {
     return(0);
 }
 
-/* returns 1 if the transform is enabled, 0 if disabled, -1 on error */
+/* returns 1 if the transform is enabled, 0 if disabled, -1 on error
+ * (the only error path is the NULL transformCtx assert) */
 static int
 xmlSecTransformCtxCheckIfEnabled(xmlSecTransformCtxPtr transformCtx, xmlSecTransformId id) {
     xmlSecAssert2(transformCtx != NULL, -1);

@@ -212,7 +212,7 @@ xmlSecTransformConcatKdfParamsRead(xmlSecTransformConcatKdfParamsPtr params, xml
     }
     params->digestMethod = xmlGetProp(cur, xmlSecAttrAlgorithm);
     if(params->digestMethod == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
         return(-1);
     }
     cur = xmlSecGetNextElementNode(cur->next);
@@ -1833,7 +1833,7 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
     }
     params->prfAlgorithmHref = xmlGetProp(cur, xmlSecAttrAlgorithm);
     if(params->prfAlgorithmHref == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
         return(-1);
     }
     /* PRF algorithm parameters are not supported: the PRF node must have no children */
@@ -1923,7 +1923,7 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
     }
     params->prfAlgorithmHref = xmlGetProp(cur, xmlSecAttrAlgorithm);
     if(params->prfAlgorithmHref == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
         return(-1);
     }
     /* PRF algorithm parameters are not supported: the PRF node must have no children */
@@ -2440,7 +2440,7 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
             }
             oaepParams->digestAlgorithm = xmlGetProp(cur, xmlSecAttrAlgorithm);
             if(oaepParams->digestAlgorithm == NULL) {
-                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
+                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
                 return(-1);
             }
         } else if(xmlSecCheckNodeName(cur, xmlSecNodeRsaMGF, xmlSecEnc11Ns)) {
@@ -2450,7 +2450,7 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
             }
             oaepParams->mgf1DigestAlgorithm = xmlGetProp(cur, xmlSecAttrAlgorithm);
             if(oaepParams->mgf1DigestAlgorithm == NULL) {
-                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
+                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
                 return(-1);
             }
         } else {

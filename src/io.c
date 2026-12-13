@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <ctype.h>
 
 #include <libxml/uri.h>
 #include <libxml/tree.h>
@@ -460,7 +459,7 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
 #ifdef XMLSEC_WINDOWS
     /* Ignore the leading slash, as in file:///C:/file.txt */
     if(xmlStrlen(escaped) >= 4) {
-        if((escaped[0] == '/') && isalpha((unsigned char)escaped[1]) && (escaped[2] == ':') && ((escaped[3] == '/') || (escaped[3] == '\\'))) {
+        if((escaped[0] == '/') && (xmlSecIOUriIsAsciiAlpha(escaped[1]) == 1) && (escaped[2] == ':') && ((escaped[3] == '/') || (escaped[3] == '\\'))) {
             escaped += 1;
         }
     }
@@ -485,6 +484,24 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
         (*out) = NULL;
         return(-1);
     }
+
+#ifdef XMLSEC_WINDOWS
+    /* Reject a decoded path that begins with two separator characters: fopen()
+     * resolves such a path as a UNC network share (e.g. \\host\share or
+     * //host/share) and triggers an outbound SMB connection authenticated with
+     * the credentials of the verifying process. This mirrors the scheme-less UNC
+     * guard in xmlSecIOFileIsLocalUri() and also covers "file:" uris whose path
+     * only becomes a UNC path after percent-decoding (e.g. "file:////host/share"
+     * or "file:///%2Fhost/share"). On all other platforms a leading "//" or "\\"
+     * is an ordinary local path, so no check is needed there. */
+    if(((unescaped[0] == '/') || (unescaped[0] == '\\')) &&
+       ((unescaped[1] == '/') || (unescaped[1] == '\\'))) {
+        xmlSecInvalidDataError("file uri resolves to a UNC path", NULL);
+        xmlFree(unescaped);
+        (*out) = NULL;
+        return(-1);
+    }
+#endif /* XMLSEC_WINDOWS */
 
     /* done */
     (*out) = unescaped;

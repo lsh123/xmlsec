@@ -31,6 +31,7 @@
  * after the if-block.
  *
  *****************************************************************************/
+/* we assume that dstMin and dstMax are representable in srcType */
 #define XMLSEC_SAFE_CAST_MIN_MAX_CHECK(srcType, srcVal, srcFmt, dstType, dstVal, dstFmt, dstMin, dstMax, errorAction, errorObject) \
     do {                                                                                      \
         srcType _xmlsec_srcVal = (srcVal);                                                    \
@@ -442,8 +443,11 @@
  *  Helper to convert bits to bytes
  *
  *****************************************************************************/
-#define XMLSEC_BITS_TO_BYTES(bits)                                              \
-    (((bits) > 0) ? (((bits) - 1) / 8 + 1) : 0)
+static inline xmlSecSize
+xmlSecBitsToBytes(xmlSecSize bits) {
+    return((bits > 0) ? ((bits - 1) / 8 + 1) : 0);
+}
+#define XMLSEC_BITS_TO_BYTES(bits) xmlSecBitsToBytes(bits)
 
 
 /******************************************************************************

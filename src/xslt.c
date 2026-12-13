@@ -256,11 +256,18 @@ xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec) {
  * that support the XSLT transform. Note that if the output is actually HTML,
  * then the result of these steps is logically equivalent [XHTML].
  *
- * Note that the size of the transformation output is not limited by xmlsec:
- * a stylesheet or a document from an untrusted source may result in an
- * arbitrarily large output. Applications processing untrusted data must
- * enforce their own limits or be built without XSLT support
- * (--without-libxslt, XMLSEC_NO_XSLT) to remove this transform completely.
+ * Note that the size of the transformation output is not limited by xmlsec
+ * (the output buffer grows as needed) and the XSLT security preferences only
+ * forbid file and network access: a malicious "billion-laughs"-style
+ * stylesheet or a document from an untrusted source may result in an
+ * arbitrarily large output. Do not count on libxml2's hardcoded parser limits
+ * (nesting depth, token length, etc.) to bound the input either: xmlsec parses
+ * with #xmlSecParserGetDefaultOptions(), which includes XML_PARSE_HUGE by
+ * default and thereby relaxes those limits. Applications processing untrusted
+ * data must enforce their own external limits (e.g. a cap on the reference
+ * data size and on the size of the transformation output) or be built without
+ * XSLT support (--without-libxslt, XMLSEC_NO_XSLT) to remove this transform
+ * completely.
  * @return pointer to XSLT transform klass.
  */
 xmlSecTransformId
@@ -311,12 +318,12 @@ xmlSecXsltFinalize(xmlSecTransformPtr transform) {
 /** Namespace declarations inherited from ancestor elements (e.g. `xmlns:xsl`
  * declared on `<dsig:Transform>` or the document root, which is legal XML) are
  * dropped by the xmlNodeDump method (libxml2's `xmlNsListDumpOutputCtxt` writes
- * only `cur->nsDef`); such a stylesheet re-parse fails. As a result, reparsing
- * a stylesheet that relies on such inherited namespaces will fail: every prefix
- * used inside the dumped subtree must be declared there, whether it is the prefix of
- * the stylesheet elements themselves (e.g. `xsl:`) or a prefix used inside an attribute
- * value (e.g. the `r:` prefix in select='//r:name').
- * LibXML2 doesn't have built-in support for preserving inherited namespace declarations
+ * only `cur->nsDef`). As a result, reparsing a stylesheet that relies on such
+ * inherited namespaces will fail: every prefix used inside the dumped subtree
+ * must be declared there, whether it is the prefix of the stylesheet elements
+ * themselves (e.g. `xsl:`) or a prefix used inside an attribute value (e.g.
+ * the `r:` prefix in select='//r:name').
+ * libxml2 doesn't have built-in support for preserving inherited namespace declarations
  * when dumping and reparsing XML nodes so this limitation must be taken into account
  * when working with XSLT stylesheets that rely on such namespaces.
  */
@@ -361,10 +368,19 @@ xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransfor
     buf = xmlBufferContent(buffer);
     bufLen = xmlBufferLength(buffer);
     XMLSEC_SAFE_CAST_INT_TO_SIZE(bufLen, bufSize, goto done, xmlSecTransformGetName(transform));
+
+    /* an empty <Transform> element dumps to an empty buffer and
+     * xmlBufferContent() returns NULL in that case: reject it here with a
+     * clean error instead of passing a NULL/zero-size buffer to
+     * xmlSecParseMemory() (which asserts on a NULL buffer) */
+    if((buf == NULL) || (bufSize == 0)) {
+        xmlSecInvalidDataError("empty stylesheet", xmlSecTransformGetName(transform));
+        goto done;
+    }
+
     doc = xmlSecParseMemory(buf, bufSize, 0);
     if(doc == NULL) {
-        xmlSecInternalError("xmlSecParseMemory",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecParseMemory", xmlSecTransformGetName(transform));
         goto done;
     }
 
@@ -396,19 +412,17 @@ done:
  * the stylesheet and serializes the result to the output buffer (the next transform's
  * input or our own output buffer).
  *
- * Security: unbounded output. The size of the serialized transformation output is not
- * limited by xmlsec (the output buffer grows as needed); the XSLT security preferences
- * only forbid file and network access. A malicious "billion-laughs"-style stylesheet
- * can produce arbitrarily large output. Do not count on libxml2's hardcoded parser
- * limits (nesting depth, token length, etc.) to bound the input either: xmlsec parses
- * with #xmlSecParserGetDefaultOptions(), which includes XML_PARSE_HUGE by default and
- * thereby relaxes those limits. Applications processing untrusted stylesheets or
- * documents must enforce their own external limits (e.g. a cap on the reference data
- * size and on the size of the transformation output).
+ * Security: unbounded output. See the security note in
+ * #xmlSecTransformXsltGetKlass() for details.
  */
 static int
-xmlSecXsltPushBin(xmlSecTransformPtr transform, const xmlSecByte* data,
-                  xmlSecSize dataSize, int final, xmlSecTransformCtxPtr transformCtx) {
+xmlSecXsltPushBin(
+    xmlSecTransformPtr transform,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    int final,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecXsltCtxPtr ctx;
     int ret;
 
@@ -629,15 +643,8 @@ xmlSecXsltExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr 
 /* Parses the whole input buffer, applies the stylesheet and serializes the result
  * to the output buffer.
  *
- * Security: unbounded output. The size of the serialized transformation output is not
- * limited by xmlsec (the output buffer grows as needed); the XSLT security preferences
- * only forbid file and network access. A malicious "billion-laughs"-style stylesheet
- * can produce arbitrarily large output. Do not count on libxml2's hardcoded parser
- * limits (nesting depth, token length, etc.) to bound the input either: xmlsec parses
- * with #xmlSecParserGetDefaultOptions(), which includes XML_PARSE_HUGE by default and
- * thereby relaxes those limits. Applications processing untrusted stylesheets or
- * documents must enforce their own external limits (e.g. a cap on the reference
- * data size and on the size of the transformation output).
+ * Security: unbounded output. See the security note in
+ * #xmlSecTransformXsltGetKlass() for details.
  */
 static int
 xmlSecXsltProcess(xmlSecXsltCtxPtr ctx, xmlSecBufferPtr in, xmlSecBufferPtr out) {

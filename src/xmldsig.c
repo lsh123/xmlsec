@@ -958,7 +958,7 @@ xmlSecDSigCtxProcessObjectNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     xmlSecAssert2(node != NULL, -1);
 
     /* We care about Manifest nodes only; ignore everything else. Per the XMLDSig DTD
-     * the Manifest node is a direct child of Object node, so only direct children are scanned. */
+     * the Manifest node is a direct child of the Object node, so only direct children are scanned. */
     cur = xmlSecGetNextElementNode(node->children);
     while(cur != NULL) {
         if(xmlSecCheckNodeName(cur, xmlSecNodeManifest, xmlSecDSigNs)) {
@@ -1121,8 +1121,10 @@ xmlSecDSigCtxDebugDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
     if(dsigCtx->operation == xmlSecTransformOperationSign) {
         fprintf(output, "= SIGNATURE CONTEXT\n");
-    } else {
+    } else if(dsigCtx->operation == xmlSecTransformOperationVerify) {
         fprintf(output, "= VERIFICATION CONTEXT\n");
+    } else {
+        fprintf(output, "= UNKNOWN CONTEXT\n");
     }
     fprintf(output, "== Status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx->status));
     fprintf(output, "== Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
@@ -1188,8 +1190,10 @@ xmlSecDSigCtxDebugXmlDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
     if(dsigCtx->operation == xmlSecTransformOperationSign) {
         fprintf(output, "<SignatureContext");
-    } else {
+    } else if(dsigCtx->operation == xmlSecTransformOperationVerify) {
         fprintf(output, "<VerificationContext");
+    } else {
+        fprintf(output, "<UnknownContext");
     }
     fprintf(output, " status=\"%s\"", xmlSecDSigCtxGetStatusString(dsigCtx->status));
     fprintf(output, " failureReason=\"%s\"", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
@@ -1250,8 +1254,10 @@ xmlSecDSigCtxDebugXmlDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
     if(dsigCtx->operation == xmlSecTransformOperationSign) {
         fprintf(output, "</SignatureContext>\n");
-    } else {
+    } else if(dsigCtx->operation == xmlSecTransformOperationVerify) {
         fprintf(output, "</VerificationContext>\n");
+    } else {
+        fprintf(output, "</UnknownContext>\n");
     }
 }
 
@@ -1644,8 +1650,10 @@ xmlSecDSigReferenceCtxDebugDump(xmlSecDSigReferenceCtxPtr dsigRefCtx, FILE* outp
 
     if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationSign) {
         fprintf(output, "= REFERENCE CALCULATION CONTEXT\n");
-    } else {
+    } else if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationVerify) {
         fprintf(output, "= REFERENCE VERIFICATION CONTEXT\n");
+    } else {
+        fprintf(output, "= UNKNOWN CONTEXT\n");
     }
     fprintf(output, "== Status: %s\n", xmlSecDSigCtxGetStatusString(dsigRefCtx->status));
 
@@ -1698,8 +1706,10 @@ xmlSecDSigReferenceCtxDebugXmlDump(xmlSecDSigReferenceCtxPtr dsigRefCtx, FILE* o
 
     if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationSign) {
         fprintf(output, "<ReferenceCalculationContext");
-    } else {
+    } else if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationVerify) {
         fprintf(output, "<ReferenceVerificationContext");
+    } else {
+        fprintf(output, "<UnknownContext");
     }
     fprintf(output, " status=\"%s\"", xmlSecDSigCtxGetStatusString(dsigRefCtx->status));
     fprintf(output, ">\n");
@@ -1741,8 +1751,10 @@ xmlSecDSigReferenceCtxDebugXmlDump(xmlSecDSigReferenceCtxPtr dsigRefCtx, FILE* o
     }
     if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationSign) {
         fprintf(output, "</ReferenceCalculationContext>\n");
-    } else {
+    } else if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationVerify) {
         fprintf(output, "</ReferenceVerificationContext>\n");
+    } else {
+        fprintf(output, "</UnknownContext>\n");
     }
 }
 

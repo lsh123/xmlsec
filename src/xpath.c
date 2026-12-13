@@ -275,11 +275,11 @@ xmlSecXPathDataExecute(
     /* here function works only on the same document */
     if(hereNode->doc == doc) {
         data->ctx->here = hereNode;
-        data->ctx->xptr = 1; /* this flag is unused in newer Libxml2 versions, keep it for compatibility */
+        data->ctx->xptr = 1; /* this flag is unused in newer libxml2 versions, keep it for compatibility */
     } else {
         /* clear any stale "here" node/xptr flag left over from a previous execution */
         data->ctx->here = NULL;
-        data->ctx->xptr = 0;  /* this flag is unused in newer Libxml2 versions, keep it for compatibility */
+        data->ctx->xptr = 0;  /* this flag is unused in newer libxml2 versions, keep it for compatibility */
     }
 
     /* execute xpath or xpointer expression */
@@ -501,7 +501,7 @@ xmlSecXPathNodeSetIsFullDocument(xmlSecNodeSetPtr nset) {
  * O = I INTERSECT F where I is the transform's input node set; in particular
  * "An empty input node-set will always result in an empty output node-set."
  *
- * The fold below starts with F := I ("res = nodes") which is exact for the
+ * The fold below starts with F := I ("res = nset") which is exact for the
  * intersect and subtract operations, because I ∩ (F ∩ S') = (I ∩ F) ∩ S' and
  * I ∩ (F - S') = (I ∩ F) - S'. It is not exact for the union operation though:
  * the spec's I ∩ (F ∪ S') = (I ∩ F) ∪ (I ∩ S') only re-adds nodes that are
@@ -541,6 +541,33 @@ xmlSecXPathDataListExecute(
     xmlSecAssert2(hereNode != NULL, NULL);
     xmlSecAssert2(transformCtx != NULL, NULL);
 
+    /* if the input node set is NULL (a first-in-chain transform receives no
+     * input node set), the fold below would start from NULL and the first
+     * operation would be dropped by xmlSecNodeSetAdd(): that is correct when
+     * the first operation is an intersection ("all nodes ∩ S = S") but not
+     * for subtract/union, where the documented semantics start F from all
+     * nodes of the input document (see above); use a full-document node set
+     * as the base in that case */
+    res = nset;
+    if(nset == NULL) {
+        for(pos = 0; pos < xmlSecPtrListGetSize(dataList); ++pos) {
+            data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, pos);
+            if(data == NULL) {
+                /* the fold below reports the missing item as an error */
+                break;
+            }
+            if((data->nodeSetOp == xmlSecNodeSetSubtraction) ||
+               (data->nodeSetOp == xmlSecNodeSetUnion)) {
+                res = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTree);
+                if(res == NULL) {
+                    xmlSecInternalError("xmlSecNodeSetCreate", NULL);
+                    return(NULL);
+                }
+            }
+            break;
+        }
+    }
+
     /* if the list has a union operation, materialize the input node set I to
      * clip the result with at the end (see above); if the input node set is
      * full document then there is no point in clipping against it */
@@ -557,7 +584,7 @@ xmlSecXPathDataListExecute(
             }
         }
     }
-    res = nset;
+
     for(pos = 0; pos < xmlSecPtrListGetSize(dataList); ++pos) {
         data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, pos);
         if(data == NULL) {

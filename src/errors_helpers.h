@@ -123,17 +123,22 @@ extern "C" {
 /**
  * @brief Macro. Reports xmlStrdup() errors.
  * @details Macro. The XMLSec library macro for reporting xmlStrdup() errors.
+ * The @p str argument is evaluated exactly once.
  * @param str the failed string.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  */
 #define xmlSecStrdupError(str, errorObject)                 \
+    do {                                                    \
+        const xmlChar* _xmlsec_str = (str);                 \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
                     (const char*)(errorObject),             \
                     "xmlStrdup",                            \
                     XMLSEC_ERRORS_R_STRDUP_FAILED,          \
                     "size=" XMLSEC_SIZE_T_FMT,              \
-                    (size_t)((str != NULL) ? xmlStrlen(str) : 0) \
-        )
+                    (size_t)((_xmlsec_str != NULL) ?        \
+                        xmlStrlen(_xmlsec_str) : 0)         \
+        );                                                  \
+    } while(0)
 
 /**
  * @brief Macro. Reports generic XML errors.

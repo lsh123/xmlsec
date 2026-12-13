@@ -260,14 +260,14 @@ typedef int                    (*xmlSecSimpleKeysStoreAdoptKeyFunc)     (xmlSecK
 XMLSEC_EXPORT xmlSecKeyStoreId          xmlSecSimpleKeysStoreGetKlass   (void);
 XMLSEC_EXPORT int                       xmlSecSimpleKeysStoreAdoptKey   (xmlSecKeyStorePtr store,
                                                                          xmlSecKeyPtr key);
-XMLSEC_EXPORT int                       xmlSecSimpleKeysStoreLoad       (xmlSecKeyStorePtr store,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int     xmlSecSimpleKeysStoreLoad       (xmlSecKeyStorePtr store,
                                                                          const char *uri,
                                                                          xmlSecKeysMngrPtr keysMngr);
-XMLSEC_EXPORT int                       xmlSecSimpleKeysStoreLoad_ex    (xmlSecKeyStorePtr store,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int     xmlSecSimpleKeysStoreLoad_ex    (xmlSecKeyStorePtr store,
                                                                          const char *uri,
                                                                          xmlSecKeysMngrPtr keysMngr,
                                                                          xmlSecSimpleKeysStoreAdoptKeyFunc adoptKeyFunc);
-XMLSEC_EXPORT int                       xmlSecSimpleKeysStoreSave       (xmlSecKeyStorePtr store,
+XMLSEC_EXPORT XMLSEC_DEPRECATED int     xmlSecSimpleKeysStoreSave       (xmlSecKeyStorePtr store,
                                                                          const char *filename,
                                                                          xmlSecKeyDataType type);
 XMLSEC_EXPORT xmlSecPtrListPtr          xmlSecSimpleKeysStoreGetKeys    (xmlSecKeyStorePtr store);

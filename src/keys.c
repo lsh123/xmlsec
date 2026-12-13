@@ -894,16 +894,19 @@ xmlSecKeySetValue(xmlSecKeyPtr key, xmlSecKeyDataPtr value) {
 
 /**
  * @brief Sets the key value if the key doesn't have a value yet.
- * @details If @p key already has a value, @p value is destroyed and @p key is
- * left untouched (the first value wins) and the function returns success.
- * Otherwise @p value is matched against @p keyReq. Only a matching value is
- * set as the key value (see also #xmlSecKeySetValue()).
+ * @details If @p value is already the key's value, nothing happens and @p key
+ * keeps its value. Otherwise if @p key already has a value, @p value is
+ * destroyed and @p key is left untouched (the first value wins) and the
+ * function returns success. Otherwise @p value is matched against @p keyReq.
+ * Only a matching value is set as the key value (see also #xmlSecKeySetValue()).
  *
  * @param key the pointer to key.
  * @param value the pointer to the new value.
  * @param keyReq the pointer to the key requirements.
  *
- * @return 0 on success (value is destroyed because key already has a value or ownership is taken)
+ * @return 0 on success (if @p value is already the key's value, nothing is
+ * destroyed and nothing is adopted; otherwise the value is destroyed because
+ * the key already has a value or ownership is taken)
  * or a negative value if an error occurs (caller is responsible for destroying @p value).
  */
 int
@@ -1068,6 +1071,15 @@ xmlSecKeyAdoptData(xmlSecKeyPtr key, xmlSecKeyDataPtr data) {
             xmlSecKeyDataDestroy(key->value);
         }
         key->value = data;
+        return(0);
+    }
+
+    /* do not adopt the key's own value through the data list: key->value is
+     * owned separately and is destroyed by xmlSecKeyEmpty(), so attaching the
+     * same object to key->dataList as well would double-free it. The
+     * xmlSecKeyDataValueId case above already covers the value klass; this
+     * guard covers a plain (non-ValueId) key value. */
+    if(data == key->value) {
         return(0);
     }
 
@@ -1277,7 +1289,14 @@ xmlSecKeyReadBuffer(xmlSecKeyDataId dataId, xmlSecBuffer* buffer) {
 
     xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, NULL);
     xmlSecAssert2(buffer != NULL, NULL);
-    xmlSecAssert2(!xmlSecBufferIsEmpty(buffer), NULL);
+
+    /* an empty key buffer is a legitimate runtime condition (e.g. an empty key
+     * file read through xmlSecKeyReadBinaryFile()), not a programming error:
+     * report a clean invalid-data error instead of firing an assertion. */
+    if(xmlSecBufferIsEmpty(buffer)) {
+        xmlSecInvalidDataError("key buffer is empty", xmlSecKeyDataKlassGetName(dataId));
+        return(NULL);
+    }
 
     /* create key */
     key = xmlSecKeyCreate();

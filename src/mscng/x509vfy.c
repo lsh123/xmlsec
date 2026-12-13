@@ -801,11 +801,16 @@ xmlSecMSCngX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {
 }
 
 /* Checks the basicConstraints pathLenConstraint of the issuer certificate @p issuerCert
- * against the number of non-self-issued intermediate CA certificates below it on the
- * current chain branch. @p intermediatesBelow is the depth of the certificate that
- * @p issuerCert issued: by the time this function is called, every certificate between
- * the branch's start certificate and that issuer (both excluded) has been validated as
- * a non-self-issued CA certificate, so the count equals the depth.
+ * against the number of intermediate CA certificates below it on the current chain
+ * branch. @p intermediatesBelow is the depth of the certificate that @p issuerCert
+ * issued: by the time this function is called, every certificate between the branch's
+ * start certificate and that issuer (both excluded) has been validated as a CA
+ * certificate (xmlSecMSCngX509StoreVerifySubject checks the cA flag and the
+ * keyCertSign bit), so the count equals the depth. Note that self-issued
+ * certificates (e.g. a CA re-key pair with the same subject name) are included
+ * in the count, while RFC 5280 section 4.2.1.9 counts only non-self-issued
+ * ones, so the enforcement is deliberately stricter than the RFC and fails
+ * closed.
  * Returns 1 if the constraint is satisfied or absent, 0 if it is violated, or a negative
  * value if an error occurs. */
 static int
@@ -1026,9 +1031,9 @@ xmlSecMSCngX509StoreVerifyCertificateValidityAndRevocation(
 
 /* returns 1 if verified, 0 if not, or a negative value if an error occurs;
  * @p depth is the depth of @p cert on the current chain branch, equal to the
- * number of non-self-issued intermediate CA certificates below the issuer of
- * @p cert; used to enforce the basicConstraints pathLenConstraint of a
- * trusted issuer certificate */
+ * number of intermediate CA certificates below the issuer of @p cert; used to
+ * enforce the basicConstraints pathLenConstraint of a trusted issuer
+ * certificate */
 static int
 xmlSecMSCngX509StoreVerifyCertificateTrust(PCCERT_CONTEXT cert, HCERTSTORE trustedStore, xmlSecSize depth)
 {
@@ -1039,15 +1044,28 @@ xmlSecMSCngX509StoreVerifyCertificateTrust(PCCERT_CONTEXT cert, HCERTSTORE trust
     xmlSecAssert2(trustedStore != NULL, -1);
 
     /* does trustedStore contain cert directly? */
-    ret = xmlSecMSCngX509StoreContainsCert(trustedStore, &(cert->pCertInfo->Subject), cert, NULL);
+    ret = xmlSecMSCngX509StoreContainsCert(trustedStore, &(cert->pCertInfo->Subject), cert, &issuerCert);
     if(ret < 0) {
         xmlSecInternalError("xmlSecMSCngX509StoreContainsCert", NULL);
         return(-1);
     } else if(ret == 1) {
         /* Enforce basicConstraints pathLenConstraint against the number of
-         * non-self-issued intermediate CA certificates below it (equal to
-         * @p depth) */
-        ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(cert, depth);
+         * intermediate CA certificates below the matched trusted certificate.
+         * If the matched certificate is @p cert itself, @p depth includes
+         * @p cert and must be decremented so that the certificate is not
+         * counted below itself. The lookup is by subject name, so the matched
+         * certificate may instead be a different trusted certificate with the
+         * same subject that issued @p cert (e.g. a CA key-rollover renewal);
+         * in that case, @p depth already describes the CAs below the trust anchor */
+        if((issuerCert->cbCertEncoded == cert->cbCertEncoded) &&
+           (memcmp(issuerCert->pbCertEncoded, cert->pbCertEncoded, cert->cbCertEncoded) == 0)) {
+            ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert,
+                (depth > 0) ? depth - 1 : 0);
+        } else {
+            ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert, depth);
+        }
+        CertFreeCertificateContext(issuerCert);
+        issuerCert = NULL;
         if(ret < 0) {
             xmlSecInternalError("xmlSecMSCngX509StoreVerifyPathLenConstraint", NULL);
             return(-1);
@@ -1069,8 +1087,7 @@ xmlSecMSCngX509StoreVerifyCertificateTrust(PCCERT_CONTEXT cert, HCERTSTORE trust
         return(-1);
     } else if(ret == 1) {
         /* Enforce basicConstraints pathLenConstraint against the number of
-         * non-self-issued intermediate CA certificates below it (equal to
-         * @p depth) */
+         * intermediate CA certificates below it (equal to @p depth) */
         ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert, depth);
         CertFreeCertificateContext(issuerCert);
         issuerCert = NULL;
@@ -1167,7 +1184,7 @@ xmlSecMSCngX509GetCertHash(PCCERT_CONTEXT pCert, BYTE* pHash, DWORD* hashSize) {
  * @brief Verifies @p cert against the trusted store.
  * @details Verifies @p cert based on trustedStore (ignoring system trusted certificates).
  * Each issuer certificate's basicConstraints pathLenConstraint is enforced against the
- * number of non-self-issued intermediate CA certificates below it on the current branch.
+ * number of intermediate CA certificates below it on the current branch.
  * Note: the RFC 5280 name constraints extension (section 4.2.1.10) is not checked on any
  * certificate in the chain: subject names are not validated against any CA's
  * nameConstraints, so a chain falling outside a trusted CA's name constraints is accepted
@@ -1321,8 +1338,8 @@ xmlSecMSCngX509StoreVerifyCertificateChain(
             issuerCert = xmlSecMSCngX509StoreFindIssuer(certStore, currentCert);
             if(issuerCert != NULL) {
                 /* enforce the issuer's basicConstraints pathLenConstraint: the number of
-                 * non-self-issued intermediate CA certificates below it on this branch is
-                 * equal to the depth of the certificate it issued */
+                 * intermediate CA certificates below it on this branch is equal to the
+                 * depth of the certificate it issued */
                 ret = xmlSecMSCngX509StoreVerifyPathLenConstraint(issuerCert, depth);
                 if(ret < 0) {
                     CertFreeCertificateContext(issuerCert);

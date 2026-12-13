@@ -707,7 +707,7 @@ xmlSecMSCryptoKeyDataGetMSCryptoProviderInfo(xmlSecKeyDataPtr data) {
         return (NULL);
     }
 
-    if(dwInfoDataLength ==  0) {
+    if(dwInfoDataLength == 0) {
         /* the API call succeeded but reported a zero-length property: the
          * certificate carries no key provider info; log it so that the NULL
          * return is not mistaken for an API failure by the caller */

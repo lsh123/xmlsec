@@ -345,8 +345,10 @@ done:
 static int
 xmlSecMSCryptoKWAesBlockDecrypt(
     xmlSecTransformPtr transform,
-    const xmlSecByte * in, xmlSecSize inSize,
-    xmlSecByte * out, xmlSecSize outSize,
+    const xmlSecByte * in,
+    xmlSecSize inSize,
+    xmlSecByte * out,
+    xmlSecSize outSize,
     xmlSecSize* outWritten
 ) {
     xmlSecMSCryptoKWAesCtxPtr ctx;

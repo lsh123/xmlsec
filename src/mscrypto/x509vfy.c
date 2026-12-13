@@ -571,11 +571,16 @@ xmlSecMSCryptoX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {
 }
 
 /* Checks the basicConstraints pathLenConstraint of the issuer certificate @p issuerCert
- * against the number of non-self-issued intermediate CA certificates below it on the
- * current chain branch. @p intermediatesBelow is the depth of the certificate that
- * @p issuerCert issued: by the time this function is called, every certificate between
- * the branch's start certificate and that issuer (both excluded) has been validated as
- * a non-self-issued CA certificate, so the count equals the depth.
+ * against the number of intermediate CA certificates below it on the current chain
+ * branch. @p intermediatesBelow is the depth of the certificate that @p issuerCert
+ * issued: by the time this function is called, every certificate between the branch's
+ * start certificate and that issuer (both excluded) has been validated as a CA
+ * certificate (xmlSecMSCryptoX509StoreVerifySubject checks the cA flag and the
+ * keyCertSign bit), so the count equals the depth. Note that self-issued
+ * certificates (e.g. a CA re-key pair with the same subject name) are included
+ * in the count, while RFC 5280 section 4.2.1.9 counts only non-self-issued
+ * ones, so the enforcement is deliberately stricter than the RFC and fails
+ * closed.
  * Returns 1 if the constraint is satisfied or absent, 0 if it is violated, or a negative
  * value if an error occurs. */
 static int
@@ -959,15 +964,29 @@ xmlSecMSCryptoBuildCertChain(
          * instead). Note this deviates from a strict RFC 5280 section 4.1.2.5
          * reading but matches common trust-anchor semantics. */
         /* does trustedStore contain cert directly? */
-        ret = xmlSecMSCryptoX509StoreContainsCert(trustedStore, &(currentCert->pCertInfo->Subject), currentCert, NULL);
+        ret = xmlSecMSCryptoX509StoreContainsCert(trustedStore, &(currentCert->pCertInfo->Subject), currentCert, &issuerCert);
         if (ret < 0) {
             xmlSecInternalError("xmlSecMSCryptoX509StoreContainsCert", NULL);
             goto done;
         } else if (ret == 1) {
-            /* Enforce the basicConstraints pathLenConstraint of the trusted
-             * certificate against the number of non-self-issued intermediate CA
-             * certificates below it on this branch (equal to depth) */
-            ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(currentCert, depth);
+            /* Enforce the basicConstraints pathLenConstraint of the matched
+             * trusted certificate against the number of intermediate CA
+             * certificates below it on this branch. If the matched certificate
+             * is currentCert itself, @p depth includes currentCert and must be
+             * decremented so that the certificate is not counted below itself.
+             * The lookup is by subject name, so the matched certificate may
+             * instead be a different trusted certificate with the same subject
+             * that issued currentCert (e.g. a CA key-rollover renewal); in that
+             * case, @p depth already describes the CAs below the trust anchor */
+            if((issuerCert->cbCertEncoded == currentCert->cbCertEncoded) &&
+               (memcmp(issuerCert->pbCertEncoded, currentCert->pbCertEncoded, currentCert->cbCertEncoded) == 0)) {
+                ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert,
+                    (depth > 0) ? depth - 1 : 0);
+            } else {
+                ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
+            }
+            CertFreeCertificateContext(issuerCert);
+            issuerCert = NULL;
             if(ret < 0) {
                 xmlSecInternalError("xmlSecMSCryptoX509StoreVerifyPathLenConstraint", NULL);
                 goto done;
@@ -988,8 +1007,8 @@ xmlSecMSCryptoBuildCertChain(
             goto done;
         } else if (ret == 1) {
             /* Enforce the basicConstraints pathLenConstraint of the trusted issuer
-             * against the number of non-self-issued intermediate CA certificates
-             * below it on this branch (equal to depth) */
+             * against the number of intermediate CA certificates below it on this
+             * branch (equal to depth) */
             ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
             CertFreeCertificateContext(issuerCert);
             issuerCert = NULL;
@@ -1032,8 +1051,8 @@ xmlSecMSCryptoBuildCertChain(
             issuerCert = xmlSecMSCryptoX509StoreFindIssuer(certStore, currentCert);
             if(issuerCert != NULL) {
                 /* enforce the issuer's basicConstraints pathLenConstraint: the number of
-                 * non-self-issued intermediate CA certificates below it on this branch is
-                 * equal to the depth of the certificate it issued */
+                 * intermediate CA certificates below it on this branch is equal to the
+                 * depth of the certificate it issued */
                 ret = xmlSecMSCryptoX509StoreVerifyPathLenConstraint(issuerCert, depth);
                 if(ret < 0) {
                     CertFreeCertificateContext(issuerCert);

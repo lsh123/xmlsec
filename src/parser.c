@@ -712,6 +712,26 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
  * XML_PARSE_NODICT: do not reuse the context dictionary (to avoid problems with moving nodes around)
  * XML_PARSE_HUGE: relax any hardcoded limit from the parser (to enable parsing of XML documents with large text nodes)
  *
+ * Note: libxml2 instantiates 'xmlns' and 'xmlns:*' default values declared
+ * by ATTLIST declarations unconditionally, regardless of XML_PARSE_DTDATTR
+ * (which only gates the injection of the other, non-namespace, default
+ * attribute values): such bindings become namespace definitions on the
+ * parsed elements, and when parsing content in the context of an existing
+ * node (e.g. the decrypted plaintext in xmlSecReplaceNodeBufferAndReturn())
+ * they also reach the new nodes through the ancestor elements' namespace
+ * definitions pushed on the parser's namespace stack. So a namespace binding
+ * that exists only as a DTD default (in the internal DTD subset, which is
+ * always processed, or in an external subset loaded only when XML_PARSE_NO_XXE
+ * is not in effect) is live for c14n, signature verification and decryption
+ * even though the document's bytes contain no matching 'xmlns:...=' declaration,
+ * while parsers that do not apply DTD defaults see those elements with unbound
+ * prefixes instead. This is libxml2's long-standing parsing behaviour (the
+ * same in libxml2 2.9.x and in current versions) that xmlsec inherits by
+ * design; applications that must reject or flag such documents can check
+ * the DTD subsets for ATTLIST declarations of 'xmlns'/'xmlns:*' attributes
+ * with default values, or strip DOCTYPE declarations from untrusted input
+ * before parsing.
+ *
  * Note: for libxml2 < 2.13 (which lacks XML_PARSE_NO_XXE), XXE is mitigated by
  * the custom external entity loader installed by xmlSecInit() (see xmlsec.c,
  * xmlSecNoXxeExternalEntityLoader), not by XML_PARSE_NONET alone. That

@@ -276,9 +276,13 @@ xmlSecGnuTLSHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
          * handle non-NULL with an uninitialized deinit function pointer when
          * gnutls_hmac_init() fails (verified in GnuTLS 3.8: gnutls_hmac_init()
          * does not free or reset *dig on error), so calling deinit on it is
-         * undefined behavior. The small handle allocation is leaked on this
-         * rare error path as a deliberate trade-off. */
-        ctx->hmac = NULL;
+         * undefined behavior. Free the partially-initialized handle directly
+         * with gnutls_free() (NULL-safe; it does not touch the uninitialized
+         * function pointers) to avoid leaking the allocation. */
+        if(ctx->hmac != NULL) {
+            gnutls_free(ctx->hmac);
+            ctx->hmac = NULL;
+        }
         return(-1);
     }
 

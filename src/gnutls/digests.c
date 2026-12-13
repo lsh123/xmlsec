@@ -226,9 +226,13 @@ xmlSecGnuTLSDigestInitialize(xmlSecTransformPtr transform) {
          * handle non-NULL with an uninitialized deinit function pointer when
          * gnutls_hash_init() fails (verified in GnuTLS 3.8: gnutls_hash_init()
          * does not free or reset *dig on error), so calling deinit on it is
-         * undefined behavior. The small handle allocation is leaked on this
-         * rare error path as a deliberate trade-off. */
-        ctx->hash = NULL;
+         * undefined behavior. Free the partially-initialized handle directly
+         * with gnutls_free() (NULL-safe; it does not touch the uninitialized
+         * function pointers) to avoid leaking the allocation. */
+        if(ctx->hash != NULL) {
+            gnutls_free(ctx->hash);
+            ctx->hash = NULL;
+        }
         return(-1);
     }
 

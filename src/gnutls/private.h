@@ -165,10 +165,10 @@ void                    xmlSecGnuTLSX509CrlDebugXmlDump         (gnutls_x509_crl
  *
  *****************************************************************************/
 int                     xmlSecGnuTLSX509DnsEqual                (const xmlChar * left,
-                                                                  const xmlChar * right);
+                                                                 const xmlChar * right);
 int                     xmlSecGnuTLSX509CertCompareSKI          (gnutls_x509_crt_t cert,
                                                                  const xmlSecByte * ski,
-                                                                  xmlSecSize skiSize);
+                                                                 xmlSecSize skiSize);
 
 /******************************************************************************
  *
@@ -198,9 +198,9 @@ void                    xmlSecGnuTLSDnAttrsInitialize           (xmlSecGnuTLSDnA
 void                    xmlSecGnuTLSDnAttrsDeinitialize         (xmlSecGnuTLSDnAttr * attrs,
                                                                  xmlSecSize attrsSize);
 int                     xmlSecGnuTLSDnAttrsEqual                (const xmlSecGnuTLSDnAttr * left,
-                                                                  xmlSecSize leftSize,
-                                                                  const xmlSecGnuTLSDnAttr * right,
-                                                                  xmlSecSize rightSize);
+                                                                 xmlSecSize leftSize,
+                                                                 const xmlSecGnuTLSDnAttr * right,
+                                                                 xmlSecSize rightSize);
 int                     xmlSecGnuTLSDnAttrsParse                (const xmlChar * dn,
                                                                  xmlSecGnuTLSDnAttr * attrs,
                                                                  xmlSecSize attrsSize);

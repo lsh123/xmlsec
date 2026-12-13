@@ -589,6 +589,15 @@ xmlSecMSCngChaCha20CipherExecute(xmlSecTransformPtr transform, int last, xmlSecT
         }
 
         encrypt = (transform->operation == xmlSecTransformOperationEncrypt) ? 1 : 0;
+        if((encrypt != 0) && (transform->hereNode == NULL)) {
+            /* The nonce is never prepended to the output: it must be written
+             * to the XML transform node via NodeWrite. Without a node
+             * there is no destination for the generated nonce and the
+             * ciphertext would be undecryptable, so refuse to encrypt. */
+            xmlSecInvalidDataError("nonce is expected to be written to XML transform node",
+                xmlSecTransformGetName(transform));
+            return(-1);
+        }
         ret = xmlSecMSCngChaCha20CipherProcess(ctx, in, out, encrypt,
             xmlSecTransformGetName(transform));
         if(ret < 0) {

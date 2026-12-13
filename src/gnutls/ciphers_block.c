@@ -227,7 +227,7 @@ xmlSecGnuTLSBlockCipherCtxUpdate(xmlSecGnuTLSBlockCipherCtxPtr ctx, xmlSecBuffer
      */
     inSize = xmlSecBufferGetSize(in);
     inBlocksSize = ctx->blockSize * (inSize / ctx->blockSize);
-    if(inBlocksSize <= 0) {
+    if(inBlocksSize == 0) {
         /* wait for more data: we want to make sure we keep the last chunk in the input buffer for
          * padding check/removal on decryption
          */
@@ -541,7 +541,7 @@ xmlSecGnuTLSBlockCipherInitialize(xmlSecTransformPtr transform) {
     /* get and check sizes */
     if (ctx->blockSize  == 0) {
         ctx->blockSize = gnutls_cipher_get_block_size(ctx->algorithm);
-        if(ctx->blockSize <= 0) {
+        if(ctx->blockSize == 0) {
             xmlSecInternalError2("gnutls_cipher_get_block_size", xmlSecTransformGetName(transform), "blockSize=" XMLSEC_SIZE_FMT, ctx->blockSize);
             return(-1);
         }
@@ -550,7 +550,7 @@ xmlSecGnuTLSBlockCipherInitialize(xmlSecTransformPtr transform) {
 
     if (ctx->ivSize == 0) {
         ctx->ivSize = gnutls_cipher_get_iv_size(ctx->algorithm);
-        if(ctx->ivSize <= 0) {
+        if(ctx->ivSize == 0) {
             xmlSecInternalError2("gnutls_cipher_get_iv_size", xmlSecTransformGetName(transform), "ivSize=" XMLSEC_SIZE_FMT, ctx->ivSize);
             return(-1);
         }

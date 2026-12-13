@@ -467,7 +467,7 @@ xmlSecGnuTLSAeadCipherDecrypt(xmlSecGnuTLSAeadCipherCtxPtr ctx, xmlSecBufferPtr 
         }
     } else {
         if(!ctx->ivInitialized) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_DATA, NULL, "nonce is required for decryption");
+            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_DATA, transformName, "nonce is required for decryption");
             return(-1);
         }
 
@@ -539,6 +539,15 @@ xmlSecGnuTLSAeadCipherExecute(xmlSecTransformPtr transform, int last, xmlSecTran
     }
     if((transform->status == xmlSecTransformStatusWorking) && (last == 1)) {
         if (transform->operation == xmlSecTransformOperationEncrypt) {
+            if((ctx->isIvPrepended == 0) && (transform->hereNode == NULL)) {
+                /* The nonce is not prepended to the output: it must be written
+                 * to the XML transform node via NodeWrite. Without a node
+                 * there is no destination for the generated nonce and the
+                 * ciphertext would be undecryptable, so refuse to encrypt. */
+                xmlSecInvalidDataError("nonce is expected to be written to XML transform node",
+                    xmlSecTransformGetName(transform));
+                return(-1);
+            }
             ret = xmlSecGnuTLSAeadCipherEncrypt(ctx, in, out, xmlSecTransformGetName(transform));
             if(ret < 0) {
                 xmlSecInternalError("xmlSecGnuTLSAeadCipherEncrypt", xmlSecTransformGetName(transform));

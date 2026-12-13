@@ -610,6 +610,7 @@ xmlSecGnuTLSX509MatchBySubjectName(gnutls_x509_crt_t cert, const xmlChar* subjec
 
 static int
 xmlSecGnuTLSX509MatchByIssuer(gnutls_x509_crt_t cert, const xmlChar* issuerName, const xmlChar* issuerSerial) {
+    const xmlChar* issuerSerialNorm;
     xmlChar* certIssuerSerial;
     xmlChar* certIssuerName;
     int ret;
@@ -645,7 +646,19 @@ xmlSecGnuTLSX509MatchByIssuer(gnutls_x509_crt_t cert, const xmlChar* issuerName,
          * treat it as a non-matching cert instead of failing the whole scan */
         return(0);
     }
-    if(!xmlStrEqual(issuerSerial, certIssuerSerial)) {
+
+    /* compare the serials numerically rather than as raw strings: the cert side
+     * is the canonical decimal string from xmlSecX509SerialNumberWrite (which
+     * never emits leading zeros), while the XML side may be padded with leading
+     * zeros (e.g. "0123"). Skip the leading zeros on the XML side using the same
+     * rule xmlSecX509SerialNumberRead applies, so a padded serial still matches
+     * the canonical one (consistent with the OpenSSL and NSS backends); a lone
+     * "0" is left unchanged. */
+    issuerSerialNorm = issuerSerial;
+    while((issuerSerialNorm[0] == '0') && (issuerSerialNorm[1] != '\0')) {
+        ++issuerSerialNorm;
+    }
+    if(!xmlStrEqual(issuerSerialNorm, certIssuerSerial)) {
         xmlFree(certIssuerSerial);
         return(0);
     }
@@ -1540,7 +1553,13 @@ xmlSecGnuTLSDnAttrsParse(const xmlChar * dn,
         case xmlSecGnuTLSDnParseState_BeforeNameComponent:
             if(!XMLSEC_GNUTLS_IS_SPACE(ch)) {
                 if((ch == ',') || (ch == ';')) {
-                    /* a separator may only appear between name components */
+                    /* a separator may only appear between name components;
+                     * a trailing ',' or ';' is rejected (the stricter, RFC
+                     * 4514 conformant behavior). Note: the shared
+                     * xmlSecX509NameRead() used by the OpenSSL backend
+                     * intentionally accepts a single trailing comma, so
+                     * such hand-written DNs verify there but error here.
+                     */
                     xmlSecInvalidDataError("unexpected separator in DN", NULL);
                     goto done;
                 }
@@ -1554,12 +1573,21 @@ xmlSecGnuTLSDnAttrsParse(const xmlChar * dn,
             /* we don't support
             1) <attribute><optional-space>"+"<optional-space><name-component>
             2) <attribute> ::= <string>
+            3) <string> ::= "#" <hex> (the hex form is not decoded into an
+               octet string; the DnAttr model holds NUL-terminated strings only)
+            As a result, a '+' is copied literally: a multi-valued RDN
+            (GnuTLS emits "CN=foo+CN=bar") and the literal value "foo+CN=bar"
+            parse to the same attribute list. Likewise "CN=#0102" and an
+            escaped "CN=\#0102" parse to the same value. Either conflation
+            can make FindCert select a different certificate than intended,
+            but the wrong certificate fails the subsequent signature or
+            decryption check (fail-closed).
             */
             if(ch != '=') {
                 *(p++) = ch; /* we are sure we have enough buffer */
             } else {
                 *(p) = '\0';
-                /* remove spaces back */
+                /* strip trailing spaces (moving the pointer backwards) */
                 while((p > tmp) && (XMLSEC_GNUTLS_IS_SPACE(*(p - 1)))) {
                     *(--p) = '\0';
                 }
@@ -1618,7 +1646,8 @@ xmlSecGnuTLSDnAttrsParse(const xmlChar * dn,
                 slash = 1;
             } else if((ch == ',') || (ch == ';') || (ch == '\0')) {
                 *(p) = '\0';
-                /* remove spaces back, but keep a backslash-escaped trailing space
+                /* strip trailing spaces (moving the pointer backwards), but keep
+                 * a backslash-escaped trailing space
                  * (GnuTLS emits "CN=abc\ " for values ending in a space) */
                 while((p > tmp) && (XMLSEC_GNUTLS_IS_SPACE(*(p - 1))) && ((p - 1) != lastEscaped)) {
                     *(--p) = '\0';

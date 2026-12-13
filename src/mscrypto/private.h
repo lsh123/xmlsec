@@ -92,7 +92,7 @@ HCRYPTPROV         xmlSecMSCryptoFindProvider                   (const xmlSecMSC
  *
  * Low level helper routines for importing plain text keys into an HCRYPTKEY handle,
  * since the MSCrypto API does not support importing plain text (session) keys
- * directly. These functions are based upon MS KB article # 228786
+ * directly. These functions are based upon MS KB article 228786
  * and "Base Provider Key BLOBs" article for priv key blob format.
  *
  *****************************************************************************/

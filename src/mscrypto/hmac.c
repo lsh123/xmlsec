@@ -347,10 +347,19 @@ xmlSecMSCryptoHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
      *
      * HACK!!! HACK!!! HACK!!!
      *
-     * Using CALG_RC2 instead of CALG_HMAC for the key algorithm so that we don't have to check the key length.
-     * The key is passed to CAPI as-is (bCheckKeyLength=FALSE), even if it is
-     * longer than the hash's block size: RFC 2104 permits arbitrary key sizes,
-     * but how CAPI handles such over-long keys is unverified.
+     * Using CALG_RC2 instead of CALG_HMAC for the key algorithm so that CAPI
+     * does not limit the key length to the hash's block size, and passing
+     * bCheckKeyLength=FALSE so the provider session key size check in
+     * xmlSecMSCryptoImportPlainSessionBlob() is skipped: RFC 2104 permits
+     * arbitrary key sizes, but how CAPI handles such over-long keys is
+     * unverified.
+     *
+     * Note: the key material must still fit into the dummy private key's
+     * modulus with 3 spare bytes (also enforced by
+     * xmlSecMSCryptoImportPlainSessionBlob()); the dummy key is generated
+     * with the provider default key size (1024 bits with the preferred
+     * provider on modern systems), so keys longer than 125 bytes are
+     * rejected.
      */
     if (!xmlSecMSCryptoImportPlainSessionBlob(ctx->provider,
         ctx->pubPrivKey,

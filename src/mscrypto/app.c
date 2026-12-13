@@ -160,15 +160,20 @@ xmlSecMSCryptoAppKeyLoadEx(const char *filename, xmlSecKeyDataType type XMLSEC_A
             xmlSecBufferFinalize(&buffer);
             return (NULL);
         }
-        if(xmlSecBufferGetData(&buffer) == NULL) {
+        if(xmlSecBufferIsEmpty(&buffer) != 0) {
             xmlSecInvalidDataError("data buffer is empty", NULL);
             xmlSecBufferFinalize(&buffer);
             return(NULL);
         }
 
-        key = xmlSecMSCryptoAppKeyLoadMemory(xmlSecBufferGetData(&buffer),
-                                        xmlSecBufferGetSize(&buffer), format,
-                                        pwd, pwdCallback, pwdCallbackCtx);
+        key = xmlSecMSCryptoAppKeyLoadMemory(
+            xmlSecBufferGetData(&buffer),
+            xmlSecBufferGetSize(&buffer),
+            format,
+            pwd,
+            pwdCallback,
+            pwdCallbackCtx
+        );
         if(key == NULL) {
             xmlSecInternalError("xmlSecMSCryptoAppKeyLoadMemory", NULL);
             xmlSecBufferFinalize(&buffer);
@@ -363,14 +368,18 @@ xmlSecMSCryptoAppKeyCertLoad(xmlSecKeyPtr key, const char* filename,
         xmlSecBufferFinalize(&buffer);
         return (-1);
     }
-    if(xmlSecBufferGetData(&buffer) == NULL) {
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
         xmlSecInvalidDataError("data buffer is empty", NULL);
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
 
-    ret = xmlSecMSCryptoAppKeyCertLoadMemory(key, xmlSecBufferGetData(&buffer),
-                    xmlSecBufferGetSize(&buffer), format);
+    ret = xmlSecMSCryptoAppKeyCertLoadMemory(
+        key,
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        format
+    );
     if (ret < 0) {
         xmlSecInternalError("xmlSecMSCryptoAppKeyCertLoadMemory", NULL);
         xmlSecBufferFinalize(&buffer);
@@ -512,15 +521,19 @@ xmlSecMSCryptoAppPkcs12Load(const char *filename,
         xmlSecBufferFinalize(&buffer);
         return (NULL);
     }
-    if(xmlSecBufferGetData(&buffer) == NULL) {
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
         xmlSecInvalidDataError("data buffer is empty", NULL);
         xmlSecBufferFinalize(&buffer);
         return(NULL);
     }
 
-    key = xmlSecMSCryptoAppPkcs12LoadMemory(xmlSecBufferGetData(&buffer),
-                                            xmlSecBufferGetSize(&buffer), pwd,
-                                            pwdCallback, pwdCallbackCtx);
+    key = xmlSecMSCryptoAppPkcs12LoadMemory(
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        pwd,
+        pwdCallback,
+        pwdCallbackCtx
+    );
     if (key == NULL) {
         xmlSecInternalError("xmlSecMSCryptoAppPkcs12LoadMemory", NULL);
         xmlSecBufferFinalize(&buffer);
@@ -777,14 +790,19 @@ xmlSecMSCryptoAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
         xmlSecBufferFinalize(&buffer);
         return (-1);
     }
-    if(xmlSecBufferGetData(&buffer) == NULL) {
+    if(xmlSecBufferIsEmpty(&buffer) != 0) {
         xmlSecInvalidDataError("data buffer is empty", NULL);
         xmlSecBufferFinalize(&buffer);
         return(-1);
     }
 
-    ret = xmlSecMSCryptoAppKeysMngrCertLoadMemory(mngr, xmlSecBufferGetData(&buffer),
-        xmlSecBufferGetSize(&buffer), format, type);
+    ret = xmlSecMSCryptoAppKeysMngrCertLoadMemory(
+        mngr,
+        xmlSecBufferGetData(&buffer),
+        xmlSecBufferGetSize(&buffer),
+        format,
+        type
+    );
     if (ret < 0) {
         xmlSecInternalError2("xmlSecMSCryptoAppKeysMngrCertLoadMemory", NULL,
                              "filename=%s", xmlSecErrorsSafeString(filename));

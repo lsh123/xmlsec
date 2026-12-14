@@ -2787,9 +2787,13 @@ xmlSecTransformDefaultPopBin(
             }
 
             /* get data from previous transform */
-            ret = xmlSecTransformPopBin(transform->prev,
-                            xmlSecBufferGetData(&(transform->inBuf)) + inSize,
-                            chunkSize, &chunkSize, transformCtx);
+            ret = xmlSecTransformPopBin(
+                transform->prev,
+                xmlSecBufferGetData(&(transform->inBuf)) + inSize,
+                chunkSize,
+                &chunkSize,
+                transformCtx
+            );
             if(ret < 0) {
                 xmlSecInternalError("xmlSecTransformPopBin", xmlSecTransformGetName(transform->prev));
                 return(-1);
@@ -2814,7 +2818,17 @@ xmlSecTransformDefaultPopBin(
                 /* the previous transform returned some data so we are not final:
                  * the loop condition guarantees that "final" is still 0 here */
             } else {
-                final = 1; /* no data returned from previous transform, we are done */
+                /* the previous transform returned no data: accept this as the end of
+                 * the data stream only if the previous transform itself is done with
+                 * it, otherwise a klass that simply stops producing data (while
+                 * keeping unprocessed input or unreturned output) would silently
+                 * truncate the data (see xmlSecTransformPump()) */
+                if(xmlSecTransformCheckFinished(transform->prev) != 1) {
+                    xmlSecInternalError("xmlSecTransformCheckFinished",
+                        xmlSecTransformGetName(transform->prev));
+                    return(-1);
+                }
+                final = 1; /* the previous transform is done, we are done too */
             }
         } else {
             final = 1; /* no previous transform, we are "permanently final" */
@@ -2823,8 +2837,7 @@ xmlSecTransformDefaultPopBin(
         /* execute our transform */
         ret = xmlSecTransformExecute(transform, final, transformCtx);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformExecute",
-                                xmlSecTransformGetName(transform));
+            xmlSecInternalError("xmlSecTransformExecute", xmlSecTransformGetName(transform));
             return(-1);
         }
     }
@@ -2846,9 +2859,8 @@ xmlSecTransformDefaultPopBin(
 
         ret = xmlSecBufferRemoveHead(&(transform->outBuf), outSize);
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecBufferRemoveHead",
-                                 xmlSecTransformGetName(transform),
-                                 "size=" XMLSEC_SIZE_FMT, outSize);
+            xmlSecInternalError2("xmlSecBufferRemoveHead", xmlSecTransformGetName(transform),
+                "size=" XMLSEC_SIZE_FMT, outSize);
             return(-1);
         }
     }
@@ -3119,7 +3131,7 @@ xmlSecTransformIdListDebugXmlDump(xmlSecPtrListPtr list, FILE* output) {
 
         fprintf(output, "<TransformId name=\"");
         xmlSecPrintXmlString(output, transformId->name);
-        fprintf(output, "\" />");
+        fprintf(output, "\" />\n");
     }
     fprintf(output, "</TransformIdsList>\n");
 }

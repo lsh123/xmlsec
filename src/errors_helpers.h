@@ -445,7 +445,7 @@ extern "C" {
                     "invalid data for '%s': actual='%s' and expected %s", \
                     xmlSecErrorsSafeString(name),           \
                     xmlSecErrorsSafeString(actual),         \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -464,7 +464,7 @@ extern "C" {
                     "invalid data for '%s': actual=%d and expected %s", \
                     xmlSecErrorsSafeString(name),           \
                     (actual),                               \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -487,7 +487,7 @@ extern "C" {
                     (actual1),                              \
                     xmlSecErrorsSafeString(name2),          \
                     (actual2),                              \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -506,7 +506,7 @@ extern "C" {
                     "invalid data for '%s': actual=" XMLSEC_SIZE_FMT " and expected %s", \
                     xmlSecErrorsSafeString(name),           \
                     (actual),                               \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -529,7 +529,7 @@ extern "C" {
                     (actual1),                              \
                     xmlSecErrorsSafeString(name2),          \
                     (actual2),                              \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -563,7 +563,7 @@ extern "C" {
                     "invalid type for '%s': actual='%s' and expected %s", \
                     xmlSecErrorsSafeString(name),           \
                     xmlSecErrorsSafeString(actual),         \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -582,7 +582,7 @@ extern "C" {
                     "invalid type for '%s': actual=%d and expected %s", \
                     xmlSecErrorsSafeString(name),           \
                     (actual),                               \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 /**
@@ -605,7 +605,7 @@ extern "C" {
                     (actual1),                              \
                     xmlSecErrorsSafeString(name2),          \
                     (actual2),                              \
-                    (expected)                              \
+                    xmlSecErrorsSafeString(expected)        \
         )
 
 

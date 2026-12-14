@@ -263,20 +263,21 @@ const xmlChar xmlSecHrefKWDes3[]                = "http://www.w3.org/2001/04/xml
  *
  * Note for the GOST KeyValue triples below (and for the GOST R 34.10-2012
  * KeyValue triples further down): unlike the other KeyValue constants, the
- * namespace part of the href does not match the namespace the key data
- * klasses pair the element name with. The mscrypto klasses pass
- * xmlSecDSigNs as dataNodeNs (see src/mscrypto/certkeys.c), so xmlsec
- * writes the key as <ds:gostr34102001-gostr3411> inside <ds:KeyValue> and
- * matches only that exact name/namespace pair on read. These identifiers
- * are xmlsec's de facto dialect (they match the test vectors under
- * tests/aleksey-xmldsig-01/ and the backend klass tables) and differ from
- * the wire form of draft-chudov-cryptopro-cpxmldsig, which defines a
+ * href namespaces below are not the xmlSecDSigNs namespace. The GOST key
+ * data klasses (see src/mscrypto/certkeys.c and src/gnutls/asymkeys.c) pass
+ * NULL for both dataNodeName and dataNodeNs, have no XML write method and
+ * lack the KeyInfoNode write usage flag, so xmlsec never writes these
+ * elements out: the GOST keys are matched by href (RetrievalMethod Type and
+ * URI attributes, key file loading) and the test vectors under
+ * tests/aleksey-xmldsig-01/ use KeyName plus X509Data instead. The xmlSecNode*
+ * constants below are referenced by no klass but are kept because they are
+ * part of the public API. These identifiers are xmlsec's de facto dialect
+ * (they match the hrefs registered in the backend klass tables) and differ
+ * from the wire form of draft-chudov-cryptopro-cpxmldsig, which defines a
  * cpxmlsec:GOSTKeyValue element in the urn:ietf:params:xml:ns:cpxmlsec
- * namespace instead; a ds:-namespaced KeyValue child is also not valid per
- * the XML Signature KeyValueType content model (##other excludes the ds:
- * target namespace), so other implementations may not accept the output.
- * Do not change the values without updating the klasses and the test
- * vectors in lockstep.
+ * namespace instead.
+ * Do not change the values without updating the klasses that register the
+ * hrefs and any documents referencing them in lockstep.
  *
  *****************************************************************************/
 const xmlChar xmlSecNameGOST2001KeyValue[]              = "gost2001";
@@ -291,9 +292,10 @@ const xmlChar xmlSecHrefGost2001GostR3411_94[]          = "http://www.w3.org/200
  * GOST R 34.10-2012 strings
  *
  * See the note above the GOST2001 section: the KeyValue href namespaces
- * below do not match the xmlSecDSigNs namespace the klasses use for the
- * element name, and the values follow xmlsec's de facto dialect rather
- * than draft-chudov-cryptopro-cpxmldsig's cpxmlsec:GOSTKeyValue form.
+ * below are not the xmlSecDSigNs namespace used by the other KeyValue
+ * constants, the klasses never write these elements out, and the values
+ * follow xmlsec's de facto dialect rather than draft-chudov-cryptopro-
+ * cpxmldsig's cpxmlsec:GOSTKeyValue form.
  *
  *****************************************************************************/
 const xmlChar xmlSecNameGostR3410_2012_256KeyValue[]              = "gostr34102012-256";

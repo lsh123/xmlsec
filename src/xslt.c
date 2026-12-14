@@ -509,7 +509,8 @@ xmlSecXsltPushBin(
         /* check the wellFormed flag explicitly
          * (same contract as xmlSecParseFile and xmlSecParseMemory) */
         if(!(ctx->parserCtx->wellFormed)) {
-            xmlSecInvalidDataError("document is not well formed", NULL);
+            xmlSecInvalidDataError("document is not well formed",
+                xmlSecTransformGetName(transform));
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }

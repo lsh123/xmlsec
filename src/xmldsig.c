@@ -307,7 +307,10 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
     xmlSecAssert2(dsigCtx->signMethod != NULL, -1);
     xmlSecAssert2(dsigCtx->signValueNode != NULL, -1);
 
-    /* references processing might change the status */
+    /* the status cannot change in Sign mode: reference processing either
+     * succeeds for all references or fails with a hard error that aborts
+     * above (see xmlSecDSigCtxProcessReferences()); keep the guard that is
+     * meaningful in xmlSecDSigCtxVerify() for symmetry */
     if(dsigCtx->status != xmlSecDSigStatusUnknown) {
         return(0);
     }
@@ -550,8 +553,6 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeKeyInfo, xmlSecDSigNs))) {
         keyInfoNode = cur;
         cur = xmlSecGetNextElementNode(cur->next);
-    } else {
-        keyInfoNode = NULL;
     }
 
     /* next nodes are optional Object nodes

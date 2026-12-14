@@ -985,6 +985,16 @@ xmlSecTransformInputURIPopBin(
         xmlSecInternalError("ctx->clbks->readcallback", xmlSecTransformGetName(transform));
         return(-1);
     }
+    /* the readcallback must not report more bytes than the requested maxDataLen:
+     * passing an oversized length down the transforms chain would risk an
+     * out-of-bounds read (the callback may have already written beyond the
+     * buffer, so reject instead of clamping) */
+    if(((xmlSecSize)ret) > maxDataSize) {
+        xmlSecInternalError3("ctx->clbks->readcallback", xmlSecTransformGetName(transform),
+            "readcallback returned %d bytes which is more than the requested %d bytes",
+            ret, maxDataLen);
+        return(-1);
+    }
     XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, (*dataSize), return(-1), NULL);
 
     /* update the total number of bytes read from the uri; saturate the counter at

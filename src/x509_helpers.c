@@ -1590,10 +1590,12 @@ xmlSecX509NameRead(const xmlChar *str, xmlSecX509NameReplacements *replacements,
         if((strSize > 0) && ((*str) == ',')) {
             ++str; --strSize;
             /* a single ',' at the very end of the string is intentionally
-             * accepted: the loop simply terminates after consuming it. Any
-             * other comma placement is rejected: a leading or doubled ',' is
-             * caught by the attribute name pre-scan above and a ',' followed by
-             * whitespace or anything else fails as an empty or invalid RDN. */
+             * accepted: the loop simply terminates after consuming it (any
+             * trailing whitespace is skipped too, see above). A ',' followed
+             * by a valid RDN, with or without whitespace (eg "CN=a, OU=b"),
+             * is the normal accepted case; a ',' followed by anything else
+             * fails below (eg a doubled ',' is caught by the attribute name
+             * pre-scan and a malformed RDN by the name and value readers). */
         } else if (strSize > 0) {
             xmlSecInvalidDataError("A comma ',' is expected between name/value pairs", NULL);
             return(-1);

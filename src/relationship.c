@@ -211,6 +211,18 @@ xmlSecRelationshipFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecRelationshipCtx));
 }
 
+/* returns 1 if the transform is in legacy mode, 0 otherwise */
+static inline int
+xmlSecTransformRelationshipIsLegacy(xmlSecTransformCtxPtr transformCtx) {
+    if(transformCtx == NULL) {
+        return(0);
+    }
+    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) {
+        return(0);
+    }
+    return(1);
+}
+
 /*
  * Finds the attribute that drives the SourceId processing (the Id attribute of a
  * Relationship element or the SourceId attribute of a RelationshipReference
@@ -253,8 +265,7 @@ xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSec
     xmlSecAssert2(node != NULL, NULL);
     xmlSecAssert2(name != NULL, NULL);
 
-    if((transformCtx != NULL) &&
-       ((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) != 0)) {
+    if((transformCtx != NULL) && (xmlSecTransformRelationshipIsLegacy(transformCtx))) {
         return(xmlHasProp(node, name));
     }
 
@@ -610,8 +621,7 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
     ctx = xmlSecRelationshipGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
 
-    if(((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) &&
-       !xmlSecTransformRelationshipIsOutputElement(cur)) {
+    if((!xmlSecTransformRelationshipIsLegacy(transformCtx)) && !xmlSecTransformRelationshipIsOutputElement(cur)) {
         return(0);
     }
 
@@ -697,8 +707,7 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
          * legacy mode.
          */
         if((cur->type != XML_ELEMENT_NODE) &&
-           (((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) ||
-            (cur->name == NULL))) {
+           ((!xmlSecTransformRelationshipIsLegacy(transformCtx)) || (cur->name == NULL))) {
             continue;
         }
 
@@ -1005,7 +1014,7 @@ xmlSecTransformRelationshipProcessElementNodeChildren(
 
     /* in non-legacy mode, skip writing children for the Relationship element */
     if(
-        ((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) &&
+        (!xmlSecTransformRelationshipIsLegacy(transformCtx)) &&
         (xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs) == 1)
      ) {
         return(0);
@@ -1019,6 +1028,31 @@ xmlSecTransformRelationshipProcessElementNodeChildren(
     }
 
     return(0);
+}
+
+/* Returns 1 if attribute bound to the Relationships namespace (with a prefix), the reserved local
+ * name "xmlns" is excluded; and 0 otherwise */
+static inline int
+xmlSecTransformRelationshipIsRelationshipAttrWithPrefix(xmlAttrPtr attr)
+{
+    if(attr == NULL) {
+        return(0);
+    }
+    if((attr->name != NULL) && (xmlStrcmp(attr->name, BAD_CAST "xmlns") == 0)) {
+        /* the "xmlns" attribute is excluded */
+        return(0);
+    }
+    if((attr->ns == NULL) || (attr->ns->prefix == NULL) || (attr->ns->href == NULL) ) {
+        /* no namespace prefix or href */
+        return(0);
+    }
+    if(xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) != 0) {
+        /* not the Relationships namespace */
+        return(0);
+    }
+
+    /* this attribute has a prefix and is bound to the Relationships namespace (and it is not "xmlns") */
+    return(1);
 }
 
 static int
@@ -1070,7 +1104,7 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
      * of writing a single unprefixed xmlns="..." declaration for the first declared namespace,
      * regardless of whether it is the Relationships namespace.
      */
-    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) != 0) {
+    if(xmlSecTransformRelationshipIsLegacy(transformCtx)) {
         if(cur->nsDef != NULL) {
             ret = xmlSecTransformRelationshipWriteProp(buf, BAD_CAST "xmlns",
                         (cur->nsDef->href != NULL) ? cur->nsDef->href : BAD_CAST "");
@@ -1177,11 +1211,17 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
         /* any other attribute bound to the Relationships namespace (with a
          * prefix) is the same attribute as the unprefixed one, so step 2,
          * point 2 removes the prefix and it is serialized unprefixed; when
-         * both forms are present the unprefixed one takes precedence */
-        if(((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) &&
-           (attr->ns != NULL) &&
-           (attr->ns->prefix != NULL) &&
-           ((attr->ns->href != NULL) && (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0))) {
+         * both forms are present the unprefixed one takes precedence.
+         * The reserved local name "xmlns" is excluded: stripping the prefix
+         * would emit a default namespace declaration (xmlns="...") instead of
+         * a plain attribute, which could duplicate the real default namespace
+         * declaration of the element or change its effective default namespace
+         * in the output; the attribute is then dropped by the output
+         * attributes filter below, like other foreign prefixed attributes */
+        if(
+            (!xmlSecTransformRelationshipIsLegacy(transformCtx)) &&
+            (xmlSecTransformRelationshipIsRelationshipAttrWithPrefix(attr))
+        ) {
             if((xmlSecTransformRelationshipHasUnprefixedAttr(cur, attr->name) != 0) ||
                (xmlSecTransformRelationshipHasPrecedingPrefixedRelNsAttr(cur, attr) != 0)) {
                 /* the unprefixed attribute (or the first prefixed attribute bound
@@ -1203,8 +1243,7 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
             ret = xmlSecTransformRelationshipWriteProp(buf, attr->name,
                         (attrValue != NULL) ? attrValue : BAD_CAST "");
             if(ret < 0) {
-                xmlSecInternalError("xmlSecTransformRelationshipWriteProp",
-                                    xmlSecTransformGetName(transform));
+                xmlSecInternalError("xmlSecTransformRelationshipWriteProp", xmlSecTransformGetName(transform));
                 xmlFree(attrValue);
                 attrValue = NULL;
                 return(-1);
@@ -1214,15 +1253,13 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
             continue;
         }
 
-        if(((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) &&
-           !xmlSecTransformRelationshipIsOutputAttr(attr)) {
+        if((!xmlSecTransformRelationshipIsLegacy(transformCtx)) && !xmlSecTransformRelationshipIsOutputAttr(attr)) {
             continue;
         }
 
         ret = xmlSecTransformRelationshipWriteAttribute(transform, buf, attr);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformRelationshipWriteAttribute",
-                                xmlSecTransformGetName(transform));
+            xmlSecInternalError("xmlSecTransformRelationshipWriteAttribute", xmlSecTransformGetName(transform));
             return(-1);
         }
     }
@@ -1290,7 +1327,7 @@ xmlSecTransformRelationshipExecute(xmlSecTransformPtr transform, xmlOutputBuffer
      * otherwise the whole document would be silently dropped and the transform would
      * produce empty output. Fail explicitly instead.
      */
-    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) {
+    if(!xmlSecTransformRelationshipIsLegacy(transformCtx)) {
         xmlNodePtr top;
         int foundTopLevelElement = 0;
 

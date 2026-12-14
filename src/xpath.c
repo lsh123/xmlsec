@@ -45,6 +45,7 @@ xmlSecXPathHereFunction(xmlXPathParserContextPtr ctxt, int nargs) {
 
     CHECK_ARITY(0);
 
+    /* ctxt should not be NULL here but let's double check */
     if((ctxt == NULL) || (ctxt->context == NULL) || (ctxt->context->here == NULL)) {
         /* the "here" function is registered unconditionally, but the context node
          * is only set when the node the transform refers to belongs to the document
@@ -549,22 +550,19 @@ xmlSecXPathDataListExecute(
      * nodes of the input document (see above); use a full-document node set
      * as the base in that case */
     res = nset;
-    if(nset == NULL) {
-        for(pos = 0; pos < xmlSecPtrListGetSize(dataList); ++pos) {
-            data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, pos);
-            if(data == NULL) {
-                /* the fold below reports the missing item as an error */
-                break;
+    if((nset == NULL) && (xmlSecPtrListGetSize(dataList) > 0)) {
+        /* only the first operation determines whether a full-document base is
+         * needed */
+        data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, 0);
+        if(
+            (data != NULL) &&
+            ((data->nodeSetOp == xmlSecNodeSetSubtraction) || (data->nodeSetOp == xmlSecNodeSetUnion))
+        ) {
+            res = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTree);
+            if(res == NULL) {
+                xmlSecInternalError("xmlSecNodeSetCreate", NULL);
+                return(NULL);
             }
-            if((data->nodeSetOp == xmlSecNodeSetSubtraction) ||
-               (data->nodeSetOp == xmlSecNodeSetUnion)) {
-                res = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTree);
-                if(res == NULL) {
-                    xmlSecInternalError("xmlSecNodeSetCreate", NULL);
-                    return(NULL);
-                }
-            }
-            break;
         }
     }
 

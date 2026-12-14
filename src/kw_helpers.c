@@ -327,10 +327,10 @@ xmlSecKWDes3Encode(
     xmlSecAssert2(xmlSecKWDes3CheckId(kwDes3Id), -1);
     xmlSecAssert2(transform != NULL, -1);
     xmlSecAssert2(in != NULL, -1);
-    if(inSize == 0) {
-        xmlSecInvalidSizeOtherError("input data is empty", xmlSecTransformGetName(transform));
-        return(-1);
-    }
+    xmlSecAssert2(out != NULL, -1);
+    xmlSecAssert2(outSize >= inSize + XMLSEC_KW_DES3_BLOCK_LENGTH + XMLSEC_KW_DES3_IV_LENGTH, -1);
+    xmlSecAssert2(outWritten != NULL, -1);
+
     /* the wrapped blob is always the input plus the IV and the key checksum octets,
      * so it must stay within the range accepted by xmlSecKWDes3Decode() and the
      * W3C XML Encryption Core spec: otherwise we would produce a blob that our own
@@ -355,9 +355,6 @@ xmlSecKWDes3Encode(
             xmlSecTransformGetName(transform));
         return(-1);
     }
-    xmlSecAssert2(out != NULL, -1);
-    xmlSecAssert2(outSize >= inSize + XMLSEC_KW_DES3_BLOCK_LENGTH + XMLSEC_KW_DES3_IV_LENGTH, -1);
-    xmlSecAssert2(outWritten != NULL, -1);
 
     /* step 2: calculate the CMS key checksum CKS (first 8 octets of the SHA-1 digest) */
     outWritten2 = 0;
@@ -462,10 +459,7 @@ xmlSecKWDes3Decode(
     xmlSecAssert2(xmlSecKWDes3CheckId(kwDes3Id), -1);
     xmlSecAssert2(transform != NULL, -1);
     xmlSecAssert2(in != NULL, -1);
-    if(inSize == 0) {
-        xmlSecInvalidSizeOtherError("input data is empty", xmlSecTransformGetName(transform));
-        return(-1);
-    }
+
     xmlSecAssert2(out != NULL, -1);
     xmlSecAssert2(outSize >= inSize, -1);
     xmlSecAssert2(outWritten != NULL, -1);
@@ -483,7 +477,11 @@ xmlSecKWDes3Decode(
      * range checks above do not guarantee this (e.g. 33..47 pass them) and the
      * only caller checks it too (see xmlSecTransformKWDes3Execute()), but keep
      * the decoder self-contained just like xmlSecKWRfc3394Decode() */
-    xmlSecAssert2((inSize % XMLSEC_KW_DES3_BLOCK_LENGTH) == 0, -1);
+    if((inSize % XMLSEC_KW_DES3_BLOCK_LENGTH) != 0) {
+        xmlSecInvalidSizeNotMultipleOfError("Input data", inSize, XMLSEC_KW_DES3_BLOCK_LENGTH,
+            xmlSecTransformGetName(transform));
+        return(-1);
+    }
 
     /* step 2: first decryption with static IV, result is TEMP3 */
     tmp = xmlSecBufferCreate(inSize);

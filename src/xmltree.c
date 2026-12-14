@@ -1004,7 +1004,7 @@ xmlSecReplaceContentAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr *r
 }
 
 static inline
-void xmlSecFreeNodesList(xmlNodePtr cur) {
+void xmlSecUnlinkAndFreeNodesList(xmlNodePtr cur) {
     xmlNodePtr next;
 
     while(cur != NULL) {
@@ -1133,10 +1133,12 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             next = results->next;
             if(xmlAddPrevSibling(nextSibling, results) == NULL) {
                 xmlSecXmlError("xmlAddPrevSibling", NULL);
-                /* release the current node and all remaining parsed nodes */
+                /* release the current node separately since it might have been linked into the tree already */
+                xmlUnlinkNode(results);
                 xmlFreeNode(results);
-                xmlSecFreeNodesList(next);
-                /* release the old node */
+                /* release all remaining parsed nodes */
+                xmlSecUnlinkAndFreeNodesList(next);
+                /* release the old node (already unlinked) */
                 xmlFreeNode(node);
                 return(-1);
             }
@@ -1154,10 +1156,12 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             next = results->next;
             if(xmlAddChild(parent, results) == NULL) {
                 xmlSecXmlError("xmlAddChild", NULL);
-                /* release the current node and all remaining parsed nodes */
+                /* release the current node separately since it might have been linked into the tree already */
+                xmlUnlinkNode(results);
                 xmlFreeNode(results);
-                xmlSecFreeNodesList(next);
-                /* release the old node */
+                /* release all remaining parsed nodes */
+                xmlSecUnlinkAndFreeNodesList(next);
+                /* release the old node (already unlinked) */
                 xmlFreeNode(node);
                 return(-1);
             }
@@ -1174,13 +1178,13 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         dummy = xmlNewDocComment(node->doc, BAD_CAST "xmlsec-temp");
         if(dummy == NULL) {
             xmlSecXmlError("xmlNewDocComment", NULL);
-            xmlSecFreeNodesList(results);
+            xmlSecUnlinkAndFreeNodesList(results);
             return(-1);
         }
         if(xmlAddNextSibling(node, dummy) == NULL) {
             xmlSecXmlError("xmlAddNextSibling", NULL);
             xmlFreeNode(dummy);
-            xmlSecFreeNodesList(results);
+            xmlSecUnlinkAndFreeNodesList(results);
             return(-1);
         }
 
@@ -1192,9 +1196,10 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             next = results->next;
             if(xmlAddPrevSibling(dummy, results) == NULL) {
                 xmlSecXmlError("xmlAddPrevSibling", NULL);
-                /* release the current node and all remaining parsed nodes */
-                xmlFreeNode(results);
-                xmlSecFreeNodesList(next);
+                /* release the current node and all remaining parsed nodes
+                 * (unlinking is required in case the failed node is still
+                 * linked in the parsed nodes list) */
+                xmlSecUnlinkAndFreeNodesList(results);
                 /* release the old node */
                 xmlFreeNode(node);
                 /* release dummy node */

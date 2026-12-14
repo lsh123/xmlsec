@@ -21,6 +21,11 @@
 #include <openssl/ec.h>
 #endif /* defined(XMLSEC_OPENSSL_API_111) && !defined(XMLSEC_NO_EC) */
 
+#if !defined(XMLSEC_OPENSSL_API_111)
+#include <openssl/core_names.h>
+#include <openssl/bn.h>
+#endif /* !defined(XMLSEC_OPENSSL_API_111) */
+
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
@@ -75,6 +80,7 @@ static int              xmlSecOpenSSLKeyAgreementGenerateSecret         (xmlSecO
                                                                          xmlSecTransformPtr transform,
                                                                          xmlSecKeyDataPtr kamKeyData,
                                                                          xmlSecBufferPtr secret);
+
 /******************************************************************************
  *
  * Key Agreement transforms - unified context structure
@@ -306,15 +312,22 @@ xmlSecOpenSSLKeyAgreementExecute(xmlSecTransformPtr transform, int last, xmlSecT
 
 /* Generate shared secret using key agreement (unified for ECDH/DH/XDH) */
 static int
-xmlSecOpenSSLKeyAgreementGenerateSecret(xmlSecOpenSSLKeyAgreementCtxPtr ctx, xmlSecTransformOperation operation, xmlSecTransformPtr transform, xmlSecKeyDataPtr kamKeyData, xmlSecBufferPtr secret) {
+xmlSecOpenSSLKeyAgreementGenerateSecret(
+    xmlSecOpenSSLKeyAgreementCtxPtr ctx,
+    xmlSecTransformOperation operation,
+    xmlSecTransformPtr transform,
+    xmlSecKeyDataPtr kamKeyData,
+    xmlSecBufferPtr secret
+) {
     xmlSecKeyDataKAM* kamData;
-    EVP_PKEY_CTX *pKeyCtx = NULL;
+    EVP_PKEY_CTX* pKeyCtx = NULL;
     xmlSecKeyDataPtr myKeyValue, otherKeyValue;
-    EVP_PKEY *myPrivKey;
-    EVP_PKEY *otherPubKey;
-    xmlSecByte * secretData;
+    EVP_PKEY* myPrivKey;
+    EVP_PKEY* otherPubKey;
+    xmlSecByte* secretData;
     xmlSecSize secretSize;
     xmlSecSize fullSecretSize;
+    xmlSecSize expectedSecretLen;
     int ret;
     int res = -1;
 
@@ -361,13 +374,14 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(xmlSecOpenSSLKeyAgreementCtxPtr ctx, xml
      * key data, and the x25519/x448 transforms are for XDH key data
      * (ctx->keyDataId is set from the transform id in Initialize). Without
      * this check a pre-populated key of the wrong type (e.g. a P-256 EC key
-     * pair with the x25519 transform, or EC/DH/XDH key data with the
-     * ecdh-es/dh-es transform) would be accepted, since the generic
-     * EVP_PKEY_derive() path validates the secret size only for
-     * x25519/x448 (32/56 bytes) and not at all for ecdh-es/dh-es. Note that
-     * the x25519/x448 cross-mismatch (both are XDH key data) is not caught
-     * here; it is rejected by EVP_PKEY_derive_set_peer() below, which
-     * refuses a peer key of a different type or length. */
+     * pair with the x25519 transform, whose 32-byte secret passes the
+     * x25519 size validation below, or EC/DH/XDH key data with the
+     * ecdh-es/dh-es transform, which only the expected secret length
+     * derivation below rejects) would be accepted or reported with a less
+     * specific error. Note that the x25519/x448 cross-mismatch (both are
+     * XDH key data) is not caught here; it is rejected by
+     * EVP_PKEY_derive_set_peer() below, which refuses a peer key of a
+     * different type or length. */
     if(!xmlSecKeyDataCheckId(myKeyValue, ctx->keyDataId)) {
         xmlSecInvalidTransformError2(transform,
             "key data \"%s\" is not compatible with this key agreement transform",
@@ -507,18 +521,114 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(xmlSecOpenSSLKeyAgreementCtxPtr ctx, xml
     }
     fullSecretSize = secretSize;
 
-    /* Validate secret size matches expected value (if specified); this is
-     * defense-in-depth since OpenSSL always reports the fixed sizes
-     * (32/56 bytes) for X25519/X448 keys. */
-    if((ctx->expected_secret_len != 0) && (secretSize != ctx->expected_secret_len)) {
+    /* derive the expected secret length for ECDH and DH from the peer key:
+     * the field size in bytes for EC (32 for P-256, 48 for P-384, 66 for
+     * P-521) and the modulus size in bytes for DH, as the sibling GnuTLS
+     * and NSS backends do. The X25519/X448 expected lengths are fixed
+     * (32/56 bytes) and stored in the context. OpenSSL reports the full
+     * field/modulus width from the size query above for all key agreement
+     * families, so this is defense-in-depth against a future OpenSSL
+     * change or a non-default provider reporting a short secret width
+     * that the KDF would then consume without complaint. */
+    expectedSecretLen = ctx->expected_secret_len;
+#ifndef XMLSEC_NO_EC
+    if((expectedSecretLen == 0) && (ctx->keyDataId == xmlSecOpenSSLKeyDataEcId)) {
+#if defined(XMLSEC_OPENSSL_API_111)
+        const EC_KEY* peerEc;
+        const EC_GROUP* peerGroup;
+        int peerDegree;
+
+        peerEc = EVP_PKEY_get0_EC_KEY(otherPubKey);
+        if(peerEc == NULL) {
+            xmlSecOpenSSLError("EVP_PKEY_get0_EC_KEY", NULL);
+            goto done;
+        }
+        peerGroup = EC_KEY_get0_group(peerEc);
+        if(peerGroup == NULL) {
+            xmlSecOpenSSLError("EC_KEY_get0_group", NULL);
+            goto done;
+        }
+        /* the explicit cast is for BoringSSL/AWS-LC where
+         * EC_GROUP_get_degree() returns unsigned int */
+        peerDegree = (int)EC_GROUP_get_degree(peerGroup);
+        if(peerDegree <= 0) {
+            xmlSecOpenSSLError("EC_GROUP_get_degree", NULL);
+            goto done;
+        }
+        expectedSecretLen = (xmlSecSize)((peerDegree + 7) / 8);
+#else /* defined(XMLSEC_OPENSSL_API_111) */
+        BIGNUM* peerP = NULL;
+        int peerPSize;
+
+        ret = EVP_PKEY_get_bn_param(otherPubKey, OSSL_PKEY_PARAM_EC_P, &peerP);
+        if((ret != 1) || (peerP == NULL)) {
+            xmlSecOpenSSLError("EVP_PKEY_get_bn_param(EC P)", NULL);
+            goto done;
+        }
+        peerPSize = BN_num_bytes(peerP);
+        BN_clear_free(peerP);
+        if(peerPSize <= 0) {
+            xmlSecInternalError("BN_num_bytes(peer EC P)", NULL);
+            goto done;
+        }
+        expectedSecretLen = (xmlSecSize)peerPSize;
+#endif /* defined(XMLSEC_OPENSSL_API_111) */
+    }
+#endif /* XMLSEC_NO_EC */
+#ifndef XMLSEC_NO_DH
+    if((expectedSecretLen == 0) && (ctx->keyDataId == xmlSecOpenSSLKeyDataDhId)) {
+#if defined(XMLSEC_OPENSSL_API_111)
+        const DH* peerDh;
+        const BIGNUM* peerP;
+        int peerPSize;
+
+        peerDh = EVP_PKEY_get0_DH(otherPubKey);
+        if(peerDh == NULL) {
+            xmlSecOpenSSLError("EVP_PKEY_get0_DH", NULL);
+            goto done;
+        }
+        peerP = DH_get0_p(peerDh);
+        if(peerP == NULL) {
+            xmlSecOpenSSLError("DH_get0_p", NULL);
+            goto done;
+        }
+        peerPSize = BN_num_bytes(peerP);
+        if(peerPSize <= 0) {
+            xmlSecInternalError("BN_num_bytes(peer DH P)", NULL);
+            goto done;
+        }
+        expectedSecretLen = (xmlSecSize)peerPSize;
+#else /* defined(XMLSEC_OPENSSL_API_111) */
+        BIGNUM* peerP = NULL;
+        int peerPSize;
+
+        ret = EVP_PKEY_get_bn_param(otherPubKey, OSSL_PKEY_PARAM_FFC_P, &peerP);
+        if((ret != 1) || (peerP == NULL)) {
+            xmlSecOpenSSLError("EVP_PKEY_get_bn_param(DH P)", NULL);
+            goto done;
+        }
+        peerPSize = BN_num_bytes(peerP);
+        BN_clear_free(peerP);
+        if(peerPSize <= 0) {
+            xmlSecInternalError("BN_num_bytes(peer DH P)", NULL);
+            goto done;
+        }
+        expectedSecretLen = (xmlSecSize)peerPSize;
+#endif /* defined(XMLSEC_OPENSSL_API_111) */
+    }
+#endif /* XMLSEC_NO_DH */
+
+    /* validate the secret size reported by the size query above against
+     * the expected length derived above */
+    if((expectedSecretLen != 0) && (fullSecretSize != expectedSecretLen)) {
         char expectedLenStr[32];
 
-        ret = xmlStrPrintf(BAD_CAST expectedLenStr, sizeof(expectedLenStr), XMLSEC_SIZE_FMT, ctx->expected_secret_len);
+        ret = xmlStrPrintf(BAD_CAST expectedLenStr, sizeof(expectedLenStr), XMLSEC_SIZE_FMT, expectedSecretLen);
         if(ret < 0) {
             xmlSecInternalError("xmlStrPrintf", NULL);
             goto done;
         }
-        xmlSecInvalidSizeDataError("EVP_PKEY_derive secret size", secretSize, expectedLenStr, NULL);
+        xmlSecInvalidSizeDataError("EVP_PKEY_derive secret size", fullSecretSize, expectedLenStr, NULL);
         goto done;
     }
 
@@ -567,7 +677,41 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(xmlSecOpenSSLKeyAgreementCtxPtr ctx, xml
         memset(secretData, 0, fullSecretSize - secretSize);
     }
 
-    /* the buffer was already sized to fullSecretSize above */
+#ifndef XMLSEC_NO_XDH
+    /*
+     * Reject an all-zero shared secret for X25519/X448. Unlike the EC and
+     * DH peer keys (validated explicitly on OpenSSL < 3.0 and via
+     * EVP_PKEY_derive_set_peer() on 3.0+), OpenSSL does not validate the
+     * XDH peer public value at all, and a peer key lying in a small-order
+     * subgroup (X25519 has cofactor 8, X448 has cofactor 4) forces the
+     * shared secret into a tiny, fully known set; the all-zero result is
+     * the most visible case of that (RFC 7748 §6.1 recommends checking
+     * for it, TLS 1.3 RFC 8446 §7.4.2 makes rejecting it mandatory). The
+     * sibling GnuTLS backend rejects identity shared secrets as well.
+     * Note that a full rejection of all low-order peer points would
+     * require curve-specific peer-value checks that OpenSSL does not
+     * expose, so a small-order peer point that produces a non-zero secret
+     * is not caught here.
+     */
+    if(
+        xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformX25519Id) ||
+        xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformX448Id)
+    ) {
+        xmlSecSize ii;
+        int allZero = 1;
+
+        for(ii = 0; ii < fullSecretSize; ++ii) {
+            if(secretData[ii] != 0) {
+                allZero = 0;
+                break;
+            }
+        }
+        if(allZero != 0) {
+            xmlSecInvalidDataError("Invalid peer key agreement public key: the derived shared secret is all zeros", NULL);
+            goto done;
+        }
+    }
+#endif /* XMLSEC_NO_XDH */
 
     /* success */
     res = 0;

@@ -463,6 +463,7 @@ xmlSecOpenSSLEvpKeyDataGetKeySize(xmlSecKeyDataPtr data) {
 #endif /* XMLSEC_NO_EC */
 
 #ifndef XMLSEC_NO_GOST
+    /* GOST R 34.10-2001 defines 256-bit and 512-bit parameter sets, return higher value here */
     case NID_id_GostR3410_2001:
         return(512);
 #endif /* XMLSEC_NO_GOST */
@@ -800,6 +801,18 @@ xmlSecOpenSSLEvpKeyGetId(EVP_PKEY *pKey) {
             return (EVP_PKEY_SLH_DSA_SHA2_256F);
         } else if(strcmp(LN_SLH_DSA_SHA2_256s, typeName) == 0) {
             return (EVP_PKEY_SLH_DSA_SHA2_256S);
+        } else if(strcmp(LN_SLH_DSA_SHAKE_128f, typeName) == 0) {
+            return (EVP_PKEY_SLH_DSA_SHAKE_128F);
+        } else if(strcmp(LN_SLH_DSA_SHAKE_128s, typeName) == 0) {
+            return (EVP_PKEY_SLH_DSA_SHAKE_128S);
+        } else if(strcmp(LN_SLH_DSA_SHAKE_192f, typeName) == 0) {
+            return (EVP_PKEY_SLH_DSA_SHAKE_192F);
+        } else if(strcmp(LN_SLH_DSA_SHAKE_192s, typeName) == 0) {
+            return (EVP_PKEY_SLH_DSA_SHAKE_192S);
+        } else if(strcmp(LN_SLH_DSA_SHAKE_256f, typeName) == 0) {
+            return (EVP_PKEY_SLH_DSA_SHAKE_256F);
+        } else if(strcmp(LN_SLH_DSA_SHAKE_256s, typeName) == 0) {
+            return (EVP_PKEY_SLH_DSA_SHAKE_256S);
         }
 #endif /* XMLSEC_NO_SLHDSA */
 
@@ -872,6 +885,12 @@ xmlSecOpenSSLEvpKeyGetKeyDataId(EVP_PKEY *pKey) {
     case EVP_PKEY_SLH_DSA_SHA2_192S:
     case EVP_PKEY_SLH_DSA_SHA2_256F:
     case EVP_PKEY_SLH_DSA_SHA2_256S:
+    case EVP_PKEY_SLH_DSA_SHAKE_128F:
+    case EVP_PKEY_SLH_DSA_SHAKE_128S:
+    case EVP_PKEY_SLH_DSA_SHAKE_192F:
+    case EVP_PKEY_SLH_DSA_SHAKE_192S:
+    case EVP_PKEY_SLH_DSA_SHAKE_256F:
+    case EVP_PKEY_SLH_DSA_SHAKE_256S:
         return (xmlSecOpenSSLKeyDataSLHDSAId);
 #endif /* XMLSEC_NO_SLHDSA */
 
@@ -1539,7 +1558,7 @@ xmlSecOpenSSLKeyDataDsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlS
         goto done;
     }
 
-    XMLSEC_SAFE_CAST_SIZE_TO_INT(sizeBits, bitsLen, goto done, NULL);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(sizeBits, bitsLen, goto done, xmlSecKeyDataGetName(data));
     ret = DSA_generate_parameters_ex(dsa, bitsLen, NULL, 0, &counter_ret, &h_ret, NULL);
     if(ret != 1) {
         xmlSecOpenSSLError2("DSA_generate_parameters_ex", xmlSecKeyDataGetName(data),
@@ -2259,12 +2278,16 @@ xmlSecOpenSSLKeyDataDhGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
         (const BIGNUM**)&(dhKeyValue->p),
         (const BIGNUM**)&(dhKeyValue->q),
         (const BIGNUM**)&(dhKeyValue->generator));
-    /* these are optional
-    if((dhKeyValue->p == NULL) || (dhKeyValue->q == NULL) || (dhKeyValue->generator == NULL)) {
-        xmlSecOpenSSLError("DH_get0_pqg", xmlSecKeyDataGetName(data));
+    if(dhKeyValue->p == NULL) {
+        xmlSecOpenSSLError("DH_get0_pqg(p)", xmlSecKeyDataGetName(data));
         return(-1);
     }
-    */
+    /* q is optional since DH keys in the PKCS#3 form may not carry
+     * the subgroup order */
+    if(dhKeyValue->generator == NULL) {
+        xmlSecOpenSSLError("DH_get0_pqg(generator)", xmlSecKeyDataGetName(data));
+        return(-1);
+    }
     DH_get0_key(dh,
         (const BIGNUM**)&(dhKeyValue->pub),
         (const BIGNUM**)&(dhKeyValue->priv));
@@ -2351,7 +2374,7 @@ xmlSecOpenSSLKeyDataDhGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSe
         goto done;
     }
 
-    XMLSEC_SAFE_CAST_SIZE_TO_INT(sizeBits, bitsLen, goto done, NULL);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(sizeBits, bitsLen, goto done, xmlSecKeyDataGetName(data));
     ret = DH_generate_parameters_ex(dh, bitsLen, 2, NULL); /* set generator to 2 */
     if(ret != 1) {
         xmlSecOpenSSLError2("DH_generate_parameters_ex", xmlSecKeyDataGetName(data),
@@ -2518,7 +2541,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         goto done;
     }
 
-    /* p: optional */
+    /* p: required; the NULL check below is only defensive */
     if(dhKeyValue.p != NULL) {
         ret = xmlSecOpenSSLSetBNValue(dhKeyValue.p, &(dhValue->p));
         if(ret < 0) {
@@ -2538,7 +2561,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         }
     }
 
-    /* generator: optional */
+    /* generator: required; the NULL check below is only defensive */
     if(dhKeyValue.generator != NULL) {
         ret = xmlSecOpenSSLSetBNValue(dhKeyValue.generator, &(dhValue->generator));
         if(ret < 0) {
@@ -2828,6 +2851,17 @@ xmlSecOpenSSLKeyDataEcSetValue(xmlSecKeyDataPtr data, const xmlChar* curveOid, x
         goto done;
     }
 
+    /* The point at infinity is encoded with the form byte 0x00 (and nothing
+     * else can be encoded that way); EVP_PKEY_set1_encoded_public_key()
+     * accepts such an encoding, but the point at infinity makes ECDSA
+     * verification universally forgeable, so it is rejected explicitly.
+     */
+    if(pubkeyData[0] == 0x00) {
+        xmlSecInvalidDataError("Invalid EC public key: the point at infinity is not allowed",
+            xmlSecKeyDataGetName(data));
+        goto done;
+    }
+
     /* create pkey */
     ret = EVP_PKEY_paramgen(ctx, &pKey);
     if(ret != 1) {
@@ -3079,10 +3113,20 @@ xmlSecOpenSSLKeyDataEcSetValue(xmlSecKeyDataPtr data, const xmlChar* curveOid, x
         xmlSecOpenSSLError("EC_POINT_new", xmlSecKeyDataGetName(data));
         goto done;
     }
-    /* EC_POINT_oct2point() validates that the point is on the curve */
+    /* EC_POINT_oct2point() validates that the point is on the curve, but it
+     * also accepts the one-byte encoding 0x00, which maps to the point at
+     * infinity; the point at infinity passes on-curve validation and makes
+     * ECDSA verification universally forgeable, so it is rejected explicitly
+     * below.
+     */
     ret = EC_POINT_oct2point(group, point, pubkeyData, pubkeySize, NULL);
     if(ret != 1) {
         xmlSecOpenSSLError("EC_POINT_oct2point", xmlSecKeyDataGetName(data));
+        goto done;
+    }
+    if(EC_POINT_is_at_infinity(group, point) == 1) {
+        xmlSecInvalidDataError("Invalid EC public key: the point at infinity is not allowed",
+            xmlSecKeyDataGetName(data));
         goto done;
     }
 
@@ -3654,7 +3698,7 @@ xmlSecOpenSSLKeyDataRsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlS
         goto done;
     }
 
-    XMLSEC_SAFE_CAST_SIZE_TO_INT(sizeBits, lenBits, goto done, NULL);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(sizeBits, lenBits, goto done, xmlSecKeyDataGetName(data));
     ret = RSA_generate_key_ex(rsa, lenBits, publicExponent, NULL);
     if(ret != 1) {
         xmlSecOpenSSLError2("RSA_generate_key_ex", xmlSecKeyDataGetName(data),
@@ -4066,6 +4110,12 @@ xmlSecOpenSSLKeyValueSLHDSACheckKeyType(EVP_PKEY* pKey)
     case EVP_PKEY_SLH_DSA_SHA2_192S:
     case EVP_PKEY_SLH_DSA_SHA2_256F:
     case EVP_PKEY_SLH_DSA_SHA2_256S:
+    case EVP_PKEY_SLH_DSA_SHAKE_128F:
+    case EVP_PKEY_SLH_DSA_SHAKE_128S:
+    case EVP_PKEY_SLH_DSA_SHAKE_192F:
+    case EVP_PKEY_SLH_DSA_SHAKE_192S:
+    case EVP_PKEY_SLH_DSA_SHAKE_256F:
+    case EVP_PKEY_SLH_DSA_SHAKE_256S:
         return(0);
     default:
         return(1);

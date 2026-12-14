@@ -49,13 +49,8 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 #endif /* EVP_read_pw_string */
 
 /* simply return success */
-#ifndef PKCS12_mac_present
-#define PKCS12_mac_present(p12)           (1)
-#endif  /* PKCS12_mac_present */
-
-/* simply return success */
 #ifndef sk_X509_reserve
-#define sk_X509_reserve(crts, num)        (1)
+#define sk_X509_reserve(certs, num)       (1)
 #endif  /* sk_X509_reserve */
 #ifndef sk_X509_CRL_reserve
 #define sk_X509_CRL_reserve(crls, num)    (1)
@@ -77,13 +72,8 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 #define XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS  1
 
 /* simply return success */
-#ifndef PKCS12_mac_present
-#define PKCS12_mac_present(p12)           (1)
-#endif  /* PKCS12_mac_present */
-
-/* simply return success */
 #ifndef sk_X509_reserve
-#define sk_X509_reserve(crts, num)        (1)
+#define sk_X509_reserve(certs, num)       (1)
 #endif  /* sk_X509_reserve */
 
 #ifndef sk_X509_CRL_reserve
@@ -111,10 +101,14 @@ typedef unsigned xmlSecOpenSSLUInt;
 typedef size_t xmlSecOpenSSLSizeT;
 
 #define XMLSEC_OPENSSL_SAFE_CAST_SIZE_T_TO_SIZE(srcVal, dstVal, errorAction, errorObject) \
-       (dstVal) = (srcVal)
+    do {                                                                        \
+        (dstVal) = (srcVal); /* errorAction/errorObject unused: cast always fits */ \
+    } while(0)
 
 #define XMLSEC_OPENSSL_SAFE_CAST_SIZE_TO_SIZE_T(srcVal, dstVal, errorAction, errorObject) \
-       (dstVal) = (srcVal)
+    do {                                                                        \
+        (dstVal) = (srcVal); /* errorAction/errorObject unused: cast always fits */ \
+    } while(0)
 
 #define XMLSEC_OPENSSL_SAFE_CAST_SIZE_T_TO_UINT(srcVal, dstVal, errorAction, errorObject) \
        XMLSEC_SAFE_CAST_SIZE_T_TO_UINT((srcVal), (dstVal), errorAction, (errorObject))
@@ -149,7 +143,9 @@ typedef int xmlSecOpenSSLSizeT;
        XMLSEC_SAFE_CAST_INT_TO_UINT((srcVal), (dstVal), errorAction, (errorObject))
 
 #define XMLSEC_OPENSSL_SAFE_CAST_SIZE_T_TO_INT(srcVal, dstVal, errorAction, errorObject) \
-       (dstVal) = (srcVal)
+    do {                                                                        \
+        (dstVal) = (srcVal); /* errorAction/errorObject unused: cast always fits */ \
+    } while(0)
 
 #endif /* defined(XMLSEC_OPENSSL_IS_BORINGSSL) || defined(XMLSEC_OPENSSL_IS_AWSLC) */
 
@@ -172,7 +168,7 @@ typedef int xmlSecOpenSSLSizeT;
 
 /* simply return success */
 #ifndef sk_X509_reserve
-#define sk_X509_reserve(crts, num)        (1)
+#define sk_X509_reserve(certs, num)       (1)
 #endif  /* sk_X509_reserve */
 #ifndef sk_X509_CRL_reserve
 #define sk_X509_CRL_reserve(crls, num)    (1)

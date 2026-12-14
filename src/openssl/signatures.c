@@ -76,6 +76,11 @@ struct _xmlSecOpenSSLEvpSignatureCtx {
     xmlSecKeyDataId     keyId;
     EVP_PKEY*           pKey;
     xmlSecSize          keySizeBits;
+#ifndef XMLSEC_NO_DSA
+    /* the DSA order q size in bits: the DSA r/s I2OSP width comes from it (RFC 6931);
+     * note that keySizeBits is the DSA prime p size, which is not the same */
+    xmlSecSize          keyOrderSizeBits;
+#endif /* XMLSEC_NO_DSA */
 
     /* digest (if any) */
     const EVP_MD*       digest;
@@ -98,12 +103,12 @@ struct _xmlSecOpenSSLEvpSignatureCtx {
 
 
 #ifndef XMLSEC_NO_DSA
-static int      xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL    (const xmlSecTransformId transformId,
+static int      xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL    (xmlSecSize keyOrderSizeBits,
                                                                  const xmlSecByte * data,
                                                                  xmlSecSize dataSize,
                                                                  unsigned char ** out,
                                                                  int * outLen);
-static int      xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig    (const xmlSecTransformId transformId,
+static int      xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig    (xmlSecSize keyOrderSizeBits,
                                                                  xmlSecBufferPtr data);
 #endif /* XMLSEC_NO_DSA */
 
@@ -877,7 +882,6 @@ xmlSecOpenSSLEvpSignatureInitialize(xmlSecTransformPtr transform) {
         XMLSEC_OPENSSL_EVP_SIGNATURE_SET_GOST_DIGEST(transform, ctx, XMLSEC_OPENSSL_DIGEST_NAME_GOST94);
         ctx->keyId           = xmlSecOpenSSLKeyDataGost2001Id;
         ctx->signatureFormat = xmlSecOpenSSLEvpSignatureFormat_DoNothing;
-        ctx->rsaPadding      = RSA_PKCS1_PADDING; /* this is not RSA but it works */
     } else
 #endif /* XMLSEC_NO_GOST */
 
@@ -886,13 +890,11 @@ xmlSecOpenSSLEvpSignatureInitialize(xmlSecTransformPtr transform) {
         XMLSEC_OPENSSL_EVP_SIGNATURE_SET_GOST_DIGEST(transform, ctx, XMLSEC_OPENSSL_DIGEST_NAME_GOST12_256);
         ctx->keyId           = xmlSecOpenSSLKeyDataGostR3410_2012_256Id;
         ctx->signatureFormat = xmlSecOpenSSLEvpSignatureFormat_DoNothing;
-        ctx->rsaPadding      = RSA_PKCS1_PADDING; /* this is not RSA but it works */
     } else
     if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformGostR3410_2012GostR3411_2012_512Id)) {
         XMLSEC_OPENSSL_EVP_SIGNATURE_SET_GOST_DIGEST(transform, ctx, XMLSEC_OPENSSL_DIGEST_NAME_GOST12_512);
         ctx->keyId           = xmlSecOpenSSLKeyDataGostR3410_2012_512Id;
         ctx->signatureFormat = xmlSecOpenSSLEvpSignatureFormat_DoNothing;
-        ctx->rsaPadding      = RSA_PKCS1_PADDING; /* this is not RSA but it works */
     } else
 #endif /* XMLSEC_NO_GOST2012 */
 
@@ -1007,6 +1009,51 @@ xmlSecOpenSSLEvpSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) 
         xmlSecInternalError("xmlSecOpenSSLEvpKeyDup", xmlSecTransformGetName(transform));
         return(-1);
     }
+
+#ifndef XMLSEC_NO_DSA
+    if(ctx->signatureFormat == xmlSecOpenSSLEvpSignatureFormat_Dsa) {
+        /* the DSA r/s I2OSP width comes from the order q size (RFC 6931), which is
+         * not the key size reported by xmlSecKeyGetSize() above: that is the prime
+         * p size (e.g. the (3072, 256) set has a 3072-bit p and a 256-bit q) */
+        int numBits;
+#if !defined(XMLSEC_OPENSSL_API_111)
+        BIGNUM* order = NULL;
+        int ret;
+
+        ret = EVP_PKEY_get_bn_param(ctx->pKey, OSSL_PKEY_PARAM_FFC_Q, &order);
+        if((ret != 1) || (order == NULL)) {
+            xmlSecOpenSSLError("EVP_PKEY_get_bn_param(q)", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+        numBits = BN_num_bits(order);
+        BN_clear_free(order);
+#else /* XMLSEC_OPENSSL_API_111 */
+        DSA* dsa;
+        const BIGNUM* order;
+
+        dsa = EVP_PKEY_get0_DSA(ctx->pKey);
+        if(dsa == NULL) {
+            xmlSecOpenSSLError("EVP_PKEY_get0_DSA", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
+        DSA_get0_pqg(dsa, NULL, &order, NULL);
+        if(order == NULL) {
+            xmlSecOpenSSLError("DSA_get0_pqg", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
+        numBits = BN_num_bits(order);
+#endif /* XMLSEC_OPENSSL_API_111 */
+
+        if(numBits <= 0) {
+            xmlSecOpenSSLError("BN_num_bits", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+        XMLSEC_SAFE_CAST_INT_TO_SIZE(numBits, ctx->keyOrderSizeBits, return(-1),
+            xmlSecTransformGetName(transform));
+    }
+#endif /* XMLSEC_NO_DSA */
 
     return(0);
 }
@@ -1358,7 +1405,7 @@ xmlSecOpenSSLEvpSignatureVerify(xmlSecTransformPtr transform,
     case xmlSecOpenSSLEvpSignatureFormat_Dsa:
 #ifndef XMLSEC_NO_DSA
         /* convert XMLDSig data to the format expected by OpenSSL */
-        ret = xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(transform->id, data, dataSize, &fixedData, &fixedDataLen);
+        ret = xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(ctx->keyOrderSizeBits, data, dataSize, &fixedData, &fixedDataLen);
         if((ret < 0) || (fixedData == NULL) || (fixedDataLen <= 0)) {
             xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL", xmlSecTransformGetName(transform));
             goto done;
@@ -1496,7 +1543,7 @@ xmlSecOpenSSLEvpSignatureSign(xmlSecTransformPtr transform, xmlSecTransformCtxPt
     case xmlSecOpenSSLEvpSignatureFormat_Dsa:
 #ifndef XMLSEC_NO_DSA
         /* convert OpenSSL data to the format expected by XMLDSig */
-        ret = xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(transform->id, out);
+        ret = xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(ctx->keyOrderSizeBits, out);
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig", xmlSecTransformGetName(transform));
             goto done;
@@ -1979,42 +2026,21 @@ xmlSecOpenSSLTransformRsaPssSha3_512GetKlass(void) {
  *
  * https://www.w3.org/TR/xmldsig-core1/#sec-DSA
  * The output of the DSA algorithm consists of a pair of integers usually referred to as the pair (r, s).
- * DSA-SHA1: Integer to octet-stream conversion must be done according to the I2OSP operation defined
- *           in the RFC 3447 [PKCS1] specification with a l parameter equal to 20
- * DSA-SHA256: The pairs (2048, 256) and (3072, 256) correspond to the algorithm DSAwithSHA256
+ * The r and s values are saved as the concatenation of two I2OSP octet-streams
+ * (RFC 3447 [PKCS1]) with the l parameter equal to the size of the DSA order q
+ * in bytes (RFC 6931): 20 bytes for q of 160 bits, 28 bytes for q of 224 bits
+ * and 32 bytes for q of 256 bits.
  *****************************************************************************/
-
-#define XMLSEC_OPENSSL_EVP_SIGNATURE_DSA_SHA1_HALF_LEN              20
-#define XMLSEC_OPENSSL_EVP_SIGNATURE_DSA_SHA256_HALF_LEN            (256 / 8)
 
 #ifndef XMLSEC_NO_DSA
 
 
 static int
-xmlSecOpenSSLEvpSignatureDsaHalfLen(const xmlSecTransformId transformId) {
-#ifndef XMLSEC_NO_SHA1
-    if(transformId == xmlSecOpenSSLTransformDsaSha1Id) {
-        return(XMLSEC_OPENSSL_EVP_SIGNATURE_DSA_SHA1_HALF_LEN);
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(transformId == xmlSecOpenSSLTransformDsaSha256Id) {
-        return(XMLSEC_OPENSSL_EVP_SIGNATURE_DSA_SHA256_HALF_LEN);
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-    {
-        /* should not happen */
-        return(0);
-    }
-}
-
-static int
-xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(const xmlSecTransformId transformId,
+xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(xmlSecSize keyOrderSizeBits,
     const xmlSecByte * data, xmlSecSize dataSize,
     unsigned char ** out, int * outLen
 ) {
+    xmlSecSize keySizeBytes;
     DSA_SIG* sig = NULL;
     BIGNUM* rr = NULL;
     BIGNUM* ss = NULL;
@@ -2023,20 +2049,19 @@ xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(const xmlSecTransformId transformId
     int res = -1;
     int ret;
 
-    xmlSecAssert2(transformId != NULL, -1);
+    xmlSecAssert2(keyOrderSizeBits > 0, -1);
     xmlSecAssert2(data != NULL, -1);
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(out != NULL, -1);
     xmlSecAssert2((*out) == NULL, -1);
     xmlSecAssert2(outLen != NULL, -1);
 
-    /* calculate signature size */
-    signHalfLen = xmlSecOpenSSLEvpSignatureDsaHalfLen(transformId);
-    if(signHalfLen <= 0) {
-        xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsaHalfLen", NULL);
-        goto done;
-    }
-    keyHalfLen = signHalfLen;  /* DSA order-q half length, before the lenient split below */
+    /* get half of signature size in bytes: the DSA r/s I2OSP width comes from
+     * the order q size (RFC 6931), not from the digest size */
+    keySizeBytes = XMLSEC_BITS_TO_BYTES(keyOrderSizeBits);
+    xmlSecAssert2(keySizeBytes > 0, -1);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(keySizeBytes, signHalfLen, goto done, NULL);
+    keyHalfLen = signHalfLen;  /* order-q based half length, before the lenient split below */
 
     /* check size: we expect the r and s to be the same size and match the size of
      * the key (RFC 6931) */
@@ -2120,9 +2145,9 @@ done:
 }
 
 static int
-xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(const xmlSecTransformId transformId, xmlSecBufferPtr data) {
+xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(xmlSecSize keyOrderSizeBits, xmlSecBufferPtr data) {
     xmlSecByte * buf;
-    xmlSecSize bufSize, bufHalfSize;
+    xmlSecSize bufSize, bufHalfSize, keySizeBytes;
     int bufLen, signHalfLen, rLen, sLen;
     DSA_SIG* sig = NULL;
     ptrdiff_t consumed;
@@ -2132,7 +2157,7 @@ xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(const xmlSecTransformId transformId
     int ret;
     int res = -1;
 
-    xmlSecAssert2(transformId != NULL, -1);
+    xmlSecAssert2(keyOrderSizeBits > 0, -1);
     xmlSecAssert2(data != NULL, -1);
 
     buf = xmlSecBufferGetData(data);
@@ -2140,12 +2165,11 @@ xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(const xmlSecTransformId transformId
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
 
-    /* calculate signature size */
-    signHalfLen = xmlSecOpenSSLEvpSignatureDsaHalfLen(transformId);
-    if(signHalfLen <= 0) {
-        xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsaHalfLen", NULL);
-        goto done;
-    }
+    /* get half of signature size in bytes: the DSA r/s I2OSP width comes from
+     * the order q size (RFC 6931), not from the digest size */
+    keySizeBytes = XMLSEC_BITS_TO_BYTES(keyOrderSizeBits);
+    xmlSecAssert2(keySizeBytes > 0, -1);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(keySizeBytes, signHalfLen, goto done, NULL);
 
     /* extract signature */
     XMLSEC_SAFE_CAST_SIZE_TO_INT(bufSize, bufLen, goto done, NULL);

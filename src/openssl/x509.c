@@ -1436,6 +1436,8 @@ my_timegm(struct tm *t) {
     long seconds = 0;
     time_t utcTime;
 
+    /* _tzset() is called in xmlSecOpenSSLAppInit() to initialize the timezone
+     * so both _get_timezone() and mktime() see the same, initialized timezone */
     if(_get_timezone(&seconds) != 0) {
         return(-1);
     }

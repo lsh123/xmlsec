@@ -137,10 +137,10 @@ struct _xmlSecOpenSSLKWRfc3394Ctx {
 /* small helper macro to reduce clutter in the code */
 #if !defined(XMLSEC_OPENSSL_API_111)
 #define XMLSEC_OPENSSL_KW_RFC3394_SET_CIPHER(ctx, cipherNameVal, encryptDecryptVal) \
-    (ctx)->cipherName = (cipherNameVal);
+    (ctx)->cipherName = (cipherNameVal)
 #else /* !defined(XMLSEC_OPENSSL_API_111) */
 #define XMLSEC_OPENSSL_KW_RFC3394_SET_CIPHER(ctx, cipherNameVal, encryptDecryptVal) \
-    (ctx)->encryptDecrypt = (encryptDecryptVal);
+    (ctx)->encryptDecrypt = (encryptDecryptVal)
 
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 

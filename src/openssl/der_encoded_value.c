@@ -112,11 +112,11 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueGetKlass(void) {
 }
 
 /**
- * @brief Checks that the data consists of a single complete DER TLV
- * (tag, length and value) that consumes all input bytes.
+ * @brief Checks that the data consists of a single complete DER SEQUENCE TLV
+ * (tag 0x30, length and value) that consumes all input bytes.
  * @param data the pointer to the data.
  * @param dataSize the size of the data.
- * @return 1 if the data is a single complete DER TLV or 0 otherwise.
+ * @return 1 if the data is a single complete DER SEQUENCE TLV or 0 otherwise.
  */
 static int
 xmlSecOpenSSLDerSingleTlvCheck(const xmlSecByte* data, xmlSecSize dataSize) {
@@ -127,26 +127,12 @@ xmlSecOpenSSLDerSingleTlvCheck(const xmlSecByte* data, xmlSecSize dataSize) {
 
     xmlSecAssert2(data != NULL, 0);
 
-    /* tag: at least one tag byte and at least one length byte are required */
-    if(dataSize < 2) {
+    /* tag: a SEQUENCE (0x30) tag byte and at least one length byte are required;
+     * the SEQUENCE tag number (16) always fits into a single tag byte */
+    if((dataSize < 2) || (data[0] != 0x30)) {
         return(0);
     }
-    pos = 1; /* skip the first tag byte */
-    /* a multi-byte tag number uses continuation bytes with the high bit set */
-    if((data[0] & 0x1F) == 0x1F) {
-        while((pos < dataSize) && (data[pos] & 0x80)) {
-            pos++;
-        }
-        if(pos >= dataSize) {
-            /* no length field follows the tag continuation */
-            return(0);
-        }
-        pos++; /* skip the last tag byte (the first byte with the high bit clear) */
-        if(pos >= dataSize) {
-            /* no length field follows the tag */
-            return(0);
-        }
-    }
+    pos = 1; /* skip the tag byte */
 
     /* length */
     if(data[pos] < 0x80) {
@@ -231,7 +217,7 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
     }
     data = xmlSecBufferGetData(&buffer);
     dataSize = xmlSecBufferGetSize(&buffer);
-    if((data == NULL) || (dataSize <= 0)) {
+    if((data == NULL) || (dataSize == 0)) {
         /* this is not an error if we are reading a doc to be encrypted or signed */
         res = 0;
         goto done;
@@ -245,7 +231,7 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
      * and MSCng back-ends.
      */
     if(xmlSecOpenSSLDerSingleTlvCheck(data, dataSize) == 0) {
-        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER TLV", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER SEQUENCE TLV", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
 

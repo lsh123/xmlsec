@@ -729,8 +729,8 @@ xmlSecOpenSSLRsaOaepCheckId(xmlSecTransformPtr transform) {
 
 /*
  * We can put all the params into one OSSL_PARAM array and set up everything at once.
- * However, in OpenSSL <= 3.0.7 there is a bug that mixes OAEP digest and
- * OAEP MGF1 digest (https://pullanswer.com/questions/mgf1-digest-not-set-correctly-when-configuring-rsa-evp_pkey_ctx-with-ossl_params)
+ * However, in OpenSSL <= 3.0.5 there is a bug that mixes OAEP digest and
+ * OAEP MGF1 digest (fixed in 3.0.6; https://github.com/openssl/openssl/issues/19290)
  * so we do one param at a time.
  */
 static int

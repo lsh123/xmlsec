@@ -15,6 +15,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <time.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
@@ -162,6 +163,14 @@ xmlSecOpenSSLAppInit(const char* config) {
         goto error;
     }
 
+#if defined(_MSC_VER)
+    /* _get_timezone() returns a default value (28800, Pacific Standard
+     * Time) until the timezone is initialized, while mktime() converts
+     * using the machine's actual offset; call _tzset() first so that
+     * both see the same, initialized timezone */
+    _tzset();
+#endif /* defined(_MSC_VER) */
+
     /* done! */
     return(0);
 
@@ -187,7 +196,8 @@ xmlSecOpenSSLAppShutdown(void) {
     }
 #endif /* _MSC_VER */
 
-    /* OpenSSL 1.1.0+ does not require explicit cleanup but this fixes valgrind errors */
+    /* OpenSSL 1.1.0+ does not require explicit cleanup but this fixes valgrind errors;
+     * this shuts down the OpenSSL library for the whole process */
     OPENSSL_cleanup();
 
     /* done */
@@ -779,8 +789,17 @@ xmlSecOpenSSLCreateKey(EVP_PKEY ** pKey,  X509 ** keyCert, STACK_OF(X509) ** cer
             XMLSEC_SAFE_CAST_INT_TO_SIZE(nameLen, nameSize, goto done, NULL);
             ret = xmlSecKeySetNameEx(key, name, nameSize);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecKeySetNameEx", NULL);
-                goto done;
+                /* The name comes from the PKCS#12 friendlyName or localKeyID
+                 * bag attributes, which the producer controls; localKeyID is
+                 * typically a binary digest that may contain NUL bytes, which
+                 * xmlSecKeySetNameEx() rejects. The name is only a convenience
+                 * for store lookups, so load the key without it instead of
+                 * failing the entire load.
+                 * The xmlSecKeySetNameEx() might also fail for other reasons
+                 * but we ignore it and continue loading the key without a name.
+                 */
+                xmlSecInvalidDataError("unable to set key name from the PKCS#12 file, the key will be loaded without a name", NULL);
+                ret = 0;
             }
         }
     }
@@ -841,7 +860,7 @@ done:
 static int
 xmlSecOpenSSLAppCheckCertMatchesKey(EVP_PKEY * pKey,  X509 * cert) {
     EVP_PKEY * certKey;
-    int res;
+    int ret;
 
     xmlSecAssert2(pKey != NULL, -1);
     xmlSecAssert2(cert != NULL, -1);
@@ -856,16 +875,30 @@ xmlSecOpenSSLAppCheckCertMatchesKey(EVP_PKEY * pKey,  X509 * cert) {
     }
 
 #if !defined(XMLSEC_OPENSSL_API_111)
-    res = (EVP_PKEY_eq(pKey, certKey) == 1) ? 1 : 0;
+    ret = EVP_PKEY_eq(pKey, certKey);
 #else /* !defined(XMLSEC_OPENSSL_API_111) */
-    res = (EVP_PKEY_cmp(pKey, certKey) == 1) ? 1 : 0;
+    ret = EVP_PKEY_cmp(pKey, certKey);
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
 #if defined(XMLSEC_OPENSSL_IS_BORINGSSL)
     EVP_PKEY_free(certKey);
 #endif /* defined(XMLSEC_OPENSSL_IS_BORINGSSL) */
 
-    return(res);
+
+    /* EVP_PKEY_eq()/EVP_PKEY_cmp() return 1 if the keys match, 0 if they
+     * don't, and a negative value otherwise: -1 means the key types differ,
+      * -2 operation not supported, etc. We treat all negative values as
+      * mismatch (and hope for the best). */
+    if(ret == 0) {
+        /* keys don't match */
+        return(0);
+    } else if(ret < 0) {
+        /* some error, treat as mismatch and hope for the best */
+        return(0);
+    }
+
+    /* positive value means match */
+    return(1);
 }
 
 #if !defined(XMLSEC_OPENSSL_NO_STORE)
@@ -1474,8 +1507,6 @@ xmlSecOpenSSLAppPkcs12LoadBIO(
     xmlSecKeyPtr res = NULL;
     pem_password_cb* pwdCb = NULL;
     char pwdBuf[2048];
-    size_t pwdSize;
-    int pwdLen;
     int ret;
 
     xmlSecAssert2(bio != NULL, NULL);
@@ -1503,25 +1534,15 @@ xmlSecOpenSSLAppPkcs12LoadBIO(
         pwd = pwdBuf;
     }
 
-    pwdSize = (pwd != NULL) ? strlen(pwd) : 0;
-    XMLSEC_SAFE_CAST_SIZE_T_TO_INT(pwdSize, pwdLen, goto done, NULL);
-
     /*
      * The MAC is optional in PKCS#12 (RFC 7292). PKCS12_parse() below
-     * verifies it only when one is present, so run the explicit check only
-     * when a MAC actually exists; otherwise valid MAC-less files would be
-     * rejected here because PKCS12_verify_mac() fails with MAC absent.
+     * verifies the MAC itself (so no explicit PKCS12_verify_mac()
+     * pre-check is needed) and tries both the "no password" and
+     * "zero-length password" cases when the password is NULL or empty.
+     * The MAC-less case differs by version: OpenSSL 3.x skips MAC
+     * verification when no MAC is present, while 1.1.1 rejects a MAC-less
+     * PKCS#12.
      */
-    if(PKCS12_mac_present(p12)) {
-        XMLSEC_OPENSSL_PUSH_LIB_CTX(goto done);
-        ret = PKCS12_verify_mac(p12, pwd, ((pwd != NULL) ? pwdLen : 0));
-        XMLSEC_OPENSSL_POP_LIB_CTX();
-        if(ret != 1) {
-            xmlSecOpenSSLError("PKCS12_verify_mac", NULL);
-            goto done;
-        }
-    }
-
     XMLSEC_OPENSSL_PUSH_LIB_CTX(goto done);
     ret = PKCS12_parse(p12, pwd, &pKey, &keyCert, &chain);
     XMLSEC_OPENSSL_POP_LIB_CTX();
@@ -2350,6 +2371,8 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
 
     xmlSecAssert2(buf != NULL, -1);
 
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(buflen, bufsize, return(-1), NULL);
+
     /* try 3 times */
     for(ii = 0; ii < 3; ii++) {
         if(filename != NULL) {
@@ -2360,11 +2383,17 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
         if(ret < 0) {
             xmlSecXmlError("xmlStrPrintf", NULL);
             return(-1);
+        } else if((xmlSecSize)ret >= sizeof(prompt)) {
+            /* xmlStrPrintf() truncates silently and returns the would-be length */
+            xmlSecInvalidDataError("the key filename is too long for the password prompt", NULL);
+            return(-1);
         }
 
         ret = EVP_read_pw_string(buf, buflen, prompt, 0);
         if(ret != 0) {
             xmlSecOpenSSLError("EVP_read_pw_string", NULL);
+            /* buf may hold a partially entered password */
+            OPENSSL_cleanse(buf, bufsize);
             return(-1);
         }
 
@@ -2385,9 +2414,12 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
         if(ret < 0) {
             xmlSecXmlError("xmlStrPrintf", NULL);
             return(-1);
+        } else if((xmlSecSize)ret >= sizeof(prompt)) {
+            /* xmlStrPrintf() truncates silently and returns the would-be length */
+            xmlSecInvalidDataError("the key filename is too long for the password prompt", NULL);
+            return(-1);
         }
 
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(buflen, bufsize, return(-1), NULL);
         buf2 = (char*)xmlMalloc(bufsize);
         if(buf2 == NULL) {
             xmlSecMallocError(bufsize, NULL);
@@ -2396,6 +2428,7 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
         ret = EVP_read_pw_string(buf2, buflen, prompt, 0);
         if(ret != 0) {
             xmlSecOpenSSLError("EVP_read_pw_string", NULL);
+            OPENSSL_cleanse(buf, bufsize);
             OPENSSL_cleanse(buf2, bufsize);
             xmlFree(buf2);
             return(-1);
@@ -2419,6 +2452,8 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
         xmlFree(buf2);
     }
 
+    /* the last entered password is in buf; cleanse it before giving up */
+    OPENSSL_cleanse(buf, bufsize);
     return(-1);
 }
 

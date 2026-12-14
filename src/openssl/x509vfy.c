@@ -361,7 +361,7 @@ xmlSecOpenSSLX509StoreVerifyAndCopyCrls(X509_STORE* xst, X509_STORE_CTX* xsc, ST
         return(-1);
     }
 
-    /* verify and dup crls */
+    /* verify and copy crls pointers (verified_crls doesn't own the crl pointer!) */
     for(ii = 0; ii < num; ++ii) {
         X509_CRL* crl = sk_X509_CRL_value(crls, ii);
         if(crl == NULL) {
@@ -502,21 +502,46 @@ xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked(X509 * cert, STACK_OF(X509_REVOKE
     return(1);
 }
 
-/* tries to find the best CRL, returns 1 on success, 0 if crl is not found, or a negative value on error */
+/* Checks the given certificate against every CRL issued by its issuer in
+ * @p crls. The input stacks are already filtered by time validity and CRL
+ * signatures by the callers (see xmlSecOpenSSLX509StoreFilterAndVerifyCrls()
+ * and xmlSecOpenSSLX509StoreVerifyAndCopyCrls()).
+ *
+ * All matching CRLs are consulted, not just the newest one: a newer CRL of
+ * the same issuer does not necessarily supersede an older one. For example,
+ * a complete Base CRL and a newer Delta CRL that does not repeat all of the
+ * Base CRL revocations (RFC 5280 section 5.2.4) may coexist in a CRL store;
+ * consulting only the latest CRL would silently lose the revocations that
+ * are present only in the older CRL. Checking all of them fails closed: a
+ * certificate that was un-revoked by a newer complete CRL is still rejected
+ * while an older CRL that lists it remains in the store and is within its
+ * validity window.
+ *
+ * Returns 1 if the certificate is not revoked, 0 if the certificate is
+ * revoked, or a negative value on error. A certificate with no CRL for its
+ * issuer is reported as not revoked: the manual check succeeds with "nothing
+ * to revoke" on purpose (OpenSSL's built-in path fails when no CRL exists).
+ * Callers cannot distinguish fully-checked from no-CRL-available; this is
+ * the intentional policy of this backend. */
 static int
-xmlSecOpenSSLX509StoreFindBestCrl(XMLSEC_OPENSSL400_CONST X509_NAME *cert_issuer, STACK_OF(X509_CRL) *crls, X509_CRL **res) {
-    X509_CRL *crl = NULL;
+xmlSecOpenSSLX509StoreVerifyCertAgainstCrls(STACK_OF(X509_CRL) *crls, X509* cert, xmlSecKeyInfoCtx* keyInfoCtx) {
+    XMLSEC_OPENSSL400_CONST X509_NAME *cert_issuer;
     XMLSEC_OPENSSL400_CONST X509_NAME *crl_issuer;
-    const ASN1_TIME * lastUpdate;
-    time_t resLastUpdateTime = 0;
+    X509_CRL *crl;
+    STACK_OF(X509_REVOKED) * revoked_certs;
     xmlSecOpenSSLSizeT ii, num;
     int comparisonResult;
     int ret;
 
-    xmlSecAssert2(cert_issuer != NULL, -1);
     xmlSecAssert2(crls != NULL, -1);
-    xmlSecAssert2(res != NULL, -1);
-    xmlSecAssert2((*res) == NULL, -1);
+    xmlSecAssert2(cert != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    cert_issuer = X509_get_issuer_name(cert);
+    if(cert_issuer == NULL) {
+        xmlSecOpenSSLError("X509_get_issuer_name", NULL);
+        return(-1);
+    }
 
     num = sk_X509_CRL_num(crls);
     for(ii = 0; ii < num; ++ii) {
@@ -524,6 +549,7 @@ xmlSecOpenSSLX509StoreFindBestCrl(XMLSEC_OPENSSL400_CONST X509_NAME *cert_issuer
         if(crl == NULL) {
             continue;
         }
+
         crl_issuer = X509_CRL_get_issuer(crl);
         if(crl_issuer == NULL) {
             continue;
@@ -541,121 +567,30 @@ xmlSecOpenSSLX509StoreFindBestCrl(XMLSEC_OPENSSL400_CONST X509_NAME *cert_issuer
             continue;
         }
 
-        /* use the latest CRL we have */
-        lastUpdate = X509_CRL_get0_lastUpdate(crl);
-        if(lastUpdate == NULL) {
-            /*
-             * lastUpdate is OPTIONAL in the CRL grammar and a CRL that
-             * omits it passes the time-validity check in
-             * xmlSecOpenSSLX509VerifyCRLTimeValidity() (it is treated as
-             * unbounded on that side), so it is not an error here. For
-             * the "latest CRL" selection below a missing lastUpdate means
-             * the CRL is the oldest possible: it is adopted only when no
-             * better CRL was found (resLastUpdateTime keeps its initial
-             * value 0, so any CRL with a lastUpdate is newer).
-             */
-            if((*res) == NULL) {
-                (*res) = crl;
-            }
+        revoked_certs = X509_CRL_get_REVOKED(crl);
+        if(revoked_certs == NULL) {
+            /* the OPTIONAL 'revoked' field may be absent from a perfectly valid CRL:
+             * treat it as an empty revocation set rather than a hard error */
             continue;
         }
 
-        if((*res) == NULL) {
-            (*res) = crl;
-
-            ret = xmlSecOpenSSLX509Asn1TimeToTime(lastUpdate, &resLastUpdateTime);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecOpenSSLX509Asn1TimeToTime", NULL);
-                return(-1);
-            }
-            continue;
-        }
-
-        /* ret > 0: lastUpdate is after resLastUpdateTime (crl is newer)
-         * ret == 0: lastUpdate is before or equal (keep current best)
-         * ret < 0: error */
-        ret = xmlSecOpenSSLAsn1TimeIsAfter(lastUpdate, &resLastUpdateTime);
+        ret = xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked(cert, revoked_certs, keyInfoCtx);
         if(ret < 0) {
-            xmlSecOpenSSLError("xmlSecOpenSSLAsn1TimeIsAfter(lastUpdate)", NULL);
+            xmlSecInternalError("xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked", NULL);
             return(-1);
+        } else if(ret != 1) {
+            char subject[256], issuer[256];
+            int retSubject, retIssuer;
+
+            /* cert is revoked, fail */
+            retSubject = xmlSecOpenSSLX509NameToString(X509_get_subject_name(cert), subject, sizeof(subject));
+            retIssuer = xmlSecOpenSSLX509NameToString(X509_get_issuer_name(cert), issuer, sizeof(issuer));
+            xmlSecOtherError3(XMLSEC_ERRORS_R_CERT_REVOKED, NULL,
+                    "subject=%s; issuer=%s",
+                    ((retSubject >= 0) ? subject : "unknown"),
+                    ((retIssuer >= 0) ? issuer : "unknown"));
+            return(0);
         }
-        if(ret > 0) {
-            /* lastUpdate is greater than resLastUpdateTime (i.e. crl is newer than crl in res)*/
-            (*res) = crl;
-
-            ret = xmlSecOpenSSLX509Asn1TimeToTime(lastUpdate, &resLastUpdateTime);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecOpenSSLX509Asn1TimeToTime", NULL);
-                return(-1);
-            }
-            continue;
-        }
-    }
-
-    /* did we find anything? */
-    return((*res) != NULL ? 1 : 0);
-}
-
-static int
-xmlSecOpenSSLX509StoreVerifyCertAgainstCrls(STACK_OF(X509_CRL) *crls, X509* cert, xmlSecKeyInfoCtx* keyInfoCtx) {
-    XMLSEC_OPENSSL400_CONST X509_NAME *cert_issuer;
-    X509_CRL *crl = NULL;
-    STACK_OF(X509_REVOKED) * revoked_certs;
-    int ret;
-
-    xmlSecAssert2(crls != NULL, -1);
-    xmlSecAssert2(cert != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
-
-    /*
-     * Try to retrieve a CRL corresponding to the issuer of
-     * the current certificate
-     */
-    cert_issuer = X509_get_issuer_name(cert);
-    if(cert_issuer == NULL) {
-        xmlSecOpenSSLError("X509_get_issuer_name", NULL);
-        return(-1);
-    }
-
-    ret = xmlSecOpenSSLX509StoreFindBestCrl(cert_issuer, crls, &crl);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecOpenSSLX509StoreFindBestCrl", NULL);
-        return(-1);
-    }
-
-    /* verify against revoked certs */
-    if(crl == NULL) {
-        /* success: no CRL for this issuer: the manual check succeeds with "nothing to
-         * revoke" on purpose (OpenSSL's built-in path fails when no CRL
-         * exists). Callers cannot distinguish fully-checked from no-CRL-available;
-         * this is the intentional policy of this backend. */
-        return(1);
-    }
-
-    revoked_certs = X509_CRL_get_REVOKED(crl);
-    if(revoked_certs == NULL) {
-        /* the OPTIONAL 'revoked' field may be absent from a perfectly valid CRL:
-         * treat it as an empty revocation set rather than a hard error */
-        /* success: verified! */
-        return(1);
-    }
-
-    ret = xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked(cert, revoked_certs, keyInfoCtx);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked", NULL);
-        return(-1);
-    } else if(ret != 1) {
-        char subject[256], issuer[256];
-        int retSubject, retIssuer;
-
-        /* cert is revoked, fail */
-        retSubject = xmlSecOpenSSLX509NameToString(X509_get_subject_name(cert), subject, sizeof(subject));
-        retIssuer = xmlSecOpenSSLX509NameToString(X509_get_issuer_name(cert), issuer, sizeof(issuer));
-        xmlSecOtherError3(XMLSEC_ERRORS_R_CERT_REVOKED, NULL,
-                "subject=%s; issuer=%s",
-                ((retSubject >= 0) ? subject : "unknown"),
-                ((retIssuer >= 0) ? issuer : "unknown"));
-        return(0);
     }
 
     /* success: verified! */
@@ -882,19 +817,38 @@ done:
     return(res);
 }
 
-/* Filters a CRL stack by time validity, storing in *out_crls a new stack that
- * contains only CRLs that are currently valid (thisUpdate <= verification_time <= nextUpdate).
- * Does NOT re-verify CRL signatures — store CRLs are already trusted.
+/*
+ * Filters a store CRL stack by time validity and verifies the signatures of
+ * the CRLs that pass the time check; the result is stored in *out_crls as a
+ * new stack that contains only CRLs that are both time-valid
+ * (thisUpdate <= verification_time < nextUpdate) and signature-verified.
+ *
+ * CRLs that fail any check are skipped (the reason is logged by
+ * xmlSecOpenSSLX509VerifyCRL() and its helpers): store CRLs are adopted
+ * without verification (see xmlSecOpenSSLX509StoreAdoptCrl() and the
+ * generic app loaders), so an unverifiable CRL must not drive revocation
+ * decisions. Otherwise a forged CRL inside its validity window could falsely
+ * revoke valid certificates (revocation checks consult every time-valid CRL
+ * of the certificate's issuer, see xmlSecOpenSSLX509StoreVerifyCertAgainstCrls()).
+ * CRLs whose issuer certificate is not available (not in the trusted store nor in
+ * the untrusted set) cannot be signature-verified and are skipped as well,
+ * matching the "no CRL for this issuer" policy of
+ * xmlSecOpenSSLX509StoreVerifyCertAgainstCrls().
+ *
  * Returns 0 on success and -1 on failure.
  * Sets *out_crls to NULL if the input stack is NULL/empty.
  * The returned stack does not own the CRL pointers.
  */
 static int
-xmlSecOpenSSLX509FilterCrlsByTime(STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtx* keyInfoCtx, STACK_OF(X509_CRL)** out_crls) {
+xmlSecOpenSSLX509StoreFilterAndVerifyCrls(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted,
+    STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtx* keyInfoCtx, STACK_OF(X509_CRL)** out_crls
+) {
     STACK_OF(X509_CRL)* res = NULL;
     xmlSecOpenSSLSizeT ii, num;
     int ret;
 
+    xmlSecAssert2(xst != NULL, -1);
+    xmlSecAssert2(xsc != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(out_crls != NULL, -1);
 
@@ -920,13 +874,17 @@ xmlSecOpenSSLX509FilterCrlsByTime(STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtx* ke
             continue;
         }
 
-        ret = xmlSecOpenSSLX509VerifyCRLTimeValidity(crl, keyInfoCtx);
+        /* time validity + signature verification; the failure reasons are
+         * logged inside */
+        ret = xmlSecOpenSSLX509VerifyCRL(xst, xsc, untrusted, crl, keyInfoCtx);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecOpenSSLX509VerifyCRLTimeValidity", NULL);
-            sk_X509_CRL_free(res);
-            return(-1);
+            /* don't abort on error, just continue since errors can be triggered by
+             * bad CRL structure, etc. (see the comment above the function) */
+            xmlSecInternalError("xmlSecOpenSSLX509VerifyCRL", NULL);
+            continue;
         } else if(ret != 1) {
-            /* CRL is not yet valid or has expired — skip it */
+            /* CRL is not time-valid or not verified: skip it (see the
+             * comment above the function) */
             continue;
         }
 
@@ -954,7 +912,7 @@ xmlSecOpenSSLX509StoreVerify(xmlSecKeyDataStorePtr store, STACK_OF(X509)* certs,
     xmlSecOpenSSLX509StoreCtxPtr ctx;
     STACK_OF(X509)* all_untrusted_certs = NULL;
     STACK_OF(X509_CRL)* verified_crls = NULL;
-    STACK_OF(X509_CRL)* time_filtered_crls = NULL;
+    STACK_OF(X509_CRL)* verified_store_crls = NULL;
     X509 * res = NULL;
     X509 * cert;
     X509_STORE_CTX *xsc = NULL;
@@ -1005,17 +963,20 @@ xmlSecOpenSSLX509StoreVerify(xmlSecKeyDataStorePtr store, STACK_OF(X509)* certs,
         goto done;
     }
 
-    /* copy crls list but remove all non-verified (we assume that CRLs in the store are already verified) */
+    /* copy and verify the KeyInfo CRLs (a CRL that fails verification is a hard error) */
     ret = xmlSecOpenSSLX509StoreVerifyAndCopyCrls(ctx->xst, xsc, all_untrusted_certs, crls, keyInfoCtx, &verified_crls);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLX509StoreVerifyAndCopyCrls", xmlSecKeyDataStoreGetName(store));
         goto done;
     }
 
-    /* filter store crls by time validity (signatures already trusted) */
-    ret = xmlSecOpenSSLX509FilterCrlsByTime(ctx->crls, keyInfoCtx, &time_filtered_crls);
+    /* filter the store CRLs by time validity and verify their signatures:
+     * CRLs that are not time-valid or not verified are skipped (store CRLs
+     * are adopted without verification, see xmlSecOpenSSLX509StoreAdoptCrl)
+     */
+    ret = xmlSecOpenSSLX509StoreFilterAndVerifyCrls(ctx->xst, xsc, all_untrusted_certs, ctx->crls, keyInfoCtx, &verified_store_crls);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecOpenSSLX509FilterCrlsByTime", xmlSecKeyDataStoreGetName(store));
+        xmlSecInternalError("xmlSecOpenSSLX509StoreFilterAndVerifyCrls", xmlSecKeyDataStoreGetName(store));
         goto done;
     }
 
@@ -1032,7 +993,7 @@ xmlSecOpenSSLX509StoreVerify(xmlSecKeyDataStorePtr store, STACK_OF(X509)* certs,
             continue;
         }
 
-        ret = xmlSecOpenSSLX509StoreVerifyCert(ctx->xst, xsc, cert, all_untrusted_certs, verified_crls, time_filtered_crls, keyInfoCtx);
+        ret = xmlSecOpenSSLX509StoreVerifyCert(ctx->xst, xsc, cert, all_untrusted_certs, verified_crls, verified_store_crls, keyInfoCtx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLX509StoreVerifyCert", xmlSecKeyDataStoreGetName(store));
             goto done;
@@ -1055,8 +1016,8 @@ done:
     if(verified_crls != NULL) {
         sk_X509_CRL_free(verified_crls);
     }
-    if(time_filtered_crls != NULL) {
-        sk_X509_CRL_free(time_filtered_crls);
+    if(verified_store_crls != NULL) {
+        sk_X509_CRL_free(verified_store_crls);
     }
     if(xsc != NULL) {
         X509_STORE_CTX_free(xsc);
@@ -1086,7 +1047,7 @@ xmlSecOpenSSLX509StoreVerifyKey(xmlSecKeyDataStorePtr store, xmlSecKeyPtr key, x
     X509_STORE_CTX *xsc = NULL;
     STACK_OF(X509)* all_untrusted_certs = NULL;
     STACK_OF(X509_CRL)* verified_crls = NULL;
-    STACK_OF(X509_CRL)* time_filtered_crls = NULL;
+    STACK_OF(X509_CRL)* verified_store_crls = NULL;
     int ret;
     int res = -1;
 
@@ -1139,22 +1100,25 @@ xmlSecOpenSSLX509StoreVerifyKey(xmlSecKeyDataStorePtr store, xmlSecKeyPtr key, x
         goto done;
     }
 
-    /* copy crls list but remove all non-verified (we assume that CRLs in the store are already verified) */
+    /* copy and verify the KeyInfo CRLs (a CRL that fails verification is a hard error) */
     ret = xmlSecOpenSSLX509StoreVerifyAndCopyCrls(ctx->xst, xsc, all_untrusted_certs, crls, keyInfoCtx, &verified_crls);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLX509StoreVerifyAndCopyCrls", xmlSecKeyDataStoreGetName(store));
         goto done;
     }
 
-    /* filter store crls by time validity (signatures already trusted) */
-    ret = xmlSecOpenSSLX509FilterCrlsByTime(ctx->crls, keyInfoCtx, &time_filtered_crls);
+    /* filter the store CRLs by time validity and verify their signatures:
+     * CRLs that are not time-valid or not verified are skipped (store CRLs
+     * are adopted without verification, see xmlSecOpenSSLX509StoreAdoptCrl)
+     */
+    ret = xmlSecOpenSSLX509StoreFilterAndVerifyCrls(ctx->xst, xsc, all_untrusted_certs, ctx->crls, keyInfoCtx, &verified_store_crls);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecOpenSSLX509FilterCrlsByTime", xmlSecKeyDataStoreGetName(store));
+        xmlSecInternalError("xmlSecOpenSSLX509StoreFilterAndVerifyCrls", xmlSecKeyDataStoreGetName(store));
         goto done;
     }
 
     /* verify */
-    ret = xmlSecOpenSSLX509StoreVerifyCert(ctx->xst, xsc, keyCert, all_untrusted_certs, verified_crls, time_filtered_crls, keyInfoCtx);
+    ret = xmlSecOpenSSLX509StoreVerifyCert(ctx->xst, xsc, keyCert, all_untrusted_certs, verified_crls, verified_store_crls, keyInfoCtx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLX509StoreVerifyCert", xmlSecKeyDataStoreGetName(store));
         goto done;
@@ -1176,8 +1140,8 @@ done:
     if(verified_crls != NULL) {
         sk_X509_CRL_free(verified_crls);
     }
-    if(time_filtered_crls != NULL) {
-        sk_X509_CRL_free(time_filtered_crls);
+    if(verified_store_crls != NULL) {
+        sk_X509_CRL_free(verified_store_crls);
     }
     if(xsc != NULL) {
         X509_STORE_CTX_free(xsc);
@@ -1193,7 +1157,7 @@ done:
  *
  * 1. Signature is valid (signed by an issuer cert found among the untrusted certificates or
  *    the trusted store)
- * 2. thisUpdate <= verification_time <= nextUpdate
+ * 2. thisUpdate <= verification_time < nextUpdate
  *
  * @return 1 if verified, 0 if not verified, or a negative value on error.
  */
@@ -1503,67 +1467,61 @@ xmlSecOpenSSLX509StoreFinalize(xmlSecKeyDataStorePtr store) {
  *****************************************************************************/
 static X509*
 xmlSecOpenSSLX509FindTrustedIssuer(X509_STORE* xst, XMLSEC_OPENSSL400_CONST X509_NAME* issuer) {
-    STACK_OF(X509_OBJECT)* objects = NULL;
-    xmlSecOpenSSLSizeT ii, num;
+    X509_STORE_CTX* xsc = NULL;
+    X509_OBJECT* obj = NULL;
     X509* issuer_cert = NULL;
+    int ret;
 
     xmlSecAssert2(xst != NULL, NULL);
     xmlSecAssert2(issuer != NULL, NULL);
 
-    /* Get all objects from the trusted store */
-#ifndef XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS
-    objects = X509_STORE_get1_objects(xst);
-    if(objects == NULL) {
+    /* Create a temporary store context: X509_STORE_CTX_get_by_subject() needs
+     * it to search both the store objects (added via X509_STORE_add_cert())
+     * and the store lookups (the certs loaded from files or directories via
+     * X509_STORE_add_lookup()), while a plain objects stack scan misses the
+     * latter */
+    xsc = X509_STORE_CTX_new_ex(xmlSecOpenSSLGetLibCtx(), NULL);
+    if(xsc == NULL) {
+        xmlSecOpenSSLError("X509_STORE_CTX_new_ex", NULL);
         return(NULL);
     }
-#else   /* XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS */
-    objects = X509_STORE_get0_objects(xst);
-    if(objects == NULL) {
-        return(NULL);
+
+    ret = X509_STORE_CTX_init(xsc, xst, NULL, NULL);
+    if(ret != 1) {
+        xmlSecOpenSSLError("X509_STORE_CTX_init", NULL);
+        goto done;
     }
-#endif /* XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS */
+
+    obj = X509_OBJECT_new();
+    if(obj == NULL) {
+        xmlSecOpenSSLError("X509_OBJECT_new", NULL);
+        goto done;
+    }
 
     /* Search for a certificate with matching subject */
-    num = sk_X509_OBJECT_num(objects);
-    for(ii = 0; ii < num; ++ii) {
-        X509_OBJECT* obj = sk_X509_OBJECT_value(objects, ii);
-        X509* cert;
-        XMLSEC_OPENSSL400_CONST X509_NAME* cert_subject;
+    if(X509_STORE_CTX_get_by_subject(xsc, X509_LU_X509, issuer, obj) != 1) {
+        /* not found (or a lookup failure): treat as not found */
+        goto done;
+    }
 
-        if(obj == NULL) {
-            continue;
-        }
-
-        /* Check if this object is a certificate */
-        if(X509_OBJECT_get_type(obj) != X509_LU_X509) {
-            continue;
-        }
-
-        cert = X509_OBJECT_get0_X509(obj);
-        if(cert == NULL) {
-            continue;
-        }
-
-        cert_subject = X509_get_subject_name(cert);
-        if(cert_subject == NULL) {
-            continue;
-        }
-
-        /* Check if subject matches the issuer we're looking for */
-        if(X509_NAME_cmp(cert_subject, issuer) == 0) {
-            /* Found a match, duplicate and return */
-            issuer_cert = X509_dup(cert);
-            if(issuer_cert == NULL) {
-                xmlSecOpenSSLError("X509_dup", NULL);
-            }
-            break;
+    if((X509_OBJECT_get_type(obj) == X509_LU_X509) &&
+       (X509_OBJECT_get0_X509(obj) != NULL)) {
+        /* Found a match, duplicate and return: the caller gets its own
+         * reference (get_by_subject() returns a referenced object) */
+        issuer_cert = X509_dup(X509_OBJECT_get0_X509(obj));
+        if(issuer_cert == NULL) {
+            xmlSecOpenSSLError("X509_dup", NULL);
         }
     }
 
-    /* list returned by X509_STORE_get1_objects needs to be freed */
-#ifndef XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS
-    sk_X509_OBJECT_pop_free(objects, X509_OBJECT_free);
-#endif /* XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS */
+done:
+    /* release the reference acquired by X509_STORE_CTX_get_by_subject() */
+    if(obj != NULL) {
+        X509_OBJECT_free(obj);
+    }
+    if(xsc != NULL) {
+        X509_STORE_CTX_free(xsc);
+    }
 
     /* done */
     return(issuer_cert);
@@ -1921,6 +1879,7 @@ xmlSecOpenSSLX509FindCertCtxInitialize(xmlSecOpenSSLX509FindCertCtxPtr ctx,
     /* Issuer name / serial */
     if((issuerName != NULL) && (issuerSerial != NULL)) {
         BIGNUM *bn = NULL;
+        const xmlChar* p;
 
         ctx->issuerName = xmlSecOpenSSLX509NameRead(issuerName);
         if(ctx->issuerName == NULL) {
@@ -1928,6 +1887,24 @@ xmlSecOpenSSLX509FindCertCtxInitialize(xmlSecOpenSSLX509FindCertCtxPtr ctx,
                 "issuer=%s", xmlSecErrorsSafeString(issuerName));
             xmlSecOpenSSLX509FindCertCtxFinalize(ctx);
             return(-1);
+        }
+
+        /* BN_dec2bn() silently ignores trailing garbage after leading
+         * digits, so validate that the serial number is a non-empty
+         * string of digits before parsing it; otherwise a malformed
+         * X509IssuerSerial such as "12abc" would be accepted as serial
+         * 12 and could match an unintended certificate */
+        if((*issuerSerial) == '\0') {
+            xmlSecInvalidDataError("the X509IssuerSerial serial number is empty", NULL);
+            xmlSecOpenSSLX509FindCertCtxFinalize(ctx);
+            return(-1);
+        }
+        for(p = issuerSerial; (*p) != '\0'; ++p) {
+            if(((*p) < '0') || ((*p) > '9')) {
+                xmlSecInvalidDataError("the X509IssuerSerial serial number is not a decimal integer", NULL);
+                xmlSecOpenSSLX509FindCertCtxFinalize(ctx);
+                return(-1);
+            }
         }
 
         bn = BN_new();

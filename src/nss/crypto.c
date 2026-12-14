@@ -37,6 +37,7 @@
 #include <xmlsec/nss/x509.h>
 
 #include "../cast_helpers.h"
+#include "private.h"
 
 static xmlSecCryptoDLFunctionsPtr gXmlSecNssFunctions = NULL;
 
@@ -63,7 +64,7 @@ static xmlSecCryptoDLFunctionsPtr gXmlSecNssFunctions = NULL;
  * and there is no generic "encryption" flag, so NSS_USE_ALG_IN_ANY_SIGNATURE
  * is used as the closest available proxy for symmetric encryption algorithms.
  */
-static int
+int
 xmlSecNssCryptoCheckAlgorithm(SECOidTag alg) {
     PRUint32 policyFlags = 0;
     SECStatus rv;

@@ -95,14 +95,10 @@ static xmlSecTransformKlass xmlSecNss ## name ## Klass = {                      
 #define XMLSEC_NSS_DIGEST_KLASS(name)                                                                   \
     XMLSEC_NSS_DIGEST_KLASS_EX(name, NULL)
 
-/**
- * @brief Gets the NSS OID tag for the given digest href.
- * @param href the digest href, or NULL to use the default digest (SHA-256).
- * @return the SECOidTag corresponding to @p href, or SEC_OID_UNKNOWN if the
- * href is not recognized or the corresponding digest algorithm is disabled.
- */
-SECOidTag
-xmlSecNssGetDigestFromHref(const xmlChar* href) {
+/* Maps the digest href to the NSS OID tag without consulting the NSS
+ * algorithm policy; see xmlSecNssGetDigestFromHref. */
+static SECOidTag
+xmlSecNssGetDigestFromHrefInternal(const xmlChar* href) {
     if(href == NULL) {
 #ifndef XMLSEC_NO_SHA256
         return(SEC_OID_SHA256);
@@ -159,6 +155,27 @@ xmlSecNssGetDigestFromHref(const xmlChar* href) {
             "href=%s", xmlSecErrorsSafeString(href));
         return(SEC_OID_UNKNOWN);
     }
+}
+
+/**
+ * @brief Gets the NSS OID tag for the given digest href.
+ * @param href the digest href, or NULL to use the default digest (SHA-256).
+ * @return the SECOidTag corresponding to @p href, or SEC_OID_UNKNOWN if the
+ * href is not recognized or the corresponding digest algorithm is disabled.
+ */
+SECOidTag
+xmlSecNssGetDigestFromHref(const xmlChar* href) {
+    SECOidTag digestAlg;
+
+    digestAlg = xmlSecNssGetDigestFromHrefInternal(href);
+    if((digestAlg != SEC_OID_UNKNOWN) && !xmlSecNssCryptoCheckAlgorithm(digestAlg)) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_DISABLED, NULL,
+            "digest algorithm is disabled by NSS policy; href=%s",
+            xmlSecErrorsSafeString(href));
+        return(SEC_OID_UNKNOWN);
+    }
+
+    return(digestAlg);
 }
 
 static int

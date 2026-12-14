@@ -14,7 +14,7 @@
  * not written to by the keys store. So, if store->findKey is called and the key is
  * not found in the simple keys store, the NSS DB is looked up. If the store is called
  * to adopt a key, that key is not written to the NSS DB. Thus, the NSS DB can be
- * used to pre-load keys and becomes an alternate source of keys for xmlsec
+ * used to pre-load keys and becomes an alternate source of keys for xmlsec.
  */
 #include "globals.h"
 
@@ -51,7 +51,8 @@ static void                     xmlSecNssKeysStoreFinalize      (xmlSecKeyStoreP
 static xmlSecKeyPtr             xmlSecNssKeysStoreFindKey       (xmlSecKeyStorePtr store,
                                                                  const xmlChar* name,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
-static xmlSecKeyPtr            xmlSecNssKeysStoreFindKeyFromX509Data(xmlSecKeyStorePtr store,
+static xmlSecKeyPtr            xmlSecNssKeysStoreFindKeyFromX509Data
+                                                                (xmlSecKeyStorePtr store,
                                                                  xmlSecKeyX509DataValuePtr x509Data,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
 
@@ -377,7 +378,9 @@ done:
 }
 
 static xmlSecKeyPtr
-xmlSecNssKeysStoreFindKeyFromX509Data(xmlSecKeyStorePtr store, xmlSecKeyX509DataValuePtr x509Data,
+xmlSecNssKeysStoreFindKeyFromX509Data(
+    xmlSecKeyStorePtr store,
+    xmlSecKeyX509DataValuePtr x509Data,
     xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
 #ifndef XMLSEC_NO_X509

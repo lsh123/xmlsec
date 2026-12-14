@@ -410,17 +410,15 @@ xmlSecNssAppInit(const char* config) {
         }
     }
 
-    /* configure PKCS11 */
-    PK11_ConfigurePKCS11("manufacturerID", "libraryDescription",
-                         "tokenDescription", "privateTokenDescription",
-                         "slotDescription", "privateSlotDescription",
-                         "fipsSlotDescription", "fipsPrivateSlotDescription",
-                         0, 0);
+    /* configure PKCS11; NULL description strings keep the NSS defaults */
+    PK11_ConfigurePKCS11(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0);
 
-    /* setup for PKCS12, only 3DES is explicitly enabled for compatibility with older
+    /* setup for PKCS12, 3DES is explicitly enabled for compatibility with older
      * PKCS#12 files; report errors but do not fail since the cipher might have been
      * disabled by NSS policy */
     PORT_SetUCS2_ASCIIConversionFunction(xmlSecNssAppAscii2UCS2Conv);
+
+#ifndef XMLSEC_NO_DES
     rv = SEC_PKCS12EnableCipher(PKCS12_DES_EDE3_168, 1);
     if(rv != SECSuccess) {
         xmlSecNssError("SEC_PKCS12EnableCipher(PKCS12_DES_EDE3_168)", NULL);
@@ -429,18 +427,34 @@ xmlSecNssAppInit(const char* config) {
     if(rv != SECSuccess) {
         xmlSecNssError("SEC_PKCS12SetPreferredCipher(PKCS12_DES_EDE3_168)", NULL);
     }
+#endif /* XMLSEC_NO_DES */
+
+#ifndef XMLSEC_NO_AES
+    rv = SEC_PKCS12EnableCipher(PKCS12_AES_CBC_128, 1);
+    if(rv != SECSuccess) {
+        xmlSecNssError("SEC_PKCS12EnableCipher(PKCS12_AES_CBC_128)", NULL);
+    }
     rv = SEC_PKCS12SetPreferredCipher(PKCS12_AES_CBC_128, 1);
     if(rv != SECSuccess) {
         xmlSecNssError("SEC_PKCS12SetPreferredCipher(PKCS12_AES_CBC_128)", NULL);
+    }
+    rv = SEC_PKCS12EnableCipher(PKCS12_AES_CBC_192, 1);
+    if(rv != SECSuccess) {
+        xmlSecNssError("SEC_PKCS12EnableCipher(PKCS12_AES_CBC_192)", NULL);
     }
     rv = SEC_PKCS12SetPreferredCipher(PKCS12_AES_CBC_192, 1);
     if(rv != SECSuccess) {
         xmlSecNssError("SEC_PKCS12SetPreferredCipher(PKCS12_AES_CBC_192)", NULL);
     }
+    rv = SEC_PKCS12EnableCipher(PKCS12_AES_CBC_256, 1);
+    if(rv != SECSuccess) {
+        xmlSecNssError("SEC_PKCS12EnableCipher(PKCS12_AES_CBC_256)", NULL);
+    }
     rv = SEC_PKCS12SetPreferredCipher(PKCS12_AES_CBC_256, 1);
     if(rv != SECSuccess) {
         xmlSecNssError("SEC_PKCS12SetPreferredCipher(PKCS12_AES_CBC_256)", NULL);
     }
+#endif /* XMLSEC_NO_AES */
 
     /* done */
     return(0);

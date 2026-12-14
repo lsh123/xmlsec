@@ -2304,7 +2304,11 @@ xmlSecCryptoAppDefaultKeysMngrAdoptKey(xmlSecKeysMngrPtr mngr, xmlSecKeyPtr key)
  * @return 1 if key is verified, 0 otherwise, or a negative value if an error occurs.
  */
 int
-xmlSecCryptoAppDefaultKeysMngrVerifyKey(xmlSecKeysMngrPtr mngr, xmlSecKeyPtr key, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+xmlSecCryptoAppDefaultKeysMngrVerifyKey(
+    xmlSecKeysMngrPtr mngr,
+    xmlSecKeyPtr key,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppDefaultKeysMngrVerifyKey == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppDefaultKeysMngrVerifyKey");
@@ -2341,8 +2345,11 @@ xmlSecCryptoAppDefaultKeysMngrLoad(xmlSecKeysMngrPtr mngr, const char* uri) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecCryptoAppDefaultKeysMngrSave(xmlSecKeysMngrPtr mngr, const char* filename,
-                                   xmlSecKeyDataType type) {
+xmlSecCryptoAppDefaultKeysMngrSave(
+    xmlSecKeysMngrPtr mngr,
+    const char* filename,
+    xmlSecKeyDataType type
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppDefaultKeysMngrSave == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppDefaultKeysMngrSave");
@@ -2363,8 +2370,12 @@ xmlSecCryptoAppDefaultKeysMngrSave(xmlSecKeysMngrPtr mngr, const char* filename,
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecCryptoAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
-                                xmlSecKeyDataFormat format, xmlSecKeyDataType type) {
+xmlSecCryptoAppKeysMngrCertLoad(
+    xmlSecKeysMngrPtr mngr,
+    const char *filename,
+    xmlSecKeyDataFormat format,
+    xmlSecKeyDataType type
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppKeysMngrCertLoad == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppKeysMngrCertLoad");
@@ -2386,9 +2397,13 @@ xmlSecCryptoAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecCryptoAppKeysMngrCertLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte* data,
-                                     xmlSecSize dataSize, xmlSecKeyDataFormat format,
-                                     xmlSecKeyDataType type) {
+xmlSecCryptoAppKeysMngrCertLoadMemory(
+    xmlSecKeysMngrPtr mngr,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlSecKeyDataFormat format,
+    xmlSecKeyDataType type
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppKeysMngrCertLoadMemory == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppKeysMngrCertLoadMemory");
@@ -2428,8 +2443,11 @@ xmlSecCryptoAppKeysMngrCrlLoad(xmlSecKeysMngrPtr mngr, const char *filename, xml
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecCryptoAppKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *filename,
-    xmlSecKeyDataFormat format, xmlSecKeyInfoCtxPtr keyInfoCtx
+xmlSecCryptoAppKeysMngrCrlLoadAndVerify(
+    xmlSecKeysMngrPtr mngr,
+    const char *filename,
+    xmlSecKeyDataFormat format,
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppKeysMngrCrlLoadAndVerify == NULL)) {
@@ -2450,7 +2468,10 @@ xmlSecCryptoAppKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *file
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecCryptoAppKeysMngrCrlLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte* data, xmlSecSize dataSize,
+xmlSecCryptoAppKeysMngrCrlLoadMemory(
+    xmlSecKeysMngrPtr mngr,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
     xmlSecKeyDataFormat format
 ) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
@@ -2473,8 +2494,14 @@ xmlSecCryptoAppKeysMngrCrlLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte* d
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecCryptoAppKeyLoadEx(const char *filename, xmlSecKeyDataType type, xmlSecKeyDataFormat format,
-                        const char *pwd, void* pwdCallback, void* pwdCallbackCtx) {
+xmlSecCryptoAppKeyLoadEx(
+    const char *filename,
+    xmlSecKeyDataType type,
+    xmlSecKeyDataFormat format,
+    const char *pwd,
+    void* pwdCallback,
+    void* pwdCallbackCtx
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppKeyLoadEx == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppKeyLoadEx");
@@ -2495,8 +2522,14 @@ xmlSecCryptoAppKeyLoadEx(const char *filename, xmlSecKeyDataType type, xmlSecKey
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecCryptoAppKeyLoadMemory(const xmlSecByte* data, xmlSecSize dataSize, xmlSecKeyDataFormat format,
-                          const char *pwd, void* pwdCallback, void* pwdCallbackCtx) {
+xmlSecCryptoAppKeyLoadMemory(
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlSecKeyDataFormat format,
+    const char *pwd,
+    void* pwdCallback,
+    void* pwdCallbackCtx
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppKeyLoadMemory == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppKeyLoadMemory");
@@ -2518,8 +2551,12 @@ xmlSecCryptoAppKeyLoadMemory(const xmlSecByte* data, xmlSecSize dataSize, xmlSec
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecCryptoAppPkcs12Load(const char* filename, const char* pwd, void* pwdCallback,
-                          void* pwdCallbackCtx) {
+xmlSecCryptoAppPkcs12Load(
+    const char* filename,
+    const char* pwd,
+    void* pwdCallback,
+    void* pwdCallbackCtx
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppPkcs12Load == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppPkcs12Load");
@@ -2542,9 +2579,13 @@ xmlSecCryptoAppPkcs12Load(const char* filename, const char* pwd, void* pwdCallba
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecCryptoAppPkcs12LoadMemory(const xmlSecByte* data, xmlSecSize dataSize,
-                                const char *pwd, void* pwdCallback,
-                                void* pwdCallbackCtx) {
+xmlSecCryptoAppPkcs12LoadMemory(
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    const char *pwd,
+    void* pwdCallback,
+    void* pwdCallbackCtx
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppPkcs12LoadMemory == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppPkcs12LoadMemory");
@@ -2583,8 +2624,12 @@ xmlSecCryptoAppKeyCertLoad(xmlSecKeyPtr key, const char* filename, xmlSecKeyData
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecCryptoAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSecSize dataSize,
-                                 xmlSecKeyDataFormat format) {
+xmlSecCryptoAppKeyCertLoadMemory(
+    xmlSecKeyPtr key,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlSecKeyDataFormat format
+) {
     xmlSecCryptoDLFunctionsPtr functions = xmlSecCryptoDLGetFunctions();
     if((functions == NULL) || (functions->cryptoAppKeyCertLoadMemory == NULL)) {
         xmlSecNotImplementedError2(missingMethodError, "cryptoAppKeyCertLoadMemory");

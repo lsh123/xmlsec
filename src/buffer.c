@@ -671,6 +671,11 @@ xmlSecBufferReadFile(xmlSecBufferPtr buf, const char* filename) {
     res = 0;
 
 done:
+    /* wipe the stack scratch buffer: it may hold sensitive data (e.g. key
+     * material loaded through xmlSecKeyReadBinaryFile()) and, unlike the heap
+     * copy in buf, it is not cleansed by xmlSecBufferFinalize() */
+    xmlSecMemCleanse(buffer, sizeof(buffer));
+
     if(f != NULL) {
         ret = fclose(f);
         if(ret != 0) {

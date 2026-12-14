@@ -152,7 +152,7 @@ XMLSEC_EXPORT int      xmlSecTransformKWDes3Execute             (xmlSecTransform
  * data) before the only integrity check (the magic ICV block) is reached. Without
  * a limit, an attacker controlled blob of arbitrary size would cost memory and
  * crypto work proportional to its size and would also produce a key of arbitrary
- * size. Bound the wrapped key to 2048 bit: this is far above every key size the
+ * size. Bound the wrapped key to 2048 bits: this is far above every key size the
  * library supports (AES-256 is 256 bit) while keeping the cost of a blob that
  * fails the integrity check bounded. */
 #if !defined(XMLSEC_KW_RFC3394_MAX_KEY_SIZE)
@@ -163,7 +163,7 @@ XMLSEC_EXPORT int      xmlSecTransformKWDes3Execute             (xmlSecTransform
  * plus the 64 bit integrity check value (one RFC 3394 data block). */
 #if !defined(XMLSEC_KW_RFC3394_MAX_BLOB_SIZE)
 #define XMLSEC_KW_RFC3394_MAX_BLOB_SIZE                 (XMLSEC_KW_RFC3394_MAX_KEY_SIZE + XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE)
-#endif /* XMLSEC_KW_RFC3394_MAX_BLOB_SIZE*/
+#endif /* XMLSEC_KW_RFC3394_MAX_BLOB_SIZE */
 
 typedef int  (*xmlSecKWRfc3394BlockEncryptMethod)       (xmlSecTransformPtr transform,
                                                          const xmlSecByte * in,

@@ -358,7 +358,7 @@ xmlSecX509DataGetNodeContent(xmlNodePtr node, xmlChar** digestAlgorithm) {
                 content |= XMLSEC_X509DATA_DIGEST_NODE;
                 (*digestAlgorithm) = xmlGetProp(cur, xmlSecAttrAlgorithm);
                 if((*digestAlgorithm) == NULL) {
-                    xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "empty");
+                    xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
                     return(-1);
                 }
             } else {
@@ -817,7 +817,7 @@ xmlSecKeyX509DataValueXmlRead(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr no
         /* The digest algorithm URI is identified with a required Algorithm attribute */
         x509Value->digestAlgorithm = xmlGetProp(node, xmlSecAttrAlgorithm);
         if(x509Value->digestAlgorithm == NULL) {
-            xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL, "empty");
+            xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL, "missing");
             return(-1);
         }
 
@@ -1362,7 +1362,7 @@ xmlSecX509AttrValueStringRead(
             hex1 = (**in); ++(*in); --(*inSize);
             hex2 = (**in); ++(*in); --(*inSize);
             if(!(xmlSecIsHex(hex2))) {
-                xmlSecInvalidDataError("Expected two hex characters in octet string but second char is not hex", NULL);
+                xmlSecInvalidDataError("Expected two hex characters in octet string but the second character is not a hex digit", NULL);
                 return(-1);
             }
 
@@ -1638,7 +1638,7 @@ xmlSecX509SerialNumberWrite(const xmlSecByte *data, xmlSecSize dataSize) {
     }
     /* enforce the length limit */
     if(dataSize > XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES) {
-        xmlSecInvalidDataError("Serial number is longer than supported length", NULL);
+        xmlSecInvalidDataError("Serial number is longer than the supported length", NULL);
         goto done;
     }
 

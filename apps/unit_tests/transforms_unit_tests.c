@@ -1581,6 +1581,203 @@ test_xmlSecTransformCtxAppend_transformAlreadyInChainFails(void) {
     testFinishedSuccess();
 }
 
+/******************************************************************************
+ * XPath2 transform: subtract with a NULL input node set
+ *
+ * A first-in-chain transform receives no input node set. For subtract the
+ * documented semantics (xmldsig-filter2 REC, sec 3.3) start from all nodes of
+ * the input document, so the result must be the whole document minus the
+ * matched nodes; before the fix the matched nodes themselves were returned.
+ *****************************************************************************/
+static void
+test_xmlSecTransformXPath2_subtractNullInputUsesFullDocument(void) {
+    static const char transformXml[] =
+        "<Transform Algorithm=\"http://www.w3.org/2002/06/xmldsig-filter2\">"
+        "<XPath Filter=\"subtract\" xmlns=\"http://www.w3.org/2002/06/xmldsig-filter2\">"
+        "//drop"
+        "</XPath></Transform>";
+    static const char docXml[] = "<root><keep/><drop/></root>";
+    xmlDocPtr doc = NULL;
+    xmlDocPtr transformDoc = NULL;
+    xmlNodePtr root;
+    xmlNodePtr keepNode;
+    xmlNodePtr dropNode;
+    xmlSecTransformPtr transform = NULL;
+    xmlSecTransformCtxPtr transformCtx = NULL;
+    int ret;
+    int ok = 0;
+
+    testStart("XPath2 subtract: NULL input node set starts from the full document");
+
+    doc = xmlReadMemory(docXml, (int)strlen(docXml), "doc.xml", NULL,
+        XML_PARSE_NONET);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the target XML\n");
+        goto done;
+    }
+    root = xmlDocGetRootElement(doc);
+    if(root == NULL) {
+        testLog("Error: the target XML does not have a root node\n");
+        goto done;
+    }
+    keepNode = root->children;
+    if((keepNode == NULL) || (strcmp((const char*)keepNode->name, "keep") != 0)) {
+        testLog("Error: unexpected target XML structure\n");
+        goto done;
+    }
+    dropNode = keepNode->next;
+    if((dropNode == NULL) || (strcmp((const char*)dropNode->name, "drop") != 0)) {
+        testLog("Error: unexpected target XML structure\n");
+        goto done;
+    }
+
+    transformDoc = xmlReadMemory(transformXml, (int)strlen(transformXml),
+        "transform.xml", NULL, XML_PARSE_NONET);
+    if(transformDoc == NULL) {
+        testLog("Error: failed to parse the transform XML\n");
+        goto done;
+    }
+
+    transformCtx = transformsTestCreateCtx();
+    if(transformCtx == NULL) {
+        goto done;
+    }
+
+    transform = xmlSecTransformCreate(xmlSecTransformXPath2GetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the XPath2 transform\n");
+        goto done;
+    }
+
+    ret = (transform->id->readNode)(transform,
+        xmlDocGetRootElement(transformDoc), transformCtx);
+    if(ret < 0) {
+        testLog("Error: failed to read the XPath2 transform node\n");
+        goto done;
+    }
+
+    /* the transform is the first in the chain: it receives no input node set
+     * and the document to work on comes from hereNode */
+    transform->hereNode = root;
+
+    ret = xmlSecTransformExecute(transform, 1, transformCtx);
+    if(ret < 0) {
+        testLog("Error: the XPath2 transform execute failed\n");
+        goto done;
+    }
+    if(transform->outNodes == NULL) {
+        testLog("Error: the XPath2 transform produced no output node set\n");
+        goto done;
+    }
+
+    /* the whole document minus <drop/>: <keep/> and the root element must
+     * survive and <drop/> must be removed */
+    if(xmlSecNodeSetContains(transform->outNodes, keepNode, NULL) != 1) {
+        testLog("Error: <keep/> was removed by the subtract transform\n");
+        goto done;
+    }
+    if(xmlSecNodeSetContains(transform->outNodes, root, NULL) != 1) {
+        testLog("Error: the root element was removed by the subtract transform\n");
+        goto done;
+    }
+    if(xmlSecNodeSetContains(transform->outNodes, dropNode, NULL) != 0) {
+        testLog("Error: <drop/> was not removed by the subtract transform\n");
+        goto done;
+    }
+
+    ok = 1;
+done:
+    if(transform != NULL) {
+        xmlSecTransformDestroy(transform);
+    }
+    if(transformCtx != NULL) {
+        xmlSecTransformCtxDestroy(transformCtx);
+    }
+    if(transformDoc != NULL) {
+        xmlFreeDoc(transformDoc);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+
+    if(ok == 1) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
+#ifndef XMLSEC_NO_XSLT
+/******************************************************************************
+ * XSLT transform: an empty <Transform> element is rejected
+ *
+ * An empty <Transform> dumps to an empty buffer and xmlBufferContent()
+ * returns NULL for it: the readNode method must reject it with a clean
+ * error instead of passing a NULL/zero-size buffer to the XML parser.
+ * Note: both the fixed and the pre-fix code fail the read (the pre-fix code
+ * fired an assertion inside xmlSecParseMemory()), so this test pins the
+ * rejection contract rather than the error reason, which is not observable
+ * through the public API without replacing the error callback owned by the
+ * test harness.
+ *****************************************************************************/
+static void
+test_xmlSecTransformXslt_emptyStylesheetRejected(void) {
+    static const char xml[] =
+        "<Transform Algorithm=\"http://www.w3.org/TR/1999/REC-xslt-19991116\">"
+        "</Transform>";
+    xmlDocPtr doc = NULL;
+    xmlSecTransformPtr transform = NULL;
+    xmlSecTransformCtxPtr transformCtx = NULL;
+    int ret;
+    int ok = 0;
+
+    testStart("XSLT: an empty stylesheet is rejected");
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "transform.xml", NULL,
+        XML_PARSE_NONET);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the transform XML\n");
+        goto done;
+    }
+
+    transformCtx = transformsTestCreateCtx();
+    if(transformCtx == NULL) {
+        goto done;
+    }
+
+    transform = xmlSecTransformCreate(xmlSecTransformXsltGetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the XSLT transform\n");
+        goto done;
+    }
+
+    ret = (transform->id->readNode)(transform, xmlDocGetRootElement(doc),
+        transformCtx);
+    if(ret >= 0) {
+        testLog("Error: an empty stylesheet was accepted\n");
+        goto done;
+    }
+
+    ok = 1;
+done:
+    if(transform != NULL) {
+        xmlSecTransformDestroy(transform);
+    }
+    if(transformCtx != NULL) {
+        xmlSecTransformCtxDestroy(transformCtx);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+
+    if(ok == 1) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+#endif /* XMLSEC_NO_XSLT */
+
 int
 test_transforms(void) {
     int success = 1;
@@ -1631,6 +1828,16 @@ test_transforms(void) {
     testGroupStart("xmlSecTransformPushXml");
     test_xmlSecTransformC14NPushXml_secondPushFails();
     if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformXPath2");
+    test_xmlSecTransformXPath2_subtractNullInputUsesFullDocument();
+    if(testGroupFinished() != 1) { success = 0; }
+
+#ifndef XMLSEC_NO_XSLT
+    testGroupStart("xmlSecTransformXslt");
+    test_xmlSecTransformXslt_emptyStylesheetRejected();
+    if(testGroupFinished() != 1) { success = 0; }
+#endif /* XMLSEC_NO_XSLT */
 
     return(success);
 }

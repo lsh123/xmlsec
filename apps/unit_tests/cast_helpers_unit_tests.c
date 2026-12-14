@@ -1200,13 +1200,9 @@ static void
 test_bits_to_bytes(void) {
     testStart("XMLSEC_BITS_TO_BYTES");
 
-    /* 0 and negative values give 0 bytes */
+    /* 0 gives 0 bytes (the argument is an unsigned bit count) */
     if(XMLSEC_BITS_TO_BYTES(0) != 0) {
         testLog("Error: XMLSEC_BITS_TO_BYTES(0) should be 0\n");
-        goto failed;
-    }
-    if(XMLSEC_BITS_TO_BYTES(-1) != 0) {
-        testLog("Error: XMLSEC_BITS_TO_BYTES(-1) should be 0\n");
         goto failed;
     }
 
@@ -1225,6 +1221,55 @@ test_bits_to_bytes(void) {
     /* larger values */
     if((XMLSEC_BITS_TO_BYTES(32) != 4) || (XMLSEC_BITS_TO_BYTES(64) != 8)) {
         testLog("Error: XMLSEC_BITS_TO_BYTES(32)/XMLSEC_BITS_TO_BYTES(64) should be 4/8\n");
+        goto failed;
+    }
+
+    testFinishedSuccess();
+    return;
+
+failed:
+    testFinishedFailure();
+}
+
+/******************************************************************************
+ *
+ *  XMLSEC_BITS_TO_BYTES single evaluation
+ *
+ *****************************************************************************/
+/* counts how many times the argument passed to XMLSEC_BITS_TO_BYTES() is
+ * evaluated */
+static xmlSecSize castTestBitsEvalCount;
+
+static xmlSecSize
+castTestCountedBits(xmlSecSize bits) {
+    ++castTestBitsEvalCount;
+    return(bits);
+}
+
+static void
+test_bits_to_bytes_single_eval(void) {
+    testStart("XMLSEC_BITS_TO_BYTES single evaluation");
+
+    /* the argument must be evaluated exactly once */
+    castTestBitsEvalCount = 0;
+    if(XMLSEC_BITS_TO_BYTES(castTestCountedBits(9)) != 2) {
+        testLog("Error: XMLSEC_BITS_TO_BYTES(9) should be 2\n");
+        goto failed;
+    }
+    if(castTestBitsEvalCount != 1) {
+        testLog("Error: the argument was evaluated %u times, expected 1 time\n",
+            (unsigned int)castTestBitsEvalCount);
+        goto failed;
+    }
+
+    castTestBitsEvalCount = 0;
+    if(XMLSEC_BITS_TO_BYTES(castTestCountedBits(16)) != 2) {
+        testLog("Error: XMLSEC_BITS_TO_BYTES(16) should be 2\n");
+        goto failed;
+    }
+    if(castTestBitsEvalCount != 1) {
+        testLog("Error: the argument was evaluated %u times, expected 1 time\n",
+            (unsigned int)castTestBitsEvalCount);
         goto failed;
     }
 
@@ -1282,6 +1327,7 @@ test_cast_helpers(void) {
 
     /* bits to bytes */
     test_bits_to_bytes();
+    test_bits_to_bytes_single_eval();
 
     return(testGroupFinished());
 }

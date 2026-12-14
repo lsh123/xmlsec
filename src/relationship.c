@@ -1384,7 +1384,7 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
     xmlSecAssert2(transform->status == xmlSecTransformStatusWorking, -1);
 
     /* The transform serializes the whole document and we expect to have
-     * the whole documents as the input. */
+     * the whole document as the input. */
     if(xmlSecTransformRelationshipIsFullDocument(nodes) != 1) {
         xmlSecInvalidNodeContentError((xmlNodePtr)NULL, xmlSecTransformGetName(transform),
             "the input node set does not cover the whole document");

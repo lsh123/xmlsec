@@ -589,7 +589,9 @@ xmlSecCryptoDLLoadLibrary(const xmlChar* crypto) {
  * functions/transforms/keys data/keys store table. The returned table pointer
  * becomes invalid after #xmlSecCryptoDLUnloadLibrary is called for the same
  * library or after #xmlSecCryptoDLShutdown or #xmlSecShutdown is called (all
- * the loaded libraries are unloaded). This function checks that the loaded module
+ * the loaded libraries are unloaded). Note that the unload and shutdown
+ * variants differ in their side effects on the registered klasses: see the
+ * warning in #xmlSecCryptoDLUnloadLibrary. This function checks that the loaded module
  * was compiled against exactly the same XMLSec library version as the one used
  * to build the core library.
  *
@@ -642,7 +644,16 @@ xmlSecCryptoDLGetLibraryFunctions(const xmlChar* crypto) {
 /**
  * @brief Unloads a crypto library.
  * @details Unloads the xmlsec-$crypto library. All pointers to this library's
- * functions table become invalid. This function is NOT thread safe; the
+ * functions table become invalid.
+ *
+ * Warning: the transform and key data klasses that the library registered in
+ * the core's global id lists are never unregistered (there is no unregister
+ * API today), so any later xmlsec use that looks those klasses up (e.g. a
+ * transform lookup by href) dereferences unmapped memory: do not use xmlsec
+ * after unloading a crypto library. #xmlSecShutdown() is safe in this respect
+ * because it clears the id lists before unloading the libraries.
+ *
+ * This function is NOT thread safe; the
  * application MUST NOT call #xmlSecCryptoDLLoadLibrary,
  * #xmlSecCryptoDLGetLibraryFunctions, and #xmlSecCryptoDLUnloadLibrary from
  * multiple threads.

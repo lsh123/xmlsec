@@ -442,8 +442,8 @@ xmlSecSimpleKeysStoreAdoptKey(xmlSecKeyStorePtr store, xmlSecKeyPtr key) {
 }
 
 /**
- * @brief Reads keys from an XML file.
- * @details Reads keys from an XML file. On failure, the keys that were successfully
+ * @brief Deprecated. Reads keys from an XML file.
+ * @details Deprecated. Reads keys from an XML file. On failure, the keys that were successfully
  * parsed and adopted before the failing element stay in the store (there is no
  * rollback); see #xmlSecSimpleKeysStoreLoad_ex for the full semantics.
  * @param store the pointer to simple keys store.
@@ -502,8 +502,8 @@ xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 }
 
 /**
- * @brief Reads keys from an XML file using a custom adopt callback.
- * @details Reads keys from an XML file. The X509 certificates and other key information are
+ * @brief Deprecated. Reads keys from an XML file using a custom adopt callback.
+ * @details Deprecated. Reads keys from an XML file. The X509 certificates and other key information are
  * extracted and added to the keys store using the provided adopt callback. The certificates
  * are not verified.
  *
@@ -587,14 +587,19 @@ xmlSecSimpleKeysStoreLoad_ex(
             return(-1);
         }
 
-        keyInfoCtx.mode           = xmlSecKeyInfoModeRead;
+        keyInfoCtx.mode             = xmlSecKeyInfoModeRead;
+        keyInfoCtx.operation        = xmlSecTransformOperationDecrypt; /* in case we have any encrypted keys */
         /* the application trusts its own key file; X.509 certificates
-         * are not verified at load time */
-        keyInfoCtx.flags          = XMLSEC_KEYINFO_FLAGS_DONT_STOP_ON_KEY_FOUND |
-                                    XMLSEC_KEYINFO_FLAGS_X509DATA_DONT_VERIFY_CERTS;
-        keyInfoCtx.keyReq.keyId   = xmlSecKeyDataIdUnknown;
-        keyInfoCtx.keyReq.keyType = xmlSecKeyDataTypeAny;
-        keyInfoCtx.keyReq.keyUsage = xmlSecKeyUsageAny;
+         * are not verified at load time.
+         * extend (rather than replace) the flags set by
+         * xmlSecKeyInfoCtxInitialize() so that the XMLSEC_KEYINFO_FLAGS_DEFAULT
+         * bits (e.g. the RetrievalMethod type mismatch guard) are preserved */
+        keyInfoCtx.flags            |= XMLSEC_KEYINFO_FLAGS_DONT_STOP_ON_KEY_FOUND |
+                                     XMLSEC_KEYINFO_FLAGS_X509DATA_DONT_VERIFY_CERTS;
+        keyInfoCtx.keyReq.keyId     = xmlSecKeyDataIdUnknown;
+        keyInfoCtx.keyReq.keyType   = xmlSecKeyDataTypeAny;
+        keyInfoCtx.keyReq.keyUsage  = xmlSecKeyUsageAny;
+
 
         /* enable all keydata for store */
         ret = xmlSecSimpleKeysStoreEnableAllKeyData(&keyInfoCtx);
@@ -659,8 +664,8 @@ xmlSecSimpleKeysStoreNameIsBlank(const xmlChar* name) {
 }
 
 /**
- * @brief Writes keys from @p store to an XML file.
- * @details Writes the keys from the store to an XML file. Note that when @p type
+ * @brief Deprecated. Writes keys from @p store to an XML file.
+ * @details Deprecated. Writes the keys from the store to an XML file. Note that when @p type
  * includes #xmlSecKeyDataTypePrivate, the backends may write unprotected private
  * key material to the output file; the file is created with the default process
  * permissions and the private key material is not protected in any way, so the

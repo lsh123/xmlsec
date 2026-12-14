@@ -37,9 +37,12 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
  * by calling #xmlSecNodeSetDestroy function.
  * @param doc the pointer to a parent XML document.
  * @param nodes the list of nodes; the node set takes ownership of this list
- * and frees it (with xmlXPathFreeNodeSet, so the XML nodes the list points
- * to are left alone) when the node set is destroyed, the caller must not
- * free the list itself or use it after #xmlSecNodeSetDestroy. The list must
+ * and frees it (with xmlXPathFreeNodeSet, so the tree nodes the list points
+ * to are left alone, but namespace node entries are freed too: libxml2's
+ * xmlXPathFreeNodeSet() releases the XPath namespace copies stored in the
+ * list, e.g. the ones produced by namespace:: expressions) when the node set
+ * is destroyed, the caller must not free the list itself or use it after
+ * #xmlSecNodeSetDestroy. The list must
  * not contain NULL entries: they can only appear in a manually built list or
  * after an allocation failure in an older libxml2 version, and the membership
  * and walk code paths dereference the entries without a NULL check, so such
@@ -73,7 +76,7 @@ xmlSecNodeSetCreate(xmlDocPtr doc, xmlNodeSetPtr nodes, xmlSecNodeSetType type) 
  * destroys the entire list, so destroying a node set that is also reachable
  * through a second pointer double-frees the chain. The parent document is
  * destroyed if any member of the list was marked with #xmlSecNodeSetDocDestroy;
- * see the ownership note in #xmlSecNodeSetAdd.
+ * otherwise the caller must free the document itself.
  * @param nset the pointer to node set.
  */
 void
@@ -1052,8 +1055,7 @@ xmlSecNodeSetWalkRootsCopySorted(xmlNodeSetPtr nodes) {
         }
         tab = (xmlNodePtr*)xmlMalloc(sizeof(xmlNodePtr) * (size_t)nodes->nodeNr);
         if(tab == NULL) {
-            xmlSecError(XMLSEC_ERRORS_HERE, NULL, "xmlMalloc",
-                        XMLSEC_ERRORS_R_MALLOC_FAILED, NULL);
+            xmlSecMallocError(sizeof(xmlNodePtr) * (size_t)nodes->nodeNr, NULL);
             xmlXPathFreeNodeSet(res);
             return(NULL);
         }

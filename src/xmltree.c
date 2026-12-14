@@ -1379,7 +1379,11 @@ xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
             xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
             return;
         }
-    } else if((node == NULL) || (node->type == XML_DOCUMENT_NODE)) {
+    } else if(
+        (node == NULL) ||
+        (node->type == XML_DOCUMENT_NODE) ||
+        (node->type == XML_HTML_DOCUMENT_NODE)
+    ) {
         for(cur = doc->children; cur != NULL; cur = cur->next) {
             if(cur->type != XML_ELEMENT_NODE) {
                 continue;
@@ -1439,7 +1443,11 @@ xmlSecAddIDsWithNs(
             xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
             return(-1);
         }
-    } else if((node == NULL) || (node->type == XML_DOCUMENT_NODE)) {
+    } else if(
+        (node == NULL) ||
+        (node->type == XML_DOCUMENT_NODE) ||
+        (node->type == XML_HTML_DOCUMENT_NODE)
+    ) {
         for(cur = doc->children; cur != NULL; cur = cur->next) {
             if(cur->type != XML_ELEMENT_NODE) {
                 continue;

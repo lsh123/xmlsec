@@ -1876,6 +1876,7 @@ xmlSecKeyDataEncryptedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePt
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
+    xmlSecAssert2(keyInfoCtx->encCtx->operation != xmlSecTransformOperationNone, -1);
 
     /* double check the recursion level */
     xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);

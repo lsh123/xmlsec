@@ -255,9 +255,9 @@ XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsRead          (xmlSecTransformPbk
  * The maximum salt and info lengths (in bytes) accepted by
  * xmlSecTransformHkdfParamsRead(). Longer values are rejected to protect
  * against oversized buffer allocations (denial of service) when processing
- * untrusted documents. RFC 5869 recommends a salt no longer than the hash
- * output size and the info value is a context string, so these limits are
- * well above any legitimate use.
+ * untrusted documents. RFC 5869 does not cap the salt length (its test
+ * vector A.2 uses an 80-octet salt with SHA-256) and the info value is a
+ * context string, so these limits are well above any legitimate use.
  */
 #if !defined(XMLSEC_HKDF_MAX_SALT_LENGTH)
 #define XMLSEC_HKDF_MAX_SALT_LENGTH  ((xmlSecSize)4096)

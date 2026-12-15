@@ -443,7 +443,8 @@ xmlSecNssConcatKdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecB
      * starts a fresh operation on each block, since PK11_DigestFinal clears
      * the previous one (Begin after Final is an explicit NSS-supported
      * pattern); PK11_CreateDigestContext takes the SECOidTag directly (the
-     * tag is validated in SetKeyReq and an invalid one fails here) */
+     * tag is validated in xmlSecNssConcatKdfNodeRead and an invalid one
+     * fails here) */
     hashCtx = PK11_CreateDigestContext(ctx->u.concatKdf.digestAlgo);
     if(hashCtx == NULL) {
         xmlSecNssError("PK11_CreateDigestContext", NULL);
@@ -995,7 +996,7 @@ xmlSecNssKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
 
     if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
         if(transform->expectedOutputSize == 0) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL, "KDF output key size is not specified");
+            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_SIZE, NULL, "KDF output key size is not specified");
             return(-1);
         }
 
@@ -1037,7 +1038,6 @@ xmlSecNssKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
                     xmlSecTransformGetName(transform));
                 return(-1);
             }
-            ctx->u.hkdf.params.keyLength = transform->expectedOutputSize;
 
             ret = xmlSecNssHkdfGenerateKey(ctx, transform->expectedOutputSize, out,
                 xmlSecTransformGetName(transform));

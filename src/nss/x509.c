@@ -196,7 +196,8 @@ xmlSecNssKeyDataX509GetKeyCert(xmlSecKeyDataPtr data) {
 /**
  * @brief Gets the list of CRLs in @p data.
  * @param data the pointer to X509 key data.
- * @return the list of CRLs or NULL if there are no CRLs.
+ * @return a borrowed pointer to the list of CRLs in @p data or NULL if there
+ * are no CRLs; the caller must NOT free it.
  */
 xmlSecNssX509CrlNodePtr
 xmlSecNssKeyDataX509GetCrls(xmlSecKeyDataPtr data) {

@@ -283,29 +283,25 @@ xmlSecNssX509StoreCheckIfCertIsRevoked(CERTCertificate* cert, const CERTSignedCr
     return(0);
 }
 
-/* Considers @p crl as a candidate for the best CRL for @p cert.
- * The CRL must be issued for the cert and be time-valid.
- * Returns 1 if @p crl is a candidate (updating *res and *resLastUpdate if it
- * is more recent than the current best), 0 if the CRL should be skipped,
- * and a negative value if an error occurs. */
+/* Checks @p cert against @p crl. The CRL is consulted only if it is issued
+ * for the cert's issuer and is time-valid at the verification time; CRLs
+ * that do not apply are skipped (an out-of-window CRL is not a verification
+ * failure, so it is skipped silently).
+ * Returns 1 if the cert is revoked in @p crl, 0 if it is not (or if @p crl
+ * does not apply), and a negative value if an error occurs. */
 static int
-xmlSecNssX509StoreConsiderCrl(
+xmlSecNssX509StoreCheckCertAgainstCrl(
     CERTCertificate* cert,
     const CERTSignedCrl* crl,
-    const CERTSignedCrl** res,
-    PRTime* resLastUpdate,
     xmlSecKeyInfoCtx* keyInfoCtx
 ) {
-    PRTime lastUpdate = 0;
     int timeRet;
-    SECStatus rv;
 
     xmlSecAssert2(cert != NULL, -1);
     xmlSecAssert2(crl != NULL, -1);
-    xmlSecAssert2(res != NULL, -1);
-    xmlSecAssert2(resLastUpdate != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
+    /* is this CRL from the same issuer? */
     if (SECITEM_CompareItem(&(cert->derIssuer), &(crl->crl.derName)) != SECEqual) {
         return(0);
     }
@@ -320,68 +316,66 @@ xmlSecNssX509StoreConsiderCrl(
         return(0);
     }
 
-    /* get lastUpdate time */
-    rv = DER_DecodeTimeChoice(&lastUpdate, &(crl->crl.lastUpdate));
-    if((rv != SECSuccess) || (lastUpdate == 0)) {
-        xmlSecNssError("DER_DecodeTimeChoice(lastUpdate)", NULL);
-        return(-1);
-    }
-
-    /* use the latest CRL by the last update time */
-    if(((*res) == NULL) || (*resLastUpdate < lastUpdate)) {
-        (*res) = crl;
-        (*resLastUpdate) = lastUpdate;
-    }
-
-    /* good CRL */
-    return(1);
+    return(xmlSecNssX509StoreCheckIfCertIsRevoked(cert, crl, keyInfoCtx));
 }
 
-/* looks for the best matching CRL in the store's CRLs and in the
- * @p keyInfoCrls (a NULL-terminated array or NULL) */
+/* Checks @p cert against every CRL issued by its issuer in the store's CRLs
+ * and in @p keyInfoCrls (a NULL-terminated array or NULL).
+ *
+ * All matching CRLs are consulted, not just the newest one: a newer CRL of
+ * the same issuer does not necessarily supersede an older one. For example,
+ * a complete Base CRL and a newer Delta CRL that does not repeat all of the
+ * Base CRL revocations (RFC 5280 section 5.2.4) may coexist in a CRL store;
+ * consulting only the latest CRL would silently lose the revocations that
+ * are present only in the older CRL. Checking all of them fails closed: a
+ * certificate that was un-revoked by a newer complete CRL is still rejected
+ * while an older CRL that lists it remains in the store and is within its
+ * validity window.
+ *
+ * Returns 1 if the cert is revoked in any of the CRLs, 0 if it is not
+ * revoked (or if there is no applicable CRL), and a negative value if an
+ * error occurs. */
 static int
-xmlSecNssX509StoreFindBestCrl(
+xmlSecNssX509StoreCheckCertAgainstCrls(
     xmlSecNssX509StoreCtxPtr x509StoreCtx,
     CERTCertificate* cert,
     const CERTSignedCrl* const* keyInfoCrls,
-    const CERTSignedCrl** res,
     xmlSecKeyInfoCtx* keyInfoCtx
 ) {
     xmlSecNssX509CrlNodePtr cur;
-    PRTime resLastUpdate = 0;
     int ret;
     int ii;
 
     xmlSecAssert2(x509StoreCtx != NULL, -1);
     xmlSecAssert2(cert != NULL, -1);
-    xmlSecAssert2(res != NULL, -1);
-    xmlSecAssert2((*res) == NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    /* just in case */
-    (*res) = NULL;
-
-    /* find the best matching CRL in the store: if there are multiple, pick the one
-     * with the latest update time using resLastUpdate */
+    /* check the store's CRLs */
     for(cur = x509StoreCtx->crlsList; cur != NULL; cur = cur->next) {
         if(cur->crl == NULL) {
             continue;
         }
-        ret = xmlSecNssX509StoreConsiderCrl(cert, cur->crl, res, &resLastUpdate, keyInfoCtx);
+        ret = xmlSecNssX509StoreCheckCertAgainstCrl(cert, cur->crl, keyInfoCtx);
         if(ret < 0) {
             return(-1);
+        } else if(ret != 0) {
+            /* cert is revoked in this CRL */
+            return(1);
         }
     }
 
-    /* find the best matching CRL among the keyInfo CRLs */
+    /* check the keyInfo CRLs */
     for(ii = 0; (keyInfoCrls != NULL) && (keyInfoCrls[ii] != NULL); ++ii) {
-        ret = xmlSecNssX509StoreConsiderCrl(cert, keyInfoCrls[ii], res, &resLastUpdate, keyInfoCtx);
+        ret = xmlSecNssX509StoreCheckCertAgainstCrl(cert, keyInfoCrls[ii], keyInfoCtx);
         if(ret < 0) {
             return(-1);
+        } else if(ret != 0) {
+            /* cert is revoked in this CRL */
+            return(1);
         }
     }
 
-    /* done! */
+    /* done: not revoked in any applicable CRL */
     return(0);
 }
 
@@ -411,26 +405,17 @@ xmlSecNssX509StoreRemoveRevokedCerts(
     }
 
     for (cur = CERT_LIST_HEAD(certs); !CERT_LIST_END(cur, certs); cur = CERT_LIST_NEXT(cur)) {
-        const CERTSignedCrl* crl = NULL;
-
         if(cur->cert == NULL) {
             continue;
         }
 
-        ret = xmlSecNssX509StoreFindBestCrl(x509StoreCtx, cur->cert, keyInfoCrls, &crl, keyInfoCtx);
+        ret = xmlSecNssX509StoreCheckCertAgainstCrls(x509StoreCtx, cur->cert, keyInfoCrls, keyInfoCtx);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecNssX509StoreFindBestCrl", NULL);
+            xmlSecInternalError("xmlSecNssX509StoreCheckCertAgainstCrls", NULL);
             return(-1);
-        }
-        if(crl != NULL) {
-            ret = xmlSecNssX509StoreCheckIfCertIsRevoked(cur->cert, crl, keyInfoCtx);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecNssX509StoreCheckIfCertIsRevoked", NULL);
-                return(-1);
-            } else if(ret != 0) {
-                /* cert was revoked */
-                continue;
-            }
+        } else if(ret != 0) {
+            /* cert was revoked */
+            continue;
         }
 
         /* add to the output */
@@ -503,7 +488,6 @@ xmlSecNssX509StoreVerifyChainAgainstCrls(
     xmlSecKeyInfoCtx* keyInfoCtx
 ) {
     CERTCertList* chain = NULL;
-    const CERTSignedCrl* crl;
     int ret;
     CERTCertListNode* node;
     int64 verificationTime;
@@ -538,20 +522,9 @@ xmlSecNssX509StoreVerifyChainAgainstCrls(
             continue;
         }
 
-        crl = NULL; /* just in case */
-        ret = xmlSecNssX509StoreFindBestCrl(x509StoreCtx, node->cert, keyInfoCrls, &crl, keyInfoCtx);
+        ret = xmlSecNssX509StoreCheckCertAgainstCrls(x509StoreCtx, node->cert, keyInfoCrls, keyInfoCtx);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecNssX509StoreFindBestCrl", NULL);
-            res = -1;
-            goto done;
-        }
-        if(crl == NULL) {
-            continue; /* no CRL found for this certificate */
-        }
-
-        ret = xmlSecNssX509StoreCheckIfCertIsRevoked(node->cert, crl, keyInfoCtx);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecNssX509StoreCheckIfCertIsRevoked", NULL);
+            xmlSecInternalError("xmlSecNssX509StoreCheckCertAgainstCrls", NULL);
             res = -1;
             goto done;
         } else if(ret != 0) {
@@ -936,8 +909,8 @@ xmlSecNssX509StoreAdoptCrl(xmlSecKeyDataStorePtr store, CERTSignedCrl * crl) {
  * valid or has expired (not an error: the caller skips the CRL or reports the
  * verification outcome), and a negative value if an error occurs.
  * The out-of-window outcomes are only reported when @p reportErrors is set;
- * the best-CRL scan (xmlSecNssX509StoreConsiderCrl) passes zero, otherwise
- * every out-of-window CRL in the store prints a misleading message.
+ * the revocation scan (xmlSecNssX509StoreCheckCertAgainstCrl) passes zero,
+ * otherwise every out-of-window CRL in the store prints a misleading message.
  * The XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS flag skips the time
  * window checks altogether (the CRL is then taken as valid). On NSS the
  * flag only affects the CRL time windows: CERT_VerifyCertificate() (used
@@ -1313,6 +1286,7 @@ static CERTName *
 xmlSecNssGetCertName(const xmlChar * name) {
     xmlChar *name2;
     xmlChar *p;
+    xmlChar *cursor;
     CERTName *res;
 
     xmlSecAssert2(name != NULL, NULL);
@@ -1321,14 +1295,23 @@ xmlSecNssGetCertName(const xmlChar * name) {
      * This code is not bullet proof and may produce incorrect results if someone has
      * "emailAddress=" string in one of the fields, but it is the best I can suggest to fix
      * this problem.
+     * The search cursor is advanced past each replacement instead of restarting the search
+     * from the beginning of the string on every iteration: occurrences of "emailAddress="
+     * can't be closer than 13 chars to each other (the string has no self-overlaps) and the
+     * 13-char replacement can't contain a new occurrence, so skipping ahead never misses an
+     * occurrence; restarting the search from the beginning on every iteration made this loop
+     * quadratic in the number of occurrences, which could be amplified by an attacker with
+     * a large X509SubjectName hint containing many repeated emailAddress RDNs.
      */
     name2 = xmlStrdup(name);
     if(name2 == NULL) {
         xmlSecStrdupError(name, NULL);
         return(NULL);
     }
-    while( (p = (xmlChar*)xmlStrstr(name2, BAD_CAST "emailAddress=")) != NULL) {
+    cursor = name2;
+    while((p = (xmlChar*)xmlStrstr(cursor, BAD_CAST "emailAddress=")) != NULL) {
         memcpy(p, "           E=", 13);
+        cursor = p + 13;
     }
 
     res = CERT_AsciiToName((char*)name2);

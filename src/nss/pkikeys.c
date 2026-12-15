@@ -522,11 +522,11 @@ xmlSecNssPKIKeyDataGetSize(xmlSecKeyDataPtr data) {
     switch(SECKEY_GetPublicKeyType(ctx->pubkey)) {
 #ifndef XMLSEC_NO_DSA
     case dsaKey:
-        return(8 * SECKEY_PublicKeyStrength(ctx->pubkey));
+        return(SECKEY_PublicKeyStrengthInBits(ctx->pubkey));
 #endif /* XMLSEC_NO_DSA */
 #ifndef XMLSEC_NO_RSA
     case rsaKey:
-        return(8 * SECKEY_PublicKeyStrength(ctx->pubkey));
+        return(SECKEY_PublicKeyStrengthInBits(ctx->pubkey));
 #endif /* XMLSEC_NO_RSA */
 #ifndef XMLSEC_NO_EC
     case ecKey:

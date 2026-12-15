@@ -43,6 +43,7 @@ extern "C" {
 #define XMLSEC_NSS_MAX_DIGEST_SIZE              ((xmlSecSize)128)
 
 SECOidTag   xmlSecNssGetDigestFromHref                  (const xmlChar* href);
+int         xmlSecNssCryptoCheckAlgorithm               (SECOidTag alg);
 
 
 /******************************************************************************

@@ -38,7 +38,7 @@
  * implementation performs the RFC 3394 key wrap block by block through
  * the shared xmlSecKWRfc3394 helpers, the same way the other backends do;
  * see the note in xmlSecNssKWRfc3394CipherOp for why a new PKCS#11 context
- * is needed for each block.
+ * is created for each block.
  *
  * Also see http://bugzilla.mozilla.org/show_bug.cgi?id=213795
  */
@@ -482,13 +482,13 @@ xmlSecNssKWRfc3394CipherOp(xmlSecNssKWRfc3394CtxPtr ctx, const xmlSecByte * in, 
     xmlSecAssert2(in != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    /* note: the PKCS#11 context is created per block. RFC 3394 performs many
-       block operations per key (24 for a 256-bit key) and a new context is
-       needed each time: PK11_Finalize terminates the token operation, so a
-       context cannot be reused across blocks (caching one would require
-       bypassing the PK11 layer). This makes a wrap/unwrap noticeably slower
-       than the OpenSSL/gcrypt parallels, but is a characteristic of the NSS
-       PK11 API, not a defect */
+    /* note: the PKCS#11 context is created per block. This is not forced by
+       the PK11 API: PK11_CipherOp is a multipart operation, so a context can
+       be cached and reused across the block operations (24 for a 256-bit
+       key) the way the OpenSSL backend caches its cipher context, but
+       creating and finalizing a fresh context per block keeps this
+       implementation self-contained; the tradeoff is that a wrap/unwrap is
+       noticeably slower than the OpenSSL/gcrypt parallels */
     ctxt = PK11_CreateContextBySymKey(ctx->cipherMech, ctx->symKeyOp, ctx->symKey, ctx->secParam);
     if (ctxt == NULL) {
         xmlSecNssError("PK11_CreateContextBySymKey", NULL);

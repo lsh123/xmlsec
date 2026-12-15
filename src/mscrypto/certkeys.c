@@ -38,10 +38,13 @@
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"
 
-/* GOST CSP does not support key duplication, so we use custom refcounting instead */
-#ifndef XMLSEC_NO_GOST
+/* GOST CSP does not support key duplication, so we use custom refcounting instead.
+ * The GOST 2012 key data classes are gated by XMLSEC_NO_GOST2012 independently of
+ * XMLSEC_NO_GOST, so enable custom refcounting in builds with either one enabled
+ * (matching the csp_oid.h/csp_calg.h include guard above). */
+#if !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012)
 #define XMLSEC_MSCRYPTO_CUSTOM_REFCOUNT
-#endif  /* XMLSEC_NO_GOST */
+#endif  /* !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012) */
 
 #define XMLSEC_MSCRYPTO_DSA_MAX_Q_SIZE     ((xmlSecSize)0x14U)
 
@@ -527,7 +530,7 @@ xmlSecMSCryptoKeyDataAdoptKey(xmlSecKeyDataPtr data,
     xmlSecAssert2(xmlSecKeyDataIsValid(data), -1);
     xmlSecAssert2(xmlSecKeyDataCheckSize(data, xmlSecMSCryptoKeyDataSize), -1);
     xmlSecAssert2(hKey != 0, -1);
-    xmlSecAssert2(type & (xmlSecKeyDataTypePublic | xmlSecKeyDataTypePrivate), -1);
+    xmlSecAssert2((type & (xmlSecKeyDataTypePublic | xmlSecKeyDataTypePrivate)) != 0, -1);
 
     ctx = xmlSecMSCryptoKeyDataGetCtx(data);
     xmlSecAssert2(ctx != NULL, -1);

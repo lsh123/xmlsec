@@ -285,7 +285,7 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
      * value match on the friendly-name string.
      */
     if (NULL == pCertContext) {
-        DWORD dwPropSize;
+        DWORD dwPropSize = 0;
         DWORD dwAllocSize;
         DWORD dwFetchSize;
         PBYTE pbFriendlyName;
@@ -348,7 +348,9 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
 
             /* The friendly-name property lives in a mutable OS-owned collection, so its
              * size can theoretically differ between the probe and the fetch; reject
-             * anything that does not fit the allocation made from the probe. */
+             * anything that does not match the probed size exactly (intentionally
+             * stricter than the allocation, which has 2 extra bytes for the NUL
+             * terminator). */
             if ((dwFetchSize == 0) || (dwFetchSize > dwPropSize)) {
                 xmlSecInternalError3("CertGetCertificateContextProperty(friendly name size mismatch)",
                     xmlSecKeyStoreGetName(store),

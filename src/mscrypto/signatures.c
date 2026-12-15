@@ -65,9 +65,9 @@ static int      xmlSecMSCryptoSignatureSetKeyReq        (xmlSecTransformPtr tran
                                                          xmlSecKeyReqPtr keyReq);
 static int      xmlSecMSCryptoSignatureSetKey           (xmlSecTransformPtr transform,
                                                          xmlSecKeyPtr key);
-static int      xmlSecMSCryptoSignatureGetExpectedSize  (xmlSecTransformPtr transform,
-                                                          HCRYPTKEY hKey,
-                                                          xmlSecSize* expectedSize);
+static int      xmlSecMSCryptoSignatureValidateSize     (xmlSecTransformPtr transform,
+                                                         HCRYPTKEY hKey,
+                                                         xmlSecSize dataSize);
 static int      xmlSecMSCryptoSignatureVerify           (xmlSecTransformPtr transform,
                                                           const xmlSecByte* data,
                                                           xmlSecSize dataSize,
@@ -235,6 +235,8 @@ static void xmlSecMSCryptoSignatureFinalize(xmlSecTransformPtr transform) {
     ctx = xmlSecMSCryptoSignatureGetCtx(transform);
     xmlSecAssert(ctx != NULL);
 
+    /* teardown: little can be done if these calls fail, so their return
+     * values are intentionally not checked */
     if (ctx->mscHash) {
         CryptDestroyHash(ctx->mscHash);
     }
@@ -309,17 +311,22 @@ static int xmlSecMSCryptoSignatureSetKeyReq(xmlSecTransformPtr transform,  xmlSe
 }
 
 /*
- * Returns the expected signature size (in bytes) for the given transform:
- * the RSA key modulus size, 40 for DSA, 64 for GOST R 34.10-2001 and
- * GOST R 34.10-2012 (256-bit), and 128 for GOST R 34.10-2012 (512-bit).
- * Returns 1 on success, 0 if the transform id is not recognized, and
- * a negative value on error.
+ * Validates the signature size (in bytes) for the given transform:
+ * the RSA key modulus size, 40 for DSA, 64 or 128 for GOST R 34.10-2001
+ * (both its 256-bit and 512-bit parameter sets are valid and the transform
+ * id does not encode which parameter set the key uses), 64 for GOST R
+ * 34.10-2012 (256-bit) and 128 for GOST R 34.10-2012 (512-bit).
+ * Reports an error on any failure (an invalid type for an unrecognized
+ * transform, an invalid size for a size mismatch, or the underlying CAPI
+ * error), so callers must not report the same error again.
+ * Returns 1 if the size is correct, 0 if the size is incorrect, and a
+ * negative value on error.
  */
 static int
-xmlSecMSCryptoSignatureGetExpectedSize(
+xmlSecMSCryptoSignatureValidateSize(
     xmlSecTransformPtr transform,
     HCRYPTKEY hKey,
-    xmlSecSize* expectedSize
+    xmlSecSize dataSize
 ) {
 #ifndef XMLSEC_NO_RSA
     DWORD dwKeyLen;
@@ -329,7 +336,7 @@ xmlSecMSCryptoSignatureGetExpectedSize(
 
     xmlSecAssert2(transform != NULL, -1);
     xmlSecAssert2(hKey != 0, -1);
-    xmlSecAssert2(expectedSize != NULL, -1);
+    xmlSecAssert2(dataSize > 0, -1);
 
 #ifndef XMLSEC_NO_RSA
 #ifndef XMLSEC_NO_MD5
@@ -358,37 +365,63 @@ xmlSecMSCryptoSignatureGetExpectedSize(
             xmlSecMSCryptoError("CryptGetKeyParam", xmlSecTransformGetName(transform));
             return(-1);
         }
-        *expectedSize = (xmlSecSize)(dwKeyLen / 8);
+        if(dataSize != (xmlSecSize)(dwKeyLen / 8)) {
+            xmlSecInvalidSizeError("Signature", dataSize, (xmlSecSize)(dwKeyLen / 8),
+                xmlSecTransformGetName(transform));
+            return(0);
+        }
         return(1);
     }
 #endif /* XMLSEC_NO_RSA */
 
 #ifndef XMLSEC_NO_DSA
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformDsaSha1Id)) {
-        (*expectedSize) = (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN);
+        if(dataSize != (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN)) {
+            xmlSecInvalidSizeError("Signature", dataSize, (2 * XMLSEC_MSCRYPTO_SIGNATURE_DSA_SHA1_HALF_LEN),
+                xmlSecTransformGetName(transform));
+            return(0);
+        }
         return(1);
     }
 #endif /* XMLSEC_NO_DSA */
 
 #ifndef XMLSEC_NO_GOST
+    /* both 256 and 512 bits keys are possible */
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2001GostR3411_94Id)) {
-        *expectedSize = 64;
+        if((dataSize != 64) && (dataSize != 128)) {
+            /* two sizes are valid for this transform, so a single expected
+             * size can not be reported via xmlSecInvalidSizeError */
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_SIZE, xmlSecTransformGetName(transform),
+                "invalid size for 'Signature': actual=" XMLSEC_SIZE_FMT " is neither 64 nor 128",
+                dataSize);
+            return(0);
+        }
         return(1);
     }
 #endif /* XMLSEC_NO_GOST */
 
 #ifndef XMLSEC_NO_GOST2012
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2012_256Id)) {
-        *expectedSize = 64;
+        if(dataSize != 64) {
+            xmlSecInvalidSizeError("Signature", dataSize, (xmlSecSize)64,
+                xmlSecTransformGetName(transform));
+            return(0);
+        }
         return(1);
     }
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2012_512Id)) {
-        *expectedSize = 128;
+        if(dataSize != 128) {
+            xmlSecInvalidSizeError("Signature", dataSize, (xmlSecSize)128,
+                xmlSecTransformGetName(transform));
+            return(0);
+        }
         return(1);
     }
 #endif /* XMLSEC_NO_GOST2012 */
 
-    return(0);
+    /* this is an error */
+    xmlSecInvalidTypeError("Invalid signature algorithm", xmlSecTransformGetName(transform));
+    return(-1);
 }
 
 static int xmlSecMSCryptoSignatureVerify(
@@ -402,7 +435,6 @@ static int xmlSecMSCryptoSignatureVerify(
     int tmp_buf_initialized = 0;
     xmlSecByte *tmpBuf;
     HCRYPTKEY hKey;
-    xmlSecSize expectedSize = 0;
     DWORD dwDataSize;
     DWORD dwError;
     int ret;
@@ -428,19 +460,16 @@ static int xmlSecMSCryptoSignatureVerify(
         goto done;
     }
 
-    /* Validate the signature size against the expected size for the algorithm
-     * before passing it to the CSP. */
-    ret = xmlSecMSCryptoSignatureGetExpectedSize(transform, hKey, &expectedSize);
+    ret = xmlSecMSCryptoSignatureValidateSize(transform, hKey, dataSize);
     if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCryptoSignatureValidateSize", xmlSecTransformGetName(transform));
+        transform->status = xmlSecTransformStatusFail;
         goto done;
     }
     if(ret == 0) {
-        xmlSecInvalidTypeError("Invalid signature algorithm", xmlSecTransformGetName(transform));
-        goto done;
-    }
-    if(dataSize != expectedSize) {
-        xmlSecInvalidSizeError("Signature", dataSize, expectedSize,
-            xmlSecTransformGetName(transform));
+        /* the size mismatch error is already reported by
+         * xmlSecMSCryptoSignatureValidateSize; a wrong-size signature is a
+         * verification failure, not an internal error */
         transform->status = xmlSecTransformStatusFail;
         res = 0;
         goto done;
@@ -513,19 +542,19 @@ static int xmlSecMSCryptoSignatureVerify(
 #endif /* XMLSEC_NO_DSA */
 
 #ifndef XMLSEC_NO_GOST
-    /* The CAPI GOST R 34.10-2001 signature blob is the byte-reversed RFC 4491
-     * octet string, i.e. r in little-endian followed by s in little-endian,
-     * so reversing the whole buffer (rather than each integer half) restores
-     * the s-first big-endian order of the XML signature value. */
+    /* The CAPI GOST R 34.10-2001 signature blob stores r followed by s, both
+     * in little-endian, so reversing the whole buffer (rather than each
+     * integer half) restores the s-first big-endian order of the XML signature
+     * value defined by RFC 4491. */
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2001GostR3411_94Id)) {
         ret = xmlSecMSCryptoConvertEndian(data, tmpBuf, dataSize);
     } else
 #endif /* XMLSEC_NO_GOST */
 
 #ifndef XMLSEC_NO_GOST2012
-    /* Same convention as GOST R 34.10-2001: the CAPI signature blob is the
-     * byte-reversed RFC 9215 octet string, so the whole-buffer reversal
-     * restores the s-first big-endian order of the XML signature value. */
+    /* Same blob layout as GOST R 34.10-2001: r followed by s, both in
+     * little-endian, so the whole-buffer reversal restores the s-first
+     * big-endian order of the XML signature value defined by RFC 9215. */
     if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2012_256Id) ||
         xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2012_512Id)) {
         ret = xmlSecMSCryptoConvertEndian(data, tmpBuf, dataSize);
@@ -830,19 +859,19 @@ xmlSecMSCryptoSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTra
 #endif /* XMLSEC_NO_DSA */
 
 #ifndef XMLSEC_NO_GOST
-            /* The CAPI GOST R 34.10-2001 signature blob is the byte-reversed RFC 4491
-             * octet string, i.e. r in little-endian followed by s in little-endian,
-             * so reversing the whole buffer (rather than each integer half) produces
-             * the s-first big-endian order of the XML signature value. */
+            /* The CAPI GOST R 34.10-2001 signature blob stores r followed by s, both
+             * in little-endian, so reversing the whole buffer (rather than each
+             * integer half) produces the s-first big-endian order of the XML signature
+             * value defined by RFC 4491. */
             if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2001GostR3411_94Id)) {
                 ret = xmlSecMSCryptoConvertEndian(tmpBuf, outBuf, outSize);
             } else
 #endif /* XMLSEC_NO_GOST */
 
 #ifndef XMLSEC_NO_GOST2012
-            /* Same convention as GOST R 34.10-2001: the CAPI signature blob is the
-             * byte-reversed RFC 9215 octet string, so the whole-buffer reversal
-             * produces the s-first big-endian order of the XML signature value. */
+            /* Same blob layout as GOST R 34.10-2001: r followed by s, both in
+             * little-endian, so the whole-buffer reversal produces the s-first
+             * big-endian order of the XML signature value defined by RFC 9215. */
             if (xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2012_256Id) ||
                 xmlSecTransformCheckId(transform, xmlSecMSCryptoTransformGost2012_512Id)) {
                 ret = xmlSecMSCryptoConvertEndian(tmpBuf, outBuf, outSize);

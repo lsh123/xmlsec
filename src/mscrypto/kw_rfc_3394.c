@@ -278,6 +278,7 @@ xmlSecMSCryptoKWAesBlockEncrypt(
     HCRYPTKEY cryptKey = 0;
     xmlSecByte* keyData;
     xmlSecSize keySize;
+    DWORD dwMode;
     DWORD dwKeySize, dwCLen, dwOutSize;
     int res = -1;
 
@@ -318,6 +319,15 @@ xmlSecMSCryptoKWAesBlockEncrypt(
     }
     xmlSecAssert2(cryptKey != 0, -1);
 
+    /* RFC 3394 key wrap applies raw AES to single 16-byte blocks with no
+     * chaining, so force ECB mode explicitly rather than relying on the
+     * provider's default chain mode (CRYPT_MODE_CBC for the Base provider) */
+    dwMode = CRYPT_MODE_ECB;
+    if(!CryptSetKeyParam(cryptKey, KP_MODE, (const BYTE*)&dwMode, 0)) {
+        xmlSecMSCryptoError("CryptSetKeyParam(KP_MODE)", NULL);
+        goto done;
+    }
+
     if(out != in) {
         memcpy(out, in, inSize);
     }
@@ -356,6 +366,7 @@ xmlSecMSCryptoKWAesBlockDecrypt(
     xmlSecByte* keyData;
     xmlSecSize keySize;
     DWORD dwKeySize;
+    DWORD dwMode;
     DWORD dwCLen;
     int res = -1;
 
@@ -395,6 +406,15 @@ xmlSecMSCryptoKWAesBlockDecrypt(
         goto done;
     }
     xmlSecAssert2(cryptKey != 0, -1);
+
+    /* RFC 3394 key wrap applies raw AES to single 16-byte blocks with no
+     * chaining, so force ECB mode explicitly rather than relying on the
+     * provider's default chain mode (CRYPT_MODE_CBC for the Base provider) */
+    dwMode = CRYPT_MODE_ECB;
+    if(!CryptSetKeyParam(cryptKey, KP_MODE, (const BYTE*)&dwMode, 0)) {
+        xmlSecMSCryptoError("CryptSetKeyParam(KP_MODE)", NULL);
+        goto done;
+    }
 
     if(out != in) {
         memcpy(out, in, inSize);

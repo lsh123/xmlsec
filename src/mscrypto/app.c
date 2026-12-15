@@ -120,8 +120,10 @@ xmlSecMSCryptoAppGetCertStoreName(void) {
  * @param type the expected key type. Not used by the MSCrypto back-end and ignored.
  * @param format the key file format.
  * @param pwd the key file password.
- * @param pwdCallback the key password callback.
- * @param pwdCallbackCtx the user context for password callback.
+ * @param pwdCallback the key password callback. Not supported by the MSCrypto
+ * back-end and ignored; the password must be supplied via @p pwd.
+ * @param pwdCallbackCtx the user context for password callback. Not supported
+ * by the MSCrypto back-end and ignored.
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
@@ -197,8 +199,10 @@ xmlSecMSCryptoAppKeyLoadEx(const char *filename, xmlSecKeyDataType type XMLSEC_A
  * @param dataSize the key data size.
  * @param format the key format.
  * @param pwd the key password.
- * @param pwdCallback the key password callback.
- * @param pwdCallbackCtx the user context for password callback.
+ * @param pwdCallback the key password callback. Not supported by the MSCrypto
+ * back-end and ignored; the password must be supplied via @p pwd.
+ * @param pwdCallbackCtx the user context for password callback. Not supported
+ * by the MSCrypto back-end and ignored.
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
@@ -595,7 +599,7 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
 
     wcPwd = xmlSecWin32ConvertUtf8ToUnicode((const xmlChar*)pwd);
     if (wcPwd == NULL) {
-        xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(pw)", NULL);
+        xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(pwd)", NULL);
         goto done;
     }
     /* remember the exact wide-string size so cleanup can wipe the plaintext password */
@@ -629,8 +633,10 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
     while (1) {
         /* CertEnumCertificatesInStore automatically frees the previous certificate context
          * (see https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certenumcertificatesinstore).
-         * A NULL return value indicates the end of the enumeration; no other failure mode is
-         * documented for this function. */
+         * A NULL return value indicates the end of the enumeration; the documented failure
+         * codes either mean the list is exhausted (CRYPT_E_NOT_FOUND, ERROR_NO_MORE_FILES)
+         * or cannot occur here because pCert always comes from hCertStore (E_INVALIDARG),
+         * so treating any NULL return as end-of-enumeration is safe. */
         pCert = CertEnumCertificatesInStore(hCertStore, pCert);
         if(pCert == NULL) {
             break;

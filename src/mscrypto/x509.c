@@ -1205,7 +1205,8 @@ xmlSecMSCryptoASN1IntegerWrite(PCRYPT_INTEGER_BLOB num) {
      * (theoretical) maximum DWORD byte count */
     ret = xmlSecBnInitialize(&bn, (xmlSecSize)num->cbData + 1);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBnInitialize", NULL, "size=%lu", num->cbData + 1);
+        xmlSecInternalError2("xmlSecBnInitialize", NULL,
+            "size=" XMLSEC_SIZE_FMT, (xmlSecSize)num->cbData + 1);
         return(NULL);
     }
 
@@ -1251,6 +1252,7 @@ xmlSecMSCryptoX509SKIWrite(PCCERT_CONTEXT cert, xmlSecBufferPtr buf) {
     /* First check if the SKI extension actually exists, otherwise we get the SHA-1 hash of the public key */
     pCertExt = CertFindExtension(szOID_SUBJECT_KEY_IDENTIFIER, cert->pCertInfo->cExtension, cert->pCertInfo->rgExtension);
     if (pCertExt == NULL) {
+        /* no SKI extension: nothing to write */
         return(0);
     }
 

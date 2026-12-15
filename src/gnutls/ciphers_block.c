@@ -687,16 +687,21 @@ xmlSecGnuTLSBlockCipherExecute(xmlSecTransformPtr transform, int last, xmlSecTra
                 return(0);
             }
             /* last=1: initialize and process everything in one shot (skip CtxUpdate) */
+            if(encrypt && (ctx->isIvPrepended == 0) && (transform->hereNode == NULL)) {
+                /* The IV is not prepended to the output: it must be written
+                 * to the XML transform node via NodeWrite. Without a node
+                 * there is no destination for the generated IV and the
+                 * ciphertext would be undecryptable, so refuse to encrypt. */
+                xmlSecInvalidDataError("nonce is expected to be written to XML transform node",
+                    xmlSecTransformGetName(transform));
+                return(-1);
+            }
             if(ctx->ctxInitialized == 0) {
                 ret = xmlSecGnuTLSBlockCipherCtxInit(ctx, in, out, encrypt, xmlSecTransformGetName(transform));
                 if(ret < 0) {
                     xmlSecInternalError("xmlSecGnuTLSBlockCipherCtxInit", xmlSecTransformGetName(transform));
                     return(-1);
                 }
-            }
-            if(ctx->ctxInitialized == 0) {
-                xmlSecInvalidDataError("not enough data to initialize transform", xmlSecTransformGetName(transform));
-                return(-1);
             }
             ret = xmlSecGnuTLSBlockCipherCtxFinal(ctx, in, out, encrypt, xmlSecTransformGetName(transform));
             if(ret < 0) {

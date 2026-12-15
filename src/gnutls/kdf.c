@@ -1140,7 +1140,7 @@ xmlSecGnuTLSKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCt
 
         /* verify output size */
         if(transform->expectedOutputSize == 0) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL, "KDF output key size is not specified");
+            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_SIZE, NULL, "KDF output key size is not specified");
             return(-1);
         }
 
@@ -1184,10 +1184,10 @@ xmlSecGnuTLSKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCt
                     expectedOutputSize, ctx->u.hkdf.params.keyLength, xmlSecTransformGetName(transform));
                 return(-1);
             }
-            ctx->u.hkdf.params.keyLength = expectedOutputSize;
 
-            ret = xmlSecGnuTLSHkdfGenerateKey(ctx, expectedOutputSize, out,
-                                             xmlSecTransformGetName(transform));
+            /* the output length is passed to the generator directly:
+             * ctx->u.hkdf.params.keyLength is not consumed here */
+            ret = xmlSecGnuTLSHkdfGenerateKey(ctx, expectedOutputSize, out, xmlSecTransformGetName(transform));
             if(ret < 0) {
                 xmlSecInternalError("xmlSecGnuTLSHkdfGenerateKey", xmlSecTransformGetName(transform));
                 return(-1);

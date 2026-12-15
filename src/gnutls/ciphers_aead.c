@@ -337,7 +337,7 @@ xmlSecGnuTLSAeadCipherEncrypt(
     }
 
     if(ctx->isIvPrepended) {
-        /* AES-GCM mode: generate random IV and prepend it to output */
+        /* AES-GCM mode: prepend the IV randomly generated above to the output */
         xmlSecAssert2(plaintext != NULL || inSize == 0, -1);
 
         /* output = IV + ciphertext + tag + extra room */

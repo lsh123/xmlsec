@@ -1208,8 +1208,11 @@ xmlSecGnuTLSSignatureVerify(
         }
     }
 
-    /* In case of a verification failure GNUTLS_E_PK_SIG_VERIFY_FAILED
-       is returned, and GNUTLS_E_SUCCESS (0) on success. */
+    /* In case of a verification failure GNUTLS_E_PK_SIG_VERIFY_FAILED is
+       returned; on success gnutls_pubkey_verify_data2() returns
+       GNUTLS_E_SUCCESS (0) and gnutls_pubkey_verify_hash2() returns a
+       positive value (GnuTLS documents "zero or positive code on success"),
+       so any non-negative value means the signature is good. */
     if(err >= 0) {
         /* signature is good */
         transform->status = xmlSecTransformStatusOk;

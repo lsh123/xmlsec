@@ -503,6 +503,12 @@ xmlSecGnuTLSKeyAgreementGenerateSecret(xmlSecGnuTLSKeyAgreementCtxPtr ctx, xmlSe
     err = gnutls_privkey_derive_secret(myPrivKey, otherPubKey, NULL, &secretDatum, 0);
     if(err != GNUTLS_E_SUCCESS) {
         xmlSecGnuTLSError("gnutls_privkey_derive_secret", err, NULL);
+        /* GnuTLS may free its output buffer internally before returning an
+         * error (e.g. the all-zero shared secret case on the X25519/X448
+         * path, triggered by an identity or small-order peer public key),
+         * leaving secretDatum.data dangling: clear it so the done cleanup
+         * below does not write to or free freed memory */
+        secretDatum.data = NULL;
         goto done;
     }
     if((secretDatum.data == NULL) || (secretDatum.size == 0)) {

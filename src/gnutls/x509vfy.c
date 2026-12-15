@@ -439,7 +439,6 @@ xmlSecGnuTLSX509StoreGetCrls(
     gnutls_x509_crl_t* res;
     xmlSecSize ii, res_size, res_pos = 0;
     xmlSecSize extra_crls_size, ctx_crls_size;
-    time_t verification_time = 0;
     int ret;
 
     xmlSecAssert2(store != NULL, -1);
@@ -460,8 +459,7 @@ xmlSecGnuTLSX509StoreGetCrls(
         return(0);
     }
 
-    /* copy lists, verifying caller-supplied crls before use (store crls
-     * are checked for time validity below) */
+    /* copy lists, verifying caller-supplied crls before use */
     res = (gnutls_x509_crl_t *)xmlMalloc(sizeof(gnutls_x509_crl_t) * res_size);
     if(res == NULL) {
         xmlSecMallocError(sizeof(gnutls_x509_crl_t) * res_size, NULL);
@@ -491,26 +489,16 @@ xmlSecGnuTLSX509StoreGetCrls(
         res[res_pos] = crl;
         ++res_pos;
     }
-    /* gnutls does not check the CRL time window when using CRLs for
-     * revocation decisions, so a store CRL that is not currently valid at
-     * the verification time must not be used: a not-yet-valid CRL would
-     * revoke certificates that were not yet revoked at that time, and an
-     * expired CRL could miss revocations recorded after its nextUpdate
-     * (the OpenSSL backend skips store CRLs outside their validity window
-     * the same way). */
-    if((ctx_crls_size > 0) &&
-       ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) == 0)) {
-        verification_time = xmlSecGnuTLSX509StoreGetCrlVerificationTime(keyInfoCtx,
-            xmlSecKeyDataStoreGetName(store));
-        if(verification_time == (time_t)-1) {
-            xmlFree(res);
-            return(-1);
-        }
-    }
+    /* gnutls assumes CRLs used for revocation decisions were verified
+     * before (its revocation scan does not check CRL signatures or the
+     * CRL time window), so store CRLs must be verified here: a CRL loaded
+     * through the generic API is adopted unverified and a forged one could
+     * falsely revoke valid certificates. Store CRLs that fail verification
+     * (e.g. not yet valid, expired or with a bad signature) are skipped,
+     * the same way store CRLs outside their validity window were skipped
+     * before. */
     for(ii = 0; ii < ctx_crls_size; ++ii) {
         gnutls_x509_crl_t crl;
-        time_t this_update;
-        time_t next_update;
 
         crl = xmlSecPtrListGetItem(&(ctx->crls), ii);
         if(crl == NULL) {
@@ -518,30 +506,16 @@ xmlSecGnuTLSX509StoreGetCrls(
             xmlFree(res);
             return(-1);
         }
-        this_update = gnutls_x509_crl_get_this_update(crl);
-        if(this_update == (time_t)-1) {
-            xmlSecInternalError("gnutls_x509_crl_get_this_update (failed to get CRL thisUpdate time)",
-                xmlSecKeyDataStoreGetName(store));
+
+        /* verify store crl (time + signature); skip it if it fails */
+        ret = xmlSecGnuTLSX509StoreVerifyCrlInternal(store, crl, extra_certs, keyInfoCtx);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecGnuTLSX509StoreVerifyCrlInternal", NULL);
             xmlFree(res);
             return(-1);
-        }
-        /* verification_time stays 0 when the time window check is disabled
-         * (the skip-time-checks flag), so the window check only runs when
-         * it was enabled */
-        if(verification_time > 0) {
-            if(this_update > verification_time) {
-                /* CRL is not yet valid: skip it */
-                continue;
-            }
-            /* nextUpdate is optional (RFC 5280): a missing value means the
-             * CRL never expires */
-            next_update = gnutls_x509_crl_get_next_update(crl);
-            if(next_update != (time_t)-1) {
-                if(next_update <= verification_time) {
-                    /* CRL is expired: skip it */
-                    continue;
-                }
-            }
+        } else if(ret != 1) {
+            /* store crl failed verification: skip it */
+            continue;
         }
         res[res_pos] = crl;
         ++res_pos;

@@ -78,36 +78,36 @@ xmlSecPtrListPtr        xmlSecGnuTLSKeyDataX509GetCrls          (xmlSecKeyDataPt
  * x509 certs utils/helpers
  *
  *****************************************************************************/
-gnutls_x509_crt_t       xmlSecGnuTLSX509CertDup                 (gnutls_x509_crt_t src);
-int                     xmlSecGnuTLSX509CertIsSelfSigned        (gnutls_x509_crt_t cert);
-xmlChar *               xmlSecGnuTLSX509CertGetSubjectDN        (gnutls_x509_crt_t cert);
-xmlChar *               xmlSecGnuTLSX509CertGetIssuerDN         (gnutls_x509_crt_t cert);
-xmlChar *               xmlSecGnuTLSX509CertGetIssuerSerial     (gnutls_x509_crt_t cert);
+gnutls_x509_crt_t           xmlSecGnuTLSX509CertDup                 (gnutls_x509_crt_t src);
+int                         xmlSecGnuTLSX509CertIsSelfSigned        (gnutls_x509_crt_t cert);
+xmlChar *                   xmlSecGnuTLSX509CertGetSubjectDN        (gnutls_x509_crt_t cert);
+xmlChar *                   xmlSecGnuTLSX509CertGetIssuerDN         (gnutls_x509_crt_t cert);
+xmlChar *                   xmlSecGnuTLSX509CertGetIssuerSerial     (gnutls_x509_crt_t cert);
 
-int                     xmlSecGnuTLSX509DigestWrite             (gnutls_x509_crt_t cert,
-                                                                 const xmlChar * algorithm,
-                                                                 xmlSecBufferPtr buf);
+int                         xmlSecGnuTLSX509DigestWrite             (gnutls_x509_crt_t cert,
+                                                                     const xmlChar * algorithm,
+                                                                     xmlSecBufferPtr buf);
 
-gnutls_x509_crt_t       xmlSecGnuTLSX509CertRead                (const xmlSecByte * buf,
-                                                                 xmlSecSize size,
-                                                                 xmlSecKeyDataFormat format);
-int                     xmlSecGnuTLSX509CertDerWrite            (gnutls_x509_crt_t cert,
-                                                                 xmlSecBufferPtr buf);
-void                    xmlSecGnuTLSX509CertDebugDump           (gnutls_x509_crt_t cert,
-                                                                 FILE* output);
-void                    xmlSecGnuTLSX509CertDebugXmlDump        (gnutls_x509_crt_t cert,
-                                                                 FILE* output);
+gnutls_x509_crt_t           xmlSecGnuTLSX509CertRead                (const xmlSecByte * buf,
+                                                                     xmlSecSize size,
+                                                                     xmlSecKeyDataFormat format);
+int                         xmlSecGnuTLSX509CertDerWrite            (gnutls_x509_crt_t cert,
+                                                                     xmlSecBufferPtr buf);
+void                        xmlSecGnuTLSX509CertDebugDump           (gnutls_x509_crt_t cert,
+                                                                     FILE* output);
+void                        xmlSecGnuTLSX509CertDebugXmlDump        (gnutls_x509_crt_t cert,
+                                                                     FILE* output);
 
 
-gnutls_x509_crt_t       xmlSecGnuTLSX509StoreFindCertByValue    (xmlSecKeyDataStorePtr store,
-                                                                 xmlSecKeyX509DataValuePtr x509Value);
-xmlSecKeyPtr            xmlSecGnuTLSX509FindKeyByValue          (xmlSecPtrListPtr keysList,
-                                                                 xmlSecKeyX509DataValuePtr x509Value);
-int                     xmlSecGnuTLSX509StoreVerifyKey          (xmlSecKeyDataStorePtr store,
-                                                                 xmlSecKeyPtr key,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
+gnutls_x509_crt_t           xmlSecGnuTLSX509StoreFindCertByValue    (xmlSecKeyDataStorePtr store,
+                                                                     xmlSecKeyX509DataValuePtr x509Value);
+xmlSecKeyPtr                xmlSecGnuTLSX509FindKeyByValue          (xmlSecPtrListPtr keysList,
+                                                                     xmlSecKeyX509DataValuePtr x509Value);
+int                         xmlSecGnuTLSX509StoreVerifyKey          (xmlSecKeyDataStorePtr store,
+                                                                     xmlSecKeyPtr key,
+                                                                     xmlSecKeyInfoCtxPtr keyInfoCtx);
 
-gnutls_digest_algorithm_t xmlSecGnuTLSX509GetDigestFromAlgorithm (const xmlChar * href);
+gnutls_digest_algorithm_t   xmlSecGnuTLSX509GetDigestFromAlgorithm  (const xmlChar * href);
 
 /******************************************************************************
  *

@@ -176,7 +176,7 @@ xmlSecGnuTLSAppKeyLoadEx(const char *filename, xmlSecKeyDataType type XMLSEC_ATT
     }
     data = xmlSecBufferGetData(&buffer);
     dataSize = xmlSecBufferGetSize(&buffer);
-    if((data == NULL) || (dataSize <= 0)) {
+    if((data == NULL) || (dataSize == 0)) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
             "file %s is empty", xmlSecErrorsSafeString(filename));
         xmlSecBufferFinalize(&buffer);
@@ -350,7 +350,7 @@ xmlSecGnuTLSAppCheckCertMatchesKey(xmlSecKeyPtr key,  gnutls_x509_crt_t cert) {
         xmlSecGnuTLSError("gnutls_pubkey_export2", err, NULL);
         goto done;
     }
-    if((der_pubkey.data == NULL) || (der_pubkey.size <= 0)) {
+    if((der_pubkey.data == NULL) || (der_pubkey.size == 0)) {
         xmlSecInternalError("gnutls_pubkey_export2 returned no data", NULL);
         goto done;
     }
@@ -372,7 +372,7 @@ xmlSecGnuTLSAppCheckCertMatchesKey(xmlSecKeyPtr key,  gnutls_x509_crt_t cert) {
         xmlSecGnuTLSError("gnutls_pubkey_export2", err, NULL);
         goto done;
     }
-    if((der_cert_pubkey.data == NULL) || (der_cert_pubkey.size <= 0)) {
+    if((der_cert_pubkey.data == NULL) || (der_cert_pubkey.size == 0)) {
         xmlSecInternalError("gnutls_pubkey_export2 returned no data", NULL);
         goto done;
     }

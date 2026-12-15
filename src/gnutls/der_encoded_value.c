@@ -241,8 +241,10 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr ke
     datum.data = (xmlSecByte*)data; /* for const */
     XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, datum.size, goto done, xmlSecKeyDataKlassGetName(id));
 
-    /* check that the data is a single complete DER TLV: GnuTLS does not
-     * report extra trailing bytes, so the size is validated explicitly */
+    /* check that the data is a single complete DER TLV: gnutls rejects extra
+     * trailing bytes and indefinite lengths on import, but it does not enforce
+     * strict DER minimal-length encoding (and accepts long-form lengths with
+     * more than 4 bytes), so this check adds those requirements */
     if(xmlSecGnuTLSDerSingleTlvCheck(data, dataSize) == 0) {
         xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER TLV", xmlSecKeyDataKlassGetName(id));
         goto done;

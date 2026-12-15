@@ -184,7 +184,7 @@ xmlSecMSCngConcatKdfSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     return(0);
 }
 
-/* Convert digest href to MSCNG hash algo. MSCNG does not support SHA224. */
+/* Convert digest href to MSCNG hash algo. MSCNG does not support SHA224 or SHA3-224. */
 static LPCWSTR
 xmlSecMSCngConcatKdfGetDigestFromHref(const xmlChar* href) {
     /* xmlSecTransformConcatKdfParamsRead requires a non-NULL DigestMethod href */

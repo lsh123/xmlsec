@@ -403,7 +403,7 @@ xmlSecMSCngHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     } else if(ctx->dgstSizeInBits > (ctx->hashSizeInBytes * 8)) {
         /* reject oversized values: they would cause out-of-bounds reads when
            the truncated digest buffer is accessed in verify/sign paths */
-        xmlSecInvalidSizeMoreThanError("HMAC digest size (bits)",
+        xmlSecInvalidSizeMoreThanError("HMAC output length (bits)",
             ctx->dgstSizeInBits, (ctx->hashSizeInBytes * 8),
             xmlSecTransformGetName(transform));
         goto done;

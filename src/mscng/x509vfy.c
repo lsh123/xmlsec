@@ -475,6 +475,73 @@ xmlSecMSCngX509StoreAdoptCrl(xmlSecKeyDataStorePtr store, PCCRL_CONTEXT crl) {
     return(0);
 }
 
+/* Returns 1 if @p issuerCert is allowed to sign CRLs: the basic constraints
+ * extension must have the cA flag set and, if the key usage extension is
+ * present, it must include cRLSign (RFC 5280, sections 4.2.1.3, 4.2.1.9 and
+ * 6.3.3). A version 1 certificate whose subject and issuer names match
+ * (version 1 certificates can't have extensions) is accepted as in
+ * xmlSecMSCngX509StoreIsCaCert; the self-signature is not verified, but
+ * this is safe because a certificate chain must still reach the trusted
+ * store to be accepted.
+ * Returns 0 if @p issuerCert can't sign CRLs or a negative value if an error occurs. */
+static int
+xmlSecMSCngX509StoreIsCrlIssuerCert(PCCERT_CONTEXT issuerCert) {
+    PCERT_EXTENSION ext;
+    CERT_BASIC_CONSTRAINTS2_INFO basicConstraints;
+    DWORD basicConstraintsSize = sizeof(basicConstraints);
+    BYTE keyUsage = 0;
+    BOOL ret;
+
+    xmlSecAssert2(issuerCert != NULL, -1);
+    xmlSecAssert2(issuerCert->pCertInfo != NULL, -1);
+
+    /* key usage (if present) must allow signing CRLs */
+    ext = CertFindExtension(szOID_KEY_USAGE, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext != NULL) {
+        ret = CertGetIntendedKeyUsage(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+            issuerCert->pCertInfo, &keyUsage, sizeof(keyUsage));
+        if((ret != TRUE) || ((keyUsage & CERT_CRL_SIGN_KEY_USAGE) == 0)) {
+            xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+                "CRL issuer certificate key usage does not allow signing CRLs");
+            return(0);
+        }
+    }
+
+    /* basic constraints must be present and have the cA flag set */
+    ext = CertFindExtension(szOID_BASIC_CONSTRAINTS2, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext == NULL) {
+        if((issuerCert->pCertInfo->dwVersion == CERT_V1) &&
+           (CertCompareCertificateName(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                &(issuerCert->pCertInfo->Subject), &(issuerCert->pCertInfo->Issuer)) == TRUE)
+        ) {
+            return(1);
+        }
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "CRL issuer certificate has no basic constraints extension");
+        return(0);
+    }
+    memset(&basicConstraints, 0, sizeof(basicConstraints));
+    ret = CryptDecodeObjectEx(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+        X509_BASIC_CONSTRAINTS2, ext->Value.pbData, ext->Value.cbData,
+        0, NULL, &basicConstraints, &basicConstraintsSize);
+    if(ret != TRUE) {
+        /* a malformed extension in a certificate from the document is a verification
+         * failure rather than an error */
+        xmlSecMSCngLastError("CryptDecodeObjectEx(X509_BASIC_CONSTRAINTS2)", NULL);
+        return(0);
+    }
+    if(basicConstraints.fCA != TRUE) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "CRL issuer certificate is not a CA certificate");
+        return(0);
+    }
+
+    /* success */
+    return(1);
+}
+
 /* Searches the given stores for a certificate whose subject name matches the
  * CRL issuer and verifies the CRL signature against it. An issuer found in
  * the trusted store is a trust anchor: a valid CRL signature and (when @p time
@@ -482,7 +549,9 @@ xmlSecMSCngX509StoreAdoptCrl(xmlSecKeyDataStorePtr store, PCCRL_CONTEXT crl) {
  * required to chain further to a trusted root; issuers found in the other
  * stores must additionally be valid (time) and chain to a trusted root. The
  * issuer chain validation skips revocation to avoid recursively consulting the
- * CRL being verified.
+ * CRL being verified. Candidate issuer certificates must also be authorized
+ * to sign CRLs (xmlSecMSCngX509StoreIsCrlIssuerCert); issuers that are not
+ * are skipped.
  * Returns 1 if a verifying issuer certificate is found, 0 if none does, or a
  * negative value if an error occurs. If @a sigVerified is not NULL, it is
  * set to 1 when the CRL signature verifies against at least one candidate
@@ -520,12 +589,30 @@ xmlSecMSCngX509StoreVerifyCrlIssuerInStores(
             &(crl->pCrlInfo->Issuer),
             NULL);
         while(issuerCert != NULL) {
-            verified = CryptVerifyCertificateSignatureEx(
-                (HCRYPTPROV_LEGACY)NULL,
-                X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
-                CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)crl,
-                CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
-                0, NULL);
+            int crlIssuerRet;
+
+            /* the CRL issuer must be authorized to sign CRLs (RFC 5280 section
+             * 6.3.3); otherwise an end-entity certificate whose subject matches
+             * the CRL issuer name could sign an accepted CRL */
+            crlIssuerRet = xmlSecMSCngX509StoreIsCrlIssuerCert(issuerCert);
+            if(crlIssuerRet < 0) {
+                xmlSecInternalError("xmlSecMSCngX509StoreIsCrlIssuerCert", NULL);
+                CertFreeCertificateContext(issuerCert);
+                return(-1);
+            }
+
+            /* verified is reset on every iteration: a candidate that verifies
+             * the signature but fails the time or chain checks below falls
+             * through to the next matching certificate */
+            verified = FALSE;
+            if(crlIssuerRet == 1) {
+                verified = CryptVerifyCertificateSignatureEx(
+                    (HCRYPTPROV_LEGACY)NULL,
+                    X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                    CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)crl,
+                    CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
+                    0, NULL);
+            }
             if(verified == TRUE) {
                 int ret;
 
@@ -1160,7 +1247,7 @@ struct xmlSecMSCngX509StoreVerifyCertificateChainStep {
     xmlSecSize depth; /* 0 for the initial certificate; each pushed issuer is one deeper */
 };
 #define XMLSEC_MSCNG_X509_STORE_VERIFY_CERTIFICATE_CHAIN_STEP_SIZE 32
-#define XMLSEC_MSCNG_X509_STORE_VERIFY_CERTIFICATE_CHAIN_MAX_DEPTH 100
+#define XMLSEC_MSCNG_X509_STORE_VERIFY_CERTS_SEEN_MAX_SIZE 100
 #define XMLSEC_MSCNG_X509_CERT_HASH_SIZE 20
 
 /* Returns the SHA1 hash of @p pCert in @p pHash. Returns 0 on success, -1 on error. */
@@ -1212,7 +1299,7 @@ xmlSecMSCngX509StoreVerifyCertificateChain(
 ) {
     struct xmlSecMSCngX509StoreVerifyCertificateChainStep * queue = NULL;
     xmlSecSize queueSize = 0, queueMaxSize = 0;
-    BYTE seenHashes[XMLSEC_MSCNG_X509_STORE_VERIFY_CERTIFICATE_CHAIN_MAX_DEPTH][XMLSEC_MSCNG_X509_CERT_HASH_SIZE];
+    BYTE seenHashes[XMLSEC_MSCNG_X509_STORE_VERIFY_CERTS_SEEN_MAX_SIZE][XMLSEC_MSCNG_X509_CERT_HASH_SIZE];
     xmlSecSize seenSize = 0;
     BYTE hash[XMLSEC_MSCNG_X509_CERT_HASH_SIZE];
     DWORD hashSize;
@@ -1250,10 +1337,12 @@ xmlSecMSCngX509StoreVerifyCertificateChain(
         depth = queue[queueSize - 1].depth;
         --queueSize;
 
-        /* limit the chain depth to avoid excessive work on crafted inputs */
-        if(seenSize >= XMLSEC_MSCNG_X509_STORE_VERIFY_CERTIFICATE_CHAIN_MAX_DEPTH) {
+        /* limit the number of distinct certificates processed to avoid
+         * excessive work on crafted inputs (cycle detection below rejects
+         * exact repeats; this bounds the total work) */
+        if(seenSize >= XMLSEC_MSCNG_X509_STORE_VERIFY_CERTS_SEEN_MAX_SIZE) {
             xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
-                "certificate chain is too deep");
+                "too many distinct certificates in the verification chain");
             res = 0;
             goto done;
         }
@@ -1924,19 +2013,30 @@ static LPTSTR
 xmlSecMSCngX509GetCertName(const xmlChar* name) {
     xmlChar* copy;
     xmlChar* p;
+    xmlChar* cursor;
     LPTSTR res;
 
     xmlSecAssert2(name != 0, NULL);
 
-    /* emailAddress= results in an error, E= does not, so replace the former */
+    /* emailAddress= results in an error, E= does not, so replace the former.
+     * The search cursor is advanced past each replacement instead of restarting the search
+     * from the beginning of the string on every iteration: occurrences of "emailAddress="
+     * can't be closer than 13 chars to each other (the string has no self-overlaps) and the
+     * 13-char replacement can't contain a new occurrence, so skipping ahead never misses an
+     * occurrence; restarting the search from the beginning on every iteration made this loop
+     * quadratic in the number of occurrences, which could be amplified by an attacker with
+     * a large X509SubjectName hint containing many repeated emailAddress RDNs.
+     */
     copy = xmlStrdup(name);
     if(copy == NULL) {
         xmlSecStrdupError(name, NULL);
         return(NULL);
     }
 
-    while((p = (xmlChar*)xmlStrstr(copy, BAD_CAST "emailAddress=")) != NULL) {
+    cursor = copy;
+    while((p = (xmlChar*)xmlStrstr(cursor, BAD_CAST "emailAddress=")) != NULL) {
         memcpy(p, "           E=", 13);
+        cursor = p + 13;
     }
 
     res = xmlSecWin32ConvertUtf8ToTstr(copy);
@@ -2203,7 +2303,7 @@ xmlSecMSCngX509FindCert(HCERTSTORE store, xmlSecMSCngX509FindCertCtxPtr findCert
 /* caller must free returned string with xmlFree() */
 LPCWSTR
 xmlSecMSCngX509GetFriendlyNameUnicode(PCCERT_CONTEXT cert) {
-    DWORD dwPropSize;
+    DWORD dwPropSize = 0;
     PBYTE pbFriendlyName;
     BOOL bRet;
 

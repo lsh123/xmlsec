@@ -416,7 +416,7 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
         }
 
         if(last) {
-            /* close the hash */
+            /* finish the hash */
             status = BCryptFinishHash(
                 ctx->hHash,
                 ctx->pbHash,
@@ -457,8 +457,8 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
 XMLSEC_MSCNG_DIGEST_KLASS_EX(Md5)
 
 /**
- * @brief MD-5 digest transform klass.
- * @return pointer to MD-5 digest transform klass.
+ * @brief MD5 digest transform klass.
+ * @return pointer to MD5 digest transform klass.
  */
 xmlSecTransformId
 xmlSecMSCngTransformMd5GetKlass(void) {

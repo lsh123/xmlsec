@@ -380,9 +380,10 @@ xmlSecMSCngKeyDataCertGetMlKemPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HAND
         goto done;
     }
 
-    /* The SubjectPublicKey field carries the raw ML-KEM public key. Some
-     * encoders (e.g. OpenSSL) prefix it with a single zero byte; strip one
-     * leading zero byte only when the resulting length matches a known
+    /* The SubjectPublicKey field carries the raw ML-KEM public key; RFC 9935
+     * section 4 defines it as exactly 800/1184/1568 octets with no ASN.1
+     * wrapping. As a defensive measure, strip one leading zero byte only when
+     * the current length is invalid and the shortened length matches a known
      * ML-KEM parameter set size. */
     pkData = (const xmlSecByte*)spki->PublicKey.pbData;
     pkSize = (xmlSecSize)spki->PublicKey.cbData;

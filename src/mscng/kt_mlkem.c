@@ -443,7 +443,8 @@ xmlSecMSCngMLKEMDecapsulate(xmlSecMSCngMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTe
 
     inSize = xmlSecBufferGetSize(cipherTextIn);
     if(inSize != ctx->ciphertextSize) {
-        xmlSecInvalidSizeError("Input ciphertext", inSize, ctx->ciphertextSize, NULL);
+        xmlSecInvalidSizeError("Input ciphertext", inSize,
+            (xmlSecSize)ctx->ciphertextSize, NULL);
         return(-1);
     }
     ctBuf = xmlSecBufferGetData(cipherTextIn);
@@ -576,7 +577,8 @@ xmlSecMSCngMLKEMProcess(xmlSecTransformPtr transform, xmlSecTransformCtxPtr tran
         } else {
             /* ignore input data, we are writing the ciphertext from previous encapsulation */
             if(xmlSecBufferGetSize(ciphertext) != ctx->ciphertextSize) {
-                xmlSecInvalidSizeError("KEM ciphertext", xmlSecBufferGetSize(ciphertext), ctx->ciphertextSize, NULL);
+                xmlSecInvalidSizeError("KEM ciphertext", xmlSecBufferGetSize(ciphertext),
+                    (xmlSecSize)ctx->ciphertextSize, NULL);
                 return(-1);
             }
 

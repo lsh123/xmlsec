@@ -36,7 +36,7 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 #define XMLSEC_OPENSSL_NO_STORE           1
 #define XMLSEC_OPENSSL_NO_DEEP_COPY       1
 
-/* BoringSSL (boringssl include/openssl/rand.h) only declares RAND_bytes.
+/* BoringSSL (boringssl include/openssl/rand.h) does not declare RAND_priv_bytes.
  * #ifndef cannot detect a plain function declaration, so the shim must be
  * BoringSSL-only to avoid shadowing the real function on AWS-LC. */
 #ifndef RAND_priv_bytes

@@ -383,6 +383,7 @@ done:
         xmlFree(pbBlob);
     }
     if(hProvider != 0) {
+        /* ignore error */
         NCryptFreeObject(hProvider);
     }
     return(hNCryptKey);
@@ -478,7 +479,7 @@ xmlSecMSCngKeyAgreementGetExpectedSecretSize(xmlSecKeyDataPtr keyValue, xmlSecSi
         BCRYPT_DH_KEY_BLOB* dhkey = (BCRYPT_DH_KEY_BLOB*)pbBlob;
         if(dhkey->dwMagic != BCRYPT_DH_PUBLIC_MAGIC) {
             xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
-                "Unexpected DH blob magic: 0x%08lX", (unsigned long)dhkey->dwMagic);
+                "unexpected DH blob magic: 0x%08lX", (unsigned long)dhkey->dwMagic);
             goto done;
         }
         cbKey = dhkey->cbKey;
@@ -794,7 +795,7 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
         xmlSecInternalError("xmlSecMSCngKeyDataGetPrivkey", NULL);
         goto done;
     }
-    /* pubkey is BCRYPT handle, we need to convert it to NCRYPT handle */
+    /* the pubkey is a BCRYPT handle; we need to convert it to an NCRYPT handle */
     hOtherPubKey = xmlSecMSCngKeyAgreementGetPublicKey(otherKeyValue, hMyPrivKey);
     if(hOtherPubKey == 0) {
         xmlSecInternalError("xmlSecMSCngKeyAgreementGetPublicKey", NULL);

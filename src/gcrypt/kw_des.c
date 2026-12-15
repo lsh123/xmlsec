@@ -432,11 +432,12 @@ xmlSecGCryptKWDes3Encrypt(const xmlSecByte *key, xmlSecSize keySize,
     /*
      * libgcrypt rejects a KEK whose 8-byte subkeys include any of the known
      * weak DES keys (the parity bits are ignored by the check) with
-     * GPG_ERR_WEAK_KEY, unless GCRY_CIPHER_PARAM_NO_WEAK_KEY is set (this
-     * backend never sets it). This is an intentional libgcrypt security
-     * default, but other crypto backends (e.g. the OpenSSL backend, which
-     * uses EVP_des_ede3_cbc) perform no such check, so the same document
-     * and KEK pair may wrap successfully on one backend and fail here.
+     * GPG_ERR_WEAK_KEY, unless weak keys are allowed for the cipher handle
+     * via gcry_cipher_ctl(GCRYCTL_SET_ALLOW_WEAK_KEY) (this backend never
+     * does that). This is an intentional libgcrypt security default, but
+     * other crypto backends (e.g. the OpenSSL backend, which uses
+     * EVP_des_ede3_cbc) perform no such check, so the same document and KEK
+     * pair may wrap successfully on one backend and fail here.
      */
     err = gcry_cipher_setkey(cipherCtx, key, keySize);
     if(err != GPG_ERR_NO_ERROR) {

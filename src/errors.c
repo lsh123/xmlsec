@@ -119,8 +119,8 @@ xmlSecErrorsInit(void) {
 }
 
 /**
- * @brief Cleanups the errors reporting.
- * @details Cleanups the errors reporting. It is called from #xmlSecShutdown function,
+ * @brief Cleans up the errors reporting.
+ * @details Cleans up the errors reporting. It is called from #xmlSecShutdown function,
  * and applications must not call this function directly.
  */
 void
@@ -135,7 +135,7 @@ xmlSecErrorsShutdown(void) {
 
     /* reset the rest of the module state the same way (the values the globals
      * start with), so that an xmlSecShutdown() / xmlSecInit() cycle does not
-     * keep a previously configured error output configuration behind */
+     * leave a previously configured error output configuration behind */
     xmlSecPrintErrorMessages = 1;
     gXmlSecErrorsPrintCryptoLibraryLogOnExitIsEnabled = 0;
 }
@@ -185,7 +185,7 @@ xmlSecErrorsSetSystemCallback(xmlSecErrorsCallback callback) {
 
 /**
  * @brief The default error reporting callback using LibXML.
- * @details The default error reporting callback that utilizes LibXML
+ * @details The default error reporting callback that utilizes the LibXML
  * error reporting xmlGenericError function. Use the
  * #xmlSecErrorsDefaultCallbackEnableOutput function, or install a NULL
  * callback with #xmlSecErrorsSetCallback, to suppress the error output;
@@ -232,7 +232,7 @@ xmlSecErrorsDefaultCallback(const char* file, int line, const char* func,
 
 /**
  * @brief Enables or disables output from the default errors callback.
- * @details Enables or disables calling LibXML2 callback from the default
+ * @details Enables or disables calling the LibXML2 callback from the default
  * errors callback.
  * @param enabled the flag.
  */

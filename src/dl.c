@@ -125,7 +125,7 @@ XMLSEC_PTR_TO_FUNC_IMPL(xmlSecCryptoGetFunctionsCallback)
     } while(0)
 
 static xmlSecCryptoGetFunctionsCallback *
-xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
+xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib) {
     void *getFunctionsPtr;
 
     xmlSecAssert2(lib != NULL, NULL);
@@ -178,7 +178,7 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
     } while(0)
 
 static xmlSecCryptoGetFunctionsCallback *
-xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
+xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib) {
     LPWSTR wcLibFilename;
     void *getFunctionsPtr;
 
@@ -194,7 +194,7 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
     }
 
 #if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-    /* the application is responsible for the policy of loading DLLs (e.g., prevent DLL
+    /* the application is responsible for the policy of loading DLLs (e.g., preventing DLL
      * preloading attacks from the current directory) because we always load the back-end by
      * its bare module name.
      *
@@ -207,7 +207,7 @@ xmlSecCryptoOpenLibraryAndGetFunctions(xmlSecCryptoDLLibraryPtr lib)  {
      * resolution of the back-end DLL, so the secure default is deferred; applications can
      * already select a hardened search order at compile time by defining
      * XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS */
-    lib->handle = LoadLibraryExW(wcLibFilename, NULL,  XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS);
+    lib->handle = LoadLibraryExW(wcLibFilename, NULL, XMLSEC_DL_WIN32_LOAD_LIBRARY_EX_FLAGS);
     if(lib->handle == NULL) {
         xmlSecDLErrorWin32("LoadLibraryExW", lib->filename);
         xmlFree(wcLibFilename);

@@ -127,7 +127,8 @@ xmlSecMSCngAppParseConfig(const char* config, LPTSTR* pCurrentUserStoreName, LPT
  * #xmlSecInit function.
  *
  * @param config the cert store name (or a &lt;user&gt;:&lt;machine&gt; pair of names)
- *         parsed by xmlSecMSCngAppParseConfig, or NULL.
+ * in the format parsed by xmlSecMSCngAppParseConfig, or NULL.
+ *
  * @return 0 on success or a negative value otherwise.
  */
 int
@@ -205,6 +206,7 @@ xmlSecMSCngAppGetLocalMachineCertStoreName(void) {
 
 /**
  * @brief Reads a key from a file.
+ *
  * @param filename the key filename.
  * @param type the expected key type. Not used by the MSCng back-end and ignored.
  * @param format the key file format.
@@ -213,6 +215,7 @@ xmlSecMSCngAppGetLocalMachineCertStoreName(void) {
  * back-end and ignored; the password must be supplied via @p pwd.
  * @param pwdCallbackCtx the user context for password callback. Not supported
  * by the MSCng back-end and ignored.
+ *
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
@@ -297,7 +300,7 @@ xmlSecMSCngAppKeyLoadEx(const char *filename, xmlSecKeyDataType type, xmlSecKeyD
             return(NULL);
         }
 
-        /* Try to read private key first and if no luck, try public key
+        /* Try to read a private key first; if that fails, try the public key.
          *
          * Note: xmlSecMSCngAppKeyReadPrivKeyFromDer() only supports DH, X25519, and ML-KEM
          * private keys; other private key types (RSA/EC/DSA) are not supported in DER form

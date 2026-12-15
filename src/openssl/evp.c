@@ -934,7 +934,7 @@ xmlSecOpenSSLEvpKeyAdopt(EVP_PKEY *pKey) {
 
     id = xmlSecOpenSSLEvpKeyGetKeyDataId(pKey);
     if(id == NULL) {
-        xmlSecInvalidIntegerTypeError("evp key type", xmlSecOpenSSLEvpKeyGetId(pKey), "unsupported evp key type", NULL);
+        xmlSecInvalidIntegerTypeError("evp key type", xmlSecOpenSSLEvpKeyGetId(pKey), "a supported evp key type", NULL);
         return(NULL);
     }
 
@@ -4072,7 +4072,7 @@ xmlSecOpenSSLKeyDataMLDSAGetKL(xmlSecKeyDataPtr data) {
         return(87);
     default:
         xmlSecInvalidIntegerTypeError("evp key type", xmlSecOpenSSLEvpKeyGetId(pKey),
-                "unsupported evp key type", NULL);
+                "a supported evp key type", NULL);
         return(-1);
     }
 }
@@ -4236,7 +4236,7 @@ xmlSecOpenSSLKeyDataMLKEMGetKL(xmlSecKeyDataPtr data) {
         return(1024);
     default:
         xmlSecInvalidIntegerTypeError("evp key type", xmlSecOpenSSLEvpKeyGetId(pKey),
-                "unsupported evp key type", NULL);
+                "a supported evp key type", NULL);
         return(-1);
     }
 }

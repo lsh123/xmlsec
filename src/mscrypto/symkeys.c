@@ -313,7 +313,7 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
     }
     bitLen = rsaPubKey->bitlen;
 
-    /* Modify the Exponent in Key BLOB format; Key BLOB format is documented in SDK */
+    /* Modify the Exponent in Key BLOB format; Key BLOB format is documented in the SDK */
     rsaPubKey->pubexp = 1;
 
     /* Private-key BLOBs, type PRIVATEKEYBLOB, are used to store private keys outside a CSP.
@@ -643,8 +643,9 @@ int
 xmlSecMSCryptoKeyDataAesSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSize bufSize) {
     xmlSecBufferPtr buffer;
 
-    /* the key size is not validated here to match the other backends; an
-     * invalid size is rejected by the AES transforms at use time */
+    /* the key size is not validated here to match the other backends; the
+     * AES cipher transform checks the minimum key size and an oversized key
+     * is truncated to the leading key bytes at use time */
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecMSCryptoKeyDataAesId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
@@ -720,8 +721,9 @@ int
 xmlSecMSCryptoKeyDataDesSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSize bufSize) {
     xmlSecBufferPtr buffer;
 
-    /* the key size is not validated here to match the other backends; an
-     * invalid size is rejected by the DES transforms at use time */
+    /* the key size is not validated here to match the other backends; the
+     * DES cipher transform checks the minimum key size and an oversized key
+     * is truncated to the leading key bytes at use time */
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecMSCryptoKeyDataDesId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);

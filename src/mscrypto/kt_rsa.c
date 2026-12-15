@@ -140,7 +140,7 @@ xmlSecMSCryptoRsaPkcs1OaepFinalize(xmlSecTransformPtr transform) {
     ctx = xmlSecMSCryptoRsaPkcs1OaepGetCtx(transform);
     xmlSecAssert(ctx != NULL);
 
-    if (ctx->data != NULL)  {
+    if (ctx->data != NULL) {
         xmlSecKeyDataDestroy(ctx->data);
         ctx->data = NULL;
     }
@@ -216,7 +216,7 @@ xmlSecMSCryptoRsaPkcs1OaepExecute(xmlSecTransformPtr transform, int last,
 
     if((transform->status == xmlSecTransformStatusWorking) && (last == 0)) {
         /* just do nothing */
-    } else  if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
+    } else if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
         ret = xmlSecMSCryptoRsaPkcs1OaepProcess(transform);
         if(ret < 0) {
             xmlSecInternalError("xmlSecMSCryptoRsaPkcs1OaepProcess",
@@ -429,7 +429,7 @@ xmlSecMSCryptoRsaPkcs1OaepProcess(xmlSecTransformPtr transform) {
         xmlSecBufferMakeSecure(out);
 
         /* The input of CryptDecrypt is expected to be little-endian,
-         * so we have to convert from big-endian to little endian.
+         * so we have to convert from big-endian to little-endian.
          */
         inBuf   = xmlSecBufferGetData(in);
         outBuf  = xmlSecBufferGetData(out);

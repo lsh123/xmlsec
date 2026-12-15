@@ -115,7 +115,6 @@ xmlSecNssX509StoreGetKlass(void) {
  * @param ski the desired certificate SKI.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  *
- *
  * @return pointer to found certificate or NULL if certificate is not found
  * or an error occurs.
  */
@@ -154,7 +153,6 @@ xmlSecNssX509StoreFindCert(xmlSecKeyDataStorePtr store, xmlChar *subjectName,
  * @param ski the desired certificate SKI.
  * @param skiSize the desired certificate SKI size.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
- *
  *
  * @return pointer to found certificate or NULL if certificate is not found
  * or an error occurs.

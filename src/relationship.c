@@ -287,12 +287,15 @@ xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSec
 
 /*
  * Reads the (entity-substituted) value of an attribute found by
- * xmlSecTransformRelationshipFindAttr(). Deliberately differs from
- * xmlGetProp() (which returns NULL for an attribute without child nodes)
- * and returns at least the empty string, so that a value-less attribute
- * counts as an empty Id/SourceId rather than as a missing attribute;
- * returns NULL on a read failure, letting callers distinguish a failed
- * read from an absent attribute.
+ * xmlSecTransformRelationshipFindAttr() (which applies namespace-aware
+ * selection rules, unlike xmlGetProp()). Unlike xmlGetProp() on libxml2
+ * < 2.13.0, which silently falls back to an empty string when the value
+ * read fails, this function returns NULL on a read failure, letting
+ * callers distinguish a failed read from an absent attribute; on success
+ * it returns at least the empty string, so that a value-less attribute
+ * counts as an empty Id/SourceId rather than as a missing attribute
+ * (xmlGetProp() likewise returns the empty string for an attribute
+ * without child nodes).
  */
 static xmlChar*
 xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
@@ -303,11 +306,14 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
     if(attr->children != NULL) {
         value = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(value == NULL) {
-            /* xmlNodeListGetString() only fails (returns NULL) on an out-of-memory
-             * condition: a child list without any text nodes yields an allocated
-             * empty string instead, and an attribute without child nodes at all is
-             * handled above. Either way, reaching NULL here is a read failure
-             * rather than an empty value, so report it instead of silently continuing */
+            /* xmlNodeListGetString() returns NULL on a read failure (an
+             * allocation failure, for instance): an attribute without child
+             * nodes at all is handled above, and on libxml2 >= 2.13.0 a child
+             * list without any text nodes yields an allocated empty string.
+             * Older versions may also return NULL when the child list
+             * produces no output at all; that case is indistinguishable from
+             * a read failure, so report NULL as a failure instead of silently
+             * continuing */
             xmlSecInternalError("xmlNodeListGetString", NULL);
             return(NULL);
         }
@@ -394,7 +400,7 @@ typedef struct _xmlSecRelationshipListItem      xmlSecRelationshipListItem,
 struct _xmlSecRelationshipListItem {
     xmlNodePtr                  node;  /**< the Relationship element. */
     xmlChar*                    id;  /**< the cached value of the Id attribute (NULL if the element has no Id or it could not be read). */
-    xmlSecSize                  index;  /**< the original document position of the element, used as a sort tie-break. */
+    xmlSecSize                  index;  /**< the position of the element in the collected list (document order), used as a sort tie-break. */
 };
 
 static void             xmlSecRelationshipListItemDestroy     (xmlSecPtr item);
@@ -415,7 +421,7 @@ static xmlSecPtrListKlass xmlSecRelationshipListItemKlass = {
  * a list created with xmlSecRelationshipListItemKlass: in that case the list
  * owns the item and destroys it when the list is finalized or emptied.
  * @param node the pointer to the Relationship element.
- * @param index the original document position of @p node (used as a sort tie-break).
+ * @param index the position of @p node in the collected list (document order, used as a sort tie-break).
  * @param transformCtx the transform's chain processing context (may be NULL); used
  *        for reading @p node's Id attribute (the legacy relationship processing mode
  *        matches the attribute by name only, ignoring the namespace).
@@ -444,8 +450,8 @@ xmlSecRelationshipListItemCreate(xmlNodePtr node, xmlSecSize index, xmlSecTransf
      * missing attribute leaves the item with no cached Id (the element is
      * dropped later by xmlSecTransformRelationshipProcessNode, which
      * silently skips nodes without a usable Id). A present attribute can
-     * only fail to produce a value on a read failure (out-of-memory),
-     * which is a real error and fails item creation.
+     * only fail to produce a value on a read failure, which is a real
+     * error and fails item creation.
      */
     attr = xmlSecTransformRelationshipFindAttr(node, xmlSecRelationshipAttrId, transformCtx);
     if(attr != NULL) {
@@ -717,7 +723,7 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
          * local name "Relationship" is not mistaken for a real relationship entry.
          */
         if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
-            /* the current list size is the document position of the new item */
+            /* the current list size is the position of the new item in the collected list (document order) */
             item = xmlSecRelationshipListItemCreate(cur, xmlSecPtrListGetSize(list), transformCtx);
             if(item == NULL) {
                 xmlSecInternalError("xmlSecRelationshipListItemCreate", xmlSecTransformGetName(transform));
@@ -1030,8 +1036,8 @@ xmlSecTransformRelationshipProcessElementNodeChildren(
     return(0);
 }
 
-/* Returns 1 if attribute bound to the Relationships namespace (with a prefix), the reserved local
- * name "xmlns" is excluded; and 0 otherwise */
+/* Returns 1 if an attribute is bound to the Relationships namespace (with a prefix)
+ * and is not the reserved local name "xmlns", 0 otherwise */
 static inline int
 xmlSecTransformRelationshipIsRelationshipAttrWithPrefix(xmlAttrPtr attr)
 {

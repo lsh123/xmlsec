@@ -97,7 +97,7 @@
 #endif /* XMLSEC_NO_EC */
 
 #if !defined(XMLSEC_NO_EC) || !defined(XMLSEC_NO_XDH)
-/* Generic ECDH definitions (may be missing in older MinGW bcrypt.h).
+/* Generic ECDH definitions (may be missing in an older MinGW bcrypt.h).
  * Verified against the Windows SDK bcrypt.h (10.0.26100.0): BCRYPT_ECDH_PUBLIC_GENERIC_MAGIC
  * is 0x504B4345 ('ECKP') and BCRYPT_ECDH_PRIVATE_GENERIC_MAGIC is 0x564B4345 ('ECKV').
  * See https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ */
@@ -118,7 +118,7 @@
 #endif /* BCRYPT_ECC_CURVE_NAME */
 
 #ifndef XMLSEC_NO_XDH
-/* BCrypt curve name for Curve25519 (may be missing in older MinGW bcrypt.h) */
+/* BCrypt curve name for Curve25519 (may be missing in an older MinGW bcrypt.h) */
 #ifndef BCRYPT_ECC_CURVE_25519
 #define BCRYPT_ECC_CURVE_25519              L"curve25519"
 #endif /* BCRYPT_ECC_CURVE_25519 */
@@ -126,33 +126,33 @@
 
 /* ---- wincrypt.h ---------------------------------------------------------- */
 
-/* MinGW may ship older wincrypt.h that lacks CERT_FIND_SHA256_HASH, and it is
+/* MinGW may ship an older wincrypt.h that lacks CERT_FIND_SHA256_HASH, and it is
  * also missing from the Windows SDK 10.0.22621 wincrypt.h (added in SDK
  * 10.0.26100, where CERT_COMPARE_SHA256_HASH is 22). */
 #ifndef CERT_FIND_SHA256_HASH
 #define CERT_FIND_SHA256_HASH               (22 << 16)
 #endif /* CERT_FIND_SHA256_HASH */
 
-/* MinGW may ship older wincrypt.h that lacks the NCRYPT key spec identifier.
+/* MinGW may ship an older wincrypt.h that lacks the NCRYPT key spec identifier.
  * The value 0xFFFFFFFF matches the Windows SDK wincrypt.h (10.0.22621.0 and
  * 10.0.26100.0). */
 #ifndef CERT_NCRYPT_KEY_SPEC
 #define CERT_NCRYPT_KEY_SPEC                0xFFFFFFFF
 #endif /* CERT_NCRYPT_KEY_SPEC */
 
-/* MinGW may ship older wincrypt.h that lacks CRYPT_ACQUIRE_ONLY_NCRYPT_KEY_FLAG.
+/* MinGW may ship an older wincrypt.h that lacks CRYPT_ACQUIRE_ONLY_NCRYPT_KEY_FLAG.
  * The value 0x00040000 matches the Windows SDK wincrypt.h (10.0.22621.0 and
  * 10.0.26100.0). */
 #ifndef CRYPT_ACQUIRE_ONLY_NCRYPT_KEY_FLAG
 #define CRYPT_ACQUIRE_ONLY_NCRYPT_KEY_FLAG  0x00040000
 #endif /* CRYPT_ACQUIRE_ONLY_NCRYPT_KEY_FLAG */
 
-/* MinGW may ship older wincrypt.h that lacks PKCS12_NO_PERSIST_KEY */
+/* MinGW may ship an older wincrypt.h that lacks PKCS12_NO_PERSIST_KEY */
 #ifndef PKCS12_NO_PERSIST_KEY
 #define PKCS12_NO_PERSIST_KEY               0x00008000
 #endif /* PKCS12_NO_PERSIST_KEY */
 
-/* MinGW may ship older wincrypt.h that lacks PKCS12_ALWAYS_CNG_KSP */
+/* MinGW may ship an older wincrypt.h that lacks PKCS12_ALWAYS_CNG_KSP */
 #ifndef PKCS12_ALWAYS_CNG_KSP
 #define PKCS12_ALWAYS_CNG_KSP               0x00000200
 #endif /* PKCS12_ALWAYS_CNG_KSP */

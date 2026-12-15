@@ -416,7 +416,7 @@ xmlSecGCryptAsymKeyDataCheckKeyAlg(gcry_sexp_t key, const char* alg) {
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(alg != NULL, -1);
 
-    /* the algorithm token (dsa/rsa/ecdsa) is present in the public-key,
+    /* the algorithm token (dsa/rsa) is present in the public-key,
        private-key and key-pair S-expressions alike, so its presence
        unambiguously identifies the key type */
     tok = gcry_sexp_find_token(key, alg, 0);

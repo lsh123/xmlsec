@@ -502,7 +502,7 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(
         }
         /*
          * EC_POINT_is_on_curve() returns 1 if the point is on the curve
-         * or a point is at infinity, so the latter is rejected explicitly.
+         * or if the point is at infinity, so the latter is rejected explicitly.
          */
         if((EC_POINT_is_on_curve(peerGroup, peerPubKey, NULL) != 1)
             || (EC_POINT_is_at_infinity(peerGroup, peerPubKey) == 1)) {

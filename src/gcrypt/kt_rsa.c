@@ -834,7 +834,7 @@ xmlSecGCryptRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
 
     /* mgf1 algorithm */
     if (oaepParams.mgf1DigestAlgorithm == NULL) {
-        /* per the XML Encryption specification an unspecified MGF1 defaults to MGF1-SHA1 */
+        /* per the XML Encryption specification, an unspecified MGF1 defaults to MGF1-SHA1 */
 #ifndef XMLSEC_NO_SHA1
         mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;
 #else  /* XMLSEC_NO_SHA1 */

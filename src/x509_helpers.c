@@ -1175,7 +1175,7 @@ xmlSecX509EscapedStringRead(
                 ++ii;
             } else {
                 /* just remove the backslash: per RFC 4514 section 3 a backslash
-                 * may only escape an escapeme character or two hex digits, but
+                 * may only escape an escapable character or two hex digits, but
                  * any other escaped character is accepted here for backwards
                  * compatibility (this leniency predates 1.3.13); note that
                  * this makes "\q" and "q" parse to the same value */

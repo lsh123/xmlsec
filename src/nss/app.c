@@ -413,9 +413,9 @@ xmlSecNssAppInit(const char* config) {
     /* configure PKCS11; NULL description strings keep the NSS defaults */
     PK11_ConfigurePKCS11(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0);
 
-    /* setup for PKCS12, 3DES is explicitly enabled for compatibility with older
-     * PKCS#12 files; report errors but do not fail since the cipher might have been
-     * disabled by NSS policy */
+    /* setup for PKCS12: 3DES and AES ciphers are explicitly enabled for
+     * compatibility with older PKCS#12 files; report errors but do not fail
+     * since the ciphers might have been disabled by NSS policy */
     PORT_SetUCS2_ASCIIConversionFunction(xmlSecNssAppAscii2UCS2Conv);
 
 #ifndef XMLSEC_NO_DES
@@ -1506,7 +1506,7 @@ xmlSecNssAppPkcs12LoadSECItem(SECItem* secItem, const char *pwd,
     }
     /* read pkcs12 bags */
     while (SEC_PKCS12DecoderIterateNext(p12ctx, &dip) == SECSuccess) {
-         if((dip->friendlyName != NULL) && (dip->friendlyName->data != NULL) && (dip->friendlyName->len > 0) ) {
+         if((dip->friendlyName != NULL) && (dip->friendlyName->data != NULL) && (dip->friendlyName->len > 0)) {
             ret = xmlSecKeySetNameEx(key, dip->friendlyName->data, dip->friendlyName->len);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecKeySetNameEx", NULL);

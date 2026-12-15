@@ -758,7 +758,7 @@ xmlSecMSCngKWDes3Finalize(xmlSecTransformPtr transform) {
 }
 
 static int
-xmlSecMSCngKWDes3SetKeyReq(xmlSecTransformPtr transform,  xmlSecKeyReqPtr keyReq) {
+xmlSecMSCngKWDes3SetKeyReq(xmlSecTransformPtr transform, xmlSecKeyReqPtr keyReq) {
     xmlSecMSCngKWDes3CtxPtr ctx;
     int ret;
 

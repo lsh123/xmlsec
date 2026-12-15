@@ -411,10 +411,11 @@ xmlSecMSCngGcmBlockCipherCtxInit(xmlSecMSCngGcmBlockCipherCtxPtr ctx,
      * actual nonce is carried in authInfo.pbNonce, and CNG's GCM implementation
      * takes the nonce from there (verified empirically: the computed tag matches
      * a reference AES-GCM implementation that uses the same pbNonce); BCrypt
-     * requires a non-NULL pbIV buffer to be supplied. With chained calls the pbIV
-     * is ignored as input on the first call, but that call updates it and the
-     * updated value is then used by the subsequent calls, so the buffer is
-     * allocated once here and must not be re-zeroed between calls. */
+     * documents pbIV as optional, but supplying a zeroed block-sized buffer is
+     * harmless. With chained calls the pbIV is ignored as input on the first
+     * call, but that call updates it and the updated value is then used by the
+     * subsequent calls, so the buffer is allocated once here and must not be
+     * re-zeroed between calls. */
     if (ctx->pbIV == NULL) {
         ctx->pbIV = xmlMalloc(blockSize);
         if (ctx->pbIV == NULL) {
@@ -439,7 +440,7 @@ xmlSecMSCngGcmBlockCipherCtxInit(xmlSecMSCngGcmBlockCipherCtxPtr ctx,
     xmlSecAssert2(bytesRead == sizeof(authTagLengths), -1);
 
     /* The BCRYPT_AUTH_TAG_LENGTHS_STRUCT fields are documented in bits
-     * (https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_auth_tag_lengths_struct),
+     * (https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_key_lengths_struct),
      * but the CNG AES-GCM provider reports them in bytes (verified empirically:
      * min=12, max=16, inc=1). A GCM tag is at most 16 bytes, so dwMaxLength > 16 can
      * only be a bits-unit report; normalize it to bytes so the checks below

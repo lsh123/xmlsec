@@ -549,7 +549,7 @@ xmlSecCryptoGetFunctions_openssl(void) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecOpenSSLInit (void)  {
+xmlSecOpenSSLInit (void) {
     /* Check loaded xmlsec library version */
     if(xmlSecCheckVersionExact() != 1) {
         xmlSecInternalError("xmlSecCheckVersionExact", NULL);

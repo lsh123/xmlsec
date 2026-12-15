@@ -88,8 +88,8 @@
     } while(0)
 
 /**
- * @brief Macro. Reports crypto errors from NTSTATUS.
- * @details Macro. The XMLSec library macro for reporting crypto errors from NTSTATUS.
+ * @brief Macro. Reports crypto errors from NTSTATUS with an extra message and one param.
+ * @details Macro. The XMLSec library macro for reporting crypto errors from NTSTATUS with an extra message and one param.
  * See e.g. <http://errorco.de/win32/ntstatus-h/> to look up the matching define.
  * @param errorFunction the failed function name.
  * @param errorObject the specific error object (e.g. transform, key data, etc).

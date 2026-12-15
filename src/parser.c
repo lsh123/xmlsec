@@ -697,7 +697,7 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
 
 /*
  * To block network access and loading of external entities:
- * - XML_PARSE_NO_XXE: disable loading of external content (available >= 2.13.0),
+ * - XML_PARSE_NO_XXE: disable loading of external content (available >= 2.13.0);
  *   it disables the external loading implied by XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR
  *   (the internal DTD subset is still processed) but we keep those in defaults
  *   to make it work if XML_PARSE_NO_XXE is disabled via xmlSecParserSetDefaultOptions()
@@ -742,10 +742,11 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
  * loader (xmlSecSetExternalEntityLoader(NULL)), calls xmlSecShutdown(), or
  * never calls xmlSecInit(), external entities and DTD subsets in
  * XML_PARSE_NOENT | XML_PARSE_DTDLOAD input are resolved by libxml2's
- * permissive default loader instead. Also note that XML_PARSE_NONET has no
- * effect on libxml2 >= 2.15 (the built-in network clients were removed
- * there), so on those versions XML_PARSE_NO_XXE is the only XXE/network
- * hardening bit in the mask.
+ * permissive default loader instead. Also note that XML_PARSE_NONET cannot
+ * block network access by itself on libxml2 >= 2.15 (the built-in network
+ * clients were removed there), but it is still honored by the default entity
+ * loader for http:// URLs and for the XML_INPUT_NETWORK flag passed to
+ * application-registered loaders.
  */
 #if (LIBXML_VERSION < 21300)
 static int g_xmlsec_parser_default_options = XML_PARSE_NONET | XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_NODICT | XML_PARSE_HUGE;
@@ -754,7 +755,7 @@ static int g_xmlsec_parser_default_options = XML_PARSE_NO_XXE | XML_PARSE_NONET 
 #endif /* (LIBXML_VERSION < 21300) */
 /**
  * @brief Gets default LibXML2 parser options.
- * @note Not thread-safe: the value is a process-wide global, set it before
+ * @note Not thread-safe: the value is a process-wide global. Set it before
  * concurrent use of the XML parsing APIs (see xmlSecParserSetDefaultOptions).
  * @return the current default LibXML2 parser options.
  */
@@ -765,7 +766,7 @@ xmlSecParserGetDefaultOptions(void) {
 
 /**
  * @brief Sets default LibXML2 parser options.
- * @details This function replaces the whole mask, it does not add bits to
+ * @details This function replaces the whole mask. It does not add bits to
  * the current value. To weaken a single hardening bit while keeping the
  * rest, mask that bit out of the current value instead; the in-tree pattern
  * in apps/xmlsec.c is:

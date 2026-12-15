@@ -80,11 +80,11 @@ xmlSecMSCngCbcBlockCipherCheckId(xmlSecTransformPtr transform) {
 
 #ifndef XMLSEC_NO_AES
     if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformAes128CbcId)) {
-       return(1);
+        return(1);
     } else if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformAes192CbcId)) {
-       return(1);
+        return(1);
     } else if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformAes256CbcId)) {
-       return(1);
+        return(1);
     }
 #endif /* XMLSEC_NO_AES */
 

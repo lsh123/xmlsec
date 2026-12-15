@@ -2070,8 +2070,8 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
      * (https://github.com/lsh123/xmlsec/issues/515)
      */
 
-     /* explicitly check requirements and use xmlSecKeySwap instead of xmlSecKeyCheckAndSetValue
-      * since all generated keys should not carry any other data from the XML */
+    /* explicitly check requirements and use xmlSecKeySwap instead of xmlSecKeyCheckAndSetValue
+     * since all generated keys should not carry any other data from the XML */
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), generatedKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataKlassGetName(id));

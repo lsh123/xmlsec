@@ -75,7 +75,7 @@ xmlSecBase64IsValidColumns(int columns) {
 
 /**
  * @brief Gets the current default line size.
- * @note Not thread-safe: the value is a process-wide global, set it before
+ * @note Not thread-safe: the value is a process-wide global. Set it before
  * concurrent use of the base64 APIs (see xmlSecBase64SetDefaultLineSize).
  * @return The current default line size.
  */
@@ -455,7 +455,7 @@ xmlSecBase64CtxDecodeByte(xmlSecBase64CtxPtr ctx, xmlSecByte inByte, xmlSecByte*
 
     /* XMLDSig spec cites RFC 2045 for base64 encoding/decoding
      * which doesn't reject non-zero leftover bits as RFC 4648 §3.5
-     * recommends. As an example, both `"QR=="` and `"QQ=="` decode
+     * permits. As an example, both `"QR=="` and `"QQ=="` decode
      * to `0x41` successfully.
      *
      * This lenient behavior is intentional: XMLDSIG 1.1 §6.6.2

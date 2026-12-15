@@ -421,7 +421,7 @@ xmlSecNssKeysStoreFindKeyFromX509Data(
      * GnuTLS twins search the in-memory key store only, as well. */
     key = xmlSecNssX509FindKeyByValue(certDb, keysList, x509Data);
     if(key == NULL) {
-        /* not found */
+        /* not found or an error occurred (the error is already logged by the callee) */
         return(NULL);
     }
 

@@ -45,13 +45,14 @@ static xmlSecCryptoDLFunctionsPtr gXmlSecNssFunctions = NULL;
  * The version guard is driven by SEC_OID_X25519 (and the ecMontKey key type
  * it requires), which was added in NSS 3.103; the XDH transform is disabled
  * for older NSS (see include/xmlsec/nss/crypto.h). SEC_OID_ECDH_KEA, used
- * below for the ECDH security policy check, was added in an earlier release
- * (it is present in NSS 3.102 but absent from the minimum supported NSS
- * 3.91), so on older NSS the CKM_ECDH1_DERIVE mechanism is used for the
- * policy check instead. NSS's mechanism map keeps only the last OID
- * carrying a mechanism, so the mechanism resolves to SEC_OID_ECDH_KEA on
- * releases where that OID exists and to SEC_OID_ANSIX962_EC_PUBLIC_KEY
- * (the closest available proxy) on the oldest releases.
+ * below for the ECDH security policy check, was added in NSS 3.101, so on
+ * older NSS the CKM_ECDH1_DERIVE mechanism is used for the policy check
+ * instead. NSS's mechanism map keeps only the last OID carrying a mechanism,
+ * so the mechanism resolves to SEC_OID_ECDH_KEA on NSS 3.101+, to
+ * SEC_OID_DHSINGLEPASS_STDDH_SHA512KDF_SCHEME on NSS 3.100 (the DHSINGLEPASS
+ * STDDH OIDs carrying this mechanism were added in that release) and to
+ * SEC_OID_ANSIX962_EC_PUBLIC_KEY (the closest available proxy) on the oldest
+ * releases.
  */
 #if (NSS_VMAJOR > 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR >= 103))
 # define XMLSEC_NSS_HAS_KEY_AGREEMENT_OIDS 1
@@ -615,9 +616,11 @@ xmlSecNssUpdateAvailableCryptoTransforms(xmlSecCryptoDLFunctionsPtr functions) {
      * the SEC_OID_ECDH_KEA OID is not guaranteed to exist, so the mechanism
      * itself is used for the NSS security policy check: NSS's mechanism map
      * resolves CKM_ECDH1_DERIVE to the last OID carrying that mechanism,
-     * which is SEC_OID_ECDH_KEA on releases where the OID exists and
-     * SEC_OID_ANSIX962_EC_PUBLIC_KEY (the closest available proxy) on the
-     * oldest releases
+     * which is SEC_OID_ECDH_KEA on NSS 3.101+,
+     * SEC_OID_DHSINGLEPASS_STDDH_SHA512KDF_SCHEME on NSS 3.100 (the
+     * DHSINGLEPASS STDDH OIDs carrying this mechanism were added in that
+     * release) and SEC_OID_ANSIX962_EC_PUBLIC_KEY (the closest available
+     * proxy) on the oldest releases.
      */
     if (xmlSecNssCryptoCheckMechanism(CKM_ECDH1_DERIVE) == 0) {
         functions->transformEcdhGetKlass = NULL;
@@ -861,7 +864,7 @@ xmlSecNssUpdateAvailableCryptoTransforms(xmlSecCryptoDLFunctionsPtr functions) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecNssInit (void)  {
+xmlSecNssInit (void) {
     /* Check loaded xmlsec library version */
     if (xmlSecCheckVersionExact() != 1) {
         xmlSecInternalError("xmlSecCheckVersionExact", NULL);
@@ -1016,8 +1019,8 @@ xmlSecNssGenerateRandom(xmlSecBufferPtr buffer, xmlSecSize size) {
  * @param file the error location file name (__FILE__ macro).
  * @param line the error location line number (__LINE__ macro).
  * @param func the error location function name (__FUNCTION__ macro).
- * @param errorObject the specific error object
- * @param errorSubject the error specific error subject.
+ * @param errorObject the specific error object.
+ * @param errorSubject the specific error subject.
  * @param reason the error code.
  * @param msg the additional error message.
  *

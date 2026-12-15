@@ -1409,7 +1409,7 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* check sizes */
     if (bufLen < (sizeof(BCRYPT_RSAKEY_BLOB) + rsakey->cbPublicExp + rsakey->cbModulus)) {
         xmlSecInternalError3("BCryptExportKey", xmlSecKeyDataKlassGetName(id),
-            "dwBlobLen: %lu; keyLen: %lu", bufLen, rsakey->cbModulus);
+            "dwBlobLen: %lu; cbModulus: %lu", bufLen, rsakey->cbModulus);
         goto done;
 
     }

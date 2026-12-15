@@ -1891,7 +1891,7 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
     ret = xmlSecReplaceContent(transformNode, xsltRoot);
     if(ret < 0) {
         xmlSecInternalError("xmlSecReplaceContent", NULL);
-        /* xsltRoot might be owned by nobody, release just in case */
+        /* xsltRoot may already be detached from xsltDoc; unlink and free it just in case */
         xmlUnlinkNode(xsltRoot);
         xmlFreeNode(xsltRoot);
         xmlFreeDoc(xsltDoc);
@@ -1923,7 +1923,7 @@ xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xs
  * @param prefixList the white space delimited list of namespace prefixes
  *                      for the PrefixList attribute.
  *
- * @return 0 if success or a negative value otherwise (in case of an error
+ * @return 0 on success or a negative value otherwise (in case of an error
  * the XML tree state is undefined and can contain partial modifications).
  */
 int

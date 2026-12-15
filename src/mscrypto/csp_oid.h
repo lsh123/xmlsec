@@ -105,7 +105,7 @@
 #define szOID_CP_DH_12_256 "1.2.643.7.1.1.6.1"
 #define szOID_CP_DH_12_512 "1.2.643.7.1.1.6.2"
 
-/* CRYPT_SIGN_ALG_OID_GROUP_ID: Signature Algorithms OIDs (see https://www.ietf.org/archive/id/draft-smyslov-ike2-gost-08.html#name-asn1-objects) */
+/* CRYPT_SIGN_ALG_OID_GROUP_ID: Signature Algorithms OIDs (see RFC 9385, Section 7.2) */
 #define szOID_CP_GOST_R3411_12_256_R3410 "1.2.643.7.1.1.3.2"
 #define szOID_CP_GOST_R3411_12_512_R3410 "1.2.643.7.1.1.3.3"
 

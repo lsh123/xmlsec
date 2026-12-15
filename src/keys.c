@@ -33,7 +33,7 @@
  *
  *****************************************************************************/
 /**
- * @brief Initializes @p keyUseWith object.
+ * @brief Initializes the @p keyUseWith object.
  * @param keyUseWith the pointer to information about key application/user.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -867,7 +867,9 @@ xmlSecKeyGetValue(xmlSecKeyPtr key) {
 /**
  * @brief Sets the key value (crypto material).
  * @details Sets key value (see also #xmlSecKeyGetValue function). The @p value
- * object will be destroyed by @p key.
+ * object will be destroyed by @p key. Note: the caller must not pass a value
+ * that is already attached to the key's data list (e.g. via #xmlSecKeyAdoptData),
+ * because @p key would then destroy it twice.
  * @param key the pointer to key.
  * @param value the new value.
  *

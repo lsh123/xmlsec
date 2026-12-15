@@ -122,7 +122,6 @@ xmlSecGnuTLSDigestCheckId(xmlSecTransformPtr transform) {
     if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_2012_256Id)) {
         return(1);
     } else
-
     if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_2012_512Id)) {
         return(1);
     } else
@@ -200,7 +199,6 @@ xmlSecGnuTLSDigestInitialize(xmlSecTransformPtr transform) {
     if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_2012_256Id)) {
         ctx->dgstAlgo = GNUTLS_DIG_STREEBOG_256;
     } else
-
     if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_2012_512Id)) {
         ctx->dgstAlgo = GNUTLS_DIG_STREEBOG_512;
     } else

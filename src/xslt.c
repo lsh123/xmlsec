@@ -180,7 +180,7 @@ xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSe
  * Also note that the security preferences apply to the whole process while xmlsec
  * is initialized (see xmlSecTransformXsltInitialize() and the "Initialization and
  * shutdown" tutorial): the application must not call xsltSetDefaultSecurityPrefs()
- * directly while xmlsec is initialized, use this function instead.
+ * directly while xmlsec is initialized: use this function instead.
  *
  * Thread-safety: this function modifies the library-wide (process-global) default
  * security preferences object in place, updating each security category separately
@@ -188,7 +188,7 @@ xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSe
  * it MUST be called from a single thread before any XSLT transformations are started.
  * There is no runtime-safe way to change the policy once transformations are running:
  * calling this function while other threads are performing XSLT transformations is
- * not thread-safe, those transformations may observe a mix of the old and the new
+ * not thread-safe; those transformations may observe a mix of the old and the new
  * security policy and the resulting behavior is unspecified.
  *
  * @param sec the new security preferences

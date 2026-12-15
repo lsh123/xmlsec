@@ -240,9 +240,9 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
     *hPrivateKey = 0;
 
     /* Generate the private key. In the dwFlags parameter the upper 16 bits
-     * select the RSA key length in bits (0 = provider default key size, which
-     * is also what the matching CryptExportKey/KP_KEYLEN round-trip below
-     * assumes); the lower 16 bits select the key flags. CRYPT_EXPORTABLE is
+     * select the RSA key length in bits (0 = provider default key size; the
+     * actual size is read back from the exported blob below); the lower 16 bits
+     * select the key flags. CRYPT_EXPORTABLE is
      * required: the key is exported as a PRIVATEKEYBLOB below, and exporting a
      * private key generated without the flag would fail.
      * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptgenkey */
@@ -259,9 +259,11 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
 
     /* Validate the probed blob size before allocating and writing: the real
      * export below writes keyBlobLen bytes into the buffer, which must at
-     * least hold the PUBLICKEYSTRUC + RSAPUBKEY header. */
+     * least hold the PUBLICKEYSTRUC + RSAPUBKEY header. The blob validation
+     * failures below report plain internal errors: the CryptExportKey calls
+     * themselves succeeded, so GetLastError() would be stale and unrelated. */
     if(keyBlobLen < sizeof(PUBLICKEYSTRUC) + sizeof(RSAPUBKEY)) {
-        xmlSecMSCryptoError2("CryptExportKey", NULL,
+        xmlSecInternalError2("CryptExportKey", NULL,
             "len=%lu", keyBlobLen);
         goto done;
     }
@@ -281,19 +283,21 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
         xmlSecMSCryptoError("CryptExportKey", NULL);
         goto done;
     }
-    CryptDestroyKey(hKey);
+    if(!CryptDestroyKey(hKey)) {
+        xmlSecMSCryptoError("CryptDestroyKey", NULL);
+    }
     hKey = 0;
 
     /* The blob content checks below can only be done once the real export
      * has written the data. */
     pubKeyStruc = (PUBLICKEYSTRUC*)keyBlob;
     if(pubKeyStruc->bVersion != 0x02) {
-        xmlSecMSCryptoError2("CryptExportKey", NULL,
+        xmlSecInternalError2("CryptExportKey", NULL,
             "pubKeyStruc->bVersion=%d", (int)(pubKeyStruc->bVersion));
         goto done;
     }
     if(pubKeyStruc->bType != PRIVATEKEYBLOB) {
-        xmlSecMSCryptoError2("CryptExportKey", NULL,
+        xmlSecInternalError2("CryptExportKey", NULL,
             "pubKeyStruc->bType=%d", (int)(pubKeyStruc->bType));
         goto done;
     }
@@ -303,7 +307,7 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
 
     /* check that we have RSA private key */
     if(rsaPubKey->magic != 0x32415352) {
-        xmlSecMSCryptoError2("CryptExportKey", NULL,
+        xmlSecInternalError2("CryptExportKey", NULL,
             "rsaPubKey->magic=0x%08lx", rsaPubKey->magic);
         goto done;
     }
@@ -326,7 +330,7 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
      * BYTE privateExponent[rsapubkey.bitlen/8];        1/8
      */
     if(keyBlobLen < sizeof(PUBLICKEYSTRUC) + sizeof(RSAPUBKEY) + bitLen / 2 + bitLen / 16) {
-        xmlSecMSCryptoError2("CryptExportKey", NULL, "keyBlobLen=%lu", keyBlobLen);
+        xmlSecInternalError2("CryptExportKey", NULL, "keyBlobLen=%lu", keyBlobLen);
         goto done;
     }
     ptr = (BYTE*)(keyBlob + sizeof(PUBLICKEYSTRUC) + sizeof(RSAPUBKEY));
@@ -378,7 +382,9 @@ done:
         xmlFree(keyBlob);
     }
     if (hKey != 0) {
-        CryptDestroyKey(hKey);
+        if(!CryptDestroyKey(hKey)) {
+            xmlSecMSCryptoError("CryptDestroyKey", NULL);
+        }
     }
 
     return res;
@@ -451,10 +457,14 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         dwSize = sizeof(dwProvSessionKeySize);
         if(!CryptGetKeyParam(hTempKey, KP_KEYLEN, (LPBYTE)&dwProvSessionKeySize, &dwSize, 0)) {
             xmlSecMSCryptoError2("CryptGetKeyParam(KP_KEYLEN)", NULL, "algId=%u", algId);
-            CryptDestroyKey(hTempKey);
+            if(!CryptDestroyKey(hTempKey)) {
+                xmlSecMSCryptoError("CryptDestroyKey", NULL);
+            }
             goto done;
         }
-        CryptDestroyKey(hTempKey);
+        if(!CryptDestroyKey(hTempKey)) {
+            xmlSecMSCryptoError("CryptDestroyKey", NULL);
+        }
 
         /* yell if key is too big (use 64-bit arithmetic to avoid overflow);
          * report a plain size error: this is a logical validation failure,

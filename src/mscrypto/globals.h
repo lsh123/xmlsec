@@ -35,7 +35,11 @@
 
 /* Include common error helper macros. */
 #include "../errors_helpers.h"
-#include "../cast_helpers.h"
+
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Buffer size for MSCrypto error messages.
@@ -46,6 +50,7 @@
 void xmlSecMSCryptoGetErrorMessage      (DWORD dwError,
                                          char *out,
                                          size_t outLen);
+
 
 
 /**
@@ -133,5 +138,9 @@ void xmlSecMSCryptoGetErrorMessage      (DWORD dwError,
                     xmlSecErrorsSafeString(_mscrypto_errBuf)                  \
         );                                                                    \
     } while(0)
+
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */
 
 #endif /* XMLSEC_MSCRYPTO_GLOBALS_H */

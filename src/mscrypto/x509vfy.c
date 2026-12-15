@@ -87,6 +87,8 @@ static PCCERT_CONTEXT xmlSecMSCryptoX509FindCert(HCERTSTORE store,
                          const xmlChar *issuerName, const xmlChar *issuerSerial,
                          const xmlSecByte* ski, xmlSecSize skiSize);
 
+static int xmlSecMSCryptoX509StoreIsCrlIssuerCert(PCCERT_CONTEXT issuerCert);
+
 
 /**
  * @brief The MSCrypto X509 certificates store klass.
@@ -172,8 +174,8 @@ xmlSecMSCryptoUnixTimeToFileTime(time_t t, LPFILETIME pft) {
 
 /* Returns 1 if the certificate is time valid (NotBefore <= time <= NotAfter),
  * 0 if the certificate is not yet valid (NotBefore is in the future), and a
- * negative value if the certificate is expired (NotAfter is in the past) or
- * on an internal error. A NULL time skips the check (skip-time-checks flag). */
+ * negative value if the certificate is expired (NotAfter is in the past).
+ * A NULL time skips the check (skip-time-checks flag). */
 static int
 xmlSecMSCryptoVerifyCertTime(PCCERT_CONTEXT pCert, LPFILETIME pfTime) {
     xmlSecAssert2(pCert != NULL, -1);
@@ -223,7 +225,9 @@ xmlSecMSCryptoVerifyCrlTime(PCCRL_CONTEXT pCrl, LPFILETIME pfTime) {
  * found in the trusted store must additionally be time valid when pfTime is
  * not NULL. Issuers found outside the trusted store must still chain to
  * trust, but that chain validation skips revocation to avoid recursively
- * consulting the CRL being verified. */
+ * consulting the CRL being verified. Candidate issuer certificates must also
+ * be authorized to sign CRLs (xmlSecMSCryptoX509StoreIsCrlIssuerCert);
+ * issuers that are not are skipped. */
 static int
 xmlSecMSCryptoVerifyCrlSignature(
     HCERTSTORE trustedStore,
@@ -249,21 +253,34 @@ xmlSecMSCryptoVerifyCrlSignature(
         NULL);
     while (issuerCert != NULL) {
         int timeRet;
+        int crlIssuerRet;
 
-        /* an issuer found in the trusted store must be time valid when a
-         * verification time is in effect (matches the mscng backend); an
-         * issuer that is not time valid is skipped and the next matching
-         * certificate is tried */
-        timeRet = xmlSecMSCryptoVerifyCertTime(issuerCert, pfTime);
-        if(timeRet > 0) {
-            if (CryptVerifyCertificateSignatureEx(
-                (HCRYPTPROV_LEGACY)NULL,
-                X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
-                CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)pCrl,
-                CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
-                0, NULL) == TRUE) {
-                CertFreeCertificateContext(issuerCert);
-                return(1);
+        /* the CRL issuer must be authorized to sign CRLs (RFC 5280 section
+         * 6.3.3); otherwise an end-entity certificate whose subject matches
+         * the CRL issuer name could sign an accepted CRL */
+        crlIssuerRet = xmlSecMSCryptoX509StoreIsCrlIssuerCert(issuerCert);
+        if(crlIssuerRet < 0) {
+            xmlSecInternalError("xmlSecMSCryptoX509StoreIsCrlIssuerCert", NULL);
+            CertFreeCertificateContext(issuerCert);
+            return(-1);
+        }
+
+        if(crlIssuerRet == 1) {
+            /* an issuer found in the trusted store must be time valid when a
+             * verification time is in effect (matches the mscng backend); an
+             * issuer that is not time valid is skipped and the next matching
+             * certificate is tried */
+            timeRet = xmlSecMSCryptoVerifyCertTime(issuerCert, pfTime);
+            if(timeRet > 0) {
+                if (CryptVerifyCertificateSignatureEx(
+                    (HCRYPTPROV_LEGACY)NULL,
+                    X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                    CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)pCrl,
+                    CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
+                    0, NULL) == TRUE) {
+                    CertFreeCertificateContext(issuerCert);
+                    return(1);
+                }
             }
         }
 
@@ -292,25 +309,41 @@ xmlSecMSCryptoVerifyCrlSignature(
             &(pCrl->pCrlInfo->Issuer),
             NULL);
         while (issuerCert != NULL) {
-            if (CryptVerifyCertificateSignatureEx(
-                (HCRYPTPROV_LEGACY)NULL,
-                X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
-                CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)pCrl,
-                CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
-                0, NULL) == TRUE) {
-                int ret;
+            int crlIssuerRet;
 
-                ret = xmlSecMSCryptoBuildCertChain(
-                    issuerCert, pfTime, trustedStore, untrustedStore, certStore,
-                    NULL, 0); /* do not check for revocation when verifying CRL to avoid infinite recursion */
-                if(ret < 0) {
-                    xmlSecInternalError("xmlSecMSCryptoBuildCertChain", NULL);
-                    CertFreeCertificateContext(issuerCert);
-                    return(-1);
-                }
-                if(ret == 1) {
-                    CertFreeCertificateContext(issuerCert);
-                    return(1);
+            /* the CRL issuer must be authorized to sign CRLs (RFC 5280 section
+             * 6.3.3); BuildCertChain checks the CA-ness of the issuer links
+             * below the start certificate but not the start certificate
+             * itself, so an end-entity certificate whose subject matches the
+             * CRL issuer name could otherwise sign an accepted CRL */
+            crlIssuerRet = xmlSecMSCryptoX509StoreIsCrlIssuerCert(issuerCert);
+            if(crlIssuerRet < 0) {
+                xmlSecInternalError("xmlSecMSCryptoX509StoreIsCrlIssuerCert", NULL);
+                CertFreeCertificateContext(issuerCert);
+                return(-1);
+            }
+
+            if(crlIssuerRet == 1) {
+                if (CryptVerifyCertificateSignatureEx(
+                    (HCRYPTPROV_LEGACY)NULL,
+                    X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                    CRYPT_VERIFY_CERT_SIGN_SUBJECT_CRL, (void*)pCrl,
+                    CRYPT_VERIFY_CERT_SIGN_ISSUER_CERT, (void*)issuerCert,
+                    0, NULL) == TRUE) {
+                    int ret;
+
+                    ret = xmlSecMSCryptoBuildCertChain(
+                        issuerCert, pfTime, trustedStore, untrustedStore, certStore,
+                        NULL, 0); /* do not check for revocation when verifying CRL to avoid infinite recursion */
+                    if(ret < 0) {
+                        xmlSecInternalError("xmlSecMSCryptoBuildCertChain", NULL);
+                        CertFreeCertificateContext(issuerCert);
+                        return(-1);
+                    }
+                    if(ret == 1) {
+                        CertFreeCertificateContext(issuerCert);
+                        return(1);
+                    }
                 }
             }
 
@@ -563,6 +596,73 @@ xmlSecMSCryptoX509StoreIsCaCert(PCCERT_CONTEXT issuerCert) {
     if(basicConstraints.fCA != TRUE) {
         xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
             "issuer certificate is not a CA certificate");
+        return(0);
+    }
+
+    /* success */
+    return(1);
+}
+
+/* Returns 1 if @p issuerCert is allowed to sign CRLs: the basic constraints
+ * extension must have the cA flag set and, if the key usage extension is
+ * present, it must include cRLSign (RFC 5280, sections 4.2.1.3, 4.2.1.9 and
+ * 6.3.3). A version 1 certificate whose subject and issuer names match
+ * (version 1 certificates can't have extensions) is accepted as in
+ * xmlSecMSCryptoX509StoreIsCaCert; the self-signature is not verified, but
+ * this is safe because a certificate chain must still reach the trusted
+ * store to be accepted.
+ * Returns 0 if @p issuerCert can't sign CRLs or a negative value if an error occurs. */
+static int
+xmlSecMSCryptoX509StoreIsCrlIssuerCert(PCCERT_CONTEXT issuerCert) {
+    PCERT_EXTENSION ext;
+    CERT_BASIC_CONSTRAINTS2_INFO basicConstraints;
+    DWORD basicConstraintsSize = sizeof(basicConstraints);
+    BYTE keyUsage = 0;
+    BOOL ret;
+
+    xmlSecAssert2(issuerCert != NULL, -1);
+    xmlSecAssert2(issuerCert->pCertInfo != NULL, -1);
+
+    /* key usage (if present) must allow signing CRLs */
+    ext = CertFindExtension(szOID_KEY_USAGE, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext != NULL) {
+        ret = CertGetIntendedKeyUsage(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+            issuerCert->pCertInfo, &keyUsage, sizeof(keyUsage));
+        if((ret != TRUE) || ((keyUsage & CERT_CRL_SIGN_KEY_USAGE) == 0)) {
+            xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+                "CRL issuer certificate key usage does not allow signing CRLs");
+            return(0);
+        }
+    }
+
+    /* basic constraints must be present and have the cA flag set */
+    ext = CertFindExtension(szOID_BASIC_CONSTRAINTS2, issuerCert->pCertInfo->cExtension,
+        issuerCert->pCertInfo->rgExtension);
+    if(ext == NULL) {
+        if((issuerCert->pCertInfo->dwVersion == CERT_V1) &&
+           (CertCompareCertificateName(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                &(issuerCert->pCertInfo->Subject), &(issuerCert->pCertInfo->Issuer)) == TRUE)
+        ) {
+            return(1);
+        }
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "CRL issuer certificate has no basic constraints extension");
+        return(0);
+    }
+    memset(&basicConstraints, 0, sizeof(basicConstraints));
+    ret = CryptDecodeObjectEx(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+        X509_BASIC_CONSTRAINTS2, ext->Value.pbData, ext->Value.cbData,
+        0, NULL, &basicConstraints, &basicConstraintsSize);
+    if(ret != TRUE) {
+        /* a malformed extension in a certificate from the document is a verification
+         * failure rather than an error */
+        xmlSecMSCryptoError("CryptDecodeObjectEx(X509_BASIC_CONSTRAINTS2)", NULL);
+        return(0);
+    }
+    if(basicConstraints.fCA != TRUE) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
+            "CRL issuer certificate is not a CA certificate");
         return(0);
     }
 
@@ -2017,6 +2117,7 @@ static LPTSTR
 xmlSecMSCryptoX509GetCertName(const xmlChar * name) {
     xmlChar *name2 = NULL;
     xmlChar *p = NULL;
+    xmlChar *cursor = NULL;
     LPTSTR res = NULL;
 
     xmlSecAssert2(name != 0, NULL);
@@ -2025,16 +2126,25 @@ xmlSecMSCryptoX509GetCertName(const xmlChar * name) {
      * This code is not bullet proof and may produce incorrect results if someone has
      * "emailAddress=" string in one of the fields, but it is best I can suggest to fix
      * this problem.
+     * The search cursor is advanced past each replacement instead of restarting the search
+     * from the beginning of the string on every iteration: occurrences of "emailAddress="
+     * can't be closer than 13 chars to each other (the string has no self-overlaps) and the
+     * 13-char replacement can't contain a new occurrence, so skipping ahead never misses an
+     * occurrence; restarting the search from the beginning on every iteration made this loop
+     * quadratic in the number of occurrences, which could be amplified by an attacker with
+     * a large X509SubjectName hint containing many repeated emailAddress RDNs.
      */
     name2 = xmlStrdup(name);
     if(name2 == NULL) {
         xmlSecStrdupError(name, NULL);
         return(NULL);
     }
-    while( (p = (xmlChar*)xmlStrstr(name2, BAD_CAST "emailAddress=")) != NULL) {
+    cursor = name2;
+    while((p = (xmlChar*)xmlStrstr(cursor, BAD_CAST "emailAddress=")) != NULL) {
         /* replace the 13-char "emailAddress=" with a 13-char dummy so the DN length is
          * preserved; MSCrypto does not support the emailAddress attribute. */
         memcpy(p, "           E=", 13);
+        cursor = p + 13;
     }
 
     /* get name */
@@ -2190,7 +2300,7 @@ xmlSecMSCryptoX509GetNameString(PCCERT_CONTEXT pCertContext, DWORD dwType, DWORD
 
     /* get size first */
     dwSize = CertGetNameString(pCertContext, dwType, dwFlags, pvTypePara, NULL, 0);
-    if(dwSize <= 0) {
+    if(dwSize == 0) {
         xmlSecMSCryptoError("CertGetNameString", NULL);
         return (NULL);
     }
@@ -2204,7 +2314,7 @@ xmlSecMSCryptoX509GetNameString(PCCERT_CONTEXT pCertContext, DWORD dwType, DWORD
 
     /* actually get the name */
     dwSize = CertGetNameString(pCertContext, dwType, dwFlags, pvTypePara, name, dwSize);
-    if(dwSize <= 0) {
+    if(dwSize == 0) {
         xmlSecMSCryptoError("CertGetNameString", NULL);
         xmlFree(name);
         return (NULL);

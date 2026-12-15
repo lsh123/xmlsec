@@ -173,6 +173,13 @@ xmlSecGCryptBlockCipherCtxUpdate(xmlSecGCryptBlockCipherCtxPtr ctx,
          * for padding check */
         inBlocks = (inSize - 1) / blockSize;
     }
+    if(inBlocks == 0) {
+        /* decryption: the input holds less than two complete blocks, so
+         * there is nothing to decrypt yet; the single block is kept in the
+         * input buffer for the padding check/removal in the Final() call
+         * (the openssl backend has the same guard) */
+        return(0);
+    }
     inSize = inBlocks * blockSize;
 
     /* we write out the input size plus maybe one block */

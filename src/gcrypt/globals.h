@@ -67,9 +67,10 @@
  */
 #define xmlSecGCryptError(errorFunction, errCode, errorObject)              \
     do {                                                                    \
-        const gcry_err_code_t _gcrypt_errCode = gcry_err_code(errCode);     \
-        const char* _gcrypt_source = gcry_strsource(errCode);               \
-        const char* _gcrypt_message = gcry_strerror(errCode);               \
+        const gcry_error_t _gcrypt_error = (errCode);                       \
+        const gcry_err_code_t _gcrypt_errCode = gcry_err_code(_gcrypt_error); \
+        const char* _gcrypt_source = gcry_strsource(_gcrypt_error);         \
+        const char* _gcrypt_message = gcry_strerror(_gcrypt_error);         \
         xmlSecError(XMLSEC_ERRORS_HERE,                                     \
                     (const char*)(errorObject),                             \
                     (errorFunction),                                        \
@@ -92,9 +93,10 @@
  */
 #define xmlSecGCryptError2(errorFunction, errCode, errorObject, msg, param) \
     do {                                                                    \
-        const gcry_err_code_t _gcrypt_errCode = gcry_err_code(errCode);     \
-        const char* _gcrypt_source = gcry_strsource(errCode);               \
-        const char* _gcrypt_message = gcry_strerror(errCode);               \
+        const gcry_error_t _gcrypt_error = (errCode);                       \
+        const gcry_err_code_t _gcrypt_errCode = gcry_err_code(_gcrypt_error); \
+        const char* _gcrypt_source = gcry_strsource(_gcrypt_error);         \
+        const char* _gcrypt_message = gcry_strerror(_gcrypt_error);         \
         xmlSecError(XMLSEC_ERRORS_HERE,                                     \
                     (const char*)(errorObject),                             \
                     (errorFunction),                                        \

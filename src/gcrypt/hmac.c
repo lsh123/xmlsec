@@ -274,6 +274,7 @@ xmlSecGCryptHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     ctx = xmlSecGCryptHmacGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->digestCtx != NULL, -1);
+    xmlSecAssert2(ctx->ctxInitialized == 0, -1);
 
     value = xmlSecKeyGetValue(key);
     xmlSecAssert2(xmlSecKeyDataCheckId(value, xmlSecGCryptKeyDataHmacId), -1);
@@ -415,12 +416,10 @@ xmlSecGCryptHmacExecute(xmlSecTransformPtr transform, int last, xmlSecTransformC
             xmlSecAssert2(dgstSize <= sizeof(ctx->dgst), -1);
             memcpy(ctx->dgst, dgst, dgstSize);
 
-            /* check/set the result digest size */
-            if(ctx->dgstSizeInBits == 0) {
-                ctx->dgstSizeInBits = dgstSize * 8; /* no dgst size specified, use all we have */
-            }
-
-            /* HMACOutputLength can only truncate the digest, not extend it past the bytes we have */
+            /* check the result digest size: dgstSizeInBits is always preset
+             * by Initialize() (and possibly truncated by NodeRead), so it
+             * cannot be zero here; HMACOutputLength can only truncate the
+             * digest, not extend it past the bytes we have */
             if(XMLSEC_BITS_TO_BYTES(ctx->dgstSizeInBits) > dgstSize) {
                 xmlSecInvalidSizeMoreThanError("HMAC output length",
                     XMLSEC_BITS_TO_BYTES(ctx->dgstSizeInBits), dgstSize,

@@ -18,6 +18,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private.h>
 
 #include <xmlsec/gcrypt/crypto.h>
 
@@ -220,11 +221,19 @@ typedef struct _xmlSecGCryptAsn1EcObjectIdToCurve {
 } xmlSecGCryptAsn1EcObjectIdToCurve;
 
 static const xmlSecGCryptAsn1EcObjectIdToCurve g_xmlSecGCryptAsn1EcObjectIdToCurves[] = {
-    { "prime192v1",     { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x01 } }, /* OBJ_X9_62_prime192v1 */
-    { "secp224r1",      { 0x2B,0x81,0x04,0x00,0x21,0x00,0x00,0x00 } }, /* OBJ_secp224r1 */
-    { "prime256v1",     { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x07 } }, /* OBJ_X9_62_prime256v1 */
-    { "secp384r1",      { 0x2B,0x81,0x04,0x00,0x22,0x00,0x00,0x00 } }, /* OBJ_secp384r1 */
-    { "secp521r1",      { 0x2B,0x81,0x04,0x00,0x23,0x00,0x00,0x00 } }, /* OBJ_secp521r1 */
+    { "prime192v1",      { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x01 } }, /* OBJ_X9_62_prime192v1 */
+    { "secp224r1",       { 0x2B,0x81,0x04,0x00,0x21,0x00,0x00,0x00 } }, /* OBJ_secp224r1 */
+    { "prime256v1",      { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x07 } }, /* OBJ_X9_62_prime256v1 */
+    { "secp384r1",       { 0x2B,0x81,0x04,0x00,0x22,0x00,0x00,0x00 } }, /* OBJ_secp384r1 */
+    { "secp521r1",       { 0x2B,0x81,0x04,0x00,0x23,0x00,0x00,0x00 } }, /* OBJ_secp521r1 */
+    { "secp256k1",       { 0x2B,0x81,0x04,0x00,0x0A,0x00,0x00,0x00 } }, /* OBJ_secp256k1 */
+    { "brainpoolP160r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x01 } }, /* OBJ_brainpoolP160r1 */
+    { "brainpoolP192r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x03 } }, /* OBJ_brainpoolP192r1 */
+    { "brainpoolP224r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x05 } }, /* OBJ_brainpoolP224r1 */
+    { "brainpoolP256r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x07 } }, /* OBJ_brainpoolP256r1 */
+    { "brainpoolP320r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x09 } }, /* OBJ_brainpoolP320r1 */
+    { "brainpoolP384r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0B } }, /* OBJ_brainpoolP384r1 */
+    { "brainpoolP512r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0D } }, /* OBJ_brainpoolP512r1 */
 };
 
 static const char*
@@ -535,6 +544,7 @@ xmlSecGCryptAsn1GuessKeyType(
     xmlSecAssert2(objectids != NULL, xmlSecGCryptDerKeyTypeAuto);
 
     /* EC key should have the curve object id */
+#ifndef XMLSEC_NO_EC
     if(xmlSecGCryptAsn1IsECKey(objectids, objectids_num) != 0) {
         if(integers_num > XMLSEC_GCRYPT_ASN1_ECDSA_PUB_NUM) {
             /* 2 or more integers: a private key (version + d, with or without the
@@ -549,6 +559,11 @@ xmlSecGCryptAsn1GuessKeyType(
             return(xmlSecGCryptDerKeyTypeAuto);
         }
     }
+#else
+    /* EC keys are not recognized in this build (see the note below), so the
+     * object id count is not used */
+    XMLSEC_UNREFERENCED(objectids_num);
+#endif /* XMLSEC_NO_EC */
 
     /* try other keys */
     /* Note: this guessing is inherently heuristic. An RSA public key is only
@@ -556,13 +571,21 @@ xmlSecGCryptAsn1GuessKeyType(
      * a 2-integer key with a small first integer (for example, an EC private key
      * missing both its curve OID and its optional public point, which flattens to
      * version + d) is not treated as an RSA key and is rejected with a
-     * "number of parameters" error below instead of a garbage key being built. */
+     * "number of parameters" error below instead of a garbage key being built.
+     * Key types disabled in this build via XMLSEC_NO_DSA, XMLSEC_NO_RSA or
+     * XMLSEC_NO_EC are not guessed (their cases in the switch below and in
+     * xmlSecGCryptParseDer are compiled out), so a key of a disabled algorithm
+     * is reported as an unknown key shape instead of hitting an
+     * "unsupported key type" error for a valid enum value. */
     switch(integers_num) {
+#ifndef XMLSEC_NO_DSA
     case XMLSEC_GCRYPT_ASN1_DSA_PUB_NUM:
         return(xmlSecGCryptDerKeyTypePublicDsa);
     case XMLSEC_GCRYPT_ASN1_DSA_PRIV_NUM:
         return(xmlSecGCryptDerKeyTypePrivateDsa);
+#endif /* XMLSEC_NO_DSA */
 
+#ifndef XMLSEC_NO_RSA
     case XMLSEC_GCRYPT_ASN1_RSA_PUB_NUM:
         /* a real RSA modulus is at least 512 bits long; 512 is a heuristic
            threshold (libgcrypt itself accepts smaller moduli), used to tell a
@@ -574,6 +597,7 @@ xmlSecGCryptAsn1GuessKeyType(
         return(xmlSecGCryptDerKeyTypeAuto);
     case XMLSEC_GCRYPT_ASN1_RSA_PRIV_NUM:
         return(xmlSecGCryptDerKeyTypePrivateRsa);
+#endif /* XMLSEC_NO_RSA */
     default:
         return(xmlSecGCryptDerKeyTypeAuto);
     }
@@ -596,7 +620,10 @@ xmlSecGCryptParseDer(
     xmlSecKeyDataPtr key_data = NULL;
     gcry_sexp_t s_pub_key = NULL;
     gcry_sexp_t s_priv_key = NULL;
+#if !defined(XMLSEC_NO_DSA) || !defined(XMLSEC_NO_RSA) || !defined(XMLSEC_NO_EC)
+    /* at least one key algorithm is enabled and its case below uses err */
     gcry_error_t err;
+#endif /* !defined(XMLSEC_NO_DSA) || !defined(XMLSEC_NO_RSA) || !defined(XMLSEC_NO_EC) */
     gcry_mpi_t integers[20];
     xmlSecSize integers_num = 0;
     unsigned long integers_tags[20];

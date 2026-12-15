@@ -532,6 +532,13 @@ xmlSecGCryptPkSignatureFinalize(xmlSecTransformPtr transform) {
  * @details This backend encodes the DSA signature components (r and s) as fixed
  * 20-byte (160-bit) values, so DSA keys with a q larger than 160 bits (e.g.
  * 2048-bit keys with a 256-bit q) are not supported and must be rejected.
+ * Keys with a q smaller than 160 bits are rejected as well: this backend feeds
+ * the digest to libgcrypt as a non-opaque value, which libgcrypt does not
+ * truncate to the q size, so signing and verification with such keys would
+ * not interoperate with standard implementations (FIPS 186 truncates the
+ * digest to the leftmost q bits); q values below 160 bits are non-standard
+ * anyway (FIPS 186 requires a 160-bit q for DSA with SHA-1, and libgcrypt
+ * refuses to generate such keys).
  * @param key_data the DSA key data.
  * @return 0 if the q parameter size is supported or a negative value otherwise.
  */
@@ -565,8 +572,8 @@ xmlSecGCryptPkSignatureCheckDsaKeyQSize(xmlSecKeyDataPtr key_data) {
     qBits = gcry_mpi_get_nbits(m_q);
     gcry_mpi_release(m_q);
 
-    if(qBits > 160) {
-        xmlSecInvalidDataError("DSA keys with a q parameter larger than 160 bits are not supported by this backend", NULL);
+    if(qBits != 160) {
+        xmlSecInvalidDataError("DSA keys with a q parameter of a size other than 160 bits are not supported by this backend", NULL);
         return(-1);
     }
 
@@ -594,8 +601,9 @@ xmlSecGCryptPkSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecAssert2(key_data != NULL, -1);
 
 #ifndef XMLSEC_NO_DSA
-    /* reject DSA keys with a q larger than 160 bits: this backend encodes the
-     * signature components (r and s) as fixed 20-byte values */
+    /* reject DSA keys with a q of a size other than 160 bits: this backend
+     * encodes the signature components (r and s) as fixed 20-byte values and
+     * does not truncate the digest to a smaller q */
     if(ctx->keyId == xmlSecGCryptKeyDataDsaId) {
         ret = xmlSecGCryptPkSignatureCheckDsaKeyQSize(key_data);
         if(ret < 0) {
@@ -878,7 +886,8 @@ xmlSecGCryptAppendMpi(gcry_mpi_t a, xmlSecBufferPtr out, xmlSecSize min_size) {
  *
  * The DSA signature components (r and s) are each fixed at 20 bytes (160 bits),
  * matching the 160-bit q of the legacy 1024-bit DSA / DSA-SHA1 algorithm. This
- * backend does not support larger DSA keys (e.g. 2048-bit with a 256-bit q).
+ * backend does not support DSA keys with a q of a size other than 160 bits
+ * (e.g. 2048-bit keys with a 256-bit q).
  *
  *****************************************************************************/
 #define XMLSEC_GCRYPT_DSA_SIG_SIZE  20

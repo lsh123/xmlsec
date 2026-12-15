@@ -499,8 +499,9 @@ xmlSecGCryptAppKeysMngrCertLoadMemory(xmlSecKeysMngrPtr mngr,
 
 /**
  * @brief Initializes the default key manager for GCrypt.
- * @details Initializes @p mngr with simple keys store #xmlSecSimpleKeysStoreId
- * and a default GCrypt crypto key data store.
+ * @details Initializes @p mngr with simple keys store #xmlSecSimpleKeysStoreId.
+ * Note that the GCrypt backend does not add any key data stores to the keys
+ * manager (see #xmlSecGCryptKeysMngrInit).
  *
  * @param mngr the pointer to keys manager.
  * @return 0 on success or a negative value otherwise.

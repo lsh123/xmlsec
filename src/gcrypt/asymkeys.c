@@ -365,26 +365,27 @@ xmlSecGCryptAsymSExpDup(gcry_sexp_t pKey) {
     gcry_sexp_t res = NULL;
     xmlSecByte *buf = NULL;
     gcry_error_t err;
+    size_t bufSize;
     size_t size;
 
     xmlSecAssert2(pKey != NULL, NULL);
 
-    size = gcry_sexp_sprint(pKey, GCRYSEXP_FMT_ADVANCED, NULL, 0);
-    if(size == 0) {
+    bufSize = gcry_sexp_sprint(pKey, GCRYSEXP_FMT_ADVANCED, NULL, 0);
+    if(bufSize == 0) {
         xmlSecGCryptError("gcry_sexp_sprint", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
         goto done;
     }
 
-    buf = (xmlSecByte *)xmlMalloc(size);
+    buf = (xmlSecByte *)xmlMalloc(bufSize);
     if(buf == NULL) {
-        xmlSecMallocError(size, NULL);
+        xmlSecMallocError(bufSize, NULL);
         goto done;
     }
 
-    size = gcry_sexp_sprint(pKey, GCRYSEXP_FMT_ADVANCED, buf, size);
+    size = gcry_sexp_sprint(pKey, GCRYSEXP_FMT_ADVANCED, buf, bufSize);
     if(size == 0) {
         xmlSecGCryptError2("gcry_sexp_sprint", (gcry_error_t)GPG_ERR_NO_ERROR, NULL,
-                           "size" XMLSEC_SIZE_T_FMT, size);
+                           "size=" XMLSEC_SIZE_T_FMT, bufSize);
         goto done;
     }
 
@@ -396,7 +397,7 @@ xmlSecGCryptAsymSExpDup(gcry_sexp_t pKey) {
 
 done:
     if(buf != NULL) {
-        xmlSecMemCleanse(buf, size);
+        xmlSecMemCleanse(buf, bufSize);
         xmlFree(buf);
     }
     return (res);
@@ -1716,7 +1717,7 @@ typedef struct _xmlSecGCryptKeyDataEcCurveOidToName {
 static const xmlSecGCryptKeyDataEcCurveOidToName g_xmlSecGCryptKeyDataEcCurveOidToName[] = {
     { "prime192v1",      "1.2.840.10045.3.1.1" },
     { "prime256v1",      "1.2.840.10045.3.1.7" },
-    { "secp192r1",       "1.3.132.0.32" },
+    { "secp192r1",       "1.2.840.10045.3.1.1" },
     { "secp224r1",       "1.3.132.0.33" },
     { "secp256r1",       "1.2.840.10045.3.1.7" },
     { "secp384r1",       "1.3.132.0.34" },

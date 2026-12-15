@@ -142,6 +142,10 @@ int                xmlSecMSCngKeyDataDhPubkeyWrite                  (BCRYPT_KEY_
                                                                      xmlSecKeyValueDhPtr dhValue);
 xmlSecKeyDataPtr   xmlSecMSCngKeyDataDhReadFromPkcs8Der             (const xmlSecByte* derData,
                                                                       DWORD derDataLen);
+int                xmlSecMSCngKeyDataCertGetDhPubkey                (PCERT_PUBLIC_KEY_INFO spki,
+                                                                     BCRYPT_KEY_HANDLE* key,
+                                                                     const xmlSecByte** q,
+                                                                     DWORD* qLen);
 #endif /* XMLSEC_NO_DH */
 
 /* OID for X942 Diffie-Hellman key agreement; always ANSI LPSTR per CAPI design,
@@ -242,8 +246,7 @@ int                xmlSecMSCngKeyDataCertGetXdhPubkey               (PCERT_PUBLI
 #ifndef XMLSEC_NO_MLDSA
 
 /* CNG ML-DSA (PQDSA) definitions. The Windows SDK used at build time may lack
- * some or all of them; the values below were verified against the CNG ML-DSA
- * provider on Windows 11 version 26H2 (build 26300). */
+ * some or all of them. */
 #ifndef BCRYPT_MLDSA_ALGORITHM
 #define BCRYPT_MLDSA_ALGORITHM            L"ML-DSA"
 #endif /* BCRYPT_MLDSA_ALGORITHM */

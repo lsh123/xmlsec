@@ -298,7 +298,8 @@ xmlSecMSCngKeyDataX509AdoptCrl(xmlSecKeyDataPtr data, PCCRL_CONTEXT crl) {
  * @brief Gets the certificate from which the key was extracted.
  * @param data the pointer to X509 key data.
  * @return the key's certificate or NULL if key data was not used for key
- * extraction.
+ * extraction. The returned PCCERT_CONTEXT is owned by the key data and
+ * must NOT be CertFreeCertificateContext()-ed by the caller.
  */
 PCCERT_CONTEXT
 xmlSecMSCngKeyDataX509GetKeyCert(xmlSecKeyDataPtr data) {
@@ -678,7 +679,8 @@ xmlSecMSCngASN1IntegerWrite(PCRYPT_INTEGER_BLOB num) {
      * (theoretical) maximum DWORD byte count */
     ret = xmlSecBnInitialize(&bn, (xmlSecSize)num->cbData + 1);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecBnInitialize", NULL, "size=%lu", num->cbData + 1);
+        xmlSecInternalError2("xmlSecBnInitialize", NULL, "size=" XMLSEC_SIZE_FMT,
+            (xmlSecSize)num->cbData + 1);
         return(NULL);
     }
 

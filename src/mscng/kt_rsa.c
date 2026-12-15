@@ -283,7 +283,9 @@ xmlSecMSCngRsaPkcs1OaepProcess(xmlSecTransformPtr transform) {
     if(transform->operation == xmlSecTransformOperationEncrypt) {
         /** ENCRYPT */
 
-        /* expect inSize < outSize after the checks above; re-check defensively */
+        /* defensive re-check: the checks above only reject inSize > keySize,
+         * so an input of exactly keySize bytes still reaches this branch; the
+         * PKCS#1/OAEP checks below reject it with a more accurate bound */
         if(inSize >= outSize) {
             xmlSecInvalidSizeMoreThanError("Input data", inSize, keySize,
                 xmlSecTransformGetName(transform));

@@ -26,7 +26,7 @@
 
 /* ---- bcrypt.h: algorithm identifiers ------------------------------------- */
 
-/* HKDF support requires Windows 10 1709+ (SDK 10.0.16299+) */
+/* HKDF support requires Windows 10 1803+ (SDK 10.0.17134+) */
 #ifndef BCRYPT_HKDF_ALGORITHM
 #define BCRYPT_HKDF_ALGORITHM               L"HKDF"
 #endif /* BCRYPT_HKDF_ALGORITHM */

@@ -523,7 +523,8 @@ static void xmlSecMSCngSignatureFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecMSCngSignatureCtx));
 }
 
-static int xmlSecMSCngSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
+static int
+xmlSecMSCngSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecMSCngSignatureCtxPtr ctx;
     xmlSecKeyDataPtr value;
 
@@ -576,6 +577,39 @@ static int xmlSecMSCngSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr
         }
     }
 #endif /* XMLSEC_NO_MLDSA */
+
+#ifndef XMLSEC_NO_DSA
+    /* the xmlsec DSA signature layout is fixed at 2 * signatureHalfSize bytes
+     * for the transform (see xmlSecMSCngSignatureInitialize) while the CNG
+     * signature size is 2 * qSize; reject keys with a q larger than the
+     * transform half size (e.g. DSA-SHA1 with a 256-bit q key, a combination
+     * that FIPS 186-4 does not permit) up front, so that the mismatch produces
+     * a clear diagnostic instead of a confusing CNG error during signing or
+     * verification */
+    if(ctx->keyId == xmlSecMSCngKeyDataDsaId) {
+        BCRYPT_KEY_HANDLE pubkey;
+        DWORD qSize = 0;
+        int ret;
+
+        pubkey = xmlSecMSCngKeyDataGetPubkey(value);
+        if(pubkey == 0) {
+            xmlSecInternalError("xmlSecMSCngKeyDataGetPubkey", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
+        ret = xmlSecMSCngDsaGetQSizeInBytes(pubkey, &qSize);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngDsaGetQSizeInBytes", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
+        if(qSize > ctx->signatureHalfSize) {
+            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
+                "DSA transform/key q size mismatch");
+            return(-1);
+        }
+    }
+#endif /* XMLSEC_NO_DSA */
 
     /* free previous value (if any) */
     if(ctx->data != NULL) {
@@ -715,11 +749,12 @@ static int xmlSecMSCngSignatureSetKeyReq(xmlSecTransformPtr transform,  xmlSecKe
  * https://www.w3.org/TR/xmldsig-core1/#sec-DSA and
  * https://www.w3.org/TR/xmldsig-core1/#sec-ECDSA the signature value consists
  * of the concatenation of the octet-encodings of r and s, each of a fixed
- * size: the size of the group order q for DSA or the size of the base point
- * order of the curve in bytes for ECDSA (e.g. 32 for the P-256 curve and 66
- * for the P-521 curve). The input is left unchanged when it already has the
- * expected length; otherwise the leading zeros are added (too short) or
- * stripped (too long, after verifying they are actually zero).
+ * size: for DSA the hash-derived signature half size (see the DSA section
+ * comment above: 20 bytes for DSA-SHA1, 32 bytes for DSA-SHA256) or the size
+ * of the base point order of the curve in bytes for ECDSA (e.g. 32 for the
+ * P-256 curve and 66 for the P-521 curve). The input is left unchanged when it
+ * already has the expected length; otherwise the leading zeros are added (too
+ * short) or stripped (too long, after verifying they are actually zero).
 */
 static int
 xmlSecMSCngSignatureFixBrokenJava(xmlSecMSCngSignatureCtxPtr ctx,
@@ -1139,7 +1174,7 @@ xmlSecMSCngSignatureVerify(xmlSecTransformPtr transform,
 
     /* for non-DSA keys (e.g. ECDSA) the full hash length (cbHash) is passed
      * to CNG: when the hash is longer than the EC field size, CNG is expected
-     * to truncate it to the leftmost bits per SEC1 v2 / RFC 6931, the same
+     * to truncate it to the leftmost bits per SEC1 v2, the same
      * truncation that is applied explicitly above for DSA */
     XMLSEC_SAFE_CAST_SIZE_TO_ULONG(dataSize, dwDataSize, goto done, xmlSecTransformGetName(transform));
     status = BCryptVerifySignature(
@@ -1393,7 +1428,7 @@ xmlSecMSCngSignatureSign(
 
     /* for non-DSA keys (e.g. ECDSA) the full hash length (cbHash) is passed
      * to CNG: when the hash is longer than the EC field size, CNG is expected
-     * to truncate it to the leftmost bits per SEC1 v2 / RFC 6931, the same
+     * to truncate it to the leftmost bits per SEC1 v2, the same
      * truncation that is applied explicitly above for DSA */
     /* calculate the length of the signature; this size probe passes
      * pPaddingInfo=NULL and dwFlags=0 on purpose - NCryptSignHash only needs

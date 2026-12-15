@@ -321,8 +321,9 @@ xmlSecMSCngKWAesSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     }
 
     /* build the wrapped-key blob (BCRYPT_KEY_DATA_BLOB_HEADER prefixed AES key)
-     * once and cache it in the ctx; it is constant for the whole transform
-     * lifetime and is fed to BCryptImportKey on every block call. */
+     * and cache it in the ctx; SetKey rebuilds it from the current key on every
+     * call (SetKey may be invoked more than once on the same transform), and the
+     * cached blob is then fed to BCryptImportKey on every block call. */
     keyData = xmlSecBufferGetData(&(ctx->parentCtx.keyBuffer));
     keySize = xmlSecBufferGetSize(&(ctx->parentCtx.keyBuffer));
     xmlSecAssert2(keyData != NULL, -1);

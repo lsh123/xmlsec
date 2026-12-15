@@ -541,7 +541,6 @@ xmlSecMSCngHkdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     }
 
     /* set hash algorithm */
-    /* the helper reports the invalid algorithm href itself */
     ctx->pszAlgId = xmlSecMSCngKdfGetHashAlgoFromHref(ctx->hkdfParams.prfAlgorithmHref);
     if(ctx->pszAlgId == NULL) {
         xmlSecInternalError("xmlSecMSCngKdfGetHashAlgoFromHref", xmlSecTransformGetName(transform));

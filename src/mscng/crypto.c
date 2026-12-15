@@ -133,7 +133,7 @@ xmlSecCryptoGetFunctions_mscng(void) {
     int isPbkdf2Supported = xmlSecMSCngIsAlgorithmSupported(BCRYPT_PBKDF2_ALGORITHM, 0, NULL);
 #endif /* XMLSEC_NO_PBKDF2 */
 
-    /* HKDF requires Windows 10 1709+ (Redstone 3). */
+    /* HKDF requires Windows 10 1803+ (Redstone 4). */
 #ifndef XMLSEC_NO_HKDF
     int isHkdfSupported = xmlSecMSCngIsAlgorithmSupported(BCRYPT_HKDF_ALGORITHM, 0, NULL);
 #endif /* XMLSEC_NO_HKDF */
@@ -158,7 +158,7 @@ xmlSecCryptoGetFunctions_mscng(void) {
     int isMlDsaSupported = xmlSecMSCngIsAlgorithmSupported(BCRYPT_MLDSA_ALGORITHM, 0, NULL);
 #endif /* XMLSEC_NO_MLDSA */
 
-    /* ML-KEM (FIPS 203) requires Windows 11 25H2+ or Windows Server 2025. */
+    /* ML-KEM (FIPS 203) requires Windows 11 24H2+ or Windows Server 2025. */
 #ifndef XMLSEC_NO_MLKEM
     int isMlKemSupported = xmlSecMSCngIsAlgorithmSupported(BCRYPT_MLKEM_ALGORITHM, 0, NULL);
 #endif /* XMLSEC_NO_MLKEM */

@@ -68,6 +68,14 @@ xmlSecMSCngKeyDataCertGetPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HANDLE* k
     }
 #endif /* XMLSEC_NO_DSA */
 
+#ifndef XMLSEC_NO_DH
+    /* CryptImportPublicKeyInfoEx2 does not support the X9.42 DH OID, so fall
+     * back to BCryptImportKeyPair with a manually constructed blob. */
+    if((spki->Algorithm.pszObjId != NULL) && (strcmp(spki->Algorithm.pszObjId, szOID_X942_DH) == 0)) {
+        return(xmlSecMSCngKeyDataCertGetDhPubkey(spki, key, NULL, NULL));
+    }
+#endif /* XMLSEC_NO_DH */
+
 
 #ifndef XMLSEC_NO_XDH
     /* X25519 (OID 1.3.101.110) uses a 32-byte raw u-coordinate in SubjectPublicKey;
@@ -166,6 +174,10 @@ static int
 xmlSecMSCngKeyDataAdoptCert(xmlSecKeyDataPtr data, PCCERT_CONTEXT cert, xmlSecKeyDataType type) {
     xmlSecMSCngKeyDataCtxPtr ctx;
     BCRYPT_KEY_HANDLE hPubKey;
+#ifndef XMLSEC_NO_DH
+    const xmlSecByte* pQ = NULL;
+    DWORD pQLen = 0;
+#endif /* XMLSEC_NO_DH */
     int ret;
 
     xmlSecAssert2(xmlSecKeyDataIsValid(data), -1);
@@ -194,13 +206,33 @@ xmlSecMSCngKeyDataAdoptCert(xmlSecKeyDataPtr data, PCCERT_CONTEXT cert, xmlSecKe
         ctx->privkeyNeedsFree = needsFree;
     }
 
-    ret = xmlSecMSCngKeyDataCertGetPubkey(&(cert->pCertInfo->SubjectPublicKeyInfo), &hPubKey);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCngKeyDataCertGetPubkey", NULL);
-        return(-1);
+#ifndef XMLSEC_NO_DH
+    if(xmlSecKeyDataCheckId(data, xmlSecMSCngKeyDataDhId)) {
+        ret = xmlSecMSCngKeyDataCertGetDhPubkey(&(cert->pCertInfo->SubjectPublicKeyInfo), &hPubKey, &pQ, &pQLen);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngKeyDataCertGetDhPubkey", NULL);
+            return(-1);
+        }
+    } else
+#endif /* XMLSEC_NO_DH */
+    {
+        ret = xmlSecMSCngKeyDataCertGetPubkey(&(cert->pCertInfo->SubjectPublicKeyInfo), &hPubKey);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngKeyDataCertGetPubkey", NULL);
+            return(-1);
+        }
     }
 
     ctx->pubkey = hPubKey;
+#ifndef XMLSEC_NO_DH
+    if(xmlSecKeyDataCheckId(data, xmlSecMSCngKeyDataDhId)) {
+        ret = xmlSecMSCngKeyDataSetDhQ(data, pQ, pQLen);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngKeyDataSetDhQ", NULL);
+            return(-1);
+        }
+    }
+#endif /* XMLSEC_NO_DH */
     ctx->cert = cert;
 
     return(0);
@@ -1178,6 +1210,16 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
          * <Modulus> or <Exponent> element reaches here; report it as invalid
          * key data instead of an internal error */
         xmlSecInvalidDataError("invalid RSA key data (empty modulus or public exponent)", NULL);
+        goto done;
+    }
+
+    /* BCRYPT_RSAKEY_BLOB.BitLength is a DWORD, so reject modulus values whose
+     * bit count (mSize * 8) does not fit in that field; this also prevents the
+     * blob size arithmetic below from wrapping on 32-bit builds, where
+     * XMLSEC_SAFE_CAST_SIZE_TO_ULONG degenerates to an unchecked cast */
+    if(mSize > (ULONG_MAX / 8)) {
+        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
+            "size=" XMLSEC_SIZE_FMT, mSize);
         goto done;
     }
 
@@ -2495,6 +2537,167 @@ done:
 }
 
 
+#ifndef XMLSEC_NO_DH
+/**
+ * @brief Imports a DH (X9.42) public key from a certificate SubjectPublicKeyInfo.
+ * @param spki SubjectPublicKeyInfo of the certificate.
+ * @param key receives the imported BCRYPT key handle on success.
+ * @param q receives the parsed subgroup order q pointer on success (optional).
+ * @param qLen receives the parsed subgroup order q length on success (optional).
+ * @return 0 on success or a negative value if an error occurs.
+ *
+ * CryptImportPublicKeyInfoEx2 does not support the szOID_X942_DH OID, so the
+ * group parameters and the public value are decoded manually and a
+ * BCRYPT_DH_KEY_BLOB is constructed and imported with BCryptImportKeyPair.
+ * This mirrors the DH handling in xmlSecMSCngAppKeyReadPubKeyFromDer.
+ */
+int
+xmlSecMSCngKeyDataCertGetDhPubkey(
+    PCERT_PUBLIC_KEY_INFO spki,
+    BCRYPT_KEY_HANDLE* key,
+    const xmlSecByte** q,
+    DWORD* qLen
+) {
+    const xmlSecByte* pP = NULL;
+    DWORD pPLen = 0;
+    const xmlSecByte* pG = NULL;
+    DWORD pGLen = 0;
+    const xmlSecByte* pQ = NULL;
+    DWORD pQLen = 0;
+    const xmlSecByte* pY = NULL;
+    DWORD pYLen = 0;
+    DWORD cbKey;
+    PUCHAR pbPubBlob = NULL;
+    DWORD cbPubBlob;
+    BCRYPT_DH_KEY_BLOB* dhPub;
+    BCRYPT_ALG_HANDLE hAlg = NULL;
+    BCRYPT_KEY_HANDLE hKey = NULL;
+    NTSTATUS status;
+    int ret = -1;
+
+    xmlSecAssert2(spki != NULL, -1);
+    xmlSecAssert2(key != NULL, -1);
+    if((q == NULL) != (qLen == NULL)) {
+        xmlSecInternalError("DH SPKI: q and qLen outputs must both be NULL or non-NULL", NULL);
+        return(-1);
+    }
+
+    (*key) = NULL;
+    if(q != NULL) {
+        (*q) = NULL;
+        (*qLen) = 0;
+    }
+
+    if((spki->Algorithm.Parameters.cbData == 0) || (spki->Algorithm.Parameters.pbData == NULL)) {
+        xmlSecInternalError("DH SPKI: missing AlgorithmIdentifier.Parameters", NULL);
+        return(-1);
+    }
+    if((spki->PublicKey.cbData == 0) || (spki->PublicKey.pbData == NULL)) {
+        xmlSecInternalError("DH SPKI: missing PublicKey bits", NULL);
+        return(-1);
+    }
+
+    /* The DH SubjectPublicKey BIT STRING has no unused bits; a non-zero value
+     * would make the trailing padding bits part of the parsed Y value, so
+     * reject such SPKIs (matching the other SPKI parsers in this backend). */
+    if(spki->PublicKey.cUnusedBits != 0) {
+        xmlSecInvalidDataError("DH SPKI: PublicKey BIT STRING has unused bits", NULL);
+        return(-1);
+    }
+
+    ret = xmlSecMSCngDhParseDhParameters(
+        spki->Algorithm.Parameters.pbData, spki->Algorithm.Parameters.cbData,
+        &pP, &pPLen, &pG, &pGLen, &pQ, &pQLen);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngDhParseDhParameters", NULL);
+        return(-1);
+    }
+
+    /* Parse Y from PublicKey bits (BIT STRING content = DER INTEGER Y;
+     * xmlSecMSCngDerDecodeInteger parses the TLV and strips the sign byte) */
+    pY = xmlSecMSCngDerDecodeInteger(spki->PublicKey.pbData,
+        spki->PublicKey.pbData + spki->PublicKey.cbData, &pYLen);
+    if(pY == NULL) {
+        xmlSecInternalError("DH SPKI: failed to parse public key INTEGER Y", NULL);
+        return(-1);
+    }
+
+    /* validate the public value at import time: 2 <= Y <= P - 2 */
+    ret = xmlSecMSCngDhValidatePublicRangeRaw(pP, (xmlSecSize)pPLen, pY, (xmlSecSize)pYLen);
+    if(ret < 0) {
+        return(-1);
+    }
+
+    cbKey = pPLen;
+    if(cbKey > XMLSEC_MSCNG_DH_MAX_P_SIZE) {
+        xmlSecInvalidSizeMoreThanError("DH P size", (xmlSecSize)cbKey, (xmlSecSize)XMLSEC_MSCNG_DH_MAX_P_SIZE, NULL);
+        return(-1);
+    }
+
+    cbPubBlob = sizeof(BCRYPT_DH_KEY_BLOB) + cbKey * 3;
+    pbPubBlob = (PUCHAR)xmlMalloc(cbPubBlob);
+    if(pbPubBlob == NULL) {
+        xmlSecMallocError(cbPubBlob, NULL);
+        goto done;
+    }
+    memset(pbPubBlob, 0, cbPubBlob);
+    dhPub = (BCRYPT_DH_KEY_BLOB*)pbPubBlob;
+    dhPub->dwMagic = BCRYPT_DH_PUBLIC_MAGIC;
+    dhPub->cbKey = cbKey;
+    ret = xmlSecMSCngDhBlobCopy(pbPubBlob + sizeof(BCRYPT_DH_KEY_BLOB),             cbKey, pP, pPLen);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngDhBlobCopy(P)", NULL);
+        goto done;
+    }
+    ret = xmlSecMSCngDhBlobCopy(pbPubBlob + sizeof(BCRYPT_DH_KEY_BLOB) + cbKey,     cbKey, pG, pGLen);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngDhBlobCopy(G)", NULL);
+        goto done;
+    }
+    ret = xmlSecMSCngDhBlobCopy(pbPubBlob + sizeof(BCRYPT_DH_KEY_BLOB) + cbKey * 2, cbKey, pY, pYLen);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngDhBlobCopy(Y)", NULL);
+        goto done;
+    }
+
+    status = BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_DH_ALGORITHM, NULL, 0);
+    if(status != STATUS_SUCCESS) {
+        xmlSecMSCngNtError("BCryptOpenAlgorithmProvider(DH pub)", NULL, status);
+        goto done;
+    }
+    status = BCryptImportKeyPair(hAlg, NULL, BCRYPT_DH_PUBLIC_BLOB, &hKey, pbPubBlob, cbPubBlob, 0);
+    if(status != STATUS_SUCCESS) {
+        xmlSecMSCngNtError("BCryptImportKeyPair(DH pub cert)", NULL, status);
+        goto done;
+    }
+
+    (*key) = hKey;
+    hKey = NULL; /* ownership transferred to the caller */
+    if(q != NULL) {
+        (*q) = pQ;
+        (*qLen) = pQLen;
+    }
+    ret = 0;
+
+done:
+    if(pbPubBlob != NULL) {
+        xmlFree(pbPubBlob);
+    }
+    if(hAlg != NULL) {
+        status = BCryptCloseAlgorithmProvider(hAlg, 0);
+        if(status != STATUS_SUCCESS) {
+            xmlSecMSCngNtError("BCryptCloseAlgorithmProvider(hAlg)", NULL, status);
+            /* ignore error */
+        }
+    }
+    if(hKey != NULL) {
+        BCryptDestroyKey(hKey);
+    }
+    return(ret);
+}
+#endif /* XMLSEC_NO_DH */
+
+
 /**
  * @brief Loads a public key of any supported type (RSA, DSA, EC, DH, X25519, ML-DSA, ML-KEM) from a raw SubjectPublicKeyInfo DER blob.
  * @param derData DER-encoded SubjectPublicKeyInfo.
@@ -2575,16 +2778,13 @@ xmlSecMSCngAppKeyReadPubKeyFromDer(const xmlSecByte* derData, xmlSecSize derData
             goto done;
         }
 
-        /* Parse Y from PublicKey bits (BIT STRING content = DER INTEGER Y) */
-        {
-            const xmlSecByte* pkBits = spki->PublicKey.pbData;
-            DWORD pkBitsLen = spki->PublicKey.cbData;
-            if(pkBitsLen > 1 && *pkBits == 0x00) { pkBits++; pkBitsLen--; }
-            pY = xmlSecMSCngDerDecodeInteger(pkBits, pkBits + pkBitsLen, &pYLen);
-            if(pY == NULL) {
-                xmlSecInternalError("DH SPKI: failed to parse public key INTEGER Y", NULL);
-                goto done;
-            }
+        /* Parse Y from PublicKey bits (BIT STRING content = DER INTEGER Y;
+         * xmlSecMSCngDerDecodeInteger parses the TLV and strips the sign byte) */
+        pY = xmlSecMSCngDerDecodeInteger(spki->PublicKey.pbData,
+            spki->PublicKey.pbData + spki->PublicKey.cbData, &pYLen);
+        if(pY == NULL) {
+            xmlSecInternalError("DH SPKI: failed to parse public key INTEGER Y", NULL);
+            goto done;
         }
 
         /* validate the public value at import time: 2 <= Y <= P - 2 */

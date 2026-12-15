@@ -243,6 +243,7 @@ xmlSecMSCngXdhBuildPrivBlobAndImport(BCRYPT_ALG_HANDLE hAlg, const xmlSecByte* p
     PUCHAR pb = NULL;
     BCRYPT_ECCKEY_BLOB* pHdr;
     DWORD cb;
+    xmlSecByte* dd;
     NTSTATUS status;
     int res = -1;
 
@@ -275,6 +276,12 @@ xmlSecMSCngXdhBuildPrivBlobAndImport(BCRYPT_ALG_HANDLE hAlg, const xmlSecByte* p
     /* v-coord (offset 40) stays zero (unused for Montgomery curve) */
     /* private scalar d */
     memcpy(pb + sizeof(BCRYPT_ECCKEY_BLOB) + 2 * XMLSEC_MSCNG_XDH_CBKEY_SIZE, pScalar, XMLSEC_MSCNG_XDH_CBKEY_SIZE);
+
+    /* Apply RFC 7748 §5 scalar clamping to the copied scalar */
+    dd = pb + sizeof(BCRYPT_ECCKEY_BLOB) + 2 * XMLSEC_MSCNG_XDH_CBKEY_SIZE;
+    dd[0] &= 0xF8;
+    dd[XMLSEC_MSCNG_XDH_CBKEY_SIZE - 1] &= 0x7F;
+    dd[XMLSEC_MSCNG_XDH_CBKEY_SIZE - 1] |= 0x40;
 
     /* Import private key with a placeholder public key (base point u=9); skip public
      * key validation so BCrypt accepts the blob.
@@ -536,7 +543,7 @@ xmlSecMSCngKeyDataXdhReadFromPkcs8Der(const xmlSecByte* derData, DWORD derDataLe
        pki->PrivateKey.pbData == NULL ||
        pki->PrivateKey.pbData[0] != 0x04 /* OCTET STRING */ ||
        pki->PrivateKey.pbData[1] != XMLSEC_MSCNG_XDH_CBKEY_SIZE   /* length */ ||
-        pki->PrivateKey.cbData != (XMLSEC_MSCNG_XDH_CBKEY_SIZE + 2)
+       pki->PrivateKey.cbData != (XMLSEC_MSCNG_XDH_CBKEY_SIZE + 2)
     ) {
         xmlSecInternalError("X25519 PKCS8: malformed or non-32-byte CurvePrivateKey", NULL);
         goto done;

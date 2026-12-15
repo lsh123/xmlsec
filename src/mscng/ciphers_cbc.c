@@ -344,10 +344,15 @@ done:
     return(res);
 }
 
+/* return 0 on success, -1 on error (on failure the state of ctx and out buffer may be partially modified) */
 static int
-xmlSecMSCngCbcBlockCipherCtxInit(xmlSecMSCngCbcBlockCipherCtxPtr ctx,
-        xmlSecBufferPtr in, xmlSecBufferPtr out, int encrypt,
-        const xmlChar* cipherName, xmlSecTransformCtxPtr transformCtx
+xmlSecMSCngCbcBlockCipherCtxInit(
+    xmlSecMSCngCbcBlockCipherCtxPtr ctx,
+    xmlSecBufferPtr in,
+    xmlSecBufferPtr out,
+    int encrypt,
+    const xmlChar* cipherName,
+    xmlSecTransformCtxPtr transformCtx
 ) {
     NTSTATUS status;
     DWORD dwBlockLenLen;

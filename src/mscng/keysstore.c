@@ -37,10 +37,11 @@
 #define XMLSEC_MSCNG_APP_DEFAULT_CURRENT_USER_CERT_STORE_NAME   TEXT("MY")
 #define XMLSEC_MSCNG_APP_DEFAULT_LOCAL_MACHINE_CERT_STORE_NAME  TEXT("ROOT")
 
-/* CERT_STORE_PROV_SYSTEM is a TCHAR-based macro: it expands to
- * CERT_STORE_PROV_SYSTEM_W in Unicode builds and CERT_STORE_PROV_SYSTEM_A in
- * ANSI builds.  In a non-Unicode (ANSI) build LPCTSTR is char*, so select the
- * TCHAR-correct variant explicitly to avoid silently passing the wrong type. */
+/* CERT_STORE_PROV_SYSTEM is defined unconditionally as CERT_STORE_PROV_SYSTEM_W
+ * in the Windows SDK (and mingw-w64); it is not a TCHAR-based macro.  Select the
+ * variant matching LPCTSTR explicitly (_W in Unicode builds, _A in ANSI builds):
+ * in a non-Unicode (ANSI) build LPCTSTR is char*, so the bare macro would
+ * silently pass a wide provider name where char* is expected. */
 #ifdef UNICODE
 #define XMLSEC_MSCNG_CERT_STORE_PROV_SYSTEM CERT_STORE_PROV_SYSTEM_W
 #else  /* UNICODE */
@@ -254,7 +255,6 @@ xmlSecMSCngKeysStoreFindCert(xmlSecKeyStorePtr store, const xmlChar* name, xmlSe
     xmlSecMSCngKeysStoreCtx* ctx;
     xmlSecMSCngX509FindCertCtx findCertCtx;
     PCCERT_CONTEXT cert = NULL;
-    LPTSTR lptName = NULL;
     LPWSTR lpwName = NULL;
     int ret;
 
@@ -266,11 +266,11 @@ xmlSecMSCngKeysStoreFindCert(xmlSecKeyStorePtr store, const xmlChar* name, xmlSe
     xmlSecAssert2(ctx != NULL, NULL);
     xmlSecAssert2(ctx->certStoreCtx.hCollection != NULL, NULL);
 
-    /* convert name to tstr */
-    lptName = xmlSecWin32ConvertUtf8ToTstr(name);
-    if(lptName == NULL) {
-        xmlSecInternalError("xmlSecWin32ConvertUtf8ToTstr(name)",
-                            xmlSecKeyStoreGetName(store));
+    /* convert name to unicode */
+    lpwName = xmlSecWin32ConvertUtf8ToUnicode(name);
+    if (lpwName == NULL) {
+        xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(name)",
+            xmlSecKeyStoreGetName(store));
         goto done;
     }
 
@@ -291,14 +291,6 @@ xmlSecMSCngKeysStoreFindCert(xmlSecKeyStorePtr store, const xmlChar* name, xmlSe
      * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/ns-wincrypt-cert_find_property */
     if(cert == NULL) {
         PCCERT_CONTEXT pCertCtxIter = NULL;
-
-        /* convert name to unicode */
-        lpwName = xmlSecWin32ConvertUtf8ToUnicode(name);
-        if (lpwName == NULL) {
-            xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(name)",
-                xmlSecKeyStoreGetName(store));
-            goto done;
-        }
 
         while (1) {
             LPCWSTR lpwFriendlyName;
@@ -331,17 +323,14 @@ xmlSecMSCngKeysStoreFindCert(xmlSecKeyStorePtr store, const xmlChar* name, xmlSe
             ctx->certStoreCtx.hCollection,
             X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
             0,
-            CERT_FIND_SUBJECT_STR,
-            lptName,
+            CERT_FIND_SUBJECT_STR_W,
+            lpwName,
             NULL);
     }
 
     /* done */
 
 done:
-    if (lptName != NULL) {
-        xmlFree(lptName);
-    }
     if (lpwName != NULL) {
         xmlFree(lpwName);
     }

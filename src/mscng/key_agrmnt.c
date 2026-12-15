@@ -388,6 +388,191 @@ done:
     return(hNCryptKey);
 }
 
+/* The X25519 key agreement secret size in bytes (RFC 7748/8410); fixed for
+ * XDH keys, unlike EC and DH where the secret size equals the peer public
+ * key size (see xmlSecMSCngKeyAgreementGetExpectedSecretSize below). */
+#define XMLSEC_MSCNG_KEY_AGREEMENT_XDH_SECRET_SIZE  32
+
+/**
+ * @brief Gets the expected size of the key agreement secret.
+ * @details Exports the public key of @p keyValue as a CNG blob and returns
+ *          the key size from the blob header: the coordinate size for EC keys
+ *          (BCRYPT_ECCKEY_BLOB.cbKey) or the prime size for DH keys
+ *          (BCRYPT_DH_KEY_BLOB.cbKey, i.e. the size of P in bytes). The
+ *          derived secret is expected to have exactly this many bytes; CNG
+ *          may return it shorter when the high-order bytes of the shared
+ *          value are zeros, so the caller validates and pads the secret back
+ *          to this size (xmlenc-core1 requires a fixed-width secret; the
+ *          OpenSSL backend enforces the same width for EC and DH).
+ * @param keyValue the key data with the public key (EC or DH).
+ * @param expectedSize where to store the expected secret size in bytes.
+ * @return 0 on success or a negative value on failure.
+ */
+static int
+xmlSecMSCngKeyAgreementGetExpectedSecretSize(xmlSecKeyDataPtr keyValue, xmlSecSize* expectedSize) {
+    BCRYPT_KEY_HANDLE hPubKey = 0;
+    PUCHAR pbBlob = NULL;
+    LPCWSTR pszBlobType = NULL;
+    DWORD cbBlob = 0;
+    DWORD cbKey = 0;
+    int isDh = 0;
+    NTSTATUS status;
+    int res = -1;
+
+    xmlSecAssert2(keyValue != NULL, -1);
+    xmlSecAssert2(expectedSize != NULL, -1);
+
+    /* determine the blob type from the key data */
+#ifndef XMLSEC_NO_DH
+    if(xmlSecKeyDataCheckId(keyValue, xmlSecMSCngKeyDataDhId)) {
+        pszBlobType = BCRYPT_DH_PUBLIC_BLOB;
+        isDh = 1;
+    } else
+#endif /* XMLSEC_NO_DH */
+#ifndef XMLSEC_NO_EC
+    if(xmlSecKeyDataCheckId(keyValue, xmlSecMSCngKeyDataEcId)) {
+        pszBlobType = BCRYPT_ECCPUBLIC_BLOB;
+    } else
+#endif /* XMLSEC_NO_EC */
+    {
+        xmlSecInternalError2("xmlSecMSCngKeyAgreementGetExpectedSecretSize", NULL,
+            "unsupported key data \"%s\"",
+            xmlSecErrorsSafeString(xmlSecKeyDataGetName(keyValue)));
+        goto done;
+    }
+
+    /* the public key handle is borrowed: the key data owns it */
+    hPubKey = xmlSecMSCngKeyDataGetPubkey(keyValue);
+    if(hPubKey == 0) {
+        xmlSecInternalError("xmlSecMSCngKeyDataGetPubkey", NULL);
+        goto done;
+    }
+
+    /* export the public key blob: the first call gets the blob size,
+     * the second call exports the blob data */
+    status = BCryptExportKey(hPubKey, NULL, pszBlobType, NULL, 0, &cbBlob, 0);
+    if((status != STATUS_SUCCESS) || (cbBlob == 0)) {
+        xmlSecMSCngNtError2("BCryptExportKey(size)", NULL, status, "cbBlob=%lu", cbBlob);
+        goto done;
+    }
+    pbBlob = (PUCHAR)xmlMalloc(cbBlob);
+    if(pbBlob == NULL) {
+        xmlSecMallocError(cbBlob, NULL);
+        goto done;
+    }
+    status = BCryptExportKey(hPubKey, NULL, pszBlobType, pbBlob, cbBlob, &cbBlob, 0);
+    if((status != STATUS_SUCCESS) || (cbBlob == 0)) {
+        xmlSecMSCngNtError2("BCryptExportKey(data)", NULL, status, "cbBlob=%lu", cbBlob);
+        goto done;
+    }
+
+    /* parse the blob header: BCRYPT_ECCKEY_BLOB and BCRYPT_DH_KEY_BLOB both
+     * start with a magic value followed by cbKey, the key size in bytes */
+    if(cbBlob < sizeof(BCRYPT_ECCKEY_BLOB)) {
+        xmlSecInvalidSizeLessThanError("BCryptExportKey blob size",
+            (xmlSecSize)cbBlob, (xmlSecSize)sizeof(BCRYPT_ECCKEY_BLOB), NULL);
+        goto done;
+    }
+#ifndef XMLSEC_NO_DH
+    if(isDh != 0) {
+        BCRYPT_DH_KEY_BLOB* dhkey = (BCRYPT_DH_KEY_BLOB*)pbBlob;
+        if(dhkey->dwMagic != BCRYPT_DH_PUBLIC_MAGIC) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                "Unexpected DH blob magic: 0x%08lX", (unsigned long)dhkey->dwMagic);
+            goto done;
+        }
+        cbKey = dhkey->cbKey;
+    } else
+#endif /* XMLSEC_NO_DH */
+    {
+        BCRYPT_ECCKEY_BLOB* eckey = (BCRYPT_ECCKEY_BLOB*)pbBlob;
+        cbKey = eckey->cbKey;
+    }
+    if(cbKey == 0) {
+        xmlSecInternalError("BCryptExportKey blob: cbKey is zero", NULL);
+        goto done;
+    }
+
+    XMLSEC_SAFE_CAST_UINT_TO_SIZE(cbKey, *expectedSize, goto done, NULL);
+
+    /* success */
+    res = 0;
+
+done:
+    if(pbBlob != NULL) {
+        xmlFree(pbBlob);
+    }
+    return(res);
+}
+
+/**
+ * @brief Validates the derived secret size and pads it to the expected size.
+ * @details CNG may return the raw key agreement secret shorter than the full
+ *          key size when the high-order bytes of the shared value are zeros
+ *          (this backend's certkeys_xdh.c left-pads the derived X25519
+ *          u-coordinate because "CNG may report cbDerived smaller than 32").
+ *          xmlenc-core1 requires the shared secret as a fixed-width octet
+ *          string, so a short secret must be padded back to the expected size
+ *          before it reaches the KDF and the KeySize transform. The secret
+ *          buffer holds the standard wire format at this point (big-endian
+ *          for DH and EC, little-endian for X25519), so the missing
+ *          high-order bytes are appended at the tail for X25519 (its wire
+ *          format is little-endian) and prepended for DH and EC (big-endian
+ *          wire format).
+ * @param secret the secure buffer holding the derived secret.
+ * @param expectedSize the expected size of the secret in bytes.
+ * @param isLittleEndian non-zero if the wire format is little-endian (X25519).
+ * @return 0 on success or a negative value on failure.
+ */
+static int
+xmlSecMSCngKeyAgreementNormalizeSecret(xmlSecBufferPtr secret, xmlSecSize expectedSize, int isLittleEndian) {
+    xmlSecSize secretSize, padSize;
+    xmlSecByte* secretData;
+    int ret;
+
+    xmlSecAssert2(secret != NULL, -1);
+
+    secretSize = xmlSecBufferGetSize(secret);
+    if(secretSize > expectedSize) {
+        /* defensive: CNG should never return more bytes than the key size */
+        xmlSecInvalidSizeMoreThanError("key agreement secret size", secretSize, expectedSize, NULL);
+        return(-1);
+    }
+    if(secretSize == expectedSize) {
+        return(0);
+    }
+
+    padSize = expectedSize - secretSize;
+    ret = xmlSecBufferSetSize(secret, expectedSize);
+    if(ret < 0) {
+        xmlSecInternalError2("xmlSecBufferSetSize", NULL,
+            "size=" XMLSEC_SIZE_FMT, expectedSize);
+        return(-1);
+    }
+
+    /* re-fetch the data pointer: xmlSecBufferSetSize may have reallocated
+     * the buffer when growing beyond the current maximum */
+    secretData = xmlSecBufferGetData(secret);
+    if(secretData == NULL) {
+        xmlSecInternalError("xmlSecBufferGetData", NULL);
+        return(-1);
+    }
+
+    if(isLittleEndian != 0) {
+        /* little-endian wire format (X25519): the missing high-order bytes
+         * are the last bytes of the buffer; zero them explicitly because the
+         * buffer area beyond the previous size is not guaranteed to be zeroed */
+        memset(secretData + secretSize, 0, padSize);
+    } else {
+        /* big-endian wire format (DH, EC): shift the secret to the tail of
+         * the buffer and zero the prepended high-order bytes */
+        memmove(secretData + padSize, secretData, secretSize);
+        memset(secretData, 0, padSize);
+    }
+
+    return(0);
+}
+
 /**
  * @brief Generates the key agreement secret (the raw shared value Z).
  * @details Computes the shared secret between the local private key and the
@@ -395,7 +580,9 @@ done:
  *          (EC, DH or XDH). The BCrypt path is used when the local private
  *          key is a BCrypt key (e.g. loaded from DER/PKCS8); otherwise the
  *          NCrypt path is used. The resulting secret is written to @p secret
- *          (a secure buffer) in the standard wire-format representation.
+ *          (a secure buffer) in the standard wire-format representation; it is
+ *          validated against the expected size and padded with zero bytes if
+ *          CNG trimmed the high-order zero bytes of the shared value.
  * @param ctx the key agreement transform context.
  * @param transform the key agreement transform.
  * @param operation the transform operation (encrypt or decrypt), selecting
@@ -414,8 +601,10 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
     DWORD dwSecretLen = 0;
     xmlSecByte* secretData;
     xmlSecSize secretSize;
+    xmlSecSize expectedSecretLen = 0;
     NTSTATUS status;
     int ret;
+    int isLittleEndian = 0; /* the wire format is little-endian for X25519 (RFC 7748/8410) */
     int res = -1;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -484,6 +673,25 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
         }
     }
 #endif /* XMLSEC_NO_DH */
+
+    /* compute the expected secret size: X25519 has a fixed 32-byte secret;
+     * for EC and DH the secret size equals the peer public key size (the
+     * coordinate size for EC, the size of P for DH). CNG may return the
+     * derived secret trimmed when the high-order bytes of the shared value
+     * are zeros, so validate and pad the secret back to this size below */
+#ifndef XMLSEC_NO_XDH
+    if(ctx->keyDataId == xmlSecMSCngKeyDataXdhId) {
+        expectedSecretLen = XMLSEC_MSCNG_KEY_AGREEMENT_XDH_SECRET_SIZE;
+        isLittleEndian = 1;
+    } else
+#endif /* XMLSEC_NO_XDH */
+    {
+        ret = xmlSecMSCngKeyAgreementGetExpectedSecretSize(otherKeyValue, &expectedSecretLen);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngKeyAgreementGetExpectedSecretSize", NULL);
+            goto done;
+        }
+    }
 
 #if !defined(XMLSEC_NO_DH) || !defined(XMLSEC_NO_XDH)
     /* BCrypt path: used when private key was loaded from DER/PKCS8 (BCrypt, not NCrypt) */
@@ -566,6 +774,14 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
              * (the byte reversal of the big-endian wire format). Verified with
              * known-answer tests against the Python cryptography library. */
             xmlSecMSCngReverseBytes(secretData, dwBCryptSecretLen);
+
+            /* validate the secret size and pad it to the expected size if CNG
+             * trimmed the high-order zero bytes of the shared value */
+            ret = xmlSecMSCngKeyAgreementNormalizeSecret(secret, expectedSecretLen, isLittleEndian);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecMSCngKeyAgreementNormalizeSecret", NULL);
+                goto done;
+            }
 
             res = 0;
             goto done;
@@ -653,6 +869,14 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
      * other backends expect. Verified with known-answer tests against the Python
      * cryptography library. */
     xmlSecMSCngReverseBytes(secretData, dwSecretLen);
+
+    /* validate the secret size and pad it to the expected size if CNG
+     * trimmed the high-order zero bytes of the shared value */
+    ret = xmlSecMSCngKeyAgreementNormalizeSecret(secret, expectedSecretLen, isLittleEndian);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngKeyAgreementNormalizeSecret", NULL);
+        goto done;
+    }
 
     /* success */
     res = 0;

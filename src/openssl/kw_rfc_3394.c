@@ -454,12 +454,16 @@ xmlSecOpenSSLKWRfc3394EncryptDecrypt(xmlSecOpenSSLKWRfc3394CtxPtr ctx, const xml
         );
         if (ret != 1) {
             xmlSecOpenSSLError("EVP_CipherInit_ex2", NULL);
+            EVP_CIPHER_CTX_free(ctx->cctx);
+            ctx->cctx = NULL;
             goto done;
         }
 
         ret = EVP_CIPHER_CTX_set_padding(ctx->cctx, 0);
         if (ret != 1) {
             xmlSecOpenSSLError("EVP_CIPHER_CTX_set_padding", NULL);
+            EVP_CIPHER_CTX_free(ctx->cctx);
+            ctx->cctx = NULL;
             goto done;
         }
 
@@ -479,6 +483,8 @@ xmlSecOpenSSLKWRfc3394EncryptDecrypt(xmlSecOpenSSLKWRfc3394CtxPtr ctx, const xml
         );
         if (ret != 1) {
             xmlSecOpenSSLError("EVP_CipherInit_ex2", NULL);
+            EVP_CIPHER_CTX_free(ctx->cctx);
+            ctx->cctx = NULL;
             goto done;
         }
     }

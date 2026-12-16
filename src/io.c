@@ -341,6 +341,12 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
 }
 
 #ifdef XMLSEC_WINDOWS
+
+/* escaping a string converts one char to at most 3 characters ("%XX");
+ * for UNC check we need 2 characters (i.e. at most 6 characters in'
+ * the escaped form); let's take 8 to be safe */
+#define XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN     8
+
 /* On Windows a path that begins with two separator characters (in any
  * combination of "/" and "\") can be resolved to a UNC network share
  * (e.g. \\attacker.example\share) and trigger an outbound SMB connection
@@ -355,15 +361,15 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
  */
 static int
 xmlSecIOUriIsWindowsUNC(const xmlChar* uri) {
-    char unescaped[8];
+    char unescaped[8 + XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN + 1]; /* extra character for \0 */
     int len;
 
     xmlSecAssert2(uri != NULL, -1);
 
     /* we don't need the full URI, just the first few characters to check for UNC */
     len = xmlStrlen(uri);
-    if(len >= (sizeof(unescaped) - 1)) {
-        len = sizeof(unescaped) - 1;
+    if(len >= XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN) {
+        len = XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN;
     }
     if(xmlURIUnescapeString((const char*)uri, len, unescaped) == NULL) {
         xmlSecXmlError("xmlURIUnescapeString", NULL);

@@ -23,6 +23,7 @@
 #include <pk11pub.h>
 #include <p12plcy.h>
 #include <pkcs12.h>
+#include <secoid.h>
 #include <secpkcs5.h>
 
 #include <xmlsec/xmlsec.h>
@@ -197,10 +198,13 @@ xmlSecNssAppImportEpkiKey(PK11SlotInfo* slot, SECKEYEncryptedPrivateKeyInfo* epk
     PK11SymKey* pbeKey = NULL;
     PK11SymKey* symKey = NULL;
     SECItem* param = NULL;
+    SECItem* iv = NULL;
     SECItem nickname = { siBuffer, NULL, 0 };
     SECItem derPKI = { siBuffer, NULL, 0 };
     SECItem* keyData;
     CK_MECHANISM_TYPE mech;
+    CK_MECHANISM_TYPE pbeMechType;
+    PRBool faulty3DES = PR_FALSE;
     SECStatus rv;
     int res = -1;
 
@@ -210,21 +214,51 @@ xmlSecNssAppImportEpkiKey(PK11SlotInfo* slot, SECKEYEncryptedPrivateKeyInfo* epk
     xmlSecAssert2(privkey != NULL, -1);
     xmlSecAssert2(*privkey == NULL, -1);
 
+    /* NSS's own encrypted PKCS#8 import (PK11_ImportEncryptedPrivateKeyInfoAndReturnKey)
+     * retries with the legacy "faulty" 3DES key/IV derivation described in the
+     * PKCS#12 implementation notes when the first attempt fails and the PBE
+     * scheme is PKCS#12 PBE-SHA1-3DES-CBC; mirror that retry here so keys
+     * encrypted with the buggy derivation still load. The public
+     * PK11_GetPBECryptoMechanism() hardcodes faulty3DES=PR_FALSE, so the retry
+     * rebuilds the cipher parameter from the faulty IV with
+     * SEC_PKCS5GetIV()/PK11_ParamFromIV(); for 3DES this produces the same
+     * parameter bytes NSS would use. */
+    pbeMechType = PK11_AlgtagToMechanism(
+        SECOID_FindOIDTag(&(epki->algorithm.algorithm)));
+
+retry:
     /* derive the PBE symmetric key from the password */
-    pbeKey = PK11_PBEKeyGen(slot, &epki->algorithm, pwditem, PR_FALSE, NULL);
+    pbeKey = PK11_PBEKeyGen(slot, &epki->algorithm, pwditem, faulty3DES, NULL);
     if(pbeKey == NULL) {
         xmlSecNssError("PK11_PBEKeyGen", NULL);
         return(-1);
     }
 
-    /* get the cipher mechanism and its parameters (e.g. the IV) for the
-     * PBE scheme */
-    mech = PK11_GetPBECryptoMechanism(&epki->algorithm, &param, pwditem);
-    if((mech == CKM_INVALID_MECHANISM) || (param == NULL)) {
-        xmlSecNssError("PK11_GetPBECryptoMechanism", NULL);
-        goto done;
+    if(faulty3DES == PR_FALSE) {
+        /* get the cipher mechanism and its parameters (e.g. the IV) for the
+         * PBE scheme */
+        mech = PK11_GetPBECryptoMechanism(&epki->algorithm, &param, pwditem);
+        if((mech == CKM_INVALID_MECHANISM) || (param == NULL)) {
+            xmlSecNssError("PK11_GetPBECryptoMechanism", NULL);
+            goto done;
+        }
+        mech = PK11_GetPadMechanism(mech);
+    } else {
+        /* faulty-3DES retry: the cipher mechanism is unchanged, only the PBE
+         * key and the IV differ, so rebuild the parameter from the faulty IV */
+        iv = SEC_PKCS5GetIV(&epki->algorithm, pwditem, PR_TRUE);
+        if(iv == NULL) {
+            xmlSecNssError("SEC_PKCS5GetIV", NULL);
+            goto done;
+        }
+        param = PK11_ParamFromIV(mech, iv);
+        SECITEM_FreeItem(iv, PR_TRUE);
+        iv = NULL;
+        if(param == NULL) {
+            xmlSecNssError("PK11_ParamFromIV", NULL);
+            goto done;
+        }
     }
-    mech = PK11_GetPadMechanism(mech);
 
     /* decrypt the encrypted data into an opaque generic secret key; the
      * key size is not known up front, so let NSS use the actual
@@ -232,6 +266,11 @@ xmlSecNssAppImportEpkiKey(PK11SlotInfo* slot, SECKEYEncryptedPrivateKeyInfo* epk
     symKey = PK11_UnwrapSymKey(pbeKey, mech, param, &epki->encryptedData,
         CKM_GENERIC_SECRET_KEY_GEN, CKA_DECRYPT, 0);
     if(symKey == NULL) {
+        if((pbeMechType == CKM_NSS_PBE_SHA1_TRIPLE_DES_CBC) && (faulty3DES == PR_FALSE)) {
+            /* retry silently with the legacy faulty 3DES derivation; do not
+             * report this attempt's error because the retry may succeed */
+            goto retry_after_cleanup;
+        }
         xmlSecNssError("PK11_UnwrapSymKey", NULL);
         goto done;
     }
@@ -252,6 +291,9 @@ xmlSecNssAppImportEpkiKey(PK11SlotInfo* slot, SECKEYEncryptedPrivateKeyInfo* epk
     rv = PK11_ImportDERPrivateKeyInfoAndReturnKey(slot, &derPKI, &nickname,
         NULL, PR_FALSE, PR_TRUE, KU_ALL, privkey, NULL);
     if(rv != SECSuccess) {
+        if((pbeMechType == CKM_NSS_PBE_SHA1_TRIPLE_DES_CBC) && (faulty3DES == PR_FALSE)) {
+            goto retry_after_cleanup;
+        }
         /* the decrypted data is not a valid PKCS#8 container (a wrong
          * password usually fails earlier, in PK11_UnwrapSymKey) */
         xmlSecNssError("PK11_ImportDERPrivateKeyInfoAndReturnKey", NULL);
@@ -259,6 +301,28 @@ xmlSecNssAppImportEpkiKey(PK11SlotInfo* slot, SECKEYEncryptedPrivateKeyInfo* epk
     }
 
     res = 0;
+    goto done;
+
+retry_after_cleanup:
+    /* free this attempt's objects before retrying with the faulty derivation */
+    if(symKey != NULL) {
+        PK11_FreeSymKey(symKey);
+        symKey = NULL;
+    }
+    if(param != NULL) {
+        SECITEM_FreeItem(param, PR_TRUE);
+        param = NULL;
+    }
+    if(pbeKey != NULL) {
+        PK11_FreeSymKey(pbeKey);
+        pbeKey = NULL;
+    }
+    if(iv != NULL) {
+        SECITEM_FreeItem(iv, PR_TRUE);
+        iv = NULL;
+    }
+    faulty3DES = PR_TRUE;
+    goto retry;
 
 done:
     if(symKey != NULL) {
@@ -269,6 +333,9 @@ done:
     }
     if(pbeKey != NULL) {
         PK11_FreeSymKey(pbeKey);
+    }
+    if(iv != NULL) {
+        SECITEM_FreeItem(iv, PR_TRUE);
     }
     return(res);
 }
@@ -821,10 +888,6 @@ xmlSecNssAppDerKeyLoadSECItem(SECItem* secItem, const char *pwd,
     if(resolvedPwd == NULL) {
         goto done;
     }
-
-    nickname.len = 0;
-    nickname.data = NULL;
-
 
     /* TRY PRIVATE KEY FIRST
      * Note: This expects the key to be in PrivateKeyInfo format. The

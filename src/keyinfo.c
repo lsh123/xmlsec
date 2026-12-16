@@ -1296,8 +1296,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         xmlSecInternalError("xmlSecTransformCtxExecute", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    if((keyInfoCtx->retrievalMethodCtx.result == NULL) ||
-       (xmlSecBufferGetData(keyInfoCtx->retrievalMethodCtx.result) == NULL)) {
+    if(xmlSecBufferIsEmpty(keyInfoCtx->retrievalMethodCtx.result)) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataKlassGetName(id),
             "transform result is empty");
         goto done;
@@ -1665,8 +1664,7 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
         xmlSecInternalError("xmlSecTransformCtxExecute", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    if((keyInfoCtx->keyInfoReferenceCtx.result == NULL) ||
-       (xmlSecBufferGetData(keyInfoCtx->keyInfoReferenceCtx.result) == NULL)) {
+    if(xmlSecBufferIsEmpty(keyInfoCtx->keyInfoReferenceCtx.result)) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataKlassGetName(id),
             "transform result is empty");
         goto done;
@@ -1924,7 +1922,7 @@ xmlSecKeyDataEncryptedKeyXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodeP
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
 
     /* double check the recursion level */
-    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoWriteCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
 
     /* write the EncryptedKey node */
     ret = xmlSecEncCtxEncryptedKeyXmlWrite(keyInfoCtx->encCtx, node, key, keyInfoCtx);
@@ -2307,7 +2305,7 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
 
     /* double check the recursion level */
-    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoReadCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
+    xmlSecAssert2(keyInfoCtx->encCtx->keyInfoWriteCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
 
     /* if the key has cached KAM data, pre-populate transformCtx so NodeRead can skip XML parsing */
     kamKeyData = xmlSecKeyGetData(key, xmlSecKeyDataKAMId);

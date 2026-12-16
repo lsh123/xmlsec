@@ -90,9 +90,9 @@ xmlSecNoXxeExternalEntityLoader(
         }
         return xmlSecDefaultExternalEntityLoader(URL, ID, ctxt);
     }
-    xmlSecXmlError2("xmlSecNoXxeExternalEntityLoader", NULL,
-                    "illegal external entity or DTD subset load='%s'",
-                    xmlSecErrorsSafeString(URL));
+    xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,
+                         "illegal external entity or DTD subset load='%s'",
+                         xmlSecErrorsSafeString(URL));
     return(NULL);
 }
 

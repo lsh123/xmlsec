@@ -1069,6 +1069,19 @@ test_xmlSecTransformUriTypeCheck_local(void) {
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows drive letter path without backslashes is local",
         "C:tmp/test.xml", xmlSecTransformUriTypeLocal);
 #endif /* defined(XMLSEC_WINDOWS) */
+#if !defined(XMLSEC_WINDOWS)
+    /* on non-Windows platforms a leading "//" or "\\" (and the mixed-separator
+     * forms) is an ordinary local path: a backslash is a regular file name
+     * character on Unix */
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck double-slash path is local on non-Windows platforms",
+        "//host/share/file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck backslash path is local on non-Windows platforms",
+        "\\\\host\\share\\file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck mixed-separator path is local on non-Windows platforms",
+        "/\\host\\share\\file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck reversed mixed-separator path is local on non-Windows platforms",
+        "\\/host/share/file.xml", xmlSecTransformUriTypeLocal);
+#endif /* !defined(XMLSEC_WINDOWS) */
 }
 
 static void
@@ -1083,6 +1096,19 @@ test_xmlSecTransformUriTypeCheck_remote(void) {
         "urn:example:test", xmlSecTransformUriTypeRemote);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck scheme with a file prefix is remote",
         "filex://example.com/test.xml", xmlSecTransformUriTypeRemote);
+#if defined(XMLSEC_WINDOWS)
+    /* a scheme-less path that begins with two separator characters (in any
+     * combination of "/" and "\") can be resolved to a UNC network share on
+     * Windows and must not be classified as local (see xmlSecIOFileIsLocalUri()) */
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with forward slashes is remote",
+        "//host/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with backslashes is remote",
+        "\\\\host\\share\\file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows mixed-separator path is remote",
+        "/\\host\\share\\file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows reversed mixed-separator path is remote",
+        "\\/host/share/file.xml", xmlSecTransformUriTypeRemote);
+#endif /* defined(XMLSEC_WINDOWS) */
 #if !defined(XMLSEC_WINDOWS)
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck single-letter scheme on non-Windows platforms is remote",
         "a:foo", xmlSecTransformUriTypeRemote);
@@ -1234,6 +1260,44 @@ test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
 
     testFinishedSuccess();
 }
+
+#ifdef XMLSEC_WINDOWS
+static void
+test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_rejected(void) {
+    xmlSecTransformPtr transform;
+    int ret;
+
+    testStart("xmlSecTransformInputURIOpen: a file uri that resolves to a UNC path is rejected");
+
+    if(transformsTestIOInit() < 0) {
+        testLog("Error: failed to initialize the io callbacks\n");
+        testFinishedFailure();
+        return;
+    }
+
+    transform = xmlSecTransformCreate(xmlSecTransformInputURIGetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the input uri transform\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* "file:////host/share" decodes to "//host/share": on Windows fopen()
+     * would resolve it to a UNC network share, so the uri must be rejected
+     * (see xmlSecIOFileExtractFilename()) */
+    ret = xmlSecTransformInputURIOpen(transform, BAD_CAST "file:////host/share/file.xml");
+    if(ret == 0) {
+        testLog("Error: uri 'file:////host/share/file.xml' was accepted\n");
+        (void)xmlSecTransformInputURIClose(transform);
+        xmlSecTransformDestroy(transform);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecTransformDestroy(transform);
+
+    testFinishedSuccess();
+}
+#endif /* XMLSEC_WINDOWS */
 #endif /* XMLSEC_NO_FILES */
 
 /******************************************************************************
@@ -1818,6 +1882,9 @@ test_transforms(void) {
     testGroupStart("xmlSecTransformInputURIOpen");
     test_xmlSecTransformInputURIOpen_file_uri();
     test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null();
+#ifdef XMLSEC_WINDOWS
+    test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_rejected();
+#endif /* XMLSEC_WINDOWS */
     if(testGroupFinished() != 1) { success = 0; }
 #endif /* XMLSEC_NO_FILES */
 

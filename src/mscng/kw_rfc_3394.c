@@ -26,6 +26,7 @@
 
 #include "../kw_helpers.h"
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 
 /******************************************************************************
  *
@@ -153,11 +154,11 @@ xmlSecMSCngKWAesInitialize(xmlSecTransformPtr transform) {
 
 
     if(transform->id == xmlSecMSCngTransformKWAes128Id) {
-        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_SIZE_128;
+        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_FOR_128_BITS;
     } else if(transform->id == xmlSecMSCngTransformKWAes192Id) {
-        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_SIZE_192;
+        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_FOR_192_BITS;
     } else if(transform->id == xmlSecMSCngTransformKWAes256Id) {
-        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_SIZE_256;
+        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS;
     } else {
         xmlSecInvalidTransformError(transform);
         return(-1);

@@ -1365,8 +1365,10 @@ xmlSecTransformVisa3DHackExecute(
     /* streaming parsers are not supported, no need to worry about the sentinel value (xmlAttrPtr)doc */
     attr = xmlGetID(doc, (*idPtr));
     if((attr == NULL) || (attr->parent == NULL)) {
-        xmlSecXmlError2("xmlGetID", xmlSecTransformGetName(transform),
-            "id=\"%s\"", xmlSecErrorsSafeString(*idPtr));
+        /* xmlGetID() returns NULL when the ID is not registered in the document
+         * (the common case), so report a missing ID rather than an XML API failure */
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_NODE, xmlSecTransformGetName(transform),
+            "id=\"%s\" not found in the document", xmlSecErrorsSafeString(*idPtr));
         return(-1);
     }
 

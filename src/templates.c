@@ -2072,6 +2072,11 @@ xmlSecTmplTransformAddXPointer(
     xmlSecAssert2(expression != NULL, -1);
 
     xpointerNode = xmlSecFindChild(transformNode, xmlSecNodeXPointer, xmlSecXPointerNs);
+    if(xpointerNode == NULL) {
+        /* the parser also accepts the XPointer element in the legacy
+         * RFC 4051 namespace, so check that one as well */
+        xpointerNode = xmlSecFindChild(transformNode, xmlSecNodeXPointer, xmlSecXPointerLegacyNs);
+    }
     if(xpointerNode != NULL) {
         xmlSecNodeAlreadyPresentError(transformNode, xmlSecNodeXPointer, NULL);
         return(-1);

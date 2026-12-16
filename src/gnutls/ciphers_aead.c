@@ -25,6 +25,7 @@
 #include <xmlsec/gnutls/crypto.h>
 
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 #include "../kw_helpers.h"
 #include "../transform_helpers.h"
 
@@ -164,21 +165,21 @@ xmlSecGnuTLSAeadCipherInitialize(xmlSecTransformPtr transform) {
     if(transform->id == xmlSecGnuTLSTransformAes128GcmId) {
         ctx->keyId          = xmlSecGnuTLSKeyDataAesId;
         ctx->algorithm      = GNUTLS_CIPHER_AES_128_GCM;
-        ctx->keySize        = XMLSEC_BINARY_KEY_BYTES_SIZE_128;
+        ctx->keySize        = XMLSEC_BINARY_KEY_BYTES_FOR_128_BITS;
         ctx->ivSize         = XMLSEC_GNUTLS_AEAD_CIPHER_GCM_IV_SIZE;
         ctx->tagSize        = XMLSEC_GNUTLS_AEAD_CIPHER_GCM_TAG_SIZE;
         ctx->isIvPrepended  = 1;
     } else if(transform->id == xmlSecGnuTLSTransformAes192GcmId) {
         ctx->keyId          = xmlSecGnuTLSKeyDataAesId;
         ctx->algorithm      = GNUTLS_CIPHER_AES_192_GCM;
-        ctx->keySize        = XMLSEC_BINARY_KEY_BYTES_SIZE_192;
+        ctx->keySize        = XMLSEC_BINARY_KEY_BYTES_FOR_192_BITS;
         ctx->ivSize         = XMLSEC_GNUTLS_AEAD_CIPHER_GCM_IV_SIZE;
         ctx->tagSize        = XMLSEC_GNUTLS_AEAD_CIPHER_GCM_TAG_SIZE;
         ctx->isIvPrepended  = 1;
     } else if(transform->id == xmlSecGnuTLSTransformAes256GcmId) {
         ctx->keyId          = xmlSecGnuTLSKeyDataAesId;
         ctx->algorithm      = GNUTLS_CIPHER_AES_256_GCM;
-        ctx->keySize        = XMLSEC_BINARY_KEY_BYTES_SIZE_256;
+        ctx->keySize        = XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS;
         ctx->ivSize         = XMLSEC_GNUTLS_AEAD_CIPHER_GCM_IV_SIZE;
         ctx->tagSize        = XMLSEC_GNUTLS_AEAD_CIPHER_GCM_TAG_SIZE;
         ctx->isIvPrepended  = 1;

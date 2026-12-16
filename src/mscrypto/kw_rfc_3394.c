@@ -26,6 +26,7 @@
 
 #include "../kw_helpers.h"
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 
 
 #ifndef XMLSEC_NO_AES
@@ -137,15 +138,15 @@ xmlSecMSCryptoKWAesInitialize(xmlSecTransformPtr transform) {
     if(transform->id == xmlSecMSCryptoTransformKWAes128Id) {
         ctx->algorithmIdentifier    = CALG_AES_128;
         ctx->providers              = xmlSecMSCryptoProviderInfo_Aes;
-        keyExpectedSize             = XMLSEC_BINARY_KEY_BYTES_SIZE_128;
+        keyExpectedSize             = XMLSEC_BINARY_KEY_BYTES_FOR_128_BITS;
     } else if(transform->id == xmlSecMSCryptoTransformKWAes192Id) {
         ctx->algorithmIdentifier    = CALG_AES_192;
         ctx->providers              = xmlSecMSCryptoProviderInfo_Aes;
-        keyExpectedSize             = XMLSEC_BINARY_KEY_BYTES_SIZE_192;
+        keyExpectedSize             = XMLSEC_BINARY_KEY_BYTES_FOR_192_BITS;
     } else if(transform->id == xmlSecMSCryptoTransformKWAes256Id) {
         ctx->algorithmIdentifier    = CALG_AES_256;
         ctx->providers              = xmlSecMSCryptoProviderInfo_Aes;
-        keyExpectedSize             = XMLSEC_BINARY_KEY_BYTES_SIZE_256;
+        keyExpectedSize             = XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS;
     } else {
         xmlSecInvalidTransformError(transform);
         return(-1);

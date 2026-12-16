@@ -348,11 +348,11 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
  * "file:path", "file:/path", "file://path", "file:///path" or
  * "FILE://localhost/path"). Uris with any other scheme (e.g. "http:")
  * are considered remote and are not dereferenced by the file I/O callback.
- * On Windows a uri without a scheme that starts with "//" or "\\" is not
- * considered local either: fopen() would resolve such a path to a UNC
- * network share (e.g. \\attacker.example\share) and trigger an outbound
- * connection, so such uris are rejected instead of being dereferenced to a
- * local file.
+ * On Windows a uri without a scheme that begins with two path separator
+ * characters (in any combination of "/" and "\") is not considered local
+ * either: Win32 path handling can resolve such a path to a UNC network
+ * share (e.g. \\attacker.example\share) and trigger an outbound connection,
+ * so such uris are rejected instead of being dereferenced to a local file.
  * @param uri the uri for checking (must not be NULL).
  * @param out the output parameter that will hold the local file path when the URI
  *        is local, or NULL otherwise. For a uri with no scheme this is @p uri
@@ -370,15 +370,18 @@ xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
 
     if(xmlSecIOUriHasScheme(uri) == 0) {
 #ifdef XMLSEC_WINDOWS
-        /* On Windows a scheme-less path that starts with "//" or "\\" is a UNC
-         * path: fopen() resolves it to a network share (e.g.
-         * \\attacker.example\share) and triggers an outbound SMB connection
-         * authenticated with the credentials of the verifying process, even
-         * when the application deliberately allows local uris only. Do not
-         * treat such paths as local files. On all other platforms a leading
-         * "//" or "\\" is an ordinary local path (a backslash is a regular
-         * file name character on Unix), so such paths are accepted there. */
-        if(((uri[0] == '/') && (uri[1] == '/')) || ((uri[0] == '\\') && (uri[1] == '\\'))) {
+        /* On Windows a scheme-less path that begins with two separator
+         * characters (in any combination of "/" and "\") can be resolved to
+         * a UNC network share (e.g. \\attacker.example\share) and trigger an
+         * outbound SMB connection authenticated with the credentials of the
+         * verifying process, even when the application deliberately allows
+         * local uris only. Do not treat such paths as local files; this
+         * mirrors the decoded-path check in xmlSecIOFileExtractFilename().
+         * On all other platforms a leading "//" or "\\" is an ordinary local
+         * path (a backslash is a regular file name character on Unix), so
+         * such paths are accepted there. */
+        if(((uri[0] == '/') || (uri[0] == '\\')) &&
+           ((uri[1] == '/') || (uri[1] == '\\'))) {
             (*out) = NULL;
             return(0);
         }

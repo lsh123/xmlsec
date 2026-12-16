@@ -17,7 +17,6 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/transforms.h>
-#include "keysdata_helpers.h"
 
 #ifdef __cplusplus
 extern "C" {

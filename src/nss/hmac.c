@@ -280,7 +280,7 @@ xmlSecNssHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         return(-1);
     }
 
-    symKey = PK11_ImportSymKey(slot, ctx->digestType, PK11_OriginDerive,
+    symKey = PK11_ImportSymKey(slot, ctx->digestType, PK11_OriginUnwrap,
                                CKA_SIGN, &keyItem, NULL);
     if(symKey == NULL) {
         xmlSecNssError("PK11_ImportSymKey", xmlSecTransformGetName(transform));

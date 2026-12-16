@@ -569,7 +569,10 @@ xmlSecNssKWDes3Encrypt(
         goto done;
     }
     scratchIn = xmlSecBufferGetData(&(ctx->scratchIn));
-    xmlSecAssert2(scratchIn != NULL, -1);
+    if(scratchIn == NULL) {
+        xmlSecInternalError("xmlSecBufferGetData", NULL);
+        goto done;
+    }
     memcpy(scratchIn, in, inSize);
 
     XMLSEC_SAFE_CAST_SIZE_TO_INT(inSize, inLen, goto done, NULL);

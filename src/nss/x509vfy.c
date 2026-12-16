@@ -95,6 +95,8 @@ static CERTCertificate*         xmlSecNssX509FindCert(CERTCertList* certsList, x
 static int                      xmlSecNssX509VerifyCRLTimeValidity          (const CERTSignedCrl* crl,
                                                                              xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              int reportErrors);
+static int                      xmlSecNssX509SerialNumbersAreEqual          (const SECItem *aa,
+                                                                             const SECItem *bb);
 
 
 /**
@@ -247,7 +249,9 @@ xmlSecNssX509StoreCheckIfCertIsRevoked(CERTCertificate* cert, const CERTSignedCr
         return(0);
     }
     for(ii = 0; ((entry = crl->crl.entries[ii]) != NULL); ++ii) {
-        if (SECITEM_CompareItem(&(cert->serialNumber), &(entry->serialNumber)) != SECEqual) {
+        /* same tolerant serial number comparison as the certificate lookup
+         * path so non-minimally encoded serials are handled consistently */
+        if (!xmlSecNssX509SerialNumbersAreEqual(&(cert->serialNumber), &(entry->serialNumber))) {
             continue;
         }
         /* check revocation date: if we are checking against current time, we assume
@@ -1632,6 +1636,43 @@ xmlSecNssX509MatchBySubjectName(xmlSecNssX509FindCertCtxPtr ctx, CERTCertificate
     return(0);
 }
 
+/* Compares two DER integer values (certificate serial numbers) ignoring any
+ * redundant leading zero bytes, so a non-minimally encoded serial still matches
+ * its minimal encoding. Serial numbers are non-negative, so stripping the
+ * leading zero bytes from both values and comparing the remainders (where an
+ * empty remainder means zero) is a correct numeric comparison.
+ * Returns 1 for match, 0 for no match. */
+static int
+xmlSecNssX509SerialNumbersAreEqual(const SECItem *aa, const SECItem *bb) {
+    unsigned int ia = 0;
+    unsigned int ib = 0;
+    unsigned int la;
+    unsigned int lb;
+
+    xmlSecAssert2(aa != NULL, 0);
+    xmlSecAssert2((aa->data != NULL) || (aa->len == 0), 0);
+    xmlSecAssert2(bb != NULL, 0);
+    xmlSecAssert2((bb->data != NULL) || (bb->len == 0), 0);
+
+    /* skip redundant leading zero bytes */
+    while((ia < aa->len) && (aa->data[ia] == 0x00)) {
+        ++ia;
+    }
+    while((ib < bb->len) && (bb->data[ib] == 0x00)) {
+        ++ib;
+    }
+    la = aa->len - ia;
+    lb = bb->len - ib;
+    if(la != lb) {
+        return(0);
+    }
+    if(la == 0) {
+        /* both values are zero */
+        return(1);
+    }
+    return(memcmp(aa->data + ia, bb->data + ib, (size_t)la) == 0) ? 1 : 0;
+}
+
 /* returns 1 for match, 0 for no match (or the criterion is not set), and a negative value if an error occurs */
 static int
 xmlSecNssX509MatchByIssuer(xmlSecNssX509FindCertCtxPtr ctx, CERTCertificate* cert) {
@@ -1644,7 +1685,7 @@ xmlSecNssX509MatchByIssuer(xmlSecNssX509FindCertCtxPtr ctx, CERTCertificate* cer
 
     if (
         SECITEM_ItemsAreEqual(&(cert->derIssuer), &(ctx->issuerAndSN.derIssuer)) &&
-        SECITEM_ItemsAreEqual(&(cert->serialNumber), &(ctx->issuerAndSN.serialNumber))
+        xmlSecNssX509SerialNumbersAreEqual(&(cert->serialNumber), &(ctx->issuerAndSN.serialNumber))
     ) {
         /* found a match */
         return(1);

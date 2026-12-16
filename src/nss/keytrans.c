@@ -33,6 +33,8 @@
 #include "../cast_helpers.h"
 #include "../transform_helpers.h"
 
+#ifndef XMLSEC_NO_RSA
+
 /******************************************************************************
  *
  * Key transport transforms context
@@ -77,7 +79,6 @@ static int      xmlSecNssKeyTransportExecute            (xmlSecTransformPtr tran
 static int
 xmlSecNssKeyTransportCheckId(xmlSecTransformPtr transform) {
 
-#ifndef XMLSEC_NO_RSA
 #ifndef XMLSEC_NO_RSA_PKCS15
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformRsaPkcs1Id)) {
         return(1);
@@ -93,7 +94,6 @@ xmlSecNssKeyTransportCheckId(xmlSecTransformPtr transform) {
         return(1);
     }
 #endif /* XMLSEC_NO_RSA_OAEP */
-#endif /* XMLSEC_NO_RSA */
 
     /* not found */
     return(0);
@@ -114,8 +114,6 @@ xmlSecNssKeyTransportInitialize(xmlSecTransformPtr transform) {
 
     /* initialize context */
     memset(context, 0, sizeof(xmlSecNssKeyTransportCtx));
-
-#ifndef XMLSEC_NO_RSA
 
 #ifndef XMLSEC_NO_RSA_PKCS15
     if(transform->id == xmlSecNssTransformRsaPkcs1Id) {
@@ -149,8 +147,6 @@ xmlSecNssKeyTransportInitialize(xmlSecTransformPtr transform) {
 #endif /* XMLSEC_NO_SHA1 */
     } else
 #endif /* XMLSEC_NO_RSA_OAEP */
-
-#endif /* XMLSEC_NO_RSA */
 
     /* not found */
     {
@@ -913,7 +909,6 @@ xmlSecNssKeyTransportExecute(xmlSecTransformPtr transform, int last, xmlSecTrans
 }
 
 
-#ifndef XMLSEC_NO_RSA
 #ifndef XMLSEC_NO_RSA_PKCS15
 
 static xmlSecTransformKlass xmlSecNssRsaPkcs1Klass = {
@@ -1193,5 +1188,10 @@ xmlSecNssRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     return(0);
 }
 #endif /* XMLSEC_NO_RSA_OAEP */
+
+#else /* XMLSEC_NO_RSA */
+
+/* ISO C forbids an empty translation unit */
+typedef int make_iso_compilers_happy;
 
 #endif /* XMLSEC_NO_RSA */

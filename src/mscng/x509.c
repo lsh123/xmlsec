@@ -360,16 +360,22 @@ xmlSecMSCngX509CrlDerRead(const xmlSecByte* buf, xmlSecSize size) {
  */
 static int
 xmlSecMSCngX509CertGetTime(FILETIME in, time_t* out) {
+    ULONGLONG ticks;
     LONGLONG result;
 
     xmlSecAssert2(out != NULL, -1);
 
-    result = in.dwHighDateTime;
-    result = (result) << 32;
-    result |= in.dwLowDateTime;
+    /* Combine the 64-bit FILETIME in unsigned arithmetic: left-shifting a
+     * signed value into the sign bit is implementation-defined (it would wrap
+     * negative for FILETIME >= 2^63, i.e. dates beyond ~year 30848). The tick
+     * count divided by 10^7 always fits in a signed 64-bit integer, so the
+     * epoch conversion below stays well-defined and preserves the signed
+     * (negative-for-pre-1970) semantics. */
+    ticks = ((ULONGLONG)in.dwHighDateTime << 32) | in.dwLowDateTime;
     /* 100 nanoseconds -> seconds */
-    result /= 10000000;
+    ticks /= 10000000;
     /* 1601-01-01 epoch -> 1970-01-01 epoch */
+    result = (LONGLONG)ticks;
     result -= 11644473600LL;
 
     (*out) = (time_t)result;

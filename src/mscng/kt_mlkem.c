@@ -286,6 +286,15 @@ xmlSecMSCngMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         xmlSecMSCngNtError("BCryptGetProperty(ML-KEM shared secret length)", NULL, status);
         return(-1);
     }
+    /* the shared secret is 32 bytes for all ML-KEM parameter sets (FIPS 203);
+     * reject a provider reporting a different size so that a wrong-sized CEK is
+     * not produced silently and only fails later at content decryption */
+    if(dwSize != XMLSEC_MSCNG_MLKEM_SS_SIZE) {
+        xmlSecInvalidSizeError("ML-KEM shared secret size",
+            (xmlSecSize)dwSize, (xmlSecSize)XMLSEC_MSCNG_MLKEM_SS_SIZE,
+            xmlSecTransformGetName(transform));
+        return(-1);
+    }
     ctx->sharedSecretSize = dwSize;
 
     /* success */

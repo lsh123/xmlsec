@@ -1214,9 +1214,12 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     }
 
     /* BCRYPT_RSAKEY_BLOB.BitLength is a DWORD, so reject modulus values whose
-     * bit count (mSize * 8) does not fit in that field; this also prevents the
-     * blob size arithmetic below from wrapping on 32-bit builds, where
-     * XMLSEC_SAFE_CAST_SIZE_TO_ULONG degenerates to an unchecked cast */
+     * bit count (mSize * 8) does not fit in that field. Note that this alone
+     * does not prevent the blob size arithmetic below from wrapping on 32-bit
+     * builds: peSize (the public exponent length) also participates in that
+     * arithmetic and is bounded only indirectly by allocation failure (a
+     * multi-gigabyte exponent is impractical to decode), and
+     * XMLSEC_SAFE_CAST_SIZE_TO_ULONG degenerates to an unchecked cast there. */
     if(mSize > (ULONG_MAX / 8)) {
         xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
             "size=" XMLSEC_SIZE_FMT, mSize);
@@ -2101,7 +2104,11 @@ xmlSecMSCngDhEnsureEqualParam(xmlSecBufferPtr left, xmlSecBufferPtr right, const
     return(0);
 }
 
-static int
+/* Validate the DH public value Y against the prime P: reject Y < 2 or Y > P - 2.
+ * The values are big-endian, as in the DER encoding and the CNG key blob layout.
+ * Shared by the SPKI import path in this file and the PKCS8/derived-Y path in
+ * certkeys_dh.c (declaration in private.h). */
+int
 xmlSecMSCngDhValidatePublicRangeRaw(const xmlSecByte* p, xmlSecSize pSize,
     const xmlSecByte* publicValue, xmlSecSize publicValueSize) {
     static const xmlSecByte two[] = { 0x02 };

@@ -124,6 +124,10 @@ int                xmlSecMSCngDhCompareBigNums                      (const xmlSe
                                                                       xmlSecSize leftSize,
                                                                       const xmlSecByte* right,
                                                                       xmlSecSize rightSize);
+int                xmlSecMSCngDhValidatePublicRangeRaw               (const xmlSecByte* p,
+                                                                      xmlSecSize pSize,
+                                                                      const xmlSecByte* publicValue,
+                                                                      xmlSecSize publicValueSize);
 int                xmlSecMSCngDhParseDhParameters                   (const xmlSecByte* params,
                                                                      DWORD paramsLen,
                                                                      const xmlSecByte** ppP,

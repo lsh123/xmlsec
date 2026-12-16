@@ -112,7 +112,7 @@
 #endif /* BCRYPT_ECDH_ALGORITHM */
 #endif /* !defined(XMLSEC_NO_EC) || !defined(XMLSEC_NO_XDH) */
 
-/* Curve name property; used unconditionally by certkeys.c. */
+/* Curve name property; used unconditionally by certkeys.c and crypto.c. */
 #ifndef BCRYPT_ECC_CURVE_NAME
 #define BCRYPT_ECC_CURVE_NAME               L"ECCCurveName"
 #endif /* BCRYPT_ECC_CURVE_NAME */

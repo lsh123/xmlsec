@@ -288,7 +288,7 @@ xmlSecMSCngKeysStoreFindCert(xmlSecKeyStorePtr store, const xmlChar* name, xmlSe
      * store: a targeted CertFindCertificateInStore() match is not possible because
      * CERT_FIND_PROPERTY is an existence check (pvFindPara is a DWORD PROP_ID), not a
      * value match on the friendly-name string.
-     * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/ns-wincrypt-cert_find_property */
+     * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certfindcertificateinstore */
     if(cert == NULL) {
         PCCERT_CONTEXT pCertCtxIter = NULL;
 

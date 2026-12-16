@@ -217,66 +217,6 @@ xmlSecMSCngDhValidatePrivateExponent(const xmlSecByte* x, DWORD xLen,
     return(0);
 }
 
-/* Validate the DH public value Y against the prime P: reject Y < 2 or Y > P - 2.
- * The values are big-endian, as in the DER encoding and the CNG key blob layout.
- * Mirrors the check performed on the SPKI import path in certkeys.c. */
-static int
-xmlSecMSCngDhValidatePublicValue(
-    const xmlSecByte* p, xmlSecSize pLen,
-    const xmlSecByte* publicValue, xmlSecSize publicValueLen
-) {
-    static const xmlSecByte two[] = { 0x02 };
-    xmlSecBn pMinusTwo;
-    int bnInitialized = 0;
-    int cmp;
-    int ret;
-
-    xmlSecAssert2(p != NULL, -1);
-    xmlSecAssert2(pLen > 0, -1);
-    xmlSecAssert2(publicValue != NULL, -1);
-    xmlSecAssert2(publicValueLen > 0, -1);
-
-    cmp = xmlSecMSCngDhCompareBigNums(publicValue, publicValueLen, two, sizeof(two));
-    if(cmp < 0) {
-        xmlSecInvalidDataError("DH public key is smaller than 2", NULL);
-        return(-1);
-    }
-
-    ret = xmlSecBnInitialize(&pMinusTwo, pLen);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecBnInitialize", NULL);
-        return(-1);
-    }
-    bnInitialized = 1;
-
-    ret = xmlSecBnSetData(&pMinusTwo, p, pLen);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecBnSetData", NULL);
-        goto done;
-    }
-
-    ret = xmlSecBnAdd(&pMinusTwo, -2);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecBnAdd", NULL);
-        goto done;
-    }
-
-    cmp = xmlSecBnCompare(&pMinusTwo, publicValue, publicValueLen);
-    if(cmp < 0) {
-        xmlSecInvalidDataError("DH public key is greater than p - 2", NULL);
-        ret = -1;
-        goto done;
-    }
-
-    ret = 0;
-
-done:
-    if(bnInitialized != 0) {
-        xmlSecBnFinalize(&pMinusTwo);
-    }
-    return(ret);
-}
-
 /* Parse Windows DH AlgorithmIdentifier parameters: SEQUENCE { INTEGER p, INTEGER g [, INTEGER q] }
  * On success sets output pointers and lengths for p, g, and optional q (big-endian, no sign byte). */
 int
@@ -451,8 +391,18 @@ xmlSecMSCngKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
     xmlSecAssert2(pSize > 0, NULL);
     xmlSecAssert2(gSize > 0, NULL);
     xmlSecAssert2(publicSize > 0, NULL);
-    xmlSecAssert2(gSize <= pSize, NULL);
-    xmlSecAssert2(publicSize <= pSize, NULL);
+    /* the generator and the public value are right-justified into P-width
+     * slots below, so their byte lengths must not exceed P's; report this as
+     * an invalid-size error rather than an assertion failure (the generic
+     * reader only rejects empty values, so a crafted key can reach here) */
+    if(gSize > pSize) {
+        xmlSecInvalidSizeMoreThanError("DH generator size", gSize, pSize, NULL);
+        goto done;
+    }
+    if(publicSize > pSize) {
+        xmlSecInvalidSizeMoreThanError("DH public value size", publicSize, pSize, NULL);
+        goto done;
+    }
 
     /* bound pSize so that the blob size (offset + pSize * 3) cannot wrap on 32-bit builds */
     if(pSize > XMLSEC_MSCNG_DH_MAX_P_SIZE) {
@@ -514,7 +464,7 @@ xmlSecMSCngKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
      * any derivation. The residual risk only applies if the application
      * imports its own DH key material from an attacker-influenced source
      * with a small-subgroup generator. */
-    ret = xmlSecMSCngDhValidatePublicValue(
+    ret = xmlSecMSCngDhValidatePublicRangeRaw(
         xmlSecBufferGetData(&(dhValue->p)), pSize,
         xmlSecBufferGetData(&(dhValue->pub)), publicSize
     );
@@ -614,7 +564,7 @@ xmlSecMSCngKeyDataDhPubkeyWrite(BCRYPT_KEY_HANDLE pubkey, xmlSecKeyValueDhPtr dh
 
     /* export public key as DH public blob */
     status = BCryptExportKey(pubkey, NULL, BCRYPT_DH_PUBLIC_BLOB, NULL, 0, &bufLen, 0);
-    if((status != STATUS_SUCCESS) || (bufLen <= 0)) {
+    if((status != STATUS_SUCCESS) || (bufLen == 0)) {
         xmlSecMSCngNtError2("BCryptExportKey", NULL,
             status, "bufLen=%lu", bufLen);
         goto done;
@@ -634,7 +584,7 @@ xmlSecMSCngKeyDataDhPubkeyWrite(BCRYPT_KEY_HANDLE pubkey, xmlSecKeyValueDhPtr dh
     }
 
     status = BCryptExportKey(pubkey, NULL, BCRYPT_DH_PUBLIC_BLOB, bufData, bufLen, &bufLen, 0);
-    if((status != STATUS_SUCCESS) || (bufLen <= 0)) {
+    if((status != STATUS_SUCCESS) || (bufLen == 0)) {
         xmlSecMSCngNtError2("BCryptExportKey", NULL, status, "bufLen=%lu", bufLen);
         goto done;
     }
@@ -652,8 +602,9 @@ xmlSecMSCngKeyDataDhPubkeyWrite(BCRYPT_KEY_HANDLE pubkey, xmlSecKeyValueDhPtr dh
     }
     bufData += sizeof(BCRYPT_DH_KEY_BLOB);
     bufLen  -= (DWORD)sizeof(BCRYPT_DH_KEY_BLOB);
-    /* compare via division to avoid a 32-bit overflow in 3 * cbKey */
-    if((bufLen % 3) != 0 || (bufLen / 3) != dhkey->cbKey) {
+    /* compare via division to avoid a 32-bit overflow in 3 * cbKey; also reject
+     * a header-only blob (cbKey == 0) which would otherwise pass the modulo check */
+    if((dhkey->cbKey == 0) || (bufLen % 3) != 0 || (bufLen / 3) != dhkey->cbKey) {
         xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_DATA, NULL, "BCRYPT_DH_KEY_BLOB size mismatch: bufLen=%lu, cbKey=%lu", bufLen, dhkey->cbKey);
         goto done;
     }
@@ -1107,7 +1058,7 @@ xmlSecMSCngKeyDataDhReadFromPkcs8Der(const xmlSecByte* derData, DWORD derDataLen
      * SPKI import path applies to an explicitly provided Y. The derived Y is
      * stored right-justified in slot 2 of the private blob. */
     cbKey = ((BCRYPT_DH_KEY_BLOB*)pbPrivBlob)->cbKey;
-    ret = xmlSecMSCngDhValidatePublicValue(
+    ret = xmlSecMSCngDhValidatePublicRangeRaw(
         (const xmlSecByte*)(pbPrivBlob + sizeof(BCRYPT_DH_KEY_BLOB)), (xmlSecSize)cbKey,
         (const xmlSecByte*)(pbPrivBlob + sizeof(BCRYPT_DH_KEY_BLOB) + ((size_t)cbKey * 2)), (xmlSecSize)cbKey);
     if(ret < 0) {

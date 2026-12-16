@@ -581,10 +581,13 @@ xmlSecMSCngSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
 #ifndef XMLSEC_NO_DSA
     /* the xmlsec DSA signature layout is fixed at 2 * signatureHalfSize bytes
      * for the transform (see xmlSecMSCngSignatureInitialize) while the CNG
-     * signature size is 2 * qSize; reject keys with a q larger than the
-     * transform half size (e.g. DSA-SHA1 with a 256-bit q key, a combination
-     * that FIPS 186-4 does not permit) up front, so that the mismatch produces
-     * a clear diagnostic instead of a confusing CNG error during signing or
+     * signature size is 2 * qSize; only officially supported DSA parameter
+     * sets are accepted (XMLDSIG11 Section 6.4.1): DSA-SHA1 is defined for the
+     * (1024, 160) set only and DSA-SHA256 for the (2048, 256) and (3072, 256)
+     * sets only; the (2048, 224) set is not used by the specification, so the
+     * key q size must match the transform half size exactly and any other
+     * combination is rejected up front, so that the mismatch produces a clear
+     * diagnostic instead of a confusing CNG error during signing or
      * verification */
     if(ctx->keyId == xmlSecMSCngKeyDataDsaId) {
         BCRYPT_KEY_HANDLE pubkey;
@@ -603,9 +606,12 @@ xmlSecMSCngSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
             return(-1);
         }
 
-        if(qSize > ctx->signatureHalfSize) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
-                "DSA transform/key q size mismatch");
+        if(qSize != ctx->signatureHalfSize) {
+            xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
+                "DSA key q size (%lu bytes) does not match the transform signature "
+                "half size (%lu bytes); only officially supported DSA parameter "
+                "sets are accepted", (unsigned long)qSize,
+                (unsigned long)ctx->signatureHalfSize);
             return(-1);
         }
     }
@@ -1129,11 +1135,15 @@ xmlSecMSCngSignatureVerify(xmlSecTransformPtr transform,
     }
 
     /* for DSA signatures CNG requires the hash to be no longer than the group
-     * (q) size and the signature to be exactly 2 * qSize bytes; when the hash
-     * is larger than q (e.g. SHA-256 with a 160-bit q key) FIPS 186-4 requires
-     * truncating the hash to its leftmost q-size bits, and the r||s signature
-     * must be converted from the xmlsec size (2 * halfSize) to the CNG size
-     * (2 * qSize) by dropping the leading bytes of each half */
+     * (q) size and the signature to be exactly 2 * qSize bytes; FIPS 186-4
+     * requires truncating a hash larger than q to its leftmost q-size bits,
+     * and an r||s signature must be converted from the xmlsec size
+     * (2 * halfSize) to the CNG size (2 * qSize); xmlSecMSCngSignatureSetKey
+     * rejects keys whose q size differs from halfSize, so qSize == halfSize
+     * here: an input signature shorter than 2 * halfSize is rejected and an
+     * oversized one is trimmed to 2 * qSize bytes. The hash truncation and
+     * the per-half leading-byte stripping below implement the conversion in
+     * the general case and are kept as defensive handling */
     cbHash = ctx->cbHash;
 #ifndef XMLSEC_NO_DSA
     if((ctx->keyId == xmlSecMSCngKeyDataDsaId) && (ctx->cbHash > XMLSEC_MSCNG_DSA_MAX_Q_SIZE)) {

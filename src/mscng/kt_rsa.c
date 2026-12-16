@@ -683,20 +683,42 @@ xmlSecMSCngRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* MSCNG only supports the *same* algorithm for digest and mgf1 */
-    if ((mgf1AlgId != NULL) && (ctx->pszDigestAlgId != NULL) && (lstrcmpW(ctx->pszDigestAlgId, mgf1AlgId) != 0)) {
-        xmlChar* digestAlg = xmlSecWin32ConvertUnicodeToUtf8(ctx->pszDigestAlgId);
-        xmlChar* mgf1Alg = xmlSecWin32ConvertUnicodeToUtf8(mgf1AlgId);
+    /* MSCNG only supports the *same* algorithm for digest and mgf1
+     * (CNG's BCRYPT_OAEP_PADDING_INFO carries a single hash for both) */
+    if (
+        (mgf1AlgId != NULL) &&
+        (ctx->pszDigestAlgId != NULL) &&
+        (lstrcmpW(ctx->pszDigestAlgId, mgf1AlgId) != 0)
+    ) {
+        if(oaepParams.mgf1DigestAlgorithm == NULL) {
+            if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformRsaOaepId)) {
+                xmlSecInvalidTransformError2(transform,
+                    "the XMLEnc 1.0 transform fixes MGF1 to SHA1, which "
+                    "differs from the specified OAEP digest \"%s\", and "
+                    "CNG requires the MGF1 digest to equal the OAEP digest",
+                    xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+            } else {
+                xmlSecInvalidTransformError2(transform,
+                    "No MGF1 digest algorithm is specified: the XMLEnc 1.1 default "
+                    "(MGF1 with SHA1) differs from the specified OAEP digest \"%s\", "
+                    "and CNG requires the MGF1 digest to equal the OAEP digest",
+                    xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+            }
+        } else {
+            xmlChar* digestAlg = xmlSecWin32ConvertUnicodeToUtf8(ctx->pszDigestAlgId);
+            xmlChar* mgf1Alg = xmlSecWin32ConvertUnicodeToUtf8(mgf1AlgId);
 
-        xmlSecInvalidTransformError3(transform,
-            "for mscng, rsa/oaep mgf1 algorithm=\"%s\" must be the same as digest algorithm=\"%s\"",
-            xmlSecErrorsSafeString(mgf1Alg),
-            xmlSecErrorsSafeString(digestAlg));
-        if (digestAlg != NULL) {
-            xmlFree(digestAlg);
-        }
-        if (mgf1Alg != NULL) {
-            xmlFree(mgf1Alg);
+            xmlSecInvalidTransformError3(transform,
+                "CNG does not support different MGF1 and OAEP digests: "
+                "mgf1=\"%s\" differs from oaep digest=\"%s\"",
+                xmlSecErrorsSafeString(mgf1Alg),
+                xmlSecErrorsSafeString(digestAlg));
+            if (digestAlg != NULL) {
+                xmlFree(digestAlg);
+            }
+            if (mgf1Alg != NULL) {
+                xmlFree(mgf1Alg);
+            }
         }
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);

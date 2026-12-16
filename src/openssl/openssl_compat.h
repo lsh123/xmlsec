@@ -69,7 +69,6 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 /* Not implemented by AWS-LC (yet?) */
 #define XMLSEC_OPENSSL_NO_STORE                    1
 #define XMLSEC_OPENSSL_NO_DEEP_COPY                1
-#define XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS  1
 
 /* simply return success */
 #ifndef sk_X509_reserve
@@ -187,19 +186,6 @@ typedef int xmlSecOpenSSLSizeT;
 /* OpenSSL 4.0.0 or newer adds "const" in a few places */
 #define XMLSEC_OPENSSL400_CONST  const
 #endif /* !defined(XMLSEC_OPENSSL_API_400) */
-
-/******************************************************************************
- *
- * OpenSSL 3.3.0 compatibility
- *
- *****************************************************************************/
-#if !defined(XMLSEC_OPENSSL_API_330)
-
-#if defined(XMLSEC_OPENSSL_IS_OPENSSL)
-#define XMLSEC_OPENSSL_NO_X509_STORE_GET1_OBJECTS 1
-#endif /* defined(XMLSEC_OPENSSL_IS_OPENSSL) */
-
-#endif /* !defined(XMLSEC_OPENSSL_API_330) */
 
 /******************************************************************************
  *

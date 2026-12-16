@@ -543,7 +543,6 @@ xmlSecMSCngHkdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     /* set hash algorithm */
     ctx->pszAlgId = xmlSecMSCngKdfGetHashAlgoFromHref(ctx->hkdfParams.prfAlgorithmHref);
     if(ctx->pszAlgId == NULL) {
-        xmlSecInternalError("xmlSecMSCngKdfGetHashAlgoFromHref", xmlSecTransformGetName(transform));
         return(-1);
     }
 

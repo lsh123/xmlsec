@@ -168,10 +168,12 @@ xmlSecCryptoGetFunctions_mscng(void) {
     int isChaCha20Poly1305Supported = xmlSecMSCngIsAlgorithmSupported(BCRYPT_CHACHA20_POLY1305_ALGORITHM, 0, NULL);
 #endif /* XMLSEC_NO_CHACHA20 */
 
-    /* Publish the (zeroed) table before populating it. This matches the pattern used by
-     * every other backend: the table is filled during one-time initialization, and xmlsec
-     * initialization is not re-entrant, so a concurrent first-time caller cannot observe
-     * a partially populated table in practice. */
+    /* Publish the (zeroed) table before populating it. This one-time initialization
+     * is not protected by a lock, so a concurrent first-time caller could observe a
+     * partially populated table. This matches the pattern used by all backends and
+     * only matters if this function is invoked from multiple threads before the
+     * library is fully initialized (the normal single-threaded init path is
+     * unaffected). */
     memset(&functions, 0, sizeof(functions));
     gXmlSecMSCngFunctions = &functions;
 

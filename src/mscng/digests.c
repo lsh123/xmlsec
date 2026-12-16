@@ -31,6 +31,7 @@ struct _xmlSecMSCngDigestCtx {
     DWORD cbHash;
     PBYTE pbHash;
     BCRYPT_ALG_HANDLE hAlg;
+    DWORD cbHashObject;
     PBYTE pbHashObject;
     BCRYPT_HASH_HANDLE hHash;
 };
@@ -213,10 +214,14 @@ static void xmlSecMSCngDigestFinalize(xmlSecTransformPtr transform) {
     }
 
     if(ctx->pbHashObject != NULL) {
+        /* cleanse the CNG hash object (internal hashing state) and the
+         * digest buffer before freeing them, matching the kw_des.c pattern */
+        xmlSecMemCleanse(ctx->pbHashObject, ctx->cbHashObject);
         xmlFree(ctx->pbHashObject);
     }
 
     if(ctx->pbHash != NULL) {
+        xmlSecMemCleanse(ctx->pbHash, ctx->cbHash);
         xmlFree(ctx->pbHash);
     }
 
@@ -276,8 +281,6 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
     NTSTATUS status;
     int ret;
     DWORD cbData = 0;
-    DWORD cbHashObject = 0;
-
     xmlSecAssert2(xmlSecMSCngDigestCheckId(transform), -1);
     xmlSecAssert2((transform->operation == xmlSecTransformOperationSign) || (transform->operation == xmlSecTransformOperationVerify), -1);
     xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecMSCngDigestSize), -1);
@@ -299,6 +302,9 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
          * and it releases any of these resources. The xmlsec transform framework
          * does not re-invoke execute() after a failure, so the handle is never
          * re-opened (and thus never leaked) on a retry. */
+        xmlSecAssert2(ctx->hAlg == NULL, -1);
+        xmlSecAssert2(ctx->pbHashObject == NULL, -1);
+        xmlSecAssert2(ctx->cbHashObject == 0, -1);
 
         /* open an algorithm handle */
         status = BCryptOpenAlgorithmProvider(
@@ -318,7 +324,7 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
         status = BCryptGetProperty(
             ctx->hAlg,
             BCRYPT_OBJECT_LENGTH,
-            (PBYTE)&cbHashObject,
+            (PBYTE)(&ctx->cbHashObject),
             sizeof(DWORD),
             &cbData,
             0);
@@ -327,17 +333,18 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
             return(-1);
         }
         xmlSecAssert2(cbData == sizeof(DWORD), -1);
-        if(cbHashObject == 0) {
+
+        if(ctx->cbHashObject == 0) {
             xmlSecInternalError2("BCryptGetProperty", xmlSecTransformGetName(transform),
-                "unexpected hash object size=" XMLSEC_SIZE_FMT, (xmlSecSize)cbHashObject);
+                "unexpected hash object size=" XMLSEC_SIZE_FMT, (xmlSecSize)ctx->cbHashObject);
             return(-1);
         }
 
         /* allocate the hash object on the heap */
         xmlSecAssert2(ctx->pbHashObject == NULL, -1);
-        ctx->pbHashObject = (PBYTE)xmlMalloc(cbHashObject);
+        ctx->pbHashObject = (PBYTE)xmlMalloc(ctx->cbHashObject);
         if(ctx->pbHashObject == NULL) {
-            xmlSecMallocError(cbHashObject, NULL);
+            xmlSecMallocError(ctx->cbHashObject, NULL);
             return(-1);
         }
 
@@ -374,7 +381,7 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
             ctx->hAlg,
             &ctx->hHash,
             ctx->pbHashObject,
-            cbHashObject,
+            ctx->cbHashObject,
             NULL,
             0,
             0);

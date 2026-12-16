@@ -44,6 +44,26 @@ xmlSecMSCngMlDsaGetParamsetByPkSize(xmlSecSize pkSize) {
     }
 }
 
+/* Returns the CNG ML-DSA parameter set name matching the given ML-DSA OID,
+ * or NULL if the OID is not a known ML-DSA parameter set OID. The OIDs are
+ * always ANSI LPSTR per CAPI design, even in UNICODE builds. */
+static const WCHAR*
+xmlSecMSCngMlDsaGetParamsetByOid(const char* pszObjId) {
+    if(pszObjId == NULL) {
+        return(NULL);
+    }
+    if(strcmp(pszObjId, XMLSEC_MSCNG_OID_MLDSA_44) == 0) {
+        return(L"44");
+    }
+    if(strcmp(pszObjId, XMLSEC_MSCNG_OID_MLDSA_65) == 0) {
+        return(L"65");
+    }
+    if(strcmp(pszObjId, XMLSEC_MSCNG_OID_MLDSA_87) == 0) {
+        return(L"87");
+    }
+    return(NULL);
+}
+
 /**
  * @brief Imports an ML-DSA public key from a SubjectPublicKeyInfo.
  * @details CryptImportPublicKeyInfoEx2 does not support the ML-DSA OIDs, so the
@@ -65,6 +85,7 @@ xmlSecMSCngKeyDataCertGetMlDsaPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HAND
     const xmlSecByte* pkData;
     xmlSecSize pkSize;
     const WCHAR* pszParamset;
+    const WCHAR* expectedParamset;
     DWORD dwMagic = BCRYPT_PQDSA_PUBLIC_MAGIC;
     DWORD dwCbParamset;
     DWORD dwCbKey;
@@ -114,6 +135,17 @@ xmlSecMSCngKeyDataCertGetMlDsaPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HAND
         goto done;
     }
 
+    /* Cross-check the size-derived parameter set against the OID in the
+     * SubjectPublicKeyInfo AlgorithmIdentifier: the key size must match the
+     * parameter set declared by the OID (the caller dispatches on the ML-DSA
+     * OIDs); reject a mismatch instead of importing the key under a
+     * parameter set that contradicts the OID. */
+    expectedParamset = xmlSecMSCngMlDsaGetParamsetByOid(spki->Algorithm.pszObjId);
+    if((expectedParamset == NULL) || (wcscmp(expectedParamset, pszParamset) != 0)) {
+        xmlSecInvalidDataError("ML-DSA public key size does not match the parameter set declared by the OID", NULL);
+        goto done;
+    }
+
     dwCbParamset = (DWORD)((wcslen(pszParamset) + 1) * sizeof(WCHAR));
     dwCbKey = (DWORD)pkSize;
     cbBlob = (DWORD)(12 + dwCbParamset + dwCbKey);
@@ -140,6 +172,9 @@ xmlSecMSCngKeyDataCertGetMlDsaPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HAND
     status = BCryptImportKeyPair(hAlg, NULL, BCRYPT_PQDSA_PUBLIC_BLOB, &hKey, pbBlob, cbBlob, 0);
     if(status != STATUS_SUCCESS) {
         xmlSecMSCngNtError("BCryptImportKeyPair(ML-DSA pub)", NULL, status);
+        /* the out-handle is not guaranteed to be zeroed on failure; reset it so
+         * cleanup does not attempt to close an indeterminate handle */
+        hKey = NULL;
         goto done;
     }
 

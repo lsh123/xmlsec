@@ -80,8 +80,10 @@ xmlSecMSCngReadDerLength(const xmlSecByte* pBuf, DWORD len, DWORD* pValue) {
     if((n < 1) || (n > 4) || (n + 1 > len)) {
         return(0);
     }
-    /* reject non-minimal long-form lengths (a leading zero byte) */
-    if(pBuf[1] == 0x00) {
+    /* reject non-minimal long-form lengths per X.690 DER: a leading zero
+     * byte, or a single length byte below 0x80 (which must use the short
+     * form) */
+    if((pBuf[1] == 0x00) || ((n == 1) && (pBuf[1] < 0x80))) {
         return(0);
     }
     v = 0;
@@ -462,8 +464,10 @@ xmlSecMSCngKeyDataMlKemReadFromPkcs8Der(const xmlSecByte* derData, DWORD derData
             CRYPT_DECODE_ALLOC_FLAG | CRYPT_DECODE_NOCOPY_FLAG,
             NULL, &pki, &pkiLen)
     ) {
-        /* silently fail; the caller has already dispatched on the ML-KEM
-         * OID and reports the failure itself */
+        /* preserve the CNG last-error diagnostic for malformed PKCS#8 blobs;
+         * the caller has already dispatched on the ML-KEM OID and reports the
+         * failure itself */
+        xmlSecMSCngLastError("CryptDecodeObjectEx(PKCS8)", NULL);
         goto done;
     }
     if(pki == NULL || pki->Algorithm.pszObjId == NULL) {
@@ -479,6 +483,15 @@ xmlSecMSCngKeyDataMlKemReadFromPkcs8Der(const xmlSecByte* derData, DWORD derData
         expectedSkLen = XMLSEC_MSCNG_MLKEM_1024_SK_SIZE;
     } else {
         goto done;  /* not an ML-KEM key - silent fail */
+    }
+
+    /* RFC 9935: the parameters field of the AlgorithmIdentifier must be absent
+     * for ML-KEM. CryptDecodeObjectEx leaves Parameters empty when the field is
+     * absent or explicitly NULL, so only a non-empty value is rejected (this
+     * matches the XDH sibling reader in certkeys_xdh.c). */
+    if(pki->Algorithm.Parameters.cbData != 0) {
+        xmlSecInvalidDataError("ML-KEM PKCS8: AlgorithmIdentifier.Parameters must be absent", NULL);
+        goto done;
     }
 
     /* Parse the PrivateKey field: SEQUENCE { OCTET STRING (64), OCTET STRING (sk) } */

@@ -489,6 +489,18 @@ xmlSecMSCngKeyAgreementGetExpectedSecretSize(xmlSecKeyDataPtr keyValue, xmlSecSi
 #endif /* XMLSEC_NO_DH */
     {
         BCRYPT_ECCKEY_BLOB* eckey = (BCRYPT_ECCKEY_BLOB*)pbBlob;
+        /* the EC key data imports keys only with the three ECDSA magics
+         * (g_xmlSecMSCngKeyDataEccCurveNameAndMagic in certkeys.c; the
+         * generic XDH magics never reach this function) */
+        if(
+            (eckey->dwMagic != BCRYPT_ECDSA_PUBLIC_P256_MAGIC) &&
+            (eckey->dwMagic != BCRYPT_ECDSA_PUBLIC_P384_MAGIC) &&
+            (eckey->dwMagic != BCRYPT_ECDSA_PUBLIC_P521_MAGIC)
+        ) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                "unexpected EC blob magic: 0x%08lX", (unsigned long)eckey->dwMagic);
+            goto done;
+        }
         cbKey = eckey->cbKey;
     }
     if(cbKey == 0) {

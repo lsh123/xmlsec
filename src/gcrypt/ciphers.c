@@ -65,7 +65,7 @@ xmlSecGCryptBlockCipherCtxInit(xmlSecGCryptBlockCipherCtxPtr ctx,
                                 int encrypt,
                                 const xmlChar* cipherName,
                                 xmlSecTransformCtxPtr transformCtx) {
-    gcry_err_code_t err;
+    gcry_error_t err;
     xmlSecSize blockSize;
     int ret;
 
@@ -145,7 +145,7 @@ xmlSecGCryptBlockCipherCtxUpdate(xmlSecGCryptBlockCipherCtxPtr ctx,
     xmlSecSize inSize, inBlocks, outSize;
     xmlSecSize blockSize;
     xmlSecByte* outBuf;
-    gcry_err_code_t err;
+    gcry_error_t err;
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -240,7 +240,7 @@ xmlSecGCryptBlockCipherCtxFinal(xmlSecGCryptBlockCipherCtxPtr ctx,
     xmlSecSize inSize, outSize, outSize2, blockSize;
     xmlSecByte* inBuf;
     xmlSecByte* outBuf;
-    gcry_err_code_t err;
+    gcry_error_t err;
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -403,7 +403,7 @@ xmlSecGCryptBlockCipherCheckId(xmlSecTransformPtr transform) {
 static int
 xmlSecGCryptBlockCipherInitialize(xmlSecTransformPtr transform) {
     xmlSecGCryptBlockCipherCtxPtr ctx;
-    gcry_err_code_t err;
+    gcry_error_t err;
 
     xmlSecAssert2(xmlSecGCryptBlockCipherCheckId(transform), -1);
     xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecGCryptBlockCipherSize), -1);
@@ -503,7 +503,7 @@ xmlSecGCryptBlockCipherSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecGCryptBlockCipherCtxPtr ctx;
     xmlSecBufferPtr buffer;
     xmlSecSize keySize;
-    gcry_err_code_t err;
+    gcry_error_t err;
 
     xmlSecAssert2(xmlSecGCryptBlockCipherCheckId(transform), -1);
     xmlSecAssert2((transform->operation == xmlSecTransformOperationEncrypt) || (transform->operation == xmlSecTransformOperationDecrypt), -1);

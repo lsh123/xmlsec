@@ -70,7 +70,8 @@ static gcry_sexp_t      xmlSecGCryptAsymKeyDataGetPublicKey     (xmlSecKeyDataPt
 static gcry_sexp_t      xmlSecGCryptAsymKeyDataGetPrivateKey    (xmlSecKeyDataPtr data);
 static int              xmlSecGCryptAsymKeyDataGenerate         (xmlSecKeyDataPtr data,
                                                                  const char * alg,
-                                                                 xmlSecSize key_size);
+                                                                 xmlSecSize key_size,
+                                                                 xmlSecKeyDataType type);
 static xmlSecKeyDataType xmlSecGCryptAsymKeyDataGetType         (xmlSecKeyDataPtr data);
 static xmlSecSize       xmlSecGCryptAsymKeyDataGetSize          (xmlSecKeyDataPtr data);
 
@@ -257,7 +258,7 @@ xmlSecGCryptAsymKeyDataGetPrivateKey(xmlSecKeyDataPtr data) {
 }
 
 static int
-xmlSecGCryptAsymKeyDataGenerate(xmlSecKeyDataPtr data, const char * alg, xmlSecSize key_size) {
+xmlSecGCryptAsymKeyDataGenerate(xmlSecKeyDataPtr data, const char * alg, xmlSecSize key_size, xmlSecKeyDataType type) {
     xmlSecGCryptAsymKeyDataCtxPtr ctx;
     gcry_sexp_t key_spec = NULL;
     gcry_sexp_t key_pair = NULL;
@@ -276,9 +277,19 @@ xmlSecGCryptAsymKeyDataGenerate(xmlSecKeyDataPtr data, const char * alg, xmlSecS
 
     XMLSEC_SAFE_CAST_SIZE_TO_INT(key_size, key_len, goto done, NULL);
 
-    err = gcry_sexp_build(&key_spec, NULL,
-                          "(genkey (%s (nbits %d)(transient-key)))",
-                          alg, key_len);
+    /* Session keys are short-lived, so libgcrypt's faster "transient-key"
+       randomness (GCRY_STRONG_RANDOM) is acceptable for them; permanent keys
+       (and keys whose type does not carry the session bit) get libgcrypt's
+       default full-strength randomness (GCRY_VERY_STRONG_RANDOM). */
+    if((type & xmlSecKeyDataTypeSession) != 0) {
+        err = gcry_sexp_build(&key_spec, NULL,
+                              "(genkey (%s (nbits %d)(transient-key)))",
+                              alg, key_len);
+    } else {
+        err = gcry_sexp_build(&key_spec, NULL,
+                              "(genkey (%s (nbits %d)))",
+                              alg, key_len);
+    }
     if((err != GPG_ERR_NO_ERROR) || (key_spec == NULL)) {
         xmlSecGCryptError("gcry_sexp_build(genkey)", err, NULL);
         goto done;
@@ -694,11 +705,11 @@ xmlSecGCryptKeyDataDsaFinalize(xmlSecKeyDataPtr data) {
 }
 
 static int
-xmlSecGCryptKeyDataDsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSecKeyDataType type XMLSEC_ATTRIBUTE_UNUSED) {
+xmlSecGCryptKeyDataDsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSecKeyDataType type) {
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGCryptKeyDataDsaId), -1);
     xmlSecAssert2(sizeBits > 0, -1);
 
-    return xmlSecGCryptAsymKeyDataGenerate(data, "dsa", sizeBits);
+    return xmlSecGCryptAsymKeyDataGenerate(data, "dsa", sizeBits, type);
 }
 
 static xmlSecKeyDataType
@@ -1174,11 +1185,11 @@ xmlSecGCryptKeyDataRsaFinalize(xmlSecKeyDataPtr data) {
 }
 
 static int
-xmlSecGCryptKeyDataRsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSecKeyDataType type XMLSEC_ATTRIBUTE_UNUSED) {
+xmlSecGCryptKeyDataRsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSecKeyDataType type) {
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGCryptKeyDataRsaId), -1);
     xmlSecAssert2(sizeBits > 0, -1);
 
-    return xmlSecGCryptAsymKeyDataGenerate(data, "rsa", sizeBits);
+    return xmlSecGCryptAsymKeyDataGenerate(data, "rsa", sizeBits, type);
 }
 
 static xmlSecKeyDataType
@@ -1709,11 +1720,12 @@ typedef struct _xmlSecGCryptKeyDataEcCurveOidToName {
 } xmlSecGCryptKeyDataEcCurveOidToName;
 
 /* The table contains both the curve names accepted by libgcrypt in the
-   S-expressions (secpNnnr1, primeNnnv1, secp256k1, brainpoolPNNNr1) and the
-   canonical names that libgcrypt itself stores in the S-expressions of the
-   keys it creates (e.g. "NIST P-256" for secp256r1/prime256v1), so that both
-   the keys constructed by this back-end and the libgcrypt-created keys can be
-   written to XML. */
+   S-expressions (secpNnnr1, primeNnnv1, brainpoolPNNNr1 and secp256k1, which
+   is included for libgcrypt 1.6.1 and later only) and the canonical names
+   that libgcrypt itself stores in the S-expressions of the keys it creates
+   (e.g. "NIST P-256" for secp256r1/prime256v1), so that both the keys
+   constructed by this back-end and the libgcrypt-created keys can be written
+   to XML. */
 static const xmlSecGCryptKeyDataEcCurveOidToName g_xmlSecGCryptKeyDataEcCurveOidToName[] = {
     { "prime192v1",      "1.2.840.10045.3.1.1" },
     { "prime256v1",      "1.2.840.10045.3.1.7" },
@@ -1722,7 +1734,13 @@ static const xmlSecGCryptKeyDataEcCurveOidToName g_xmlSecGCryptKeyDataEcCurveOid
     { "secp256r1",       "1.2.840.10045.3.1.7" },
     { "secp384r1",       "1.3.132.0.34" },
     { "secp521r1",       "1.3.132.0.35" },
+    /* libgcrypt added the secp256k1 curve in 1.6.1; xmlsec supports
+       libgcrypt >= 1.5.0 (GCRYPT_MIN_VERSION, see configure.ac). On older
+       libgcrypt the OID is not in the table so the key is cleanly rejected
+       at load time instead of failing later with a confusing error. */
+#if GCRYPT_VERSION_NUMBER >= 0x010601
     { "secp256k1",       "1.3.132.0.10" },
+#endif /* GCRYPT_VERSION_NUMBER >= 0x010601 */
     { "brainpoolP160r1", "1.3.36.3.3.2.8.1.1.1" },
     { "brainpoolP192r1", "1.3.36.3.3.2.8.1.1.3" },
     { "brainpoolP224r1", "1.3.36.3.3.2.8.1.1.5" },

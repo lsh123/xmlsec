@@ -369,10 +369,12 @@ xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransfor
     bufLen = xmlBufferLength(buffer);
     XMLSEC_SAFE_CAST_INT_TO_SIZE(bufLen, bufSize, goto done, xmlSecTransformGetName(transform));
 
-    /* an empty <Transform> element dumps to an empty buffer and
-     * xmlBufferContent() returns NULL in that case: reject it here with a
-     * clean error instead of passing a NULL/zero-size buffer to
-     * xmlSecParseMemory() (which asserts on a NULL buffer) */
+    /* an empty <Transform> element dumps to an empty buffer. A created buffer
+     * always has non-NULL content, so xmlBufferContent() returns a valid
+     * pointer to an empty string here and the empty case is caught by the
+     * bufSize == 0 test: reject it with a clean error instead of passing a
+     * zero-size buffer to xmlSecParseMemory() (which asserts on a NULL
+     * buffer). The buf == NULL guard is defensive only. */
     if((buf == NULL) || (bufSize == 0)) {
         xmlSecInvalidDataError("empty stylesheet", xmlSecTransformGetName(transform));
         goto done;

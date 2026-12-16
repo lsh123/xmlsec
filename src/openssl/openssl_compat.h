@@ -24,6 +24,8 @@
 int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, xmlSecSize size);
 
 
+/* Compatibility for cryptographic algorithms is defined in the include/xmlsec/openssl/crypto.h file */
+
 /******************************************************************************
  *
  * BoringSSL compatibility
@@ -34,6 +36,11 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 /* Not implemented by BoringSSL */
 #define XMLSEC_OPENSSL_NO_ASN1_TIME_TO_TM 1
 #define XMLSEC_OPENSSL_NO_STORE           1
+
+/* BoringSSL provides sk_X509_deep_copy()/sk_X509_CRL_deep_copy(), but they use
+ * different typedefs than the OpenSSL 1.1.1-style sk_X509_copyfunc cast used in
+ * the non-flag code path, so the flag (and the manual dup fallback loop) is
+ * still required for BoringSSL */
 #define XMLSEC_OPENSSL_NO_DEEP_COPY       1
 
 /* BoringSSL (boringssl include/openssl/rand.h) does not declare RAND_priv_bytes.
@@ -67,8 +74,8 @@ int             xmlSecOpenSSLGenerateRandomBytes             (xmlSecByte* data, 
 #if defined(XMLSEC_OPENSSL_IS_AWSLC)
 
 /* Not implemented by AWS-LC (yet?) */
-#define XMLSEC_OPENSSL_NO_STORE                    1
-#define XMLSEC_OPENSSL_NO_DEEP_COPY                1
+#define XMLSEC_OPENSSL_NO_STORE           1
+#define XMLSEC_OPENSSL_NO_DEEP_COPY       1
 
 /* simply return success */
 #ifndef sk_X509_reserve

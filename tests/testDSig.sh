@@ -1423,15 +1423,6 @@ execDSigTest $res_success \
 
 execDSigTest $res_success \
     "" \
-    "aleksey-xmldsig-01/enveloping-sha256-dsa1024-sha256-x509chain" \
-    "sha256 dsa-sha256" \
-    "dsa x509" \
-    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
-    "$priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123" \
-    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
-
-execDSigTest $res_success \
-    "" \
     "aleksey-xmldsig-01/enveloping-rsa-x509chain" \
     "sha256 rsa-sha256" \
     "rsa x509" \

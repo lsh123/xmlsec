@@ -1972,7 +1972,7 @@ xmlSecOpenSSLKeyDataDhGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
             xmlFree(seedBuf);
             return(-1);
         }
-        XMLSEC_OPENSSL_SAFE_CAST_SIZE_T_TO_INT(seedLen, seedLenInt, xmlFree(seedBuf); return(-1), xmlSecKeyDataGetName(data));
+        XMLSEC_SAFE_CAST_SIZE_T_TO_INT(seedLen, seedLenInt, xmlFree(seedBuf); return(-1), xmlSecKeyDataGetName(data));
         dhKeyValue->seed = BN_bin2bn(seedBuf, seedLenInt, NULL);
         xmlFree(seedBuf);
         if(dhKeyValue->seed == NULL) {

@@ -365,7 +365,7 @@ xmlSecIOUriIsWindowsUNC(const xmlChar* uri) {
     if(len >= (sizeof(unescaped) - 1)) {
         len = sizeof(unescaped) - 1;
     }
-    if(xmlURIUnescapeString(uri, len, unescaped) == NULL) {
+    if(xmlURIUnescapeString((const char*)uri, len, unescaped) == NULL) {
         xmlSecXmlError("xmlURIUnescapeString", NULL);
         return(-1);
     }

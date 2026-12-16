@@ -64,7 +64,7 @@ int                         xmlSecTransformWriteKeyInfoNode      (xmlSecKeyPtr k
  *
  *****************************************************************************/
 
-#define XMLSEC_TRANSFORM_KAM_DEFAULT_SECRET_BUFFER_SIZE     2048
+#define XMLSEC_TRANSFORM_KAM_DEFAULT_SECRET_BUFFER_SIZE     ((xmlSecSize)2048)
 
 /**
  * @brief Key Agreement transform parameters.

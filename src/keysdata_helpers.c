@@ -200,6 +200,10 @@ xmlSecKeyDataBinaryValueXmlRead(
         xmlSecInternalError("xmlSecBase64DecodeInPlace", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
+    if(decodedSize == 0) {
+        xmlSecInvalidNodeContentError(node, xmlSecKeyDataKlassGetName(id), "empty");
+        goto done;
+    }
 
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
@@ -911,6 +915,7 @@ xmlSecKeyDataEcPublicKeyCombineComponents(xmlSecKeyValueEcPtr ecValue) {
 static int
 xmlSecKeyValueEcXmlRead(xmlSecKeyValueEcPtr data, xmlNodePtr node) {
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(data != NULL, -1);
@@ -924,9 +929,16 @@ xmlSecKeyValueEcXmlRead(xmlSecKeyValueEcPtr data, xmlNodePtr node) {
         xmlSecInvalidNodeError(cur, xmlSecNodeNamedCurve, NULL);
         return(-1);
     }
-    data->curve = xmlGetProp(cur, xmlSecAttrURI);
+    /* the unqualified URI attribute is required per the XML Signature 1.1 schema */
+    attr = xmlHasNsProp(cur, xmlSecAttrURI, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrURI, NULL,
+            "empty or missing");
+        return(-1);
+    }
+    data->curve = xmlNodeListGetString(attr->doc, attr->children, 1);
     if(data->curve == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrURI, NULL, "missing");
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
         return(-1);
     }
     if(data->curve[0] == '\0') {

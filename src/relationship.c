@@ -276,8 +276,7 @@ xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSec
         if(attr->ns == NULL) {
             return(attr);
         }
-        if((relNsAttr == NULL) && (attr->ns->href != NULL) &&
-           (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0)) {
+        if((relNsAttr == NULL) && (attr->ns->href != NULL) && (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0)) {
             relNsAttr = attr;
         }
     }
@@ -306,14 +305,6 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
     if(attr->children != NULL) {
         value = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(value == NULL) {
-            /* xmlNodeListGetString() returns NULL on a read failure (an
-             * allocation failure, for instance): an attribute without child
-             * nodes at all is handled above, and on libxml2 >= 2.13.0 a child
-             * list without any text nodes yields an allocated empty string.
-             * Older versions may also return NULL when the child list
-             * produces no output at all; that case is indistinguishable from
-             * a read failure, so report NULL as a failure instead of silently
-             * continuing */
             xmlSecInternalError("xmlNodeListGetString", NULL);
             return(NULL);
         }
@@ -952,15 +943,7 @@ xmlSecTransformRelationshipWriteAttribute(xmlSecTransformPtr transform, xmlOutpu
         attrName = attr->name;
     }
 
-    /*
-     * Get the attribute value as raw (unescaped) text. The third argument to
-     * xmlNodeListGetString() is the "inLine" flag: when non-zero it returns the
-     * unescaped content, which xmlSecTransformRelationshipWriteProp() then
-     * escapes exactly once. A parsed attribute always has a child text node in
-     * libxml2 (even when its value is empty, e.g. Target=""), so the call
-     * normally succeeds and returns the raw value; if the attribute has no
-     * children, an empty string is serialized instead of failing.
-     */
+    /* Get the attribute value as raw (unescaped) text */
     if(attr->children != NULL) {
         value = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(value == NULL) {
@@ -1150,7 +1133,9 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
      * (In legacy mode a prefixed TargetMode is also serialized unprefixed to
      * preserve the historical output, while other prefixed attributes are kept
      * as is.) A prefixed or unprefixed TargetMode counts as present and
-     * suppresses the default value (step 3, point 6).
+     * suppresses the default value (step 3, point 6); in legacy mode any
+     * TargetMode attribute counts as present, matched on the local name only
+     * regardless of the namespace (see the presence scan below).
      *
      * Diagnostic note for legacy mode: the namespace section above writes at
      * most a single default xmlns="..." declaration, so a prefixed attribute
@@ -1167,7 +1152,20 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
         if(xmlStrcmp(attr->name, xmlSecRelationshipAttrTargetMode) != 0) {
             continue;
         }
-        if(attr->ns == NULL) {
+        if(xmlSecTransformRelationshipIsLegacy(transformCtx)) {
+            /* legacy mode: matching on the local name only, regardless of
+             * the namespace (as xmlSecTransformRelationshipFindAttr() does),
+             * so a TargetMode attribute bound to a foreign namespace still suppresses
+             * the default value like in older xmlsec versions.
+             * haveUnprefixedTargetMode still tracks only the unprefixed form:
+             * it drives the deduplication of the prefixed
+             * Relationships-namespace TargetMode serialization below, which
+             * is mode independent. */
+            foundTargetMode = 1;
+            if(attr->ns == NULL) {
+                haveUnprefixedTargetMode = 1;
+            }
+        } else if(attr->ns == NULL) {
             haveUnprefixedTargetMode = 1;
             foundTargetMode = 1;
         } else if((attr->ns->href != NULL) && (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0)) {
@@ -1190,9 +1188,7 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
                 continue;
             }
             targetModeValue = NULL;
-            /* read the value the same way as the generic attribute path below:
-             * xmlNodeListGetString() handles entity references (and any other
-             * non-text child) that would leave attr->children->content NULL */
+
             if(attr->children != NULL) {
                 targetModeValue = xmlNodeListGetString(attr->doc, attr->children, 1);
                 if(targetModeValue == NULL) {
@@ -1236,9 +1232,7 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
                 continue;
             }
             attrValue = NULL;
-            /* read the value the same way as the generic attribute path below:
-             * xmlNodeListGetString() handles entity references (and any other
-             * non-text child) that would leave attr->children->content NULL */
+
             if(attr->children != NULL) {
                 attrValue = xmlNodeListGetString(attr->doc, attr->children, 1);
                 if(attrValue == NULL) {

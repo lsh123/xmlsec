@@ -274,11 +274,12 @@ xmlSecIORegisterCallbacks(
 
 /******************************************************************************
  *
- * Local file uri helpers
+ * File uri helpers
  *
  * Note: these helpers are not guarded by XMLSEC_NO_FILES because they are
- * pure uri string checks (they do not touch the file system) and are used
- * by xmlSecTransformUriTypeCheck() even in builds without the file I/O.
+ * pure uri string checks (they do not touch the file system):
+ * xmlSecIOFileIsLocalUri() is used by xmlSecTransformUriTypeCheck() even in
+ * builds without the file I/O.
  *
  *****************************************************************************/
 
@@ -339,85 +340,232 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
     return(0);
 }
 
-/**
- * @brief Checks if the given uri is dereferenced to a local file by the compiled-in file I/O callback.
- * @details The file I/O callback dereferences a uri if it has no scheme (a relative
- * reference or a plain path such as "../secret.xml" or "/etc/passwd"), which is
- * handed to fopen() as-is, or if it has the "file" scheme, which
- * xmlSecIOFileExtractFilename() strips before opening the file (case-insensitively:
- * "file:path", "file:/path", "file://path", "file:///path" or
- * "FILE://localhost/path"). Uris with any other scheme (e.g. "http:")
- * are considered remote and are not dereferenced by the file I/O callback.
- * On Windows a uri without a scheme that begins with two path separator
- * characters (in any combination of "/" and "\") is not considered local
- * either: Win32 path handling can resolve such a path to a UNC network
- * share (e.g. \\attacker.example\share) and trigger an outbound connection,
- * so such uris are rejected instead of being dereferenced to a local file.
- * @param uri the uri for checking (must not be NULL).
- * @param out the output parameter that will hold the local file path when the URI
- *        is local, or NULL otherwise. For a uri with no scheme this is @p uri
- *        itself and it is used as the file name verbatim. For a "file:" uri this
- *        is the part of @p uri left after the scheme prefix: it points into @p uri
- *        and is still percent-encoded, so it is not a path that can be passed to
- *        fopen(); use #xmlSecIOFileExtractFilename() to get the file name to open.
- *
- * @return 1 if the file I/O callback dereferences @p uri to a local file, 0 otherwise.
- */
-int
-xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
-    xmlSecAssert2(uri != NULL, 0);
-    xmlSecAssert2(out != NULL, 0);
-
-    if(xmlSecIOUriHasScheme(uri) == 0) {
 #ifdef XMLSEC_WINDOWS
-        /* On Windows a scheme-less path that begins with two separator
-         * characters (in any combination of "/" and "\") can be resolved to
-         * a UNC network share (e.g. \\attacker.example\share) and trigger an
-         * outbound SMB connection authenticated with the credentials of the
-         * verifying process, even when the application deliberately allows
-         * local uris only. Do not treat such paths as local files; this
-         * mirrors the decoded-path check in xmlSecIOFileExtractFilename().
-         * On all other platforms a leading "//" or "\\" is an ordinary local
-         * path (a backslash is a regular file name character on Unix), so
-         * such paths are accepted there. */
-        if(((uri[0] == '/') || (uri[0] == '\\')) &&
-           ((uri[1] == '/') || (uri[1] == '\\'))) {
-            (*out) = NULL;
-            return(0);
-        }
+
+/* escaping a string converts one char to at most 3 characters ("%XX");
+ * for UNC check we need 2 characters (i.e. at most 6 characters in'
+ * the escaped form); let's take 8 to be safe */
+#define XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN     8
+
+/* On Windows a path that begins with two separator characters (in any
+ * combination of "/" and "\") can be resolved to a UNC network share
+ * (e.g. \\attacker.example\share) and trigger an outbound SMB connection
+ * authenticated with the credentials of the verifying process, even when
+ * the application deliberately allows local uris only. Do not treat such
+ * paths as local files; the caller treats them as remote paths that the
+ * file I/O callback can still open (fopen() resolves the UNC path).
+ * On all other platforms a leading "//" or "\\" is an ordinary local
+ * path (a backslash is a regular file name character on Unix), so
+ * such paths are accepted there.
+ * Returns 1 if UNC, 0 otherwise, or a negative value if an error occurs.
+ */
+static int
+xmlSecIOUriIsWindowsUNC(const xmlChar* uri) {
+    char unescaped[8 + XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN + 1]; /* extra character for \0 */
+    int len;
+
+    xmlSecAssert2(uri != NULL, -1);
+
+    /* we don't need the full URI, just the first few characters to check for UNC */
+    len = xmlStrlen(uri);
+    if(len >= XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN) {
+        len = XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN;
+    }
+    if(xmlURIUnescapeString((const char*)uri, len, unescaped) == NULL) {
+        xmlSecXmlError("xmlURIUnescapeString", NULL);
+        return(-1);
+    }
+
+    /* check for Windows UNC path like "//..." or "\\.." or "\/..." or "/\..." */
+    if((unescaped[0] != '/') && (unescaped[0] != '\\')) {
+        /* the first char is not \ or /  so not UNC */
+        return(0);
+    }
+    if((unescaped[1] != '/') && (unescaped[1] != '\\')) {
+        /* the second char is not \ or /  so not UNC */
+        return(0);
+    }
+
+    /* if we reached here, the first two characters are \ or /, so this is a UNC path */
+    return(1);
+}
+
 #endif /* XMLSEC_WINDOWS */
-        (*out) = uri;
-        return(1);
-    } else if (!xmlStrncasecmp(uri, BAD_CAST "file://localhost/", 17)) {
-        (*out) = &(uri[16]); /* keep the last slash as the start of the path */
-        return(1);
-    } else if (!xmlStrncasecmp(uri, BAD_CAST "file:///", 8)) {
-        (*out) = &uri[7]; /* keep the last slash as the start of the path */
-        return(1);
-    } else if (!xmlStrncasecmp(uri, BAD_CAST "file://", 7)) {
-        /* "file://<path>" with no (or a non-localhost) authority: not the RFC 1738
-         * "file://localhost/path" form, but produced by lots of generators.
-         * A non-localhost authority (e.g. "file://example.com/etc/passwd")
-         * is intentionally folded into the absolute path (here "/example.com/etc/passwd")
-         */
-        (*out) = &uri[6]; /* keep the last slash as the start of the path */
-        return(1);
-    } else if (!xmlStrncasecmp(uri, BAD_CAST "file:/", 6)) {
-        /* the single-slash "file:/<path>" form (valid per RFC 3986, tolerated here
-         * like the form above) */
-        (*out) = &uri[5]; /* keep the slash */
-        return(1);
-    } else if (!xmlStrncasecmp(uri, BAD_CAST "file:", 5)) {
-        /* the "file:<path>" form: a valid RFC 3986 rootless path, but neither an
-         * RFC 1738 file uri nor absolute; the remainder is used as the path
-         * verbatim (there is no slash to keep) */
-        (*out) = &uri[5];
+
+/* Parses a "file:" uri per RFC 8089 (which updates the file scheme definition
+ * in RFC 1738 using the RFC 3986 generic syntax):
+ *
+ *   file-URI       = file-scheme ":" file-hier-part
+ *   file-hier-part = ( "//" auth-path ) / local-path
+ *   auth-path      = [ file-auth ] path-absolute
+ *   local-path     = path-absolute
+ *   file-auth      = "localhost" / host
+ *
+ * @return 0 if @p uri does not start with the "file:" scheme, 1 if @p uri is
+ * a local file uri (no authority or the "localhost" authority; RFC 8089
+ * section 3), 2 if it is a remote file uri (any other authority names the
+ * host the file lives on; RFC 8089 section 3), or a negative value if it is
+ * a local file uri without a local path ("file://" or "file://localhost":
+ * there is no local path to open).
+ * @p path is set to the percent-encoded path portion of @p uri; it points
+ * into @p uri and must not be freed:
+ * - for a local uri, @p path is the local path portion (path-absolute, except
+ *   for the non-standard rootless "file:path" form which has no leading "/";
+ *   see xmlSecIOFileExtractFilename());
+ * - for a remote uri, @p path is the "//host/path" portion, which on Windows
+ *   is a UNC path that fopen() can still resolve.
+ */
+static int
+xmlSecIOFileParseUri(const xmlChar* uri, const xmlChar** path) {
+    const xmlChar* p;
+    const xmlChar* auth;
+
+    xmlSecAssert2(uri != NULL, -1);
+    xmlSecAssert2(path != NULL, -1);
+
+    (*path) = NULL;
+
+    /* the scheme is case-insensitive (RFC 3986 section 3.1) */
+    if(xmlStrncasecmp(uri, BAD_CAST "file:", 5) != 0) {
+        return(0);
+    }
+    p = uri + 5;
+
+    if((p[0] == '/') && (p[1] == '/')) {
+        /* the authority is present: it ends at the next "/" or at the end of
+         * the uri (RFC 3986 section 3.2) */
+        auth = p + 2;
+
+        /* an empty authority followed by a path ("file:///path") or the
+         * "localhost" authority ("file://localhost/path"): a local file uri
+         * (RFC 8089 sections 2 and 3) */
+        if((*auth) == '/') {
+            (*path) = auth; /* keep the leading "/" for the path */
+            return(1);
+        } else if(xmlStrncasecmp(auth, BAD_CAST "localhost/", 10) == 0) {
+            (*path) = auth + 9; /* keep the leading "/" for the path */
+            return(1);
+        } else if(((*auth) == '\0') || (xmlStrcasecmp(auth, BAD_CAST "localhost") == 0)) {
+            /* an empty authority without a path ("file://") or the "localhost"
+             * authority without a path ("file://localhost"): there is no local
+             * path to open, this is an error */
+            xmlSecInvalidDataError("empty local path for a local file uri", NULL);
+            return(-1);
+        }
+
+        /* any other authority names a remote host */
+        (*path) = p;
+        return(2);
+    }
+
+    if(p[0] == '/') {
+        /* "file:/path": the minimal local form (RFC 8089 section 2) */
+        (*path) = p;
         return(1);
     }
 
-    /* just in case */
-    (*out) = NULL;
-    return(0);
+    /* the rootless "file:path" form: not valid per RFC 8089 (the file path
+     * must be absolute); treat it as a local uri, the path is resolved as an
+     * absolute one (see xmlSecIOFileExtractFilename()) */
+    (*path) = p;
+    return(1);
+}
+
+/**
+ * @brief Checks if the given uri is dereferenced to a local file by the compiled-in
+ * file I/O callback.
+ * @details The file I/O callback dereferences a uri if it has no scheme (a relative
+ * reference or a plain path such as "../secret.xml" or "/etc/passwd"), which is
+ * handed to fopen() as-is, or if it has the "file" scheme and is a local file uri
+ * per RFC 8089: a uri with no authority ("file:///path" or "file:/path"), with the
+ * "localhost" authority ("file://localhost/path"; the scheme and the authority are
+ * matched case-insensitively), or in the non-standard rootless form ("file:path",
+ * which is not valid per RFC 8089 but is treated as an absolute local path; see
+ * #xmlSecIOFileExtractFilename()).
+ * A "file" uri with any other authority ("file://host/path") names a file on a
+ * remote host (RFC 8089 section 3) and is not dereferenced to a local file.
+ * A "file" uri that names a local host but has no local path ("file://" or
+ * "file://localhost") is an error: there is no local path to open.
+ * Uris with any other scheme (e.g. "http:") are considered remote and are not
+ * dereferenced by the file I/O callback either.
+ * On Windows a path that begins with two path separator characters (in any combination of
+ * "/" and "\") is not considered local either: Win32 path handling can resolve such
+ * a path to a UNC network share (e.g. \\attacker.example\share) and trigger
+ * an outbound connection, so such uris are not dereferenced to a local file
+ * (file I/O callback can still open such uris: they are remote, but fopen()
+ * resolves the UNC path). This also covers "file:////host/path" (an empty
+ * authority with a UNC path); "file://host/path" is remote on all platforms
+ * and, on Windows, its "//host/path" portion is such a UNC path.
+ *
+ * @param uri the uri for checking (must not be NULL).
+ * @param out the optional output parameter that will hold the file path if this
+ * uri can be opened by the file I/O callback. For a uri with no scheme
+ * this is @p uri itself and it is used as the file name verbatim.
+ * For a "file:" uri this is the path portion of @p uri: it points into @p uri
+ * and is still percent-encoded, so it is not a path that can be passed to
+ * fopen(); use #xmlSecIOFileExtractFilename() to get the file name to open.
+ * It is set to NULL if the uri can not be opened by the file I/O callback
+ * (e.g. a "file://host/path" uri on a non-Windows platform).
+ *
+ * @return 1 if the file I/O callback dereferences @p uri to a local file,
+ * 0 otherwise, or a negative value if an error occurs.
+ */
+int
+xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
+    const xmlChar* path = NULL;
+    int ret;
+    xmlSecAssert2(uri != NULL, -1);
+
+    if(out != NULL) {
+        (*out) = NULL;
+    }
+
+    if(xmlSecIOUriHasScheme(uri) != 0) {
+        /* check if this is a file scheme uri and extract its path portion */
+        ret = xmlSecIOFileParseUri(uri, &path);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecIOFileParseUri", NULL);
+            return(-1);
+        } else if(ret == 0) {
+            /* this is a uri with a non-file scheme, so it is not local */
+            return(0);
+        } else if(ret != 1) {
+            /* a "file:" uri with a non-localhost authority names a file on a
+             * remote host (RFC 8089 section 3); on Windows the "//host/path"
+             * portion is a UNC path the file I/O callback can still open */
+#ifdef XMLSEC_WINDOWS
+            if(out != NULL) {
+                (*out) = path;
+            }
+#endif /* XMLSEC_WINDOWS */
+            return(0);
+        }
+    } else {
+        /* no scheme: a plain path (a relative reference or an absolute path) */
+        path = uri;
+    }
+
+    /* check the local path for Windows UNC */
+#ifdef XMLSEC_WINDOWS
+    ret = xmlSecIOUriIsWindowsUNC(path);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIOUriIsWindowsUNC", NULL);
+        return(-1);
+    }
+    if(ret == 1) {
+        /* this is a Windows UNC path, treat it as remote but one we can still open */
+        if(out != NULL) {
+            (*out) = path;
+        }
+        return(0);
+    }
+#endif /* XMLSEC_WINDOWS */
+
+    /* success: the uri is local */
+    if(out != NULL) {
+        (*out) = path;
+    }
+    return(1);
 }
 
 #ifndef XMLSEC_NO_FILES
@@ -428,9 +576,10 @@ xmlSecIOFileIsLocalUri(const xmlChar* uri, const xmlChar** out) {
  *****************************************************************************/
 /**
  * @brief Extracts the local file name from a file uri.
- * @details Strips the "file:" scheme prefix (case-insensitively, with or
- * without the authority slashes, or in the scheme-relative "file:path" form)
- * and percent-decodes the remaining path exactly once. On Windows a leading
+ * @details Strips the "file:" scheme prefix (case-insensitively) per RFC 8089
+ * and percent-decodes the remaining path exactly once. The rootless
+ * "file:path" form (not valid per RFC 8089, the file path must be absolute)
+ * is treated as a relative path. On Windows a leading
  * slash is ignored before a drive letter (e.g. "file:///C:/file.txt" becomes
  * "C:/file.txt").
  * @param filename the uri or plain file name to process (must not be NULL).
@@ -445,16 +594,26 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
     const xmlChar* escaped = NULL;
     char* unescaped = NULL;
     int ii;
+    int ret;
 
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    if(xmlSecIOFileIsLocalUri(BAD_CAST filename, &escaped) == 0) {
+    ret = xmlSecIOFileIsLocalUri(BAD_CAST filename, &escaped);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIOFileIsLocalUri", NULL);
+        return(-1);
+    }
+
+    /* the escaped path returned by xmlSecIOFileIsLocalUri determines if we can open
+     * this path or not */
+    if(escaped == NULL) {
+        /* we probably can't open this as a local file, hope for the best */
         (*out) = NULL;
-        return(0); /* hope for the best */
+        return(0);
     } else if(escaped == BAD_CAST filename) {
-        /* filename doesn't have a local file URI scheme and
-         * we will use it as-is (see xmlSecTransformInputURIOpen) */
+        /* filename doesn't have a local file URI scheme then we will use it as-is
+         * without unescaping (see xmlSecTransformInputURIOpen) */
         (*out) = NULL;
         return(0);
     }
@@ -480,31 +639,12 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
             return(-1);
         }
     }
-
     unescaped = xmlURIUnescapeString((const char*)escaped, 0, NULL);
     if (unescaped == NULL) {
         xmlSecXmlError("xmlURIUnescapeString", NULL);
         (*out) = NULL;
         return(-1);
     }
-
-#ifdef XMLSEC_WINDOWS
-    /* Reject a decoded path that begins with two separator characters: fopen()
-     * resolves such a path as a UNC network share (e.g. \\host\share or
-     * //host/share) and triggers an outbound SMB connection authenticated with
-     * the credentials of the verifying process. This mirrors the scheme-less UNC
-     * guard in xmlSecIOFileIsLocalUri() and also covers "file:" uris whose path
-     * only becomes a UNC path after percent-decoding (e.g. "file:////host/share"
-     * or "file:///%2Fhost/share"). On all other platforms a leading "//" or "\\"
-     * is an ordinary local path, so no check is needed there. */
-    if(((unescaped[0] == '/') || (unescaped[0] == '\\')) &&
-       ((unescaped[1] == '/') || (unescaped[1] == '\\'))) {
-        xmlSecInvalidDataError("file uri resolves to a UNC path", NULL);
-        xmlFree(unescaped);
-        (*out) = NULL;
-        return(-1);
-    }
-#endif /* XMLSEC_WINDOWS */
 
     /* done */
     (*out) = unescaped;
@@ -522,14 +662,20 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
  */
 static int
 xmlSecIOFileMatch(char const* filename) {
-    const xmlChar* localPath = NULL;
+    const xmlChar* path = NULL;
+    int ret;
 
     xmlSecAssert2(filename != NULL, 0);
 
-    if(xmlSecIOFileIsLocalUri(BAD_CAST filename, &localPath) == 0) {
+    ret = xmlSecIOFileIsLocalUri(BAD_CAST filename, &path);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIOFileIsLocalUri", NULL);
         return(0);
     }
-    return(1); /* hope for the best */
+    if(path == NULL) {
+        return(0);
+    }
+    return(1);
 }
 
 static void*

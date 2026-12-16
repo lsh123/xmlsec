@@ -509,6 +509,115 @@ test_xmlSecNodeSetContains_namespace_with_attribute_parent_ignores_the_attribute
     testFinishedSuccess();
 }
 
+/* xmlSecNodeSetCheckNode() used to fail closed for a namespace node queried
+ * without a parent: it returned 0 before consulting the node list, even when
+ * a Normal node set held that exact namespace node. The node list built via
+ * the public API stores the document's own namespace nodes as is
+ * (xmlXPathNodeSetDupNs() returns the node unchanged when its ->next is NULL
+ * or another namespace declaration), and libxml2's own
+ * xmlXPathNodeSetContains() matches such a node by pointer identity
+ * (verified identical in libxml2 2.9.13 and 2.12.10), so the NULL-parent
+ * form must fall back to it instead of failing closed. The documented
+ * contract (passing the hosting element or its attribute) is unaffected. */
+static void
+test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNsPtr ns;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    xmlNodeSetPtr elementOnlyNodes;
+    xmlSecNodeSetPtr elementOnlyNset;
+    int retHost;
+    int retNull;
+    int retMissing;
+
+    testStart("xmlSecNodeSetContains with a namespace node and a NULL parent consults the node list");
+
+    doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\"><Child/></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    ns = NULL;
+    for(ns = ((root != NULL) ? root->nsDef : NULL); ns != NULL; ns = ns->next) {
+        if(xmlStrEqual(ns->prefix, BAD_CAST "n")) {
+            break;
+        }
+    }
+    if((root == NULL) || (ns == NULL)) {
+        testLog("Error: failed to prepare namespace NULL-parent test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a Normal node set holding the namespace node itself */
+    nodes = xmlXPathNodeSetCreate((xmlNodePtr)ns);
+    if(nodes == NULL) {
+        testLog("Error: failed to create XPath node set\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetNormal);
+    if(nset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(nodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the documented contract (hosting element as parent) must keep working */
+    retHost = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root);
+    /* the NULL-parent form must match the node by pointer identity instead of
+     * failing closed */
+    retNull = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, NULL);
+    xmlSecNodeSetDestroy(nset);
+
+    if((retHost != 1) || (retNull != 1)) {
+        testLog("Error: namespace membership mismatch (hosting=%d null-parent=%d)\n",
+            retHost, retNull);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a set that does not hold the namespace node must still reject it with
+     * a NULL parent */
+    elementOnlyNodes = xmlXPathNodeSetCreate(root);
+    if(elementOnlyNodes == NULL) {
+        testLog("Error: failed to create XPath node set\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    elementOnlyNset = xmlSecNodeSetCreate(doc, elementOnlyNodes, xmlSecNodeSetNormal);
+    if(elementOnlyNset == NULL) {
+        testLog("Error: failed to create xmlsec node set\n");
+        xmlXPathFreeNodeSet(elementOnlyNodes);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    retMissing = xmlSecNodeSetContains(elementOnlyNset, (xmlNodePtr)ns, NULL);
+    xmlSecNodeSetDestroy(elementOnlyNset);
+
+    if(retMissing != 0) {
+        testLog("Error: node set wrongly accepted the namespace with a NULL parent (ret=%d)\n",
+            retMissing);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 static void
 test_xmlSecNodeSetGetChildren_without_comments_contains_subtree(void) {
     xmlDocPtr doc;
@@ -2421,6 +2530,7 @@ test_nodeset(void) {
     test_xmlSecNodeSetContains_doc_node_in_tree_set_covers_whole_document();
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form();
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_ignores_the_attribute();
+    test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetGetChildren");

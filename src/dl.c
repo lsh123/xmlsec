@@ -45,9 +45,9 @@
 #error "XMLSEC_DL_LIBLTDL and XMLSEC_DL_WIN32 are mutually exclusive: exactly one dynamic loading backend must be enabled"
 #endif /* defined(XMLSEC_DL_LIBLTDL) && defined(XMLSEC_DL_WIN32) */
 
-#if !defined(XMLSEC_DL_LIBLTDL) && !defined(XMLSEC_DL_WIN32)
+#if !defined(XMLSEC_DL_LIBLTDL) && !(defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32))
 #error "no dynamic loading backend selected: exactly one of XMLSEC_DL_LIBLTDL or XMLSEC_DL_WIN32 must be enabled"
-#endif /* !defined(XMLSEC_DL_LIBLTDL) && !defined(XMLSEC_DL_WIN32) */
+#endif /* !defined(XMLSEC_DL_LIBLTDL) && !(defined(XMLSEC_WINDOWS) && defined(XMLSEC_DL_WIN32)) */
 
 #include "cast_helpers.h"
 
@@ -486,8 +486,7 @@ xmlSecCryptoDLInit(void) {
 
     ret = xmlSecPtrListInitialize(&gXmlSecCryptoDLLibraries, xmlSecCryptoDLLibrariesListGetKlass());
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize",
-                            "xmlSecCryptoDLLibrariesListGetKlass");
+        xmlSecInternalError("xmlSecPtrListInitialize", NULL);
         return(-1);
     }
 

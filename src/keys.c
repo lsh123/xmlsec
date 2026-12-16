@@ -1045,11 +1045,13 @@ xmlSecKeyEnsureData(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
 /**
  * @brief Adds key data to a key object (takes ownership on success).
  * @details Adds @p data to the @p key. On success the @p data object will be
- * destroyed by @p key. If the key already holds data of the same klass (or
- * @p data is the key value), the previously attached object is replaced and
- * destroyed, so any pointer the caller kept to it becomes dangling. If an
- * error occurs, the ownership of the @p data object is not transferred and
- * the caller must destroy it with xmlSecKeyDataDestroy().
+ * destroyed by @p key. If the key already holds another object of the same
+ * klass, the previously attached object is replaced and destroyed, so any
+ * pointer the caller kept to it becomes dangling; adopting the key's current
+ * value or an object that is already attached to the key is a no-op that
+ * returns success and leaves the key unchanged. If an error occurs, the
+ * ownership of the @p data object is not transferred and the caller must
+ * destroy it with xmlSecKeyDataDestroy().
  * @param key the pointer to key.
  * @param data the pointer to key data.
  *

@@ -68,6 +68,7 @@
  */
 static int
 xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node, const xmlChar* attrName) {
+    xmlAttrPtr attr;
     xmlChar * attrValue;
     xmlSecByte* data;
     xmlSecSize attrLen;
@@ -78,10 +79,16 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
     xmlSecAssert2(node != NULL, -1);
     xmlSecAssert2(attrName != NULL, -1);
 
-    attrValue = xmlGetProp(node, attrName);
-    if(attrValue == NULL) {
+    /* the bits attributes are optional and unqualified per the XML Encryption 1.1 schema */
+    attr = xmlHasNsProp(node, attrName, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
         xmlSecBufferEmpty(buf);
         return(0);
+    }
+    attrValue = xmlNodeListGetString(attr->doc, attr->children, 1);
+    if(attrValue == NULL) {
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+        return(-1);
     }
 
     /* a hex string decodes to half its length: bound the encoded length before
@@ -198,6 +205,7 @@ xmlSecTransformConcatKdfParamsFinalize(xmlSecTransformConcatKdfParamsPtr params)
 int
 xmlSecTransformConcatKdfParamsRead(xmlSecTransformConcatKdfParamsPtr params, xmlNodePtr node) {
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(params != NULL, -1);
@@ -210,9 +218,16 @@ xmlSecTransformConcatKdfParamsRead(xmlSecTransformConcatKdfParamsPtr params, xml
         xmlSecInvalidNodeError(cur, xmlSecNodeDigestMethod, NULL);
         return(-1);
     }
-    params->digestMethod = xmlGetProp(cur, xmlSecAttrAlgorithm);
+    /* the unqualified Algorithm attribute is required per the XML Signature schema */
+    attr = xmlHasNsProp(cur, xmlSecAttrAlgorithm, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL,
+            "empty or missing");
+        return(-1);
+    }
+    params->digestMethod = xmlNodeListGetString(attr->doc, attr->children, 1);
     if(params->digestMethod == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
         return(-1);
     }
     cur = xmlSecGetNextElementNode(cur->next);
@@ -606,6 +621,7 @@ static xmlSecSize
 xmlSecTransformKAMGetOutputSize(const xmlChar* href, xmlNodePtr node) {
     xmlNodePtr paramsNode;
     xmlNodePtr digestMethodNode;
+    xmlAttrPtr attr;
     xmlChar* digestHref;
     xmlSecSize res;
 
@@ -628,9 +644,15 @@ xmlSecTransformKAMGetOutputSize(const xmlChar* href, xmlNodePtr node) {
         return(0);
     }
 
-    /* get the Algorithm attribute */
-    digestHref = xmlGetProp(digestMethodNode, xmlSecAttrAlgorithm);
+    /* get the unqualified Algorithm attribute; a missing one means the
+     * output size cannot be determined */
+    attr = xmlHasNsProp(digestMethodNode, xmlSecAttrAlgorithm, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        return(0);
+    }
+    digestHref = xmlNodeListGetString(attr->doc, attr->children, 1);
     if(digestHref == NULL) {
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(digestMethodNode));
         return(0);
     }
 
@@ -981,7 +1003,7 @@ xmlSecTransformKAMExecuteKdf(xmlSecTransformKAMPtr params, xmlSecTransformOperat
         goto done;
     }
 
-    /* swap content and all flags, just to be sure enforce secure flag on the output */
+    /* swap content and all flags, just to be sure, enforce secure flag on the output */
     xmlSecBufferSwap(out, memBuf);
     xmlSecBufferMakeSecure(out);
     res = 0;
@@ -1101,7 +1123,7 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
         /* Read the (untrusted) value into a local variable and only store it in
          * @p res once every check passes: every in-tree caller passes the same
          * transform field as @p defaultSize and @p res, so an early write would
-         * leave an attacker chosen MAC length in the transform's state when this
+         * leave an attacker-chosen MAC length in the transform's state when this
          * function fails.
          */
         ret = xmlSecGetNodeContentAsSize(cur, 0, &size);
@@ -1116,7 +1138,7 @@ xmlSecTransformHmacReadOutputBitsSize(xmlNodePtr node, xmlSecSize defaultSize, x
         }
 
         /* Ensure that HMAC length is greater than or equal to min specified.
-           Otherwise, an attacker can set this length to 0 or very
+           Otherwise, an attacker can set this length to 0 or a very
            small value
         */
         minSize = xmlSecTransformHmacGetMinOutputBitsSize();
@@ -1762,6 +1784,7 @@ int
 xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePtr node) {
     xmlNodePtr cur;
     xmlNodePtr prfChild;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(params != NULL, -1);
@@ -1831,9 +1854,16 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
         xmlSecInvalidNodeError(cur, xmlSecNodePbkdf2PRF, NULL);
         return(-1);
     }
-    params->prfAlgorithmHref = xmlGetProp(cur, xmlSecAttrAlgorithm);
+    /* the unqualified Algorithm attribute is required per the XML Encryption 1.1 schema */
+    attr = xmlHasNsProp(cur, xmlSecAttrAlgorithm, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL,
+            "empty or missing");
+        return(-1);
+    }
+    params->prfAlgorithmHref = xmlNodeListGetString(attr->doc, attr->children, 1);
     if(params->prfAlgorithmHref == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
         return(-1);
     }
     /* PRF algorithm parameters are not supported: the PRF node must have no children */
@@ -1907,6 +1937,7 @@ int
 xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr node) {
     xmlNodePtr cur;
     xmlNodePtr prfChild;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(params != NULL, -1);
@@ -1921,9 +1952,17 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
         xmlSecInvalidNodeError(cur, xmlSecNodeHkdfPRF, NULL);
         return(-1);
     }
-    params->prfAlgorithmHref = xmlGetProp(cur, xmlSecAttrAlgorithm);
+    /* the unqualified Algorithm attribute is required (PRF syntax follows
+     * the xenc11:PRFAlgorithmIdentifierType type) */
+    attr = xmlHasNsProp(cur, xmlSecAttrAlgorithm, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL,
+            "empty or missing");
+        return(-1);
+    }
+    params->prfAlgorithmHref = xmlNodeListGetString(attr->doc, attr->children, 1);
     if(params->prfAlgorithmHref == NULL) {
-        xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
         return(-1);
     }
     /* PRF algorithm parameters are not supported: the PRF node must have no children */
@@ -2396,6 +2435,7 @@ xmlSecTransformRsaOaepParamsFinalize(xmlSecTransformRsaOaepParamsPtr oaepParams)
 int
 xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xmlNodePtr node) {
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
     int oaepParamsPresent = 0;
 
@@ -2438,9 +2478,16 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
                 xmlSecNodeAlreadyPresentError(node, xmlSecNodeDigestMethod, NULL);
                 return(-1);
             }
-            oaepParams->digestAlgorithm = xmlGetProp(cur, xmlSecAttrAlgorithm);
+            /* the unqualified Algorithm attribute is required per the XML Signature schema */
+            attr = xmlHasNsProp(cur, xmlSecAttrAlgorithm, NULL);
+            if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL,
+                    "empty or missing");
+                return(-1);
+            }
+            oaepParams->digestAlgorithm = xmlNodeListGetString(attr->doc, attr->children, 1);
             if(oaepParams->digestAlgorithm == NULL) {
-                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
+                xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
                 return(-1);
             }
         } else if(xmlSecCheckNodeName(cur, xmlSecNodeRsaMGF, xmlSecEnc11Ns)) {
@@ -2448,9 +2495,16 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
                 xmlSecNodeAlreadyPresentError(node, xmlSecNodeRsaMGF, NULL);
                 return(-1);
             }
-            oaepParams->mgf1DigestAlgorithm = xmlGetProp(cur, xmlSecAttrAlgorithm);
+            /* the unqualified Algorithm attribute is required per the XML Encryption 1.1 schema */
+            attr = xmlHasNsProp(cur, xmlSecAttrAlgorithm, NULL);
+            if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL,
+                    "empty or missing");
+                return(-1);
+            }
+            oaepParams->mgf1DigestAlgorithm = xmlNodeListGetString(attr->doc, attr->children, 1);
             if(oaepParams->mgf1DigestAlgorithm == NULL) {
-                xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
+                xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
                 return(-1);
             }
         } else {

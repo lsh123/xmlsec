@@ -1040,21 +1040,52 @@ test_xmlSecTransformUriTypeCheck_one(const char* name, const char* uri, xmlSecTr
 }
 
 static void
+test_xmlSecTransformUriTypeCheck_error(const char* name, const char* uri) {
+    static const xmlSecTransformUriType allTypes[] = {
+        xmlSecTransformUriTypeEmpty,
+        xmlSecTransformUriTypeSameDocument,
+        xmlSecTransformUriTypeLocal,
+        xmlSecTransformUriTypeRemote
+    };
+    xmlSecSize ii;
+    int ret;
+
+    testStart(name);
+
+    /* a malformed uri is an error for every uri type */
+    for(ii = 0; ii < sizeof(allTypes) / sizeof(allTypes[0]); ++ii) {
+        ret = xmlSecTransformUriTypeCheck(allTypes[ii], BAD_CAST uri);
+        if(ret != -1) {
+            testLog("Error: xmlSecTransformUriTypeCheck(%s, '%s') returned %d (expected: -1)\n",
+                    transformsTestUriTypeName(allTypes[ii]),
+                    (uri != NULL) ? uri : "(null)", ret);
+            testFinishedFailure();
+            return;
+        }
+    }
+
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecTransformUriTypeCheck_local(void) {
-    /* every form of the "file" scheme accepted by the file I/O callback, and a uri
-     * without a scheme, dereference to a local file */
+    /* every form of the "file" scheme that dereferences to a local file
+     * (RFC 8089: no authority or the "localhost" authority), and uris
+     * without a scheme */
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file:/// uri is local",
         "file:///tmp/test.xml", xmlSecTransformUriTypeLocal);
-    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file:// uri is local",
-        "file://tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file:/ uri is local",
         "file:/tmp/test.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file: uri with a rootless path is local",
+        "file:tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file://localhost/ uri is local",
         "file://localhost/tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck uppercase file scheme is local",
         "FILE:///tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck mixed case file scheme is local",
         "File://localhost/tmp/test.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck uppercase localhost authority is local",
+        "file://LOCALHOST/tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck absolute path without a scheme is local",
         "/etc/passwd", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck relative path without a scheme is local",
@@ -1062,6 +1093,8 @@ test_xmlSecTransformUriTypeCheck_local(void) {
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck plain file name is local",
         "test.xml", xmlSecTransformUriTypeLocal);
 #if defined(XMLSEC_WINDOWS)
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file: uri with a Windows drive letter path is local",
+        "file:C:/tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows drive letter path is local",
         "C:/tmp/test.xml", xmlSecTransformUriTypeLocal);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows drive letter path with backslashes is local",
@@ -1092,6 +1125,12 @@ test_xmlSecTransformUriTypeCheck_remote(void) {
         "https://example.com/test.xml", xmlSecTransformUriTypeRemote);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck ftp uri is remote",
         "ftp://example.com/test.xml", xmlSecTransformUriTypeRemote);
+    /* RFC 8089 section 3: a "file" uri with a non-localhost authority names
+     * a file on a remote host */
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file uri with a host is remote",
+        "file://tmp/test.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck file uri with a host starting with \"localhost\" is remote",
+        "file://localhost.example.com/test.xml", xmlSecTransformUriTypeRemote);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck uri with another scheme is remote",
         "urn:example:test", xmlSecTransformUriTypeRemote);
     test_xmlSecTransformUriTypeCheck_one("UriTypeCheck scheme with a file prefix is remote",
@@ -1114,6 +1153,69 @@ test_xmlSecTransformUriTypeCheck_remote(void) {
         "a:foo", xmlSecTransformUriTypeRemote);
 #endif /* !defined(XMLSEC_WINDOWS) */
 }
+
+static void
+test_xmlSecTransformUriTypeCheck_invalid_local_uri(void) {
+    /* a "file" uri that names a local host but has no local path: there is
+     * nothing to open, so the check fails with an error instead of classifying
+     * the uri (RFC 8089 sections 2 and 3) */
+    test_xmlSecTransformUriTypeCheck_error("UriTypeCheck file:// without a path is an error",
+        "file://");
+    test_xmlSecTransformUriTypeCheck_error("UriTypeCheck file://localhost without a path is an error",
+        "file://localhost");
+    test_xmlSecTransformUriTypeCheck_error("UriTypeCheck uppercase file uri without a path is an error",
+        "FILE://LOCALHOST");
+}
+
+#if defined(XMLSEC_WINDOWS)
+static void
+test_xmlSecTransformUriTypeCheck_windows_unc(void) {
+    /* On Windows a uri that resolves to a UNC network share (a path that begins
+     * with two separator characters in any combination of "/" and "\") must not
+     * be classified as local: Win32 path handling resolves such a path to an
+     * outbound SMB connection authenticated with the credentials of the
+     * verifying process (see xmlSecIOFileIsLocalUri() and the
+     * xmlSecIOUriIsWindowsUNC() helper). The check percent-decodes the leading
+     * characters of the uri exactly once and runs after the "file:" scheme
+     * prefix is stripped, so both plain paths and "file:" uris are covered. */
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with a percent-encoded separator is remote",
+        "/%2Fhost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with percent-encoded separators is remote",
+        "%2F%2Fhost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with a percent-encoded backslash is remote",
+        "/%5Chost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with lowercase percent escapes is remote",
+        "/%2f%5chost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows UNC path with raw and percent-encoded separators is remote",
+        "\\\\%2Fhost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows file uri resolving to a UNC path is remote",
+        "file:////host/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows file uri with an authority resolving to a UNC path is remote",
+        "file://host/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows file uri with a percent-encoded UNC path is remote",
+        "file:///%2F%2Fhost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows file uri with a percent-encoded separator is remote",
+        "file:///%2Fhost/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows uppercase file scheme resolving to a UNC path is remote",
+        "FILE:////host/share/file.xml", xmlSecTransformUriTypeRemote);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows file localhost uri with a UNC path is remote",
+        "file://localhost//host/share/file.xml", xmlSecTransformUriTypeRemote);
+
+    /* a single separator character (raw or percent-encoded) is an ordinary
+     * local path on Windows: only two leading separators resolve to a UNC
+     * share; the check looks at the leading characters only */
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows single-separator path is local",
+        "/host/share/file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows path with a single percent-encoded separator is local",
+        "%2Fhost/share/file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows path with a percent-encoded UNC in the middle is local",
+        "/tmp/%2F%2Fhost/file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows double-encoded UNC path is local",
+        "%252F%252Fhost/share/file.xml", xmlSecTransformUriTypeLocal);
+    test_xmlSecTransformUriTypeCheck_one("UriTypeCheck Windows file uri with a drive letter path is local",
+        "file:///C:/tmp/test.xml", xmlSecTransformUriTypeLocal);
+}
+#endif /* defined(XMLSEC_WINDOWS) */
 
 static void
 test_xmlSecTransformUriTypeCheck_empty_and_same_document(void) {
@@ -1169,6 +1271,7 @@ transformsTestCreateTempFile(const char* path) {
 static void
 test_xmlSecTransformInputURIOpen_file_uri(void) {
     char path[512];
+    const char* absPath;
     char uri[600];
     xmlSecTransformPtr transform;
     int ret;
@@ -1182,10 +1285,15 @@ test_xmlSecTransformInputURIOpen_file_uri(void) {
         testFinishedFailure();
         return;
     }
+    /* build the standard "file:///path" uri (RFC 8089: empty authority +
+     * absolute path); note that the "file://path" form with a Windows drive
+     * letter path would make the drive letter the uri authority (a remote
+     * host) */
+    absPath = (path[0] == '/') ? (path + 1) : path;
 #ifndef _MSC_VER
-    if(snprintf(uri, sizeof(uri), "file://%s", path) < 0) {
+    if(snprintf(uri, sizeof(uri), "file:///%s", absPath) < 0) {
 #else  /* _MSC_VER */
-    if(sprintf_s(uri, sizeof(uri), "file://%s", path) < 0) {
+    if(sprintf_s(uri, sizeof(uri), "file:///%s", absPath) < 0) {
 #endif /* _MSC_VER */
         testLog("Error: failed to build the file uri\n");
         testFinishedFailure();
@@ -1215,6 +1323,7 @@ test_xmlSecTransformInputURIOpen_file_uri(void) {
 static void
 test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
     char path[512];
+    const char* absPath;
     char uri[600];
     xmlSecTransformPtr transform;
     int ret;
@@ -1231,10 +1340,13 @@ test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
         testFinishedFailure();
         return;
     }
+    /* build the standard "file:///path" uri (RFC 8089: empty authority +
+     * absolute path) */
+    absPath = (path[0] == '/') ? (path + 1) : path;
 #ifndef _MSC_VER
-    if(snprintf(uri, sizeof(uri), "file://%s%%00.png", path) < 0) {
+    if(snprintf(uri, sizeof(uri), "file:///%s%%00.png", absPath) < 0) {
 #else  /* _MSC_VER */
-    if(sprintf_s(uri, sizeof(uri), "file://%s%%00.png", path) < 0) {
+    if(sprintf_s(uri, sizeof(uri), "file:///%s%%00.png", absPath) < 0) {
 #endif /* _MSC_VER */
         testLog("Error: failed to build the file uri\n");
         testFinishedFailure();
@@ -1263,11 +1375,11 @@ test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
 
 #ifdef XMLSEC_WINDOWS
 static void
-test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_rejected(void) {
+test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_fails_to_open(void) {
     xmlSecTransformPtr transform;
     int ret;
 
-    testStart("xmlSecTransformInputURIOpen: a file uri that resolves to a UNC path is rejected");
+    testStart("xmlSecTransformInputURIOpen: a file uri that resolves to a UNC path fails to open");
 
     if(transformsTestIOInit() < 0) {
         testLog("Error: failed to initialize the io callbacks\n");
@@ -1282,12 +1394,13 @@ test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_rejected(void) {
         return;
     }
 
-    /* "file:////host/share" decodes to "//host/share": on Windows fopen()
-     * would resolve it to a UNC network share, so the uri must be rejected
-     * (see xmlSecIOFileExtractFilename()) */
-    ret = xmlSecTransformInputURIOpen(transform, BAD_CAST "file:////host/share/file.xml");
+    /* "file:////host.invalid/share" has an empty authority with a UNC path: it
+     * is a remote uri (RFC 8089 section 3), and although the file I/O callback
+     * can still open it via UNC on Windows (fopen() resolves the UNC path), the
+     * open fails because the ".invalid" host never resolves (RFC 2606) */
+    ret = xmlSecTransformInputURIOpen(transform, BAD_CAST "file:////host.invalid/share/file.xml");
     if(ret == 0) {
-        testLog("Error: uri 'file:////host/share/file.xml' was accepted\n");
+        testLog("Error: uri 'file:////host.invalid/share/file.xml' was accepted\n");
         (void)xmlSecTransformInputURIClose(transform);
         xmlSecTransformDestroy(transform);
         testFinishedFailure();
@@ -1870,6 +1983,10 @@ test_transforms(void) {
     test_xmlSecTransformUriTypeCheck_empty_and_same_document();
     test_xmlSecTransformUriTypeCheck_local();
     test_xmlSecTransformUriTypeCheck_remote();
+    test_xmlSecTransformUriTypeCheck_invalid_local_uri();
+#if defined(XMLSEC_WINDOWS)
+    test_xmlSecTransformUriTypeCheck_windows_unc();
+#endif /* defined(XMLSEC_WINDOWS) */
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformVerifyNodeContent");
@@ -1883,7 +2000,7 @@ test_transforms(void) {
     test_xmlSecTransformInputURIOpen_file_uri();
     test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null();
 #ifdef XMLSEC_WINDOWS
-    test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_rejected();
+    test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_fails_to_open();
 #endif /* XMLSEC_WINDOWS */
     if(testGroupFinished() != 1) { success = 0; }
 #endif /* XMLSEC_NO_FILES */

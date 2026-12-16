@@ -1194,6 +1194,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     xmlChar *retrType = NULL;
     xmlChar *uri = NULL;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     xmlSecBuffer resultBuffer;
     int resultBufferInitialized = 0;
     int res = -1;
@@ -1221,7 +1222,15 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     }
     resultBufferInitialized = 1;
 
-    retrType = xmlGetProp(node, xmlSecAttrType);
+    /* the unqualified Type attribute is optional per the XML Signature schema */
+    attr = xmlHasNsProp(node, xmlSecAttrType, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        retrType = xmlNodeListGetString(attr->doc, attr->children, 1);
+        if(retrType == NULL) {
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+            goto done;
+        }
+    }
     if(retrType != NULL) {
         /* use global enabled list only if we don't have a local one */
         if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
@@ -1253,11 +1262,16 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     /* reset prev retrieval method context */
     xmlSecTransformCtxReset(&(keyInfoCtx->retrievalMethodCtx));
 
-    /* uri attribute is required */
-    uri = xmlGetProp(node, xmlSecAttrURI);
-    if(uri == NULL) {
+    /* the unqualified URI attribute is required per the XML Signature schema */
+    attr = xmlHasNsProp(node, xmlSecAttrURI, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
         xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id),
-            "missing");
+            "empty or missing");
+        goto done;
+    }
+    uri = xmlNodeListGetString(attr->doc, attr->children, 1);
+    if(uri == NULL) {
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
         goto done;
     }
 
@@ -1617,6 +1631,7 @@ static int
 xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlChar *uri = NULL;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int res = -1;
     int ret;
 
@@ -1635,10 +1650,16 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     }
     ++keyInfoCtx->curKeyInfoReferenceLevel;
 
-    /* uri attribute is required */
-    uri = xmlGetProp(node, xmlSecAttrURI);
+    /* the unqualified URI attribute is required per the XML Signature 1.1 schema */
+    attr = xmlHasNsProp(node, xmlSecAttrURI, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id),
+            "empty or missing");
+        goto done;
+    }
+    uri = xmlNodeListGetString(attr->doc, attr->children, 1);
     if(uri == NULL) {
-        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id), "missing");
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
         goto done;
     }
 

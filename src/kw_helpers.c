@@ -925,10 +925,15 @@ xmlSecKWRfc3394XorCounter(xmlSecByte* block, uint64_t counter) {
 }
 
 static int
-xmlSecKWRfc3394Encode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transform,
-                  const xmlSecByte *in, xmlSecSize inSize,
-                  xmlSecByte *out, xmlSecSize outSize,
-                  xmlSecSize* outWritten) {
+xmlSecKWRfc3394Encode(
+    xmlSecKWRfc3394Id kwRfc3394Id,
+    xmlSecTransformPtr transform,
+    const xmlSecByte *in,
+    xmlSecSize inSize,
+    xmlSecByte *out,
+    xmlSecSize outSize,
+    xmlSecSize* outWritten
+) {
     xmlSecByte block[XMLSEC_KW_RFC3394_BLOCK_SIZE];
     xmlSecByte *p;
     xmlSecSize NN, ii, jj, tt, outWritten2;
@@ -937,11 +942,19 @@ xmlSecKWRfc3394Encode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
     xmlSecAssert2(xmlSecKWRfc3394CheckId(kwRfc3394Id), -1);
     xmlSecAssert2(transform != NULL, -1);
     xmlSecAssert2(in != NULL, -1);
-    xmlSecAssert2(inSize > 0, -1);
     xmlSecAssert2((inSize % XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE) == 0, -1);
     xmlSecAssert2(out != NULL, -1);
     xmlSecAssert2(outSize >= inSize + XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE, -1);
     xmlSecAssert2(outWritten != NULL, -1);
+
+    /* a key to wrap must contain at least one data block: a zero length input
+     * would produce a magic-block-only blob that our own decoder rejects
+     * (see the minimum blob size check in xmlSecKWRfc3394Decode) */
+    if(inSize < XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE) {
+        xmlSecInvalidSizeLessThanError("Key data", inSize, XMLSEC_KW_RFC3394_DATA_BLOCK_SIZE,
+            xmlSecTransformGetName(transform));
+        return(-1);
+    }
 
     /* keep the encoder self-contained and refuse to wrap a key that our own
      * decoder would reject (see XMLSEC_KW_RFC3394_MAX_KEY_SIZE) */
@@ -1018,10 +1031,15 @@ xmlSecKWRfc3394Encode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transfor
 }
 
 static int
-xmlSecKWRfc3394Decode(xmlSecKWRfc3394Id kwRfc3394Id, xmlSecTransformPtr transform,
-                  const xmlSecByte *in, xmlSecSize inSize,
-                  xmlSecByte *out, xmlSecSize outSize,
-                  xmlSecSize* outWritten) {
+xmlSecKWRfc3394Decode(
+    xmlSecKWRfc3394Id kwRfc3394Id,
+    xmlSecTransformPtr transform,
+    const xmlSecByte *in,
+    xmlSecSize inSize,
+    xmlSecByte *out,
+    xmlSecSize outSize,
+    xmlSecSize* outWritten
+) {
     xmlSecByte block[XMLSEC_KW_RFC3394_BLOCK_SIZE];
     xmlSecByte *p;
     xmlSecSize NN, ii, jj, tt, outWritten2;

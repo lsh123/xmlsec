@@ -209,7 +209,17 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
             hostingNode = parent;
         }
         if(hostingNode == NULL) {
-            return(0);
+            /* No hosting element: the caller passed no parent for a namespace
+             * node (the xmlSecNodeSetContains() docs require the hosting
+             * element or its attribute). The copy-matching loop below
+             * identifies libxml2's namespace copies through the hosting
+             * element, so it cannot run without one; fall back to
+             * xmlXPathNodeSetContains() alone, which matches the node by
+             * pointer identity (and by copies sharing its ->next) exactly as
+             * libxml2 does, instead of failing closed. All internal callers
+             * pass the hosting element, so this only affects external
+             * callers passing NULL. */
+            return(xmlXPathNodeSetContains(nodes, node));
         }
 
         /* If the input is an XPath node-set, then the node-set must explicitly

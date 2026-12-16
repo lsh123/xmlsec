@@ -925,6 +925,7 @@ xmlSecTransformXPath2NodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xml
     xmlSecPtrListPtr dataList;
     xmlSecXPathDataPtr data;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     xmlChar* op;
     int ret;
 
@@ -967,17 +968,17 @@ xmlSecTransformXPath2NodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xml
         /* defensive check: ensure defaults are correct */
         xmlSecAssert2(data->nodeSetType == xmlSecNodeSetTree, -1);
 
-        /* the filter attribute is required. xmlGetProp() returns NULL both when the
-         * attribute is absent and when it cannot allocate the return value, so check
-         * for presence first to report the correct error. */
-        if(!xmlHasProp(cur, xmlSecAttrFilter)) {
+        /* The filter attribute is required and unqualified per the
+         * XPath Filter 2.0 schema */
+        attr = xmlHasNsProp(cur, xmlSecAttrFilter, NULL);
+        if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
             xmlSecInvalidNodeAttributeError(cur, xmlSecAttrFilter,
-                xmlSecTransformGetName(transform), "missing");
+                xmlSecTransformGetName(transform), "empty or missing");
             return(-1);
         }
-        op = xmlGetProp(cur, xmlSecAttrFilter);
+        op = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(op == NULL) {
-            xmlSecXmlError("xmlGetProp", xmlSecTransformGetName(transform));
+            xmlSecXmlError("xmlNodeListGetString", xmlSecTransformGetName(transform));
             return(-1);
         }
         if(xmlStrEqual(op, xmlSecXPath2FilterIntersect)) {
@@ -988,8 +989,7 @@ xmlSecTransformXPath2NodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xml
             data->nodeSetOp = xmlSecNodeSetUnion;
         } else {
             xmlSecInvalidNodeAttributeError(cur, xmlSecAttrFilter,
-                                            xmlSecTransformGetName(transform),
-                                            "unknown");
+                xmlSecTransformGetName(transform), "unknown");
             xmlFree(op);
             return(-1);
         }

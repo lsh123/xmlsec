@@ -352,6 +352,134 @@ test_base64_decode_in_place(
     testFinishedSuccess();
 }
 
+/*
+ * Encodes @p data through the incremental context API and finishes with
+ * xmlSecBase64CtxFinal_ex() into a buffer sized exactly to the final piece the
+ * context still holds. The final piece is non-empty when the input length is
+ * not a multiple of 3 (pending input bytes left over after the last full
+ * 3-byte block). The final buffer is backed by a larger array with canary bytes
+ * past the declared size so any write beyond it is detected. This mirrors
+ * test_base64_decode_exact_size() for the encode direction: the decode path
+ * accepts exactly-sized buffers, so the encode path should too.
+ */
+static void
+test_base64_encode_final_exact_size(
+    const char * name,
+    const char * data,
+    xmlSecSize dataSize,
+    const char * expected
+) {
+    xmlSecBase64CtxPtr ctx;
+    xmlSecByte probeBuf[64];
+    xmlSecByte updateBuf[64];
+    xmlSecByte finalBuf[64];
+    xmlSecSize probeUpdateWritten = 0;
+    xmlSecSize finalNeeded = 0;
+    xmlSecSize updateWritten = 0;
+    xmlSecSize finalWritten = 0;
+    xmlSecSize expectedSize;
+    xmlSecSize i;
+    int ret;
+
+    xmlSecAssert(name != NULL);
+    xmlSecAssert(data != NULL);
+    xmlSecAssert(expected != NULL);
+
+    testStart(name);
+
+    expectedSize = strlen(expected);
+
+    /* Probe with a generously sized buffer to learn how many bytes the Final
+     * step must write (non-zero only when the input leaves pending bytes). */
+    ctx = xmlSecBase64CtxCreate(1, 0);
+    if(ctx == NULL) {
+        testLog("Error: failed to create base64 context\n");
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBase64CtxUpdate_ex(ctx, (const xmlSecByte*)data, dataSize,
+        probeBuf, sizeof(probeBuf), &probeUpdateWritten);
+    if(ret < 0) {
+        testLog("Error: base64 update failed for '%s'\n", data);
+        xmlSecBase64CtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBase64CtxFinal_ex(ctx, probeBuf + probeUpdateWritten,
+        sizeof(probeBuf) - probeUpdateWritten, &finalNeeded);
+    if(ret < 0) {
+        testLog("Error: base64 final (probe) failed for '%s'\n", data);
+        xmlSecBase64CtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecBase64CtxDestroy(ctx);
+
+    /* Keep at least one canary byte past the declared buffer size. */
+    xmlSecAssert(finalNeeded < sizeof(finalBuf));
+
+    /* Fill the final target with 0xAA and the remainder with a canary (0xBB)
+     * so any write past the declared size (finalNeeded) is detected. */
+    memset(finalBuf, 0xBB, sizeof(finalBuf));
+    memset(finalBuf, 0xAA, finalNeeded);
+
+    ctx = xmlSecBase64CtxCreate(1, 0);
+    if(ctx == NULL) {
+        testLog("Error: failed to create base64 context\n");
+        testFinishedFailure();
+        return;
+    }
+    ret = xmlSecBase64CtxUpdate_ex(ctx, (const xmlSecByte*)data, dataSize,
+        updateBuf, sizeof(updateBuf), &updateWritten);
+    if((ret < 0) || (updateWritten != probeUpdateWritten)) {
+        testLog("Error: base64 update failed (or size mismatch) for '%s'\n", data);
+        xmlSecBase64CtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    finalWritten = 0;
+    ret = xmlSecBase64CtxFinal_ex(ctx, finalBuf, finalNeeded, &finalWritten);
+    if(ret < 0) {
+        testLog("Error: base64 final with an exactly-sized buffer (%d bytes) "
+            "failed for '%s'\n", (int)finalNeeded, data);
+        xmlSecBase64CtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(finalWritten != finalNeeded) {
+        testLog("Error: base64 final returned size=%d (expected: %d) for '%s'\n",
+            (int)finalWritten, (int)finalNeeded, data);
+        xmlSecBase64CtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* The function must not write past the declared buffer size; the canary
+     * bytes beyond finalNeeded must remain untouched. */
+    for(i = finalNeeded; i < sizeof(finalBuf); i++) {
+        if(finalBuf[i] != 0xBB) {
+            testLog("Error: base64 final wrote past the exactly-sized buffer for '%s'\n", data);
+            xmlSecBase64CtxDestroy(ctx);
+            testFinishedFailure();
+            return;
+        }
+    }
+
+    /* The full output (update piece + final piece) must equal @p expected. */
+    if((updateWritten + finalWritten != expectedSize) ||
+       (memcmp(updateBuf, expected, updateWritten) != 0) ||
+       (memcmp(finalBuf, expected + updateWritten, finalWritten) != 0)) {
+        testLog("Error: base64 encode produced wrong output for '%s'\n", data);
+        xmlSecBase64CtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecBase64CtxDestroy(ctx);
+    testFinishedSuccess();
+}
+
 
 int test_base64(void) {
     /* start */
@@ -387,6 +515,13 @@ int test_base64(void) {
     test_base64_decode_exact_size("decode exact size with trailing newline", "Rg==\n", "F", 1);
     test_base64_decode_exact_size("decode exact size with trailing spaces", "Rg==   \t", "F", 1);
     test_base64_decode_exact_size("decode exact size with trailing CRLF", "Rg==\r\n", "F", 1);
+
+    /* encode final into a buffer of exactly the size the final piece needs
+     * (mirrors the decode exact-size tests above; the encode Final path must
+     * accept exactly-sized buffers too). The final piece is non-empty only
+     * when the input leaves pending bytes (input length not a multiple of 3). */
+    test_base64_encode_final_exact_size("encode final exact size 1 pending byte", "A", 1, "QQ==");
+    test_base64_encode_final_exact_size("encode final exact size 2 pending bytes", "Ab", 2, "QWI=");
 
     /* decode into an undersized buffer must still fail */
     test_base64_decode_too_small("decode too small 2 of 3 bytes", "Rm9v", 2);

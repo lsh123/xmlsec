@@ -1918,6 +1918,7 @@ xmlSecOpenSSLKeyDataDhXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
 static int
 xmlSecOpenSSLKeyDataDhGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr dhKeyValue) {
     const EVP_PKEY* pKey = NULL;
+    size_t seedLen = 0;
     int ret;
 
     xmlSecAssert2(data != NULL, -1);
@@ -1953,8 +1954,33 @@ xmlSecOpenSSLKeyDataDhGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
 
     /* seed and pgenCounter are optional; they are only present for DH keys
      * whose domain parameters were generated from a seed (PKCS#3/X9.42) */
-    ret = EVP_PKEY_get_bn_param(pKey, OSSL_PKEY_PARAM_FFC_SEED, &(dhKeyValue->seed));
-    if((ret != 1) || (dhKeyValue->seed == NULL)) {
+
+    /* OpenSSL exports the FFC seed as an octet string; fetch it in two steps */
+    ret = EVP_PKEY_get_octet_string_param(pKey, OSSL_PKEY_PARAM_FFC_SEED, NULL, 0, &(seedLen));
+    if((ret == 1) && (seedLen > 0)) {
+        unsigned char* seedBuf = NULL;
+        int seedLenInt = 0;
+
+        seedBuf = (unsigned char*)xmlMalloc(seedLen);
+        if(seedBuf == NULL) {
+            xmlSecMallocError(seedLen, xmlSecKeyDataGetName(data));
+            return(-1);
+        }
+        ret = EVP_PKEY_get_octet_string_param(pKey, OSSL_PKEY_PARAM_FFC_SEED, seedBuf, seedLen, &(seedLen));
+        if(ret != 1) {
+            xmlSecOpenSSLError("EVP_PKEY_get_octet_string_param(seed)", xmlSecKeyDataGetName(data));
+            xmlFree(seedBuf);
+            return(-1);
+        }
+        XMLSEC_SAFE_CAST_SIZE_T_TO_INT(seedLen, seedLenInt, xmlFree(seedBuf); return(-1), xmlSecKeyDataGetName(data));
+        dhKeyValue->seed = BN_bin2bn(seedBuf, seedLenInt, NULL);
+        xmlFree(seedBuf);
+        if(dhKeyValue->seed == NULL) {
+            xmlSecOpenSSLError("BN_bin2bn(seed)", xmlSecKeyDataGetName(data));
+            return(-1);
+        }
+    }
+    if(dhKeyValue->seed == NULL) {
         /* ignore the error since seed is optional for DH keys */
     }
     ret = EVP_PKEY_get_bn_param(pKey, OSSL_PKEY_PARAM_FFC_PCOUNTER, &(dhKeyValue->pgenCounter));
@@ -1972,6 +1998,8 @@ xmlSecOpenSSLKeyDataDhSetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
     EVP_PKEY_CTX* ctx = NULL;
     OSSL_PARAM_BLD* param_bld = NULL;
     OSSL_PARAM* params = NULL;
+    unsigned char* seedBuf = NULL;
+    int seedLen;
     int ret;
     int res = -1;
 
@@ -2019,9 +2047,26 @@ xmlSecOpenSSLKeyDataDhSetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
         }
     }
     if(dhKeyValue->seed != NULL) {
-        ret = OSSL_PARAM_BLD_push_BN(param_bld, OSSL_PKEY_PARAM_FFC_SEED, dhKeyValue->seed);
+        /* OpenSSL 3.x requires the FFC seed to be an octet string */
+        seedLen = BN_num_bytes(dhKeyValue->seed);
+        if(seedLen <= 0) {
+            xmlSecInternalError("invalid DH seed (the seed length must be positive)",
+                xmlSecKeyDataGetName(data));
+            goto done;
+        }
+        seedBuf = (unsigned char*)xmlMalloc((size_t)seedLen);
+        if(seedBuf == NULL) {
+            xmlSecMallocError(seedLen, xmlSecKeyDataGetName(data));
+            goto done;
+        }
+        if(BN_bn2bin(dhKeyValue->seed, seedBuf) != seedLen) {
+            xmlSecOpenSSLError("BN_bn2bin(seed)",
+                xmlSecKeyDataGetName(data));
+            goto done;
+        }
+        ret = OSSL_PARAM_BLD_push_octet_string(param_bld, OSSL_PKEY_PARAM_FFC_SEED, seedBuf, (size_t)seedLen);
         if(ret != 1) {
-            xmlSecOpenSSLError("OSSL_PARAM_BLD_push_BN(seed)",
+            xmlSecOpenSSLError("OSSL_PARAM_BLD_push_octet_string(seed)",
                 xmlSecKeyDataGetName(data));
             goto done;
         }
@@ -2096,6 +2141,9 @@ done:
     }
     if(param_bld != NULL) {
         OSSL_PARAM_BLD_free(param_bld);
+    }
+    if(seedBuf != NULL) {
+        xmlFree(seedBuf);
     }
     return(res);
 }
@@ -2635,6 +2683,9 @@ static int              xmlSecOpenSSLKeyDataEcXmlWrite          (xmlSecKeyDataId
                                                                  xmlSecKeyPtr key,
                                                                  xmlNodePtr node,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
+static int              xmlSecOpenSSLKeyDataEcGenerate          (xmlSecKeyDataPtr data,
+                                                                 xmlSecSize sizeBits,
+                                                                 xmlSecKeyDataType type);
 
 
 static xmlSecKeyDataPtr xmlSecOpenSSLKeyDataEcRead               (xmlSecKeyDataId id,
@@ -2651,7 +2702,7 @@ static const EC_KEY*    xmlSecOpenSSLKeyDataEcGetEcKey          (xmlSecKeyDataPt
 XMLSEC_OPENSSL_EVP_KEY_KLASS_EX(Ec, EC,
     xmlSecKeyDataUsageReadFromFile | xmlSecKeyDataUsageKeyValueNode | xmlSecKeyDataUsageRetrievalMethodNodeXml,
     xmlSecNodeECKeyValue, xmlSecDSig11Ns,
-    NULL,
+    xmlSecOpenSSLKeyDataEcGenerate,
     xmlSecOpenSSLKeyDataEcXmlRead,
     xmlSecOpenSSLKeyDataEcXmlWrite)
 
@@ -2688,6 +2739,20 @@ EVP_PKEY*
 xmlSecOpenSSLKeyDataEcGetEvp(xmlSecKeyDataPtr data) {
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataEcId), NULL);
     return(xmlSecOpenSSLEvpKeyDataGetEvp(data));
+}
+
+/*
+ * EC key generation is not implemented for this backend; report a clean
+ * error instead of leaving the klass generate slot NULL, which would
+ * cause a confusing assertion failure in xmlSecKeyDataGenerate().
+ */
+static int
+xmlSecOpenSSLKeyDataEcGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSecKeyDataType type XMLSEC_ATTRIBUTE_UNUSED) {
+    xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataEcId), -1);
+    XMLSEC_UNREFERENCED(type);
+
+    xmlSecNotImplementedError2("EC key generation is not supported (sizeBits=" XMLSEC_SIZE_FMT ")", sizeBits);
+    return(-1);
 }
 
 

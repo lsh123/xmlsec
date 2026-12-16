@@ -162,13 +162,15 @@ xmlSecOpenSSLEvpDigestSetDigestByName(xmlSecOpenSSLEvpDigestCtxPtr ctx, const ch
 }
 
 #define XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digestVal, digestName) \
-    if (xmlSecOpenSSLEvpDigestSetDigestByName((ctx), (digestName)) < 0) {                   \
-        xmlSecInternalError2("xmlSecOpenSSLEvpDigestSetDigestByName",                       \
-            xmlSecTransformGetName(transform),                                              \
-            "digestName=%s", xmlSecErrorsSafeString(digestName));                           \
-        xmlSecOpenSSLEvpDigestFinalize(transform);                                          \
-        return(-1);                                                                         \
-    }
+    do {                                                                                    \
+        if (xmlSecOpenSSLEvpDigestSetDigestByName((ctx), (digestName)) < 0) {               \
+            xmlSecInternalError2("xmlSecOpenSSLEvpDigestSetDigestByName",                   \
+                xmlSecTransformGetName(transform),                                          \
+                "digestName=%s", xmlSecErrorsSafeString(digestName));                       \
+            xmlSecOpenSSLEvpDigestFinalize(transform);                                      \
+            return(-1);                                                                     \
+        }                                                                                   \
+    } while(0)
 
 
 #else /* !defined(XMLSEC_OPENSSL_API_111) */
@@ -197,13 +199,15 @@ xmlSecOpenSSLEvpDigestSetGostDigestByName(xmlSecOpenSSLEvpDigestCtxPtr ctx, cons
 }
 
 #define XMLSEC_OPENSSL_EVP_DIGEST_SETUP_GOST(transform, ctx, digestName)                \
-    if (xmlSecOpenSSLEvpDigestSetGostDigestByName((ctx), (digestName)) < 0) {           \
-        xmlSecInternalError2("xmlSecOpenSSLEvpDigestSetGostDigestByName",               \
-            xmlSecTransformGetName(transform),                                          \
-            "digestName=%s", xmlSecErrorsSafeString(digestName));                       \
-        xmlSecOpenSSLEvpDigestFinalize(transform);                                      \
-        return(-1);                                                                     \
-    }
+    do {                                                                                \
+        if (xmlSecOpenSSLEvpDigestSetGostDigestByName((ctx), (digestName)) < 0) {       \
+            xmlSecInternalError2("xmlSecOpenSSLEvpDigestSetGostDigestByName",           \
+                xmlSecTransformGetName(transform),                                      \
+                "digestName=%s", xmlSecErrorsSafeString(digestName));                   \
+            xmlSecOpenSSLEvpDigestFinalize(transform);                                  \
+            return(-1);                                                                 \
+        }                                                                               \
+    } while(0)
 #endif /* !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012) */
 
 

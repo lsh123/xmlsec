@@ -27,8 +27,8 @@
 #include "../keysdata_helpers.h"
 #include "../transform_helpers.h"
 
-/* KDF is only supported in OpenSSL 3.0.0+ */
-#if !defined(XMLSEC_OPENSSL_API_111)
+/* KDF is only supported in OpenSSL 3.0.0+; the whole file is skipped if all KDFs are disabled */
+#if !defined(XMLSEC_OPENSSL_API_111) && (!defined(XMLSEC_NO_CONCATKDF) || !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF))
 
 #include <openssl/kdf.h>
 #include <openssl/core_names.h>
@@ -1024,9 +1024,9 @@ xmlSecOpenSSLTransformHkdfGetKlass(void) {
 
 #endif /* XMLSEC_NO_HKDF */
 
-#else /* !defined(XMLSEC_OPENSSL_API_111) */
+#else /* !defined(XMLSEC_OPENSSL_API_111) && (!defined(XMLSEC_NO_CONCATKDF) || !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF)) */
 
 /* ISO C forbids an empty translation unit */
 typedef int make_iso_compilers_happy;
 
-#endif /* !defined(XMLSEC_OPENSSL_API_111) */
+#endif /* !defined(XMLSEC_OPENSSL_API_111) && (!defined(XMLSEC_NO_CONCATKDF) || !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF)) */

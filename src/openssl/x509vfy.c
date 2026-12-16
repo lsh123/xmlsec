@@ -2352,10 +2352,10 @@ xmlSecOpenSSLX509StoreCombineCerts(STACK_OF(X509)* certs1, STACK_OF(X509)* certs
 
         /* append certs2 to result */
         num = sk_X509_num(certs2);
-        ret = sk_X509_reserve(res, num + sk_X509_num(res));
+        ret = sk_X509_reserve(res, num); /* allocates additional memory for num additional certs */
         if(ret != 1) {
             xmlSecOpenSSLError2("sk_X509_reserve(res)", NULL,
-                "size=%d", (int)(num + sk_X509_num(res)));
+                "size=%d", (int)(num));
             sk_X509_free(res);
             return(NULL);
         }

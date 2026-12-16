@@ -470,6 +470,9 @@ xmlSecOpenSSLAppKeyLoadBIO(
          reset bio to the start of the file and try to read public key. */
         pKey = PEM_read_bio_PrivateKey_ex(bio, NULL, pwdCb, pwdCbCtx, xmlSecOpenSSLGetLibCtx(), NULL);
         if(pKey == NULL) {
+            /* clear the private key read errors so a successful public key
+             * retry does not leave stale entries in the thread error queue */
+            ERR_clear_error();
             (void)BIO_reset(bio);
             pKey = PEM_read_bio_PUBKEY_ex(bio, NULL, pwdCb, pwdCbCtx, xmlSecOpenSSLGetLibCtx(), NULL);
         }
@@ -488,6 +491,9 @@ xmlSecOpenSSLAppKeyLoadBIO(
          reset bio to the start of the file and try to read public key. */
         pKey = d2i_PrivateKey_ex_bio(bio, NULL, xmlSecOpenSSLGetLibCtx(), NULL);
         if(pKey == NULL) {
+            /* clear the private key read errors so a successful public key
+             * retry does not leave stale entries in the thread error queue */
+            ERR_clear_error();
             (void)BIO_reset(bio);
 
             XMLSEC_OPENSSL_PUSH_LIB_CTX(return(NULL));
@@ -1745,6 +1751,7 @@ xmlSecOpenSSLAppKeysMngrCrlAdopt(xmlSecKeysMngrPtr mngr, X509_CRL* crl) {
  */
 int
 xmlSecOpenSSLAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename, xmlSecKeyDataFormat format, xmlSecKeyDataType type) {
+    xmlSecKeyDataFormat certFormat;
     BIO* bio;
     X509* cert = NULL;
     int ret;
@@ -1753,6 +1760,18 @@ xmlSecOpenSSLAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename, x
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
+    /* adjust cert format if needed */
+    switch(format) {
+    case xmlSecKeyDataFormatPkcs8Pem:
+        certFormat = xmlSecKeyDataFormatPem;
+        break;
+    case xmlSecKeyDataFormatPkcs8Der:
+        certFormat = xmlSecKeyDataFormatDer;
+        break;
+    default:
+        certFormat = format;
+    }
+
     bio = xmlSecOpenSSLCreateReadFileBio(filename);
     if(bio == NULL) {
         xmlSecInternalError2("xmlSecOpenSSLCreateReadFileBio", NULL, "filename=%s", xmlSecErrorsSafeString(filename));
@@ -1760,7 +1779,7 @@ xmlSecOpenSSLAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename, x
     }
 
     /* read cert */
-    cert = xmlSecOpenSSLX509CertLoadBIO(bio, format);
+    cert = xmlSecOpenSSLX509CertLoadBIO(bio, certFormat);
     if(cert == NULL) {
         xmlSecInternalError2("xmlSecOpenSSLX509CertLoadBIO", NULL, "filename=%s", xmlSecErrorsSafeString(filename));
         BIO_free_all(bio);
@@ -1768,7 +1787,7 @@ xmlSecOpenSSLAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename, x
     }
 
     /* check the file is fully consumed before adding the cert to the store */
-    if(xmlSecOpenSSLAppCheckFileBioConsumed(bio, format) != 1) {
+    if(xmlSecOpenSSLAppCheckFileBioConsumed(bio, certFormat) != 1) {
         X509_free(cert);
         BIO_free_all(bio);
         return(-1);
@@ -1803,6 +1822,7 @@ xmlSecOpenSSLAppKeysMngrCertLoadMemory(
     const xmlSecByte* data, xmlSecSize dataSize, xmlSecKeyDataFormat format,
     xmlSecKeyDataType type
 ) {
+    xmlSecKeyDataFormat certFormat;
     BIO* bio;
     X509* cert = NULL;
     int ret;
@@ -1812,6 +1832,18 @@ xmlSecOpenSSLAppKeysMngrCertLoadMemory(
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
+    /* adjust cert format if needed */
+    switch(format) {
+    case xmlSecKeyDataFormatPkcs8Pem:
+        certFormat = xmlSecKeyDataFormatPem;
+        break;
+    case xmlSecKeyDataFormatPkcs8Der:
+        certFormat = xmlSecKeyDataFormatDer;
+        break;
+    default:
+        certFormat = format;
+    }
+
     /* this would be a read only BIO, cast from const is ok */
     bio = xmlSecOpenSSLCreateMemBufBio((void*)data, dataSize);
     if(bio == NULL) {
@@ -1820,7 +1852,7 @@ xmlSecOpenSSLAppKeysMngrCertLoadMemory(
     }
 
     /* read cert */
-    cert = xmlSecOpenSSLX509CertLoadBIO(bio, format);
+    cert = xmlSecOpenSSLX509CertLoadBIO(bio, certFormat);
     if(cert == NULL) {
         xmlSecInternalError2("xmlSecOpenSSLX509CertLoadBIO", NULL, "dataSize=" XMLSEC_SIZE_FMT,  dataSize);
         BIO_free_all(bio);
@@ -1828,7 +1860,7 @@ xmlSecOpenSSLAppKeysMngrCertLoadMemory(
     }
 
     /* check that no bytes remain before adding the cert to the store */
-    if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, format) != 1) {
+    if(xmlSecOpenSSLAppCheckMemoryBioConsumed(bio, certFormat) != 1) {
         X509_free(cert);
         BIO_free_all(bio);
         return(-1);
@@ -1859,6 +1891,7 @@ xmlSecOpenSSLAppKeysMngrCertLoadMemory(
  */
 int
 xmlSecOpenSSLAppKeysMngrCertLoadBIO(xmlSecKeysMngrPtr mngr, BIO* bio, xmlSecKeyDataFormat format, xmlSecKeyDataType type) {
+    xmlSecKeyDataFormat certFormat;
     X509* cert;
     int ret;
 
@@ -1866,7 +1899,19 @@ xmlSecOpenSSLAppKeysMngrCertLoadBIO(xmlSecKeysMngrPtr mngr, BIO* bio, xmlSecKeyD
     xmlSecAssert2(bio != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    cert = xmlSecOpenSSLX509CertLoadBIO(bio, format);
+    /* adjust cert format if needed */
+    switch(format) {
+    case xmlSecKeyDataFormatPkcs8Pem:
+        certFormat = xmlSecKeyDataFormatPem;
+        break;
+    case xmlSecKeyDataFormatPkcs8Der:
+        certFormat = xmlSecKeyDataFormatDer;
+        break;
+    default:
+        certFormat = format;
+    }
+
+    cert = xmlSecOpenSSLX509CertLoadBIO(bio, certFormat);
     if(cert == NULL) {
         xmlSecInternalError("xmlSecOpenSSLX509CertLoadBIO", NULL);
         return(-1);
@@ -2423,6 +2468,7 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
         buf2 = (char*)xmlMalloc(bufsize);
         if(buf2 == NULL) {
             xmlSecMallocError(bufsize, NULL);
+            OPENSSL_cleanse(buf, bufsize);
             return(-1);
         }
         ret = EVP_read_pw_string(buf2, buflen, prompt, 0);
@@ -2448,6 +2494,7 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int verify, void *us
         }
 
         /* try again */
+        OPENSSL_cleanse(buf, bufsize);
         OPENSSL_cleanse(buf2, bufsize);
         xmlFree(buf2);
     }

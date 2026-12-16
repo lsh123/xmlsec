@@ -1050,6 +1050,36 @@ xmlSecOpenSSLEvpSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) 
             xmlSecOpenSSLError("BN_num_bits", xmlSecTransformGetName(transform));
             return(-1);
         }
+
+        /* only officially supported DSA key sizes are accepted (XMLDSIG11 Section 6.4.1):
+         * DSA-SHA1 is defined for the (1024, 160) parameter set only and DSA-SHA256 for the
+         * (2048, 256) and (3072, 256) sets only; the (2048, 224) set is not used by the
+         * specification, so any other q size is rejected with a clear error */
+#ifndef XMLSEC_NO_SHA1
+        if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformDsaSha1Id)) {
+            if(numBits != 160) {
+                xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
+                    "DSA key order q size (%d bits) is not supported by DSA-SHA1; "
+                    "only 160-bit q (the (1024, 160) parameter set) is supported", numBits);
+                return(-1);
+            }
+        } else
+#endif /* XMLSEC_NO_SHA1 */
+#ifndef XMLSEC_NO_SHA256
+        if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformDsaSha256Id)) {
+            if(numBits != 256) {
+                xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
+                    "DSA key order q size (%d bits) is not supported by DSA-SHA256; "
+                    "only 256-bit q (the (2048, 256) and (3072, 256) parameter sets) is supported", numBits);
+                return(-1);
+            }
+        } else
+#endif /* XMLSEC_NO_SHA256 */
+        {
+            xmlSecInternalError("unexpected DSA signature transform", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
         XMLSEC_SAFE_CAST_INT_TO_SIZE(numBits, ctx->keyOrderSizeBits, return(-1),
             xmlSecTransformGetName(transform));
     }

@@ -512,9 +512,10 @@ xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
  * element whose key data is not recognized or not currently compiled in does not
  * abort the load, so that the same keys file can be shared between builds with
  * different features enabled; note however that the &lt;dsig:KeyInfo/&gt; reader
- * still reports each unrecognized child as an unexpected node on the application's
- * error stack, so applications that treat logged errors as fatal should expect such
- * entries when loading a keys file produced by a build with a different feature set.
+ * silently skips each unrecognized child (no unexpected-node error is logged,
+ * since the loader does not set XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD), so
+ * applications cannot rely on logged errors to notice key data that the current
+ * build does not support.
  *
  * The klass of @p store is deliberately not checked by this function (it may be a
  * store of any klass reusing this loader): the check is left to @p adoptKeyFunc,
@@ -759,8 +760,8 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
              * xmlSecKeyDataUsageKeyInfoNodeWrite usage (see
              * xmlSecKeyInfoNodeWrite() in keyinfo.c), so emitting a placeholder
              * for a klass without that usage would leave an empty element that
-             * later surfaces as an unexpected-node error when the keys file is
-             * loaded back */
+             * is silently skipped or accepted (without any error) when the keys
+             * file is loaded back */
             if((dataId->dataNodeName == NULL) || (dataId->xmlWrite == NULL) ||
                ((dataId->usage & xmlSecKeyDataUsageKeyInfoNodeWrite) == 0)) {
                 continue;

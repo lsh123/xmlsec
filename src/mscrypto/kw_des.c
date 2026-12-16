@@ -446,7 +446,7 @@ xmlSecMSCryptoKWDes3BlockEncrypt(xmlSecTransformPtr transform,
         keyBuf,
         dwKeyBufSize,
         TRUE,
-        &cryptKey))  {
+        &cryptKey)) {
         xmlSecInternalError("xmlSecMSCryptoImportPlainSessionBlob", NULL);
         goto done;
     }
@@ -555,7 +555,7 @@ xmlSecMSCryptoKWDes3BlockDecrypt(xmlSecTransformPtr transform,
         keyBuf,
         dwKeyBufSize,
         TRUE,
-        &cryptKey))  {
+        &cryptKey)) {
         xmlSecInternalError("xmlSecMSCryptoImportPlainSessionBlob", NULL);
         goto done;
     }

@@ -317,7 +317,7 @@ xmlSecGCryptBlockCipherCtxFinal(xmlSecGCryptBlockCipherCtxPtr ctx,
 
         /* Check padding:
          *
-         * XML Encryption (W3C) uses PKCS#5-style padding: a full block is appended
+         * XML Encryption (W3C) uses padding that is not PKCS#5/PKCS#7: a full block is appended
          * whose last octet holds the padding length, while the remaining padding octets
          * are filled with random bytes (see the encrypt branch above). This is NOT strict
          * PKCS#7 (where every padding octet equals the length), so the other octets are

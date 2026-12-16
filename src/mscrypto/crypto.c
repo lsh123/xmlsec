@@ -280,7 +280,7 @@ xmlSecCryptoGetFunctions_mscrypto(void) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecMSCryptoInit (void)  {
+xmlSecMSCryptoInit (void) {
     /* Check loaded xmlsec library version */
     if(xmlSecCheckVersionExact() != 1) {
         xmlSecInternalError("xmlSecCheckVersionExact", NULL);
@@ -485,7 +485,7 @@ xmlSecMSCryptoErrorsDefaultCallback(const char* file, int line, const char* func
  * @param providers the pointer to list of providers, last provider should have NULL for name.
  * @param pszContainer the container name for CryptAcquireContext call
  * @param dwFlags the flags for CryptAcquireContext call
- * @param bUseXmlSecContainer the flag to indicate whether we should try to use XmlSec container if default fails
+ * @param bUseXmlSecContainer the flag to indicate whether we should try to use XMLSec container if default fails
  * @return provider handle on success or 0 for error.
  */
 HCRYPTPROV
@@ -541,7 +541,7 @@ xmlSecMSCryptoFindProvider(const xmlSecMSCryptoProviderInfo * providers,
             }
 
             /* CryptAcquireContext is not documented to zero *phProv on failure, so
-            * reset it after each attempt. */
+             * reset it after each attempt. */
             res = 0;
 
             break;
@@ -572,7 +572,7 @@ xmlSecMSCryptoFindProvider(const xmlSecMSCryptoProviderInfo * providers,
                 }
 
                 /* CryptAcquireContext is not documented to zero *phProv on failure, so
-                * reset it after each attempt. */
+                 * reset it after each attempt. */
                 res = 0;
             }
             break;

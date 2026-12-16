@@ -611,7 +611,7 @@ xmlSecMSCryptoBlockCipherSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) 
         bufData,
         dwKeyLen,
         TRUE,
-        &(ctx->cryptKey)))  {
+        &(ctx->cryptKey))) {
 
         xmlSecInternalError("xmlSecMSCryptoImportPlainSessionBlob",
                             xmlSecTransformGetName(transform));

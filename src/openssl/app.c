@@ -887,8 +887,8 @@ xmlSecOpenSSLAppCheckCertMatchesKey(EVP_PKEY * pKey,  X509 * cert) {
 
     /* EVP_PKEY_eq()/EVP_PKEY_cmp() return 1 if the keys match, 0 if they
      * don't, and a negative value otherwise: -1 means the key types differ,
-      * -2 operation not supported, etc. We treat all negative values as
-      * mismatch (and hope for the best). */
+     * -2 operation not supported, etc. We treat all negative values as
+     * mismatch (and hope for the best). */
     if(ret == 0) {
         /* keys don't match */
         return(0);
@@ -2111,7 +2111,7 @@ done:
 
 /**
  * @brief Reads certs from a path and adds to the store.
- * @details Reads cert from @p path and adds to the list of trusted certificates.
+ * @details Reads certs from @p path and adds to the list of trusted certificates.
  *
  * @param mngr the keys manager.
  * @param path the path to trusted certificates.

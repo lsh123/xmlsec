@@ -393,7 +393,7 @@ xmlSecGnuTLSKeyAgreementGenerateSecret(xmlSecGnuTLSKeyAgreementCtxPtr ctx, xmlSe
             goto done;
         }
 
-        /* check that the own and peer key curves match: the ecdh-es
+        /* check that our key and the peer key curves match: the ecdh-es
          * transform does not specify a curve (unlike the x25519/x448
          * transforms checked below). gnutls_privkey_derive_secret() also
          * rejects a mismatch, but check it explicitly for a precise error

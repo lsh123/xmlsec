@@ -235,7 +235,7 @@ xmlSecNssAeadCipherFinalize(xmlSecTransformPtr transform) {
     xmlSecBufferFinalize(&(ctx->aad));
 
     /* the context holds the random IV/nonce in ctx->iv[], so wipe it with
-     * a compiler-non-elidable cleanse */
+     * a cleanse that cannot be optimized away by the compiler */
     xmlSecMemCleanse(ctx, sizeof(xmlSecNssAeadCipherCtx));
 }
 

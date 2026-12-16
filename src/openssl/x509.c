@@ -1919,7 +1919,7 @@ xmlSecOpenSSLX509CertDerRead(const xmlSecByte* buf, xmlSecSize size) {
 
     /* check that no bytes remain */
     if(BIO_ctrl_pending(bio) > 0) {
-        xmlSecInvalidSizeDataError("Remaining in buffer", (xmlSecSize)BIO_ctrl_pending(bio), "0 bytes",  NULL);
+        xmlSecInvalidSizeDataError("Remaining in buffer", (xmlSecSize)BIO_ctrl_pending(bio), "0 bytes", NULL);
         X509_free(cert);
         cert = NULL;
         goto done;
@@ -1954,7 +1954,7 @@ xmlSecOpenSSLX509CrlDerRead(const xmlSecByte* buf, xmlSecSize size) {
 
     /* check that no bytes remain */
     if(BIO_ctrl_pending(bio) > 0) {
-        xmlSecInvalidSizeDataError("Remaining in buffer", (xmlSecSize)BIO_ctrl_pending(bio), "0 bytes",  NULL);
+        xmlSecInvalidSizeDataError("Remaining in buffer", (xmlSecSize)BIO_ctrl_pending(bio), "0 bytes", NULL);
         goto done;
     }
 

@@ -510,7 +510,7 @@ xmlSecGCryptAsn1ParseIntegerSequence(
 
                 default:
                     xmlSecInternalError3("xmlSecGCryptAsn1ParseIntegerSequence", NULL,
-                        "Unexpected ASN1 tag=%lu at index=%d", ti.tag, idx);
+                        "unexpected ASN1 tag=%lu at index=%d", ti.tag, idx);
                     return(-1);
             }
         }

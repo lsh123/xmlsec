@@ -309,8 +309,9 @@ xmlSecGnuTLSKeyDataAesSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSi
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGnuTLSKeyDataAesId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
-    /* The exact key size is validated by the cipher transform rather than
-     * here, consistent with the other crypto backends. */
+    /* The key size is not validated here, consistent with the other crypto
+     * backends: the cipher transform checks the minimum key size and an
+     * oversized key is truncated to the leading key bytes at use time. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -351,8 +352,9 @@ xmlSecGnuTLSKeyDataCamelliaSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xml
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGnuTLSKeyDataCamelliaId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
-    /* The exact key size is validated by the cipher transform rather than
-     * here, consistent with the other crypto backends. */
+    /* The key size is not validated here, consistent with the other crypto
+     * backends: the cipher transform checks the minimum key size and an
+     * oversized key is truncated to the leading key bytes at use time. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -393,8 +395,9 @@ xmlSecGnuTLSKeyDataDesSet(xmlSecKeyDataPtr data, const xmlSecByte* buf, xmlSecSi
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGnuTLSKeyDataDesId), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
-    /* The exact key size is validated by the cipher transform rather than
-     * here, consistent with the other crypto backends. */
+    /* The key size is not validated here, consistent with the other crypto
+     * backends: the cipher transform checks the minimum key size and an
+     * oversized key is truncated to the leading key bytes at use time. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);
@@ -601,8 +604,9 @@ xmlSecGnuTLSKeyDataChaCha20Set(xmlSecKeyDataPtr data, const xmlSecByte* buf, xml
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGnuTLSKeyDataChaCha20Id), -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(bufSize > 0, -1);
-    /* The exact key size is validated by the cipher transform rather than
-     * here, consistent with the other crypto backends. */
+    /* The key size is not validated here, consistent with the other crypto
+     * backends: the cipher transform checks the minimum key size and an
+     * oversized key is truncated to the leading key bytes at use time. */
 
     buffer = xmlSecKeyDataBinaryValueGetBuffer(data);
     xmlSecAssert2(buffer != NULL, -1);

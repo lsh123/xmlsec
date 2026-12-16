@@ -819,7 +819,7 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
             cur = xmlSecGetNextElementNode(cur->next);
         }
 
-        /* next is optional CarriedKeyName node (we simply ignore it) */
+        /* next is optional CarriedKeyName node (we store its value in the context) */
         if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeCarriedKeyName, xmlSecEncNs))) {
             encCtx->carriedKeyName = xmlSecGetNodeContentAndTrim(cur);
             if(encCtx->carriedKeyName == NULL) {
@@ -1347,8 +1347,7 @@ xmlSecEncCtxGenerateKey(xmlSecEncCtxPtr encCtx, xmlSecKeyDataId keyId, xmlSecKey
     encCtx->result = encCtx->transformCtx.result;
 
     /* the buffer holds the derived/agreed secret: mark it as secure so it is wiped
-     * with xmlSecMemCleanse() when the transform chain owning it is destroyed, even
-     * if an error path skips the explicit wipe below */
+     * with xmlSecMemCleanse() when the transform chain owning it is destroyed */
     xmlSecBufferMakeSecure(encCtx->result);
 
     keyData = xmlSecBufferGetData(encCtx->result);
@@ -1809,9 +1808,8 @@ xmlSecEncCtxEncryptedKeyXmlRead(
     result = xmlSecEncCtxEncryptOrDecryptToBuffer(encCtx, node);
     if((result == NULL) || (xmlSecBufferGetData(result) == NULL)) {
         /* We might have multiple EncryptedKey elements, encrypted
-         * for different recipients but application can enforce
-         * correct enc key.
-         */
+         * for different recipients, but the application can enforce
+         * the correct enc key. */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION) != 0) {
             if(result == NULL) {
                 xmlSecInternalError("xmlSecEncCtxEncryptOrDecryptToBuffer", NULL);

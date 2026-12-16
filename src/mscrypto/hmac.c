@@ -368,7 +368,7 @@ xmlSecMSCryptoHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         dwBufSize,
         FALSE,
         &(ctx->cryptKey)
-        ) || (ctx->cryptKey == 0))  {
+        ) || (ctx->cryptKey == 0)) {
 
         xmlSecInternalError("xmlSecMSCryptoImportPlainSessionBlob",
                             xmlSecTransformGetName(transform));

@@ -1162,7 +1162,7 @@ xmlSecGnuTLSKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCt
         } else if(ctx->kdfType == xmlSecGnuTLSKdfType_Pbkdf2) {
             /* PBKDF2 may have keyLength in params, verify it matches */
             if((ctx->u.pbkdf2.params.keyLength > 0) && (ctx->u.pbkdf2.params.keyLength != expectedOutputSize)) {
-                xmlSecInvalidSizeError("Output KDF size doesn't match expected",
+                xmlSecInvalidSizeError("KDF output key size",
                     expectedOutputSize, ctx->u.pbkdf2.params.keyLength, xmlSecTransformGetName(transform));
                 return(-1);
             }
@@ -1180,7 +1180,7 @@ xmlSecGnuTLSKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCt
         } else if(ctx->kdfType == xmlSecGnuTLSKdfType_Hkdf) {
             /* HKDF may have keyLength in params, verify it matches */
             if((ctx->u.hkdf.params.keyLength > 0) && (ctx->u.hkdf.params.keyLength != expectedOutputSize)) {
-                xmlSecInvalidSizeError("Output KDF size doesn't match expected",
+                xmlSecInvalidSizeError("KDF output key size",
                     expectedOutputSize, ctx->u.hkdf.params.keyLength, xmlSecTransformGetName(transform));
                 return(-1);
             }

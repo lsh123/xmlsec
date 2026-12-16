@@ -496,7 +496,8 @@ xmlSecMSCryptoBuildChainUsingWinapi (PCCERT_CONTEXT cert, LPFILETIME pfTime,
      * unknown bit may be combined with other ignorable bits, so use a mask
      * rather than an exact equality to avoid skipping the retry */
     if ((pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_REVOCATION_STATUS_UNKNOWN) != 0) {
-        CertFreeCertificateChain(pChainContext); pChainContext = NULL;
+        CertFreeCertificateChain(pChainContext);
+        pChainContext = NULL;
         if(!CertGetCertificateChain(NULL,   /* use the default chain engine */
                                     cert,
                                     pfTime,
@@ -971,10 +972,11 @@ xmlSecMSCryptoBuildCertChain(
         depth = queue[queueSize - 1].depth;
         --queueSize;
 
-        /* limit the chain depth to avoid excessive work on crafted inputs */
+        /* limit the number of distinct certificates processed to avoid
+         * excessive work on crafted inputs */
         if(seenSize >= XMLSEC_MSCRYPTO_BUILD_CERT_CHAIN_MAX_DEPTH) {
             xmlSecOtherError(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, storeName,
-                "certificate chain is too deep");
+                "too many distinct certificates in the verification chain");
             res = 0;
             goto done;
         }

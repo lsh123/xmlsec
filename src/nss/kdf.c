@@ -1015,7 +1015,7 @@ xmlSecNssKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
         } else if(ctx->kdfType == xmlSecNssKdfType_Pbkdf2) {
             if((ctx->u.pbkdf2.params.keyLength > 0) &&
                (ctx->u.pbkdf2.params.keyLength != transform->expectedOutputSize)) {
-                xmlSecInvalidSizeError("Output kdf size doesn't match expected",
+                xmlSecInvalidSizeError("Output KDF size doesn't match expected",
                     transform->expectedOutputSize, ctx->u.pbkdf2.params.keyLength,
                     xmlSecTransformGetName(transform));
                 return(-1);
@@ -1033,7 +1033,7 @@ xmlSecNssKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPt
         } else if(ctx->kdfType == xmlSecNssKdfType_Hkdf) {
             if((ctx->u.hkdf.params.keyLength > 0) &&
                (ctx->u.hkdf.params.keyLength != transform->expectedOutputSize)) {
-                xmlSecInvalidSizeError("Output kdf size doesn't match expected",
+                xmlSecInvalidSizeError("Output KDF size doesn't match expected",
                     transform->expectedOutputSize, ctx->u.hkdf.params.keyLength,
                     xmlSecTransformGetName(transform));
                 return(-1);

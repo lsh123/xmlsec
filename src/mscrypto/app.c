@@ -34,7 +34,7 @@
 #include "private.h"
 
 #ifndef PKCS12_NO_PERSIST_KEY
-/* Windows Server 2003:  This value is not supported. */
+/* Windows Server 2003 and Windows XP: This value is not supported. */
 #  define PKCS12_NO_PERSIST_KEY    0x00008000
 #endif
 
@@ -56,8 +56,8 @@ int
 xmlSecMSCryptoAppInit(const char* config) {
     /* initialize MSCrypto crypto engine */
 
-    /* The config parameter can contain *another* MS cert store name
-     * than the default (MY).
+    /* The config parameter can contain the name of an MS cert store
+     * other than the default (MY).
      */
     if (NULL != config && strlen(config) > 0) {
         if (gXmlSecMSCryptoAppCertStoreName != NULL) {
@@ -677,7 +677,7 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
             tmpcert = NULL;
         }
 
-        /* load certificate in the x509 key data */
+        /* load certificate into the x509 key data */
         tmpcert = CertDuplicateCertificateContext(pCert);
         if(tmpcert == NULL) {
             xmlSecMSCryptoError("CertDuplicateCertificateContext",

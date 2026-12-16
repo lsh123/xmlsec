@@ -252,7 +252,7 @@ xmlSecGetNodeContentAsSize(const xmlNodePtr cur, xmlSecSize defValue, xmlSecSize
         ++endptr;
     }
     if((*endptr) != '\0') {
-        xmlSecInvalidNodeContentError(cur, NULL, "can't parse node content as size (extra characters at the end)");
+        xmlSecInvalidNodeContentError(cur, NULL, "can't parse node content as size (invalid or extra characters)");
         xmlFree(content);
         return(-1);
     }
@@ -545,10 +545,10 @@ xmlSecAddChildNode(xmlNodePtr parent, xmlNodePtr child) {
     xmlSecAssert2(child != NULL, NULL);
     xmlSecAssert2(child != parent, NULL);
 
-    /* LibXML2's xmlAddChild() does not unlink a node that is attached to a
-     * different parent, which would corrupt the old parent's children list,
-     * so detach the child from that parent first (a no-op for a detached
-     * child or for a child of @p parent) */
+    /* libxml2 < 2.13.0: xmlAddChild() does not unlink a node that is attached
+     * to a different parent, which would corrupt the old parent's children
+     * list, so detach the child from that parent first (a no-op for a
+     * detached child or for a child of @p parent) */
     if((child->parent != NULL) && (child->parent != parent)) {
         xmlUnlinkNode(child);
     }

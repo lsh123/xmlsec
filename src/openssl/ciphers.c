@@ -679,7 +679,7 @@ xmlSecOpenSSLEvpBlockCipherGCMCtxFinal(
     } else {
         /* There must be at least 16 bytes in the buffer - the tag and anything left over */
         if(inSize < XMLSEC_OPENSSL_GCM_TAG_SIZE) {
-            /* decryption input is shorter than the tag, this is a malformed document */
+            /* decryption input is shorter than the tag; this is a malformed document */
             xmlSecInvalidSizeDataError("decryption data size", inSize,
                 "at least the cipher tag size", xmlSecTransformGetName(transform));
             return(-1);

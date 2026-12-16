@@ -262,8 +262,9 @@ const xmlChar xmlSecHrefKWDes3[]                = "http://www.w3.org/2001/04/xml
  * GOST2001 strings
  *
  * Note for the GOST KeyValue triples below (and for the GOST R 34.10-2012
- * KeyValue triples further down): unlike the other KeyValue constants, the
- * href namespaces below are not the xmlSecDSigNs namespace. The GOST key
+ * KeyValue triples further down): the href namespaces below are not the
+ * xmlSecDSigNs namespace, as is also the case for several other KeyValue
+ * constants in this file (e.g. DHKeyValue and ECKeyValue). The GOST key
  * data klasses (see src/mscrypto/certkeys.c and src/gnutls/asymkeys.c) pass
  * NULL for both dataNodeName and dataNodeNs, have no XML write method and
  * lack the KeyInfoNode write usage flag, so xmlsec never writes these
@@ -292,10 +293,9 @@ const xmlChar xmlSecHrefGost2001GostR3411_94[]          = "http://www.w3.org/200
  * GOST R 34.10-2012 strings
  *
  * See the note above the GOST2001 section: the KeyValue href namespaces
- * below are not the xmlSecDSigNs namespace used by the other KeyValue
- * constants, the klasses never write these elements out, and the values
- * follow xmlsec's de facto dialect rather than draft-chudov-cryptopro-
- * cpxmldsig's cpxmlsec:GOSTKeyValue form.
+ * below are not the xmlSecDSigNs namespace, the klasses never write these
+ * elements out, and the values follow xmlsec's de facto dialect rather
+ * than draft-chudov-cryptopro-cpxmldsig's cpxmlsec:GOSTKeyValue form.
  *
  *****************************************************************************/
 const xmlChar xmlSecNameGostR3410_2012_256KeyValue[]              = "gostr34102012-256";

@@ -130,8 +130,8 @@ xmlSecMSCngX509StoreFinalize(xmlSecKeyDataStorePtr store) {
     /* The collection stores (ctx->trusted, ctx->untrusted) and their member
      * stores are independent: closing a collection does not close its members
      * (per the CertCloseStore() documentation), so each member store is closed
-      * explicitly. XMLSEC_CLOSE_STORE_FLAG is CERT_CLOSE_STORE_CHECK_FLAG in
-      * debug builds and 0 in release builds, never the FORCE variant. */
+     * explicitly. XMLSEC_CLOSE_STORE_FLAG is CERT_CLOSE_STORE_CHECK_FLAG in
+     * debug builds and 0 in release builds, never the FORCE variant. */
     if(ctx->trusted != NULL) {
         ret = CertCloseStore(ctx->trusted, XMLSEC_CLOSE_STORE_FLAG);
         if(ret == FALSE) {

@@ -590,7 +590,7 @@ xmlSecGCryptAppDefaultKeysMngrVerifyKey(xmlSecKeysMngrPtr mngr, xmlSecKeyPtr key
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    xmlSecNotImplementedError("GCrypt doesn't support X509 certificates");
+    xmlSecNotImplementedError("GCrypt doesn't support key verification");
     return(-1);
 }
 

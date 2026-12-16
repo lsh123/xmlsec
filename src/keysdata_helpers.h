@@ -247,7 +247,7 @@ typedef xmlSecKeyDataPtr       (*xmlSecKeyDataDhRead)                   (xmlSecK
  * @param id the key data ID.
  * @param data the pointer to input xmlSecKeyData.
  * @param dhValue the pointer to the xmlSecKeyValueDh value struct to be filled by the callback.
- * @param writePrivateKey the flag, not used (the DH key value has no private components).
+ * @param writePrivateKey the flag (not used; the DH key value has no private components).
  * @return 0 on success or a negative value if an error occurs.
  */
 typedef int                    (*xmlSecKeyDataDhWrite)                  (xmlSecKeyDataId id,

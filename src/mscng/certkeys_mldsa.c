@@ -47,13 +47,14 @@ xmlSecMSCngMlDsaGetParamsetByPkSize(xmlSecSize pkSize) {
 /**
  * @brief Imports an ML-DSA public key from a SubjectPublicKeyInfo.
  * @details CryptImportPublicKeyInfoEx2 does not support the ML-DSA OIDs, so the
- *          raw public key bytes from the SubjectPublicKey field are used to
- *          build a CNG PQDSA public key blob and imported via BCryptImportKeyPair.
- *          The blob layout (all fields little-endian): DWORD dwMagic
- *          (BCRYPT_PQDSA_PUBLIC_MAGIC), DWORD cbParamSet, DWORD cbKey,
- *          WCHAR pszParamSet[], BYTE pbKey[]; this layout was verified against
- *          the CNG ML-DSA provider on Windows 11 version 26H2 (build 26300).
- *          (https://learn.microsoft.com/en-us/windows/win32/seccng/cng-mldsa-examples)
+ * raw public key bytes from the SubjectPublicKey field are used to
+ * build a CNG PQDSA public key blob, which is then imported via
+ * BCryptImportKeyPair.
+ * The blob layout (all fields little-endian): DWORD dwMagic
+ * (BCRYPT_PQDSA_PUBLIC_MAGIC), DWORD cbParamSet, DWORD cbKey,
+ * WCHAR pszParamSet[], BYTE pbKey[]; this layout was verified against
+ * the CNG ML-DSA provider on Windows 11 version 26H2 (build 26300).
+ * (https://learn.microsoft.com/en-us/windows/win32/seccng/cng-mldsa-examples)
  *
  * @param spki SubjectPublicKeyInfo of the certificate.
  * @param key receives the imported BCRYPT key handle on success.

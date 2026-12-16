@@ -861,7 +861,7 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* p */
     if((p.data == NULL) || (p.size <= 0)) {
-        xmlSecInternalError("DSA p parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA p parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->p), p.data, p.size);
@@ -872,7 +872,7 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* q */
     if((q.data == NULL) || (q.size <= 0)) {
-        xmlSecInternalError("DSA q parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA q parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->q), q.data, q.size);
@@ -883,7 +883,7 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* g */
     if((g.data == NULL) || (g.size <= 0)) {
-        xmlSecInternalError("DSA g parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA g parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->g), g.data, g.size);
@@ -894,7 +894,7 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* y */
     if((y.data == NULL) || (y.size <= 0)) {
-        xmlSecInternalError("DSA y parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA y parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->y), y.data, y.size);
@@ -906,7 +906,7 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* x (only if available and requested) */
     if((writePrivateKey != 0) && (privkey != NULL)) {
         if((x.data == NULL) || (x.size <= 0)) {
-            xmlSecInternalError("DSA x parameter is NULL", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("DSA x parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
             goto done;
         }
         ret = xmlSecBufferAppend(&(dsaValue->x), x.data, x.size);
@@ -1215,7 +1215,7 @@ xmlSecGnuTLSKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
 
     /* pub: x */
     if((pub_x.data == NULL) || (pub_x.size <= 0)) {
-        xmlSecInternalError("EC pub x parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("EC pub x parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(ecValue->pub_x), pub_x.data, pub_x.size);
@@ -1226,7 +1226,7 @@ xmlSecGnuTLSKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
 
     /* pub: y */
     if((pub_y.data == NULL) || (pub_y.size <= 0)) {
-        xmlSecInternalError("EC pub y parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("EC pub y parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(ecValue->pub_y), pub_y.data, pub_y.size);
@@ -1525,7 +1525,7 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* modulus */
     if((modulus.data == NULL) || (modulus.size <= 0)) {
-        xmlSecInternalError("RSA modulus parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("RSA modulus parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(rsaValue->modulus), modulus.data, modulus.size);
@@ -1536,7 +1536,7 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* publicExponent */
     if((publicExponent.data == NULL) || (publicExponent.size <= 0)) {
-        xmlSecInternalError("RSA publicExponent parameter is NULL", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("RSA publicExponent parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(rsaValue->publicExponent), publicExponent.data, publicExponent.size);
@@ -1550,7 +1550,7 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
      * backend; see the note in xmlSecGnuTLSKeyDataRsaRead */
     if((writePrivateKey != 0) && (privkey != NULL)) {
         if((privateExponent.data == NULL) || (privateExponent.size <= 0)) {
-            xmlSecInternalError("RSA privateExponent parameter is NULL", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("RSA privateExponent parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
             goto done;
         }
         ret = xmlSecBufferAppend(&(rsaValue->privateExponent), privateExponent.data, privateExponent.size);
@@ -2185,7 +2185,7 @@ xmlSecGnuTLSAsymKeyDataCreate(gnutls_pubkey_t pubkey, gnutls_privkey_t privkey) 
         return(NULL);
     }
     if(algo == GNUTLS_PK_UNKNOWN) {
-        xmlSecInternalError("cannot determine algorithm for public and private keys", NULL);
+        xmlSecInternalError("no public or private key provided", NULL);
         return(NULL);
     }
 

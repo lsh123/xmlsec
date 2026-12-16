@@ -288,8 +288,9 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
  * for freeing returned string with xmlFree.
  * The buffer size is hard-limited to XMLSEC_BN_TO_STRING_MAX_SIZE bytes; a larger
  * buffer is rejected with an error. Note that the #xmlSecBnBase64 format of #xmlSecBnSetNodeValue
- * and #xmlSecBnGetNodeValue has no such limit (it delegates to
- * #xmlSecBufferBase64NodeContentRead / #xmlSecBufferBase64NodeContentWrite).
+ * and #xmlSecBnGetNodeValue has no such limit: #xmlSecBnGetNodeValue delegates to
+ * #xmlSecBufferBase64NodeContentRead, while #xmlSecBnSetNodeValue encodes the value
+ * with #xmlSecBase64Encode and updates the node content directly.
  * @param bn the pointer to BN.
  * @param base the base for returned string.
  * @return the string representation of BN or NULL if an error occurs.

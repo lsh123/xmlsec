@@ -878,10 +878,9 @@ xmlSecGnuTLSAppPkcs8KeyLoadMemory(const xmlSecByte * data, xmlSecSize dataSize, 
         return(NULL);
     }
 
-    /* GnuTLS >= 3.8 calls strlen() on the password in the encrypted key
-     * import path, so a NULL password must be normalized to an empty string,
-     * which is the conventional "no password" value (the OpenSSL backend
-     * treats a NULL password as an empty password). */
+    /* Normalize a NULL password to an empty string, which is the conventional
+     * "no password" value (the OpenSSL backend treats a NULL password as an
+     * empty password). */
     safePwd = (effectivePwd != NULL) ? effectivePwd : "";
 
     /* read the private key from pkcs8 */

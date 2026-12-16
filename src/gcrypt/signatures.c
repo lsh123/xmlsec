@@ -917,7 +917,7 @@ xmlSecGCryptDsaSign(int digest XMLSEC_ATTRIBUTE_UNUSED, xmlSecKeyDataPtr key_dat
     s_key = xmlSecGCryptKeyDataDsaGetPrivateKey(key_data);
     xmlSecAssert2(s_key != NULL, -1);
 
-    /* get the current digest, can't use "hash" :( */
+    /* scan the digest into an MPI and pass it as the raw "value" component */
     err = gcry_mpi_scan(&m_hash, GCRYMPI_FMT_USG, dgst, dgstSize, NULL);
     if((err != GPG_ERR_NO_ERROR) || (m_hash == NULL)) {
         xmlSecGCryptError("gcry_mpi_scan(hash)", err, NULL);
@@ -1056,7 +1056,7 @@ xmlSecGCryptDsaVerify(int digest XMLSEC_ATTRIBUTE_UNUSED, xmlSecKeyDataPtr key_d
     s_key = xmlSecGCryptKeyDataDsaGetPublicKey(key_data);
     xmlSecAssert2(s_key != NULL, -1);
 
-    /* get the current digest, can't use "hash" :( */
+    /* scan the digest into an MPI and pass it as the raw "value" component */
     err = gcry_mpi_scan(&m_hash, GCRYMPI_FMT_USG, dgst, dgstSize, NULL);
     if((err != GPG_ERR_NO_ERROR) || (m_hash == NULL)) {
         xmlSecGCryptError("gcry_mpi_scan(hash)", err, NULL);

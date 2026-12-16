@@ -472,7 +472,7 @@ xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset) {
 }
 
 /* checks if the node set represents the full document (simple cases only),
- * returns 1 if it is full document, 0 otherwise */
+ * returns 1 if it is a full document, 0 otherwise */
 static int
 xmlSecXPathNodeSetIsFullDocument(xmlSecNodeSetPtr nset) {
     xmlSecAssert2(nset != NULL, 0);
@@ -482,7 +482,7 @@ xmlSecXPathNodeSetIsFullDocument(xmlSecNodeSetPtr nset) {
         return(0);
     }
 
-    /* normal or tree node set without any nodes is considered full document */
+    /* normal or tree node set without any nodes is considered a full document */
     switch(nset->type) {
     case xmlSecNodeSetNormal:
     case xmlSecNodeSetTree:

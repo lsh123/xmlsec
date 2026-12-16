@@ -30,6 +30,7 @@
 
 static xmlSecCryptoDLFunctionsPtr gXmlSecGnuTLSFunctions = NULL;
 
+/* see include/xmlsec/gnutls/crypto.h for compile time check */
 #ifndef XMLSEC_NO_MLDSA
 static int
 xmlSecGnuTLSIsMlDSASupported(void)

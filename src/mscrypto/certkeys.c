@@ -882,8 +882,8 @@ xmlSecMSCryptoKeyDataGetType(xmlSecKeyDataPtr data) {
 
     /* We could make a call to CryptFindCertificateKeyProvInfo here, to find out if
      * we *really* have a private key or not. However if the certificate is not
-     * linked to a private key, the call takes an ridiculous amount of time.
-     * the way it is now is better I think. WK.
+     * linked to a private key, the call takes a ridiculous amount of time.
+     * The way it is now is better I think. WK.
      */
     return(ctx->type);
 }
@@ -1988,7 +1988,7 @@ done:
 static int
 xmlSecMSCryptoKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
                               xmlSecKeyValueDsaPtr dsaValue,
-                              int writePrivateKey XMLSEC_ATTRIBUTE_UNUSED)  {
+                              int writePrivateKey XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecMSCryptoKeyDataCtxPtr ctx;
     xmlSecBuffer buf;
     int bufInitialized = 0;

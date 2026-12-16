@@ -9,7 +9,6 @@
 /**
  * @addtogroup xmlsec_nss_x509
  * @brief X509 certificates implementation for NSS.
- * X509 certificates implementation for NSS.
  */
 #include "globals.h"
 

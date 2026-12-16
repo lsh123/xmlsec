@@ -106,7 +106,7 @@ xmlSecTransformEnvelopedExecute(xmlSecTransformPtr transform, int last, xmlSecTr
         return(-1);
     }
 
-    /* find signature node and get all document nodes except the signature subtree in the nodes set */
+    /* find signature node and build a nodes set with all document nodes except the signature subtree */
     signatureNode = xmlSecFindParent(transform->hereNode, xmlSecNodeSignature, xmlSecDSigNs);
     if(signatureNode == NULL) {
         xmlSecNodeNotFoundError("xmlSecFindParent", transform->hereNode, xmlSecNodeSignature,
@@ -117,8 +117,10 @@ xmlSecTransformEnvelopedExecute(xmlSecTransformPtr transform, int last, xmlSecTr
     /* the nodes set below is built from the signature node's document, so make
      * sure that it is the document of the transform's "here" node too: doc
      * pointers can go stale after manual tree surgery (unlink or re-parent
-     * without a recursive doc fix-up) and the mismatch would otherwise be
-     * caught only by an internal assert inside xmlSecNodeSetAdd() */
+     * without a recursive doc fix-up) and the mismatch would otherwise go
+     * undetected when there is no input node set: the internal assert inside
+     * xmlSecNodeSetAdd() that checks document equality is only reached when
+     * an input node set is present */
     if(signatureNode->doc != transform->hereNode->doc) {
         xmlSecOtherError(XMLSEC_ERRORS_R_TRANSFORM_SAME_DOCUMENT_REQUIRED, xmlSecTransformGetName(transform),
             "enveloped transform signature node must be from the same document as the transform node");

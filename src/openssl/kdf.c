@@ -551,7 +551,6 @@ xmlSecOpenSSLConcatKdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformConcatKdfParamsRead", xmlSecTransformGetName(transform));
         goto done;
-
     }
 
     /* if we have something else then it's an error */

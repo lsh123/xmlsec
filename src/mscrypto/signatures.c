@@ -318,7 +318,7 @@ static int xmlSecMSCryptoSignatureSetKeyReq(xmlSecTransformPtr transform,  xmlSe
  * 34.10-2012 (256-bit) and 128 for GOST R 34.10-2012 (512-bit).
  * Reports an error on any failure (an invalid type for an unrecognized
  * transform, an invalid size for a size mismatch, or the underlying CAPI
- * error), so callers must not report the same error again.
+ * error).
  * Returns 1 if the size is correct, 0 if the size is incorrect, and a
  * negative value on error.
  */
@@ -879,7 +879,7 @@ xmlSecMSCryptoSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTra
 #endif /* XMLSEC_NO_GOST2012 */
 
             {
-                /* We shouldn't get to this place */
+                /* We should never get here */
                 xmlSecInvalidTypeError("Invalid signature algorithm", xmlSecTransformGetName(transform));
                 xmlSecBufferFinalize(&tmp);
                 return(-1);

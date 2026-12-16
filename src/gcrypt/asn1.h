@@ -6,7 +6,7 @@
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
 /**
- * @brief Internal ASN1 helper function for GCrypt.
+ * @brief Internal ASN1 helper functions header for GCrypt.
  */
 #ifndef XMLSEC_GCRYPT_ASN1_H
 #define XMLSEC_GCRYPT_ASN1_H

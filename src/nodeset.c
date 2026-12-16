@@ -41,7 +41,7 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
  * to are left alone, but namespace node entries are freed too: libxml2's
  * xmlXPathFreeNodeSet() releases the XPath namespace copies stored in the
  * list, e.g. the ones produced by namespace:: expressions) when the node set
- * is destroyed, the caller must not free the list itself or use it after
+ * is destroyed. The caller must not free the list itself or use it after
  * #xmlSecNodeSetDestroy. The list must
  * not contain NULL entries: they can only appear in a manually built list or
  * after an allocation failure in an older libxml2 version, and the membership
@@ -654,8 +654,8 @@ xmlSecNodeSetWalkFast(
          * the doc's children, so the fast path must not report the doc
          * node either (including HTML document nodes); walk all of the
          * doc's top-level children (mirroring the slow path). Note that
-         * a doc node may well be a member of the set (that stands for
-         * the whole document), it just has no canonical form of its own
+         * a doc node may well be a member of the set (which stands for
+         * the whole document); it just has no canonical form of its own
          * to report (see xmlSecNodeSetCheckNodeOrParent) */
         if(xmlSecNodeSetIsRoot(cur) == 1) {
             xmlNodePtr docChild;

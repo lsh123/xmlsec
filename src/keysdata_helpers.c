@@ -951,7 +951,7 @@ xmlSecKeyValueEcXmlRead(xmlSecKeyValueEcPtr data, xmlNodePtr node) {
     cur = xmlSecGetNextElementNode(cur->next);
 
     /* second node is PublicKey node: read the "combined" public key only since many
-     * crypto libraries don't need a split into (x, y) pair */
+     * crypto libraries don't need a split into an (x, y) pair */
     if((cur == NULL) || (!xmlSecCheckNodeName(cur, xmlSecNodePublicKey, xmlSecDSig11Ns))) {
         xmlSecInvalidNodeError(cur, xmlSecNodePublicKey, NULL);
         return(-1);
@@ -2714,7 +2714,7 @@ xmlSecKeyDataRsaXmlWrite(
     xmlSecAssert2((base64LineSize == 0) || (base64LineSize > 1), -1); /* see xmlSecBase64IsValidColumns */
 
     if(((xmlSecKeyDataTypePublic | xmlSecKeyDataTypePrivate) & keyInfoCtx->keyReq.keyType) == 0) {
-        /* we can only write private key or public key */
+        /* we can only write a private key or a public key */
         return(0);
     }
     if((keyInfoCtx->keyReq.keyType & xmlSecKeyDataTypePrivate) != 0) {

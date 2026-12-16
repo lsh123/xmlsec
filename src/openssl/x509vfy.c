@@ -934,7 +934,7 @@ xmlSecOpenSSLX509StoreVerify(xmlSecKeyDataStorePtr store, STACK_OF(X509)* certs,
         goto done;
     }
 
-    /* create a combined list of all untrusted certs (new list doesn't OWN certs)*/
+    /* create a combined list of all untrusted certs (new list doesn't OWN certs) */
     all_untrusted_certs = xmlSecOpenSSLX509StoreCombineCerts(certs, ctx->untrusted);
     if(all_untrusted_certs == NULL) {
         xmlSecInternalError("xmlSecOpenSSLX509StoreCombineCerts", NULL);

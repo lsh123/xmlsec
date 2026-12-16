@@ -675,7 +675,7 @@ xmlSecNssKeyTransportCtxFinal(
             return(-1);
         }
     } else if(materialSize == 0) {
-        /* an empty key material is never a valid key to wrap */
+        /* empty key material is never a valid key to wrap */
         xmlSecInvalidZeroKeyDataSizeError(NULL);
         return(-1);
     } else {
@@ -712,7 +712,7 @@ xmlSecNssKeyTransportCtxFinal(
     if(encrypt != 0) {
         SECItem wrpskv = { siBuffer, NULL, 0 };
 
-        /* Create template symmetric key from material if needed */
+        /* Create template symmetric key from material */
         symKey = xmlSecNssKeyTransportLoadSymKeyUsingPublicKeySlot(ctx, &oriskv, &slot);
         if (symKey == NULL) {
             xmlSecInternalError("xmlSecNssKeyTransportLoadSymKeyUsingPublicKeySlot", NULL);

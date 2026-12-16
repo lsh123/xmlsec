@@ -257,8 +257,9 @@ extern "C" {
  * @param errorObject the specific error object (e.g. transform, key data, etc).
  * @note The reported error is the thread-local last libxml2 error
  * (xmlGetLastError()); if the failing call did not set a new error
- * (e.g. on out-of-memory), the reported code/message may come from
- * an earlier, unrelated call in the same thread.
+ * (e.g. on out-of-memory, or because libxslt reports errors through
+ * its own handler and does not set it), the reported code/message
+ * may come from an earlier, unrelated call in the same thread.
  */
 #define xmlSecXsltError(errorFunction, errorObject)         \
     do {                                                    \

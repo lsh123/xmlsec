@@ -1511,7 +1511,7 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
  * The context string may be placed in the <SignatureMethod> element:
  *
  * <SignatureMethod Algorithm="http://www.w3.org/2026/08/xmldsig-more#ml-dsa-44">
- *   <mldsa:SignatureContext>base64 encoded context string</mldsa:SignatureContext>
+ *   <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
  * </SignatureMethod>
  *
  * or in a <ds:Object> element of the containing <ds:Signature>:
@@ -1519,7 +1519,7 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
  * <Signature>
  *   ...
  *   <Object>
- *     <mldsa:SignatureContext>base64 encoded context string</mldsa:SignatureContext>
+ *     <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
  *   </Object>
  * </Signature>
  *
@@ -1560,7 +1560,7 @@ xmlSecTransformMLDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
  * The context string may be placed in the <SignatureMethod> element:
  *
  * <SignatureMethod Algorithm="http://www.w3.org/2026/08/xmldsig-more#slh-dsa-sha2-128s">
- *   <slhdsa:SignatureContext>base64 encoded context string</slhdsa:SignatureContext>
+ *   <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
  * </SignatureMethod>
  *
  * or in a <ds:Object> element of the containing <ds:Signature>:
@@ -1568,7 +1568,7 @@ xmlSecTransformMLDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
  * <Signature>
  *   ...
  *   <Object>
- *     <slhdsa:SignatureContext>base64 encoded context string</slhdsa:SignatureContext>
+ *     <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
  *   </Object>
  * </Signature>
  *
@@ -1609,7 +1609,7 @@ xmlSecTransformSLHDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
  * The context string may be placed in the <SignatureMethod> element:
  *
  * <SignatureMethod Algorithm="http://www.w3.org/2021/04/xmldsig-more#eddsa-ed25519ctx">
- *   <eddsa:SignatureContext>base64 encoded context string</eddsa:SignatureContext>
+ *   <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
  * </SignatureMethod>
  *
  * or in a <ds:Object> element of the containing <ds:Signature>:
@@ -1617,7 +1617,7 @@ xmlSecTransformSLHDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
  * <Signature>
  *   ...
  *   <Object>
- *     <eddsa:SignatureContext>base64 encoded context string</eddsa:SignatureContext>
+ *     <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
  *   </Object>
  * </Signature>
  *

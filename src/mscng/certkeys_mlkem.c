@@ -60,7 +60,7 @@ xmlSecMSCngMlKemGetParamsetBySkSize(xmlSecSize skSize) {
     }
 }
 
-/* Reads a DER length at @pBuf (up to @pLen bytes); on success sets @pValue
+/* Reads a DER length at @pBuf (up to @len bytes); on success sets @pValue
  * and returns the number of bytes consumed (1..5), or 0 on error. */
 static DWORD
 xmlSecMSCngReadDerLength(const xmlSecByte* pBuf, DWORD len, DWORD* pValue) {
@@ -347,7 +347,7 @@ done:
  * @brief Imports an ML-KEM public key from a SubjectPublicKeyInfo.
  * @details CryptImportPublicKeyInfoEx2 does not support the ML-KEM OIDs, so
  *          the raw public key bytes from the SubjectPublicKey field are used
- *          to build a CNG ML-KEM public key blob and imported via
+ *          to build a CNG ML-KEM public key blob, which is then imported via
  *          BCryptImportKeyPair.
  *
  * @param spki SubjectPublicKeyInfo of the certificate.
@@ -419,9 +419,10 @@ done:
 /**
  * @brief Loads an ML-KEM private key from a PKCS8 DER blob.
  * @details Loads an ML-KEM private key (and the corresponding public key)
- *          from a PKCS8 DER blob. The PrivateKey field of the ML-KEM
- *          PrivateKeyInfo is a DER SEQUENCE of two OCTET STRINGs: a
- *          64-byte auxiliary value (unused by CNG) and the full secret key.
+ *          from a PKCS8 DER blob. Only the variant where the PrivateKey
+ *          field is a DER SEQUENCE of two OCTET STRINGs is supported: a
+ *          64-byte seed (unused by CNG) and the full secret key; keys
+ *          encoded with a bare seed or a bare expanded key are rejected.
  *          The secret key is imported as a CNG private key blob; the public
  *          key is exported from the imported private key and re-imported as
  *          a standalone public key handle.
@@ -500,7 +501,7 @@ xmlSecMSCngKeyDataMlKemReadFromPkcs8Der(const xmlSecByte* derData, DWORD derData
         goto done;
     }
 
-    /* first OCTET STRING: the 64-byte auxiliary value */
+    /* first OCTET STRING: the 64-byte seed */
     if(*pPos != 0x04) {
         xmlSecInternalError("ML-KEM PKCS8: expected OCTET STRING in PrivateKey field", NULL);
         goto done;

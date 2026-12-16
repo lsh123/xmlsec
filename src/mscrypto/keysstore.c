@@ -44,10 +44,11 @@
 #define XMLSEC_MSCRYPTO_APP_DEFAULT_CERT_STORE_NAME XMLSEC_MSCRYPTO_APP_DEFAULT_CERT_STORE_NAME_A
 #endif /* UNICODE */
 
-/* CERT_STORE_PROV_SYSTEM is a TCHAR-based macro: it expands to
- * CERT_STORE_PROV_SYSTEM_W in Unicode builds and CERT_STORE_PROV_SYSTEM_A in
- * ANSI builds.  In a non-Unicode (ANSI) build LPCTSTR is char*, so select the
- * TCHAR-correct variant explicitly to avoid silently passing the wrong type. */
+/* CERT_STORE_PROV_SYSTEM is defined unconditionally as CERT_STORE_PROV_SYSTEM_W
+ * in the Windows SDK (and mingw-w64); it is not a TCHAR-based macro.  Select the
+ * variant matching LPCTSTR explicitly (_W in Unicode builds, _A in ANSI builds):
+ * in a non-Unicode (ANSI) build LPCTSTR is char*, so the bare macro would
+ * silently pass a wide provider name where char* is expected. */
 #ifdef UNICODE
 #define XMLSEC_MSCRYPTO_CERT_STORE_PROV_SYSTEM CERT_STORE_PROV_SYSTEM_W
 #else  /* UNICODE */

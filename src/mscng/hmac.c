@@ -337,7 +337,7 @@ xmlSecMSCngHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     savedAlgId = ctx->pszAlgId;
     savedDgstSizeInBits = ctx->dgstSizeInBits;
 
-    /* at this point we know what should be the key, go ahead with the CNG
+    /* at this point we know what the key should be; go ahead with the CNG
      * calls */
     status = BCryptOpenAlgorithmProvider(&ctx->hAlg,
         ctx->pszAlgId,

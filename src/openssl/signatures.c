@@ -1222,9 +1222,14 @@ error:
  * Returns 1 if the signature matches, 0 if it does not match, or a negative value if an error occurs.
  */
 static int
-xmlSecOpenSSLEvpSignatureRsaPkcs1VerifyAbsentDigestParams(xmlSecTransformPtr transform,
-        xmlSecOpenSSLEvpSignatureCtxPtr ctx, const xmlSecByte* data, unsigned int dataLen,
-        const xmlSecByte* digest, xmlSecSize digestSize) {
+xmlSecOpenSSLEvpSignatureRsaPkcs1VerifyAbsentDigestParams(
+    xmlSecTransformPtr transform,
+    xmlSecOpenSSLEvpSignatureCtxPtr ctx,
+    const xmlSecByte* data,
+    unsigned int dataLen,
+    const xmlSecByte* digest,
+    xmlSecSize digestSize
+) {
     xmlSecByte expected[XMLSEC_OPENSSL_RSA_PKCS1_DIGEST_INFO_MAX_LEN + 2];
     xmlSecByte * expectedPtr;
     const ASN1_OBJECT * digestOid;

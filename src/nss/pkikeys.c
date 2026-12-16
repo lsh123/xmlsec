@@ -881,7 +881,7 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
 
     /* x (priv key): the read path creates a public key object only (the
      * key is not imported into the slot; see below); the value is ignored
-     * (raising an error here would break loading of keys files that
+     * (raising an error here would break loading of key files that
      * contain DSA private keys, which other backends import) */
 
     /* y */

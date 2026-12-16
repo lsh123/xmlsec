@@ -873,7 +873,7 @@ xmlSecMSCngDhDerivePubKeyY(BCRYPT_ALG_HANDLE hAlg, BCRYPT_KEY_HANDLE hPrivKey, P
         goto done;
     }
     if(cbY > cbKey) {
-        cbY = cbKey; /* safety (min() written out: the lowercase min() macro comes from the Windows SDK headers, it is not standard C) */
+        cbY = cbKey; /* safety (min() written out: the lowercase min() macro comes from the Windows SDK headers; it is not standard C) */
     }
 
     /* derive into Y field of the private blob (right-aligned) */
@@ -1165,9 +1165,10 @@ xmlSecMSCngKeyDataDhReadFromPkcs8Der(const xmlSecByte* derData, DWORD derDataLen
     data = NULL;
 
 done:
-    /* hPrivKey is only non-NULL here if one of the steps above that transfer
-     * it to the key data failed (or if the earlier BCryptDestroyKey(hPrivKey)
-     * failed), in which case the handle is still live and must be destroyed. */
+    /* hPrivKey is only non-NULL here if one of the steps above failed before
+     * the handle was transferred to the key data (or if the earlier
+     * BCryptDestroyKey(hPrivKey) failed), in which case the handle is still
+     * live and must be destroyed. */
     if(hPrivKey != NULL) {
         status = BCryptDestroyKey(hPrivKey);
         if(status != STATUS_SUCCESS) {

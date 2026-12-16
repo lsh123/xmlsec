@@ -245,13 +245,11 @@ xmlSecNssSignatureInitialize(xmlSecTransformPtr transform) {
 #ifndef XMLSEC_NO_SHA256
     if(xmlSecTransformCheckId(transform, xmlSecNssTransformDsaSha256Id)) {
         ctx->keyId      = xmlSecNssKeyDataDsaId;
-        /* This creates a signature which is ASN1 encoded. Note that no DSA
-         * key size check is performed here: for 1024-bit DSA keys (160-bit q)
-         * the 256-bit digest is longer than q, and NSS truncates such digests
-         * to the leftmost q bits (see dsa_SignDigest()/DSA_VerifyDigest() in
-         * the NSS freebl library), so these keys can be used with dsa-sha256,
-         * consistent with RFC 3275; note that this combination is not
-         * FIPS 186-4 compliant */
+        /* This creates a signature which is ASN1 encoded. Note that the DSA
+         * key order q size is checked in xmlSecNssSignatureSetKey(): only the
+         * officially supported (2048, 256) and (3072, 256) parameter sets are
+         * accepted for this transform (XMLDSIG11 Section 6.4.1); the
+         * (2048, 224) set is not used by the specification */
         ctx->alg        = SEC_OID_NIST_DSA_SIGNATURE_WITH_SHA256_DIGEST;
     } else
 #endif /* XMLSEC_NO_SHA256 */
@@ -594,6 +592,78 @@ xmlSecNssSignatureCreatePssAlgId(xmlSecNssSignatureCtxPtr ctx) {
     return(0);
 }
 
+#ifndef XMLSEC_NO_DSA
+/* only officially supported DSA parameter sets are accepted (XMLDSIG11
+ * Section 6.4.1): DSA-SHA1 is defined for the (1024, 160) set only and
+ * DSA-SHA256 for the (2048, 256) and (3072, 256) sets only; the
+ * (2048, 224) set is not used by the specification, so the key order q
+ * size must match the requirement of this transform */
+static int
+xmlSecNssSignatureCheckDsaKeyQSize(xmlSecTransformPtr transform, xmlSecKeyDataPtr key_data) {
+    SECKEYPublicKey* pubkey;
+    int expectedBits = 0;
+    int qBits;
+
+    xmlSecAssert2(transform != NULL, -1);
+    xmlSecAssert2(key_data != NULL, -1);
+
+#ifndef XMLSEC_NO_SHA1
+    if(xmlSecTransformCheckId(transform, xmlSecNssTransformDsaSha1Id)) {
+        expectedBits = 160;
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+#ifndef XMLSEC_NO_SHA256
+    if(xmlSecTransformCheckId(transform, xmlSecNssTransformDsaSha256Id)) {
+        expectedBits = 256;
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+    {
+        xmlSecInternalError("unexpected DSA signature transform", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* the key data always holds the public key part: it is derived from
+     * the private key when needed */
+    pubkey = xmlSecNssPKIKeyDataGetPubKey(key_data);
+    if(pubkey == NULL) {
+        xmlSecInternalError("xmlSecNssPKIKeyDataGetPubKey", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    if(pubkey->keyType != dsaKey) {
+        xmlSecInternalError2("DSA signature transform got a key of an unexpected type",
+            xmlSecTransformGetName(transform),
+            "keyType=%u", (unsigned int)pubkey->keyType);
+        SECKEY_DestroyPublicKey(pubkey);
+        return(-1);
+    }
+
+    /* SECKEY_SignatureLen() returns the DSA signature length in bytes, i.e.
+     * twice the stored byte length of the key order q, so half of it converted
+     * to bits is the q size. Note that this is the raw stored length, not the
+     * exact significant size of q: if q is stored with a leading zero byte
+     * (possible when the public key is derived from a PKCS#11 token
+     * CKA_SUBPRIME attribute), the size is overestimated by 8 bits and such
+     * a key is rejected here. This is consistent with the NSS verification
+     * code, which computes the expected signature length from the raw q byte
+     * length, while the freebl DSA verification code demands the length
+     * computed from the significant q bytes, so keys with a padded q value
+     * fail to verify in NSS anyway. */
+    qBits = (int)((SECKEY_SignatureLen(pubkey) / 2) * 8);
+    if(qBits != expectedBits) {
+        xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
+            "DSA key order q size (%d bits) does not match the %d bits required by this transform; "
+            "only officially supported DSA parameter sets are accepted", qBits, expectedBits);
+        SECKEY_DestroyPublicKey(pubkey);
+        return(-1);
+    }
+
+    /* success */
+    SECKEY_DestroyPublicKey(pubkey);
+    return(0);
+}
+#endif /* XMLSEC_NO_DSA */
+
 static int
 xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecNssSignatureCtxPtr ctx;
@@ -613,6 +683,17 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
 
     value = xmlSecKeyGetValue(key);
     xmlSecAssert2(value != NULL, -1);
+
+#ifndef XMLSEC_NO_DSA
+    /* reject DSA keys whose order q size does not match the officially
+     * supported parameter sets for this transform */
+    if(ctx->keyId == xmlSecNssKeyDataDsaId) {
+        ret = xmlSecNssSignatureCheckDsaKeyQSize(transform, value);
+        if(ret < 0) {
+            return(-1);
+        }
+    }
+#endif /* XMLSEC_NO_DSA */
 
     if (transform->operation == xmlSecTransformOperationSign) {
         if (ctx->u.sig.sigctx) {

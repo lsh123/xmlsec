@@ -497,7 +497,7 @@ xmlSecNssConcatKdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecB
             }
         }
 
-        hashLen = XMLSEC_NSS_KDF_MAX_HASH_SIZE;
+        hashLen = XMLSEC_NSS_KDF_MAX_HASH_SIZE; /* just in case */
         rv = PK11_DigestFinal(hashCtx, hashBuf, &hashLen, XMLSEC_NSS_KDF_MAX_HASH_SIZE);
         if(rv != SECSuccess) {
             xmlSecNssError("PK11_DigestFinal", NULL);
@@ -526,9 +526,55 @@ done:
 }
 #endif /* XMLSEC_NO_CONCATKDF */
 
+#if !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF)
+/* Enforces the NSS algorithm policy for the base hash algorithm underlying an
+ * HMAC-based KDF PRF, mirroring the check that xmlSecNssGetDigestFromHref()
+ * applies to ConcatKDF. NSS stores algorithm policy per OID tag and does not
+ * relate an HMAC OID (e.g. SEC_OID_HMAC_SHA1) or a hash mechanism to its base
+ * hash (SEC_OID_SHA1), and NSS core does not apply the policy to
+ * CKM_PKCS5_PBKD2 or CKM_HKDF, so without this check an application that
+ * disables a hash via NSS_SetAlgorithmPolicy() could still use it through a
+ * PBKDF2 PRF or an HKDF hash. Returns 1 when the base hash is enabled (or is
+ * unknown, leaving href validation to the caller), 0 with an error reported
+ * otherwise. */
+static int
+xmlSecNssKdfCheckHashPolicy(SECOidTag baseHashAlg, const xmlChar* href) {
+    if((baseHashAlg != SEC_OID_UNKNOWN) && !xmlSecNssCryptoCheckAlgorithm(baseHashAlg)) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_DISABLED, NULL,
+            "KDF hash algorithm is disabled by NSS policy; href=%s",
+            xmlSecErrorsSafeString(href));
+        return(0);
+    }
+    return(1);
+}
+#endif /* !XMLSEC_NO_PBKDF2 || !XMLSEC_NO_HKDF */
+
 #ifndef XMLSEC_NO_PBKDF2
+/* Maps an HMAC PRF SECOidTag to its base hash SECOidTag so that the NSS
+ * algorithm policy (which is keyed by the base hash) can be enforced for the
+ * PBKDF2 PRF. */
+static SECOidTag
+xmlSecNssPbkdf2GetBaseHashFromMac(SECOidTag mac) {
+    switch(mac) {
+        case SEC_OID_HMAC_SHA1:
+            return(SEC_OID_SHA1);
+        case SEC_OID_HMAC_SHA224:
+            return(SEC_OID_SHA224);
+        case SEC_OID_HMAC_SHA256:
+            return(SEC_OID_SHA256);
+        case SEC_OID_HMAC_SHA384:
+            return(SEC_OID_SHA384);
+        case SEC_OID_HMAC_SHA512:
+            return(SEC_OID_SHA512);
+        default:
+            return(SEC_OID_UNKNOWN);
+    }
+}
+
 static SECOidTag
 xmlSecNssPbkdf2GetMacFromHref(const xmlChar* href) {
+    SECOidTag mac = SEC_OID_UNKNOWN;
+
     if(href == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL, "PBKDF2 PRF algorithm is required");
         return(SEC_OID_UNKNOWN);
@@ -536,31 +582,31 @@ xmlSecNssPbkdf2GetMacFromHref(const xmlChar* href) {
 
 #ifndef XMLSEC_NO_SHA1
     if(xmlStrcmp(href, xmlSecHrefHmacSha1) == 0) {
-        return(SEC_OID_HMAC_SHA1);
+        mac = SEC_OID_HMAC_SHA1;
     } else
 #endif /* XMLSEC_NO_SHA1 */
 
 #ifndef XMLSEC_NO_SHA224
     if(xmlStrcmp(href, xmlSecHrefHmacSha224) == 0) {
-        return(SEC_OID_HMAC_SHA224);
+        mac = SEC_OID_HMAC_SHA224;
     } else
 #endif /* XMLSEC_NO_SHA224 */
 
 #ifndef XMLSEC_NO_SHA256
     if(xmlStrcmp(href, xmlSecHrefHmacSha256) == 0) {
-        return(SEC_OID_HMAC_SHA256);
+        mac = SEC_OID_HMAC_SHA256;
     } else
 #endif /* XMLSEC_NO_SHA256 */
 
 #ifndef XMLSEC_NO_SHA384
     if(xmlStrcmp(href, xmlSecHrefHmacSha384) == 0) {
-        return(SEC_OID_HMAC_SHA384);
+        mac = SEC_OID_HMAC_SHA384;
     } else
 #endif /* XMLSEC_NO_SHA384 */
 
 #ifndef XMLSEC_NO_SHA512
     if(xmlStrcmp(href, xmlSecHrefHmacSha512) == 0) {
-        return(SEC_OID_HMAC_SHA512);
+        mac = SEC_OID_HMAC_SHA512;
     } else
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -569,6 +615,12 @@ xmlSecNssPbkdf2GetMacFromHref(const xmlChar* href) {
             "href=%s", xmlSecErrorsSafeString(href));
         return(SEC_OID_UNKNOWN);
     }
+
+    if(!xmlSecNssKdfCheckHashPolicy(xmlSecNssPbkdf2GetBaseHashFromMac(mac), href)) {
+        return(SEC_OID_UNKNOWN);
+    }
+
+    return(mac);
 }
 
 static int
@@ -719,6 +771,8 @@ done:
 #ifndef XMLSEC_NO_HKDF
 static CK_MECHANISM_TYPE
 xmlSecNssHkdfGetHashMechFromHref(const xmlChar* href) {
+    CK_MECHANISM_TYPE hashMech = CKM_INVALID_MECHANISM;
+
     if(href == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL, "HKDF PRF algorithm is required");
         return(CKM_INVALID_MECHANISM);
@@ -726,31 +780,31 @@ xmlSecNssHkdfGetHashMechFromHref(const xmlChar* href) {
 
 #ifndef XMLSEC_NO_SHA1
     if(xmlStrcmp(href, xmlSecHrefHmacSha1) == 0) {
-        return(CKM_SHA_1);
+        hashMech = CKM_SHA_1;
     } else
 #endif /* XMLSEC_NO_SHA1 */
 
 #ifndef XMLSEC_NO_SHA224
     if(xmlStrcmp(href, xmlSecHrefHmacSha224) == 0) {
-        return(CKM_SHA224);
+        hashMech = CKM_SHA224;
     } else
 #endif /* XMLSEC_NO_SHA224 */
 
 #ifndef XMLSEC_NO_SHA256
     if(xmlStrcmp(href, xmlSecHrefHmacSha256) == 0) {
-        return(CKM_SHA256);
+        hashMech = CKM_SHA256;
     } else
 #endif /* XMLSEC_NO_SHA256 */
 
 #ifndef XMLSEC_NO_SHA384
     if(xmlStrcmp(href, xmlSecHrefHmacSha384) == 0) {
-        return(CKM_SHA384);
+        hashMech = CKM_SHA384;
     } else
 #endif /* XMLSEC_NO_SHA384 */
 
 #ifndef XMLSEC_NO_SHA512
     if(xmlStrcmp(href, xmlSecHrefHmacSha512) == 0) {
-        return(CKM_SHA512);
+        hashMech = CKM_SHA512;
     } else
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -759,6 +813,15 @@ xmlSecNssHkdfGetHashMechFromHref(const xmlChar* href) {
             "href=%s", xmlSecErrorsSafeString(href));
         return(CKM_INVALID_MECHANISM);
     }
+
+    /* enforce the NSS algorithm policy on the base hash (see
+     * xmlSecNssKdfCheckHashPolicy); the hash mechanism maps back to the base
+     * hash SECOidTag via PK11_MechanismToAlgtag() */
+    if(!xmlSecNssKdfCheckHashPolicy(PK11_MechanismToAlgtag(hashMech), href)) {
+        return(CKM_INVALID_MECHANISM);
+    }
+
+    return(hashMech);
 }
 
 static int

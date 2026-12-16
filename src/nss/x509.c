@@ -1422,7 +1422,7 @@ xmlSecNssX509DigestWrite(CERTCertificate* cert, const xmlChar* algorithm, xmlSec
     xmlSecAssert2(buf != NULL, -1);
 
     if((cert->derCert.type != siBuffer) || (cert->derCert.data == NULL) || (cert->derCert.len == 0)) {
-        xmlSecInternalError("cert->derCert is invalid", NULL);
+        xmlSecInvalidDataError("cert->derCert is invalid", NULL);
         return(-1);
     }
 

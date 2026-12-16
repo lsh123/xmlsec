@@ -263,7 +263,7 @@ xmlSecNssHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
 
     bufferData = xmlSecBufferGetData(buffer);
     bufferSize = xmlSecBufferGetSize(buffer);
-    if((bufferData == NULL) || (bufferSize <= 0)) {
+    if((bufferData == NULL) || (bufferSize == 0)) {
         xmlSecInvalidZeroKeyDataSizeError(xmlSecTransformGetName(transform));
         return(-1);
     }

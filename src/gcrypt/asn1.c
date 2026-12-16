@@ -164,8 +164,6 @@ xmlSecGCryptAsn1ParseTag (xmlSecByte const **buffer, unsigned long *buflen, stru
         ti->length = c;
     } else if (c == 0x80) {
         ti->ndef = 1;
-    } else if (c == 0xff) {
-        return -1; /* Forbidden length value.  */
     } else {
         unsigned long len = 0;
         int count = c & 0x7f;
@@ -213,7 +211,10 @@ xmlSecGCryptAsn1ParseTag (xmlSecByte const **buffer, unsigned long *buflen, stru
 
 #define XMLSEC_GCRYPT_ASN1_MAX_OBJECT_ID_SIZE    32
 #define XMLSEC_GCRYPT_ASN1_MAX_RECURSION_LEVEL   4
-typedef xmlSecByte xmlSecGCryptAsn1ObjectId[XMLSEC_GCRYPT_ASN1_MAX_OBJECT_ID_SIZE];
+typedef struct _xmlSecGCryptAsn1ObjectId {
+    xmlSecByte data[XMLSEC_GCRYPT_ASN1_MAX_OBJECT_ID_SIZE];
+    xmlSecSize length;
+} xmlSecGCryptAsn1ObjectId;
 
 typedef struct _xmlSecGCryptAsn1EcObjectIdToCurve {
     char curve[20];
@@ -221,19 +222,25 @@ typedef struct _xmlSecGCryptAsn1EcObjectIdToCurve {
 } xmlSecGCryptAsn1EcObjectIdToCurve;
 
 static const xmlSecGCryptAsn1EcObjectIdToCurve g_xmlSecGCryptAsn1EcObjectIdToCurves[] = {
-    { "prime192v1",      { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x01 } }, /* OBJ_X9_62_prime192v1 */
-    { "secp224r1",       { 0x2B,0x81,0x04,0x00,0x21,0x00,0x00,0x00 } }, /* OBJ_secp224r1 */
-    { "prime256v1",      { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x07 } }, /* OBJ_X9_62_prime256v1 */
-    { "secp384r1",       { 0x2B,0x81,0x04,0x00,0x22,0x00,0x00,0x00 } }, /* OBJ_secp384r1 */
-    { "secp521r1",       { 0x2B,0x81,0x04,0x00,0x23,0x00,0x00,0x00 } }, /* OBJ_secp521r1 */
-    { "secp256k1",       { 0x2B,0x81,0x04,0x00,0x0A,0x00,0x00,0x00 } }, /* OBJ_secp256k1 */
-    { "brainpoolP160r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x01 } }, /* OBJ_brainpoolP160r1 */
-    { "brainpoolP192r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x03 } }, /* OBJ_brainpoolP192r1 */
-    { "brainpoolP224r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x05 } }, /* OBJ_brainpoolP224r1 */
-    { "brainpoolP256r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x07 } }, /* OBJ_brainpoolP256r1 */
-    { "brainpoolP320r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x09 } }, /* OBJ_brainpoolP320r1 */
-    { "brainpoolP384r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0B } }, /* OBJ_brainpoolP384r1 */
-    { "brainpoolP512r1", { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0D } }, /* OBJ_brainpoolP512r1 */
+    { "prime192v1",      { { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x01 }, 8 } }, /* OBJ_X9_62_prime192v1 (1.2.840.10045.3.1.1) */
+    { "secp224r1",       { { 0x2B,0x81,0x04,0x00,0x21 }, 5 } },                /* OBJ_secp224r1 (1.3.132.0.33) */
+    { "prime256v1",      { { 0x2A,0x86,0x48,0xCE,0x3D,0x03,0x01,0x07 }, 8 } }, /* OBJ_X9_62_prime256v1 (1.2.840.10045.3.1.7) */
+    { "secp384r1",       { { 0x2B,0x81,0x04,0x00,0x22 }, 5 } },                /* OBJ_secp384r1 (1.3.132.0.34) */
+    { "secp521r1",       { { 0x2B,0x81,0x04,0x00,0x23 }, 5 } },                /* OBJ_secp521r1 (1.3.132.0.35) */
+    { "brainpoolP160r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x01 }, 9 } }, /* OBJ_brainpoolP160r1 (1.3.36.3.3.2.8.1.1.1) */
+    { "brainpoolP192r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x03 }, 9 } }, /* OBJ_brainpoolP192r1 (1.3.36.3.3.2.8.1.1.3) */
+    { "brainpoolP224r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x05 }, 9 } }, /* OBJ_brainpoolP224r1 (1.3.36.3.3.2.8.1.1.5) */
+    { "brainpoolP256r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x07 }, 9 } }, /* OBJ_brainpoolP256r1 (1.3.36.3.3.2.8.1.1.7) */
+    { "brainpoolP320r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x09 }, 9 } }, /* OBJ_brainpoolP320r1 (1.3.36.3.3.2.8.1.1.9) */
+    { "brainpoolP384r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0B }, 9 } }, /* OBJ_brainpoolP384r1 (1.3.36.3.3.2.8.1.1.11) */
+    { "brainpoolP512r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0D }, 9 } }, /* OBJ_brainpoolP512r1 (1.3.36.3.3.2.8.1.1.13) */
+    /* libgcrypt added the secp256k1 curve only in 1.6.1, while xmlsec supports
+       libgcrypt >= 1.5.0 (GCRYPT_MIN_VERSION, see configure.ac), so on older
+       libgcrypt the OID is treated as unknown and the key is cleanly rejected
+       at load time; on libgcrypt >= 1.6.1 the behavior is unchanged */
+#if GCRYPT_VERSION_NUMBER >= 0x010601
+    { "secp256k1",       { { 0x2B,0x81,0x04,0x00,0x0A }, 5 } },                /* OBJ_secp256k1 (1.3.132.0.10) */
+#endif /* GCRYPT_VERSION_NUMBER >= 0x010601 */
 };
 
 static const char*
@@ -241,7 +248,7 @@ xmlSecGCryptAsn1GetCurveFromObjectId(xmlSecGCryptAsn1ObjectId objectid) {
     int size = sizeof(g_xmlSecGCryptAsn1EcObjectIdToCurves) / sizeof(g_xmlSecGCryptAsn1EcObjectIdToCurves[0]);
     int ii;
     for(ii = 0; ii < size; ++ii) {
-        if(memcmp(objectid, g_xmlSecGCryptAsn1EcObjectIdToCurves[ii].objectId, XMLSEC_GCRYPT_ASN1_MAX_OBJECT_ID_SIZE) == 0) {
+        if((objectid.length == g_xmlSecGCryptAsn1EcObjectIdToCurves[ii].objectId.length) && (memcmp(objectid.data, g_xmlSecGCryptAsn1EcObjectIdToCurves[ii].objectId.data, objectid.length) == 0)) {
             return(g_xmlSecGCryptAsn1EcObjectIdToCurves[ii].curve);
         }
     }
@@ -496,11 +503,16 @@ xmlSecGCryptAsn1ParseIntegerSequence(
                         xmlSecInternalError2("xmlSecGCryptAsn1ParseIntegerSequence", NULL, "sequence too long, objectids_size=" XMLSEC_SIZE_FMT, objectids_size);
                         return(-1);
                     }
+                    if(ti.length == 0) {
+                        xmlSecInternalError2("xmlSecGCryptAsn1ParseIntegerSequence", NULL, "zero-length object id (invalid DER), len=%lu", ti.length);
+                        return(-1);
+                    }
                     if(ti.length > XMLSEC_GCRYPT_ASN1_MAX_OBJECT_ID_SIZE) {
                         xmlSecInternalError2("xmlSecGCryptAsn1ParseIntegerSequence", NULL, "object id too long, len=%lu", ti.length);
                         return(-1);
                     }
-                    memcpy(objectids[(*objectids_out_size)], buf, ti.length);
+                    memcpy(objectids[(*objectids_out_size)].data, buf, ti.length);
+                    objectids[(*objectids_out_size)].length = ti.length;
                     ++(*objectids_out_size);
                     break;
 
@@ -901,6 +913,15 @@ xmlSecGCryptParseDer(
             goto done;
         }
 
+        /* in the SEC1 ECPrivateKey encoding the private scalar is an OCTET
+           STRING and the optional [1] publicKey field is a BIT STRING; check
+           the tags of integers[1] (d) and integers[2] (q) before building the
+           S-expression, as the PublicEc case below does for the public point */
+        if((integers_tags[1] != TAG_OCTET_STRING) || (integers_tags[2] != TAG_BIT_STRING)) {
+            xmlSecInvalidDataError("EC private key fields must be an OCTET STRING (private scalar) followed by a BIT STRING (public point); the key cannot be loaded", NULL);
+            goto done;
+        }
+
         /* search through all object ids to find the curve name */
         for(xmlSecSize ii = 0; (ii < objectids_num) && (ecCurve == NULL); ++ii) {
             ecCurve = xmlSecGCryptAsn1GetCurveFromObjectId(objectids[ii]);
@@ -1024,7 +1045,6 @@ xmlSecGCryptParseDer(
     default:
         xmlSecUnsupportedEnumValueError("key_type", type, NULL);
         goto done;
-        break;
     }
 
 done:

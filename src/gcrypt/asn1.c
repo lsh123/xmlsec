@@ -125,8 +125,10 @@ xmlSecGCryptAsn1ParseTag (xmlSecByte const **buffer, unsigned long *buflen, stru
         tag = 0;
         int num_tag_bytes = 0;
         do {
-            /* Bound the number of continuation bytes so 'tag <<= 7' cannot shift
-             * past the width of 'unsigned long' (undefined behavior). */
+            /* Bound the number of continuation bytes to reject absurdly long
+             * tags (a sanity/DoS limit). Left-shifting an unsigned value is
+             * well defined in C — the result wraps modulo 2^N — so this is not
+             * a guard against undefined behavior. */
             if(num_tag_bytes >= 4) {
                 return(-1); /* Tag too long. */
             }
@@ -169,7 +171,9 @@ xmlSecGCryptAsn1ParseTag (xmlSecByte const **buffer, unsigned long *buflen, stru
         int count = c & 0x7f;
 
         /* DER requires minimal length encoding; more than 4 length bytes is not
-         * needed for any real data and would shift past the width of 'unsigned long' (UB). */
+         * needed for any real data (4 bytes cover up to 32 bits). Left-shifting
+         * an unsigned value is well defined in C, so this is a sanity limit on
+         * the length encoding, not a guard against undefined behavior. */
         if(count > 4) {
             return -1; /* Invalid length encoding. */
         }
@@ -478,7 +482,8 @@ xmlSecGCryptAsn1ParseIntegerSequence(
 
                     /* libgcrypt accepts a zero-length GCRYMPI_FMT_USG buffer and returns
                        a zero MPI; reject empty values instead of building a key with
-                       zero-valued components */
+                       zero-valued components (all-zero values are rejected after the
+                       parse in xmlSecGCryptParseDer, which knows the key type) */
                     if(value_len == 0) {
                         xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
                             "empty value (len=0) in key data (tag=0x%02x)", (unsigned int)ti.tag);
@@ -641,6 +646,8 @@ xmlSecGCryptParseDer(
     unsigned long integers_tags[20];
     xmlSecGCryptAsn1ObjectId objectids[20];
     xmlSecSize objectids_num = 0;
+    xmlSecSize first_component;
+    xmlSecSize jj;
     unsigned int idx;
 #ifndef XMLSEC_NO_EC
     const char* ecCurve = NULL;
@@ -691,6 +698,30 @@ xmlSecGCryptParseDer(
     if((integers_num >= 2) && (objectids_num >= 1) && (gcry_mpi_get_nbits(integers[0]) == 0)) {
         xmlSecInvalidDataError("PKCS#8 private keys are not supported; use a traditional format (PKCS#1 RSAPrivateKey, DSAPrivateKey, or ECPrivateKey)", NULL);
         goto done;
+    }
+
+    /* Reject zero-valued key components: gcry_mpi_scan() scans an all-zero
+     * value into a zero MPI and gcry_sexp_build() stores a zero MPI as an
+     * empty s-expression element, so such a key would be adopted with empty
+     * components and only fail later at key use. The first integer of a
+     * private key is the version field (0 for PKCS#1 RSA and traditional DSA,
+     * 1 for EC private keys), which is not a key component and is exempt;
+     * every integer of a public key is a key component. */
+    if(
+        (type == xmlSecGCryptDerKeyTypePrivateDsa) ||
+        (type == xmlSecGCryptDerKeyTypePrivateRsa) ||
+        (type == xmlSecGCryptDerKeyTypePrivateEc)
+    ) {
+        first_component = 1;
+    } else {
+        first_component = 0;
+    }
+    for(jj = first_component; jj < integers_num; ++jj) {
+        if(gcry_mpi_cmp_ui(integers[jj], 0) == 0) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                "zero value in key data (tag=0x%02x)", (unsigned int)integers_tags[jj]);
+            goto done;
+        }
     }
 
     switch(type) {

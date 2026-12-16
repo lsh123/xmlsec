@@ -24,7 +24,6 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
 
 #include <xmlsec/nss/app.h>
 #include <xmlsec/nss/crypto.h>
@@ -104,8 +103,7 @@ xmlSecNssGetDigestFromHrefInternal(const xmlChar* href) {
 #ifndef XMLSEC_NO_SHA256
         return(SEC_OID_SHA256);
 #else  /* XMLSEC_NO_SHA256 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL,
-            "no digest algorithm is specified and the default SHA256 digest is disabled");
+        xmlSecOtherError2(XMLSEC_ERRORS_R_DISABLED, NULL, "SHA256 is disabled; href=%s", xmlSecErrorsSafeString(href));
         return(SEC_OID_UNKNOWN);
 #endif /* XMLSEC_NO_SHA256 */
     } else
@@ -228,9 +226,6 @@ xmlSecNssDigestCheckId(xmlSecTransformPtr transform) {
     }
 #endif /* XMLSEC_NO_SHA3 */
 
-    /* the transform is only referenced by the per-algorithm checks below; keep
-     * the parameter "used" when every digest algorithm is disabled */
-    XMLSEC_UNREFERENCED(transform);
     return(0);
 }
 

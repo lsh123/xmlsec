@@ -7,8 +7,8 @@
  */
 /**
  * @addtogroup xmlsec_openssl_crypto
- * @brief OpenSSL backend infrastructure: RNG helpers, error strings
- * registration, trusted certs folder storage, libctx plumbing and BIO helpers.
+ * @brief Crypto key data and transforms implementation for OpenSSL.
+ * Implementation of keys and transforms for OpenSSL.
  */
 #include "globals.h"
 

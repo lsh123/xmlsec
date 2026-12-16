@@ -263,7 +263,7 @@ xmlSecGnuTLSHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecAssert2(keyBuf != NULL, -1);
 
     keySize = xmlSecBufferGetSize(keyBuf);
-    if(keySize == 0) {
+    if(keySize <= 0) {
         xmlSecInvalidZeroKeyDataSizeError(xmlSecTransformGetName(transform));
         return(-1);
     }

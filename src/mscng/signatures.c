@@ -671,8 +671,15 @@ xmlSecMSCngSignatureGetMlDsaKeyParamSet(xmlSecKeyDataPtr data,
 
     status = BCryptExportKey(pubkey, NULL, BCRYPT_PQDSA_PUBLIC_BLOB,
         NULL, 0, &cbBlob, 0);
-    if((status != STATUS_SUCCESS) || (cbBlob <= 12)) {
+    if(status != STATUS_SUCCESS) {
         xmlSecMSCngNtError("BCryptExportKey(ML-DSA size)", NULL, status);
+        goto done;
+    }
+    if(cbBlob <= 12) {
+        /* the blob must be larger than the 12-byte header that precedes
+         * the parameter set name (checked below) */
+        xmlSecInvalidSizeLessThanError("BCryptExportKey(ML-DSA) blob size",
+            (xmlSecSize)cbBlob, (xmlSecSize)13, NULL);
         goto done;
     }
 
@@ -684,8 +691,13 @@ xmlSecMSCngSignatureGetMlDsaKeyParamSet(xmlSecKeyDataPtr data,
 
     status = BCryptExportKey(pubkey, NULL, BCRYPT_PQDSA_PUBLIC_BLOB,
         pbBlob, cbBlob, &cbData, 0);
-    if((status != STATUS_SUCCESS) || (cbData != cbBlob)) {
+    if(status != STATUS_SUCCESS) {
         xmlSecMSCngNtError("BCryptExportKey(ML-DSA data)", NULL, status);
+        goto done;
+    }
+    if(cbData != cbBlob) {
+        xmlSecInvalidSizeError("BCryptExportKey(ML-DSA) blob size",
+            (xmlSecSize)cbData, (xmlSecSize)cbBlob, NULL);
         goto done;
     }
 

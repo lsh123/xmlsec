@@ -237,9 +237,9 @@ xmlSecMSCngKeyAgreementNodeWrite(xmlSecTransformPtr transform, xmlNodePtr node, 
 /**
  * @brief Imports a key value's public key as an NCrypt key handle.
  * @details Exports the public key of @p keyValue as a BCRYPT public key blob
- *          (re-tagging an ECDSA magic to the corresponding ECDH magic when
- *          needed) and imports it via NCryptImportKey() into the same
- *          provider as @p hPrivKey.
+ * (re-tagging an ECDSA magic to the corresponding ECDH magic when
+ * needed) and imports it via NCryptImportKey() into the same
+ * provider as @p hPrivKey.
  * @param keyValue the key data to get the public key from (EC, DH or XDH).
  * @param hPrivKey the local NCrypt private key handle; its provider is reused.
  * @return the imported NCrypt public key handle, or 0 on failure. The caller
@@ -397,14 +397,14 @@ done:
 /**
  * @brief Gets the expected size of the key agreement secret.
  * @details Exports the public key of @p keyValue as a CNG blob and returns
- *          the key size from the blob header: the coordinate size for EC keys
- *          (BCRYPT_ECCKEY_BLOB.cbKey) or the prime size for DH keys
- *          (BCRYPT_DH_KEY_BLOB.cbKey, i.e. the size of P in bytes). The
- *          derived secret is expected to have exactly this many bytes; CNG
- *          may return it shorter when the high-order bytes of the shared
- *          value are zeros, so the caller validates and pads the secret back
- *          to this size (xmlenc-core1 requires a fixed-width secret; the
- *          OpenSSL backend enforces the same width for EC and DH).
+ * the key size from the blob header: the coordinate size for EC keys
+ * (BCRYPT_ECCKEY_BLOB.cbKey) or the prime size for DH keys
+ * (BCRYPT_DH_KEY_BLOB.cbKey, i.e. the size of P in bytes). The
+ * derived secret is expected to have exactly this many bytes; CNG
+ * may return it shorter when the high-order bytes of the shared
+ * value are zeros, so the caller validates and pads the secret back
+ * to this size (xmlenc-core1 requires a fixed-width secret; the
+ * OpenSSL backend enforces the same width for EC and DH).
  * @param keyValue the key data with the public key (EC or DH).
  * @param expectedSize where to store the expected secret size in bytes.
  * @return 0 on success or a negative value on failure.
@@ -416,7 +416,9 @@ xmlSecMSCngKeyAgreementGetExpectedSecretSize(xmlSecKeyDataPtr keyValue, xmlSecSi
     LPCWSTR pszBlobType = NULL;
     DWORD cbBlob = 0;
     DWORD cbKey = 0;
+#ifndef XMLSEC_NO_DH
     int isDh = 0;
+#endif /* XMLSEC_NO_DH */
     NTSTATUS status;
     int res = -1;
 
@@ -509,17 +511,17 @@ done:
 /**
  * @brief Validates the derived secret size and pads it to the expected size.
  * @details CNG may return the raw key agreement secret shorter than the full
- *          key size when the high-order bytes of the shared value are zeros
- *          (this backend's certkeys_xdh.c left-pads the derived X25519
- *          u-coordinate because "CNG may report cbDerived smaller than 32").
- *          xmlenc-core1 requires the shared secret as a fixed-width octet
- *          string, so a short secret must be padded back to the expected size
- *          before it reaches the KDF and the KeySize transform. The secret
- *          buffer holds the standard wire format at this point (big-endian
- *          for DH and EC, little-endian for X25519), so the missing
- *          high-order bytes are appended at the tail for X25519 (its wire
- *          format is little-endian) and prepended for DH and EC (big-endian
- *          wire format).
+ * key size when the high-order bytes of the shared value are zeros
+ * (this backend's certkeys_xdh.c left-pads the derived X25519
+ * u-coordinate because "CNG may report cbDerived smaller than 32").
+ * xmlenc-core1 requires the shared secret as a fixed-width octet
+ * string, so a short secret must be padded back to the expected size
+ * before it reaches the KDF and the KeySize transform. The secret
+ * buffer holds the standard wire format at this point (big-endian
+ * for DH and EC, little-endian for X25519), so the missing
+ * high-order bytes are appended at the tail for X25519 (its wire
+ * format is little-endian) and prepended for DH and EC (big-endian
+ * wire format).
  * @param secret the secure buffer holding the derived secret.
  * @param expectedSize the expected size of the secret in bytes.
  * @param isLittleEndian non-zero if the wire format is little-endian (X25519).
@@ -574,20 +576,66 @@ xmlSecMSCngKeyAgreementNormalizeSecret(xmlSecBufferPtr secret, xmlSecSize expect
     return(0);
 }
 
+#ifndef XMLSEC_NO_XDH
+/**
+ * @brief Rejects an all-zero derived secret for XDH key agreement.
+ * @details RFC 7748 Section 6.1 recommends aborting when the computed shared
+ * secret is the all-zero value, and RFC 8446 Section 7.4.2 (TLS 1.3)
+ * makes rejecting it mandatory: a peer public key lying in a
+ * small-order subgroup (X25519 has cofactor 8)
+ * forces the shared secret into a tiny, fully known set, and the
+ * all-zero result is the most visible case of that. CNG does not
+ * document rejecting low-order or identity peer keys for
+ * BCryptSecretAgreement / NCryptSecretAgreement, and the only X25519
+ * validation performed at import time (the canonical u-coordinate
+ * check in certkeys_xdh.c) passes low-order points (u = 0, 1, ...),
+ * so the check is performed here as well; the sibling OpenSSL
+ * backend performs the same check. Note that a full rejection of
+ * all low-order peer points would require curve-specific
+ * peer-value checks that CNG does not expose, so a small-order peer
+ * point that produces a non-zero secret is not caught here.
+ * @param secret the secure buffer holding the derived secret.
+ * @return 0 on success or a negative value on failure.
+ */
+static int
+xmlSecMSCngKeyAgreementCheckNonZeroXdhSecret(xmlSecBufferPtr secret) {
+    xmlSecSize secretSize;
+    xmlSecByte* secretData;
+    xmlSecSize ii;
+
+    xmlSecAssert2(secret != NULL, -1);
+
+    secretSize = xmlSecBufferGetSize(secret);
+    xmlSecAssert2(secretSize > 0, -1);
+
+    secretData = xmlSecBufferGetData(secret);
+    xmlSecAssert2(secretData != NULL, -1);
+
+    for(ii = 0; ii < secretSize; ++ii) {
+        if(secretData[ii] != 0) {
+            return(0);
+        }
+    }
+
+    xmlSecInvalidDataError("Invalid peer key agreement public key: the derived shared secret is all zeros", NULL);
+    return(-1);
+}
+#endif /* XMLSEC_NO_XDH */
+
 /**
  * @brief Generates the key agreement secret (the raw shared value Z).
  * @details Computes the shared secret between the local private key and the
- *          other party's public key from the KAM key data @p kamKeyData
- *          (EC, DH or XDH). The BCrypt path is used when the local private
- *          key is a BCrypt key (e.g. loaded from DER/PKCS8); otherwise the
- *          NCrypt path is used. The resulting secret is written to @p secret
- *          (a secure buffer) in the standard wire-format representation; it is
- *          validated against the expected size and padded with zero bytes if
- *          CNG trimmed the high-order zero bytes of the shared value.
+ * other party's public key from the KAM key data @p kamKeyData
+ * (EC, DH or XDH). The BCrypt path is used when the local private
+ * key is a BCrypt key (e.g. loaded from DER/PKCS8); otherwise the
+ * NCrypt path is used. The resulting secret is written to @p secret
+ * (a secure buffer) in the standard wire-format representation; it is
+ * validated against the expected size and padded with zero bytes if
+ * CNG trimmed the high-order zero bytes of the shared value.
  * @param ctx the key agreement transform context.
  * @param transform the key agreement transform.
  * @param operation the transform operation (encrypt or decrypt), selecting
- *          which side holds the local private key.
+ * which side holds the local private key.
  * @param kamKeyData the KAM key data (keyOriginator and keyRecipient).
  * @param secret the secure buffer to receive the secret.
  * @return 0 on success, -1 on failure.
@@ -784,6 +832,16 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
                 goto done;
             }
 
+#ifndef XMLSEC_NO_XDH
+            /* reject an all-zero XDH secret; the helper reports the error itself */
+            if(ctx->keyDataId == xmlSecMSCngKeyDataXdhId) {
+                ret = xmlSecMSCngKeyAgreementCheckNonZeroXdhSecret(secret);
+                if(ret < 0) {
+                    goto done;
+                }
+            }
+#endif /* XMLSEC_NO_XDH */
+
             res = 0;
             goto done;
         }
@@ -878,6 +936,16 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
         xmlSecInternalError("xmlSecMSCngKeyAgreementNormalizeSecret", NULL);
         goto done;
     }
+
+#ifndef XMLSEC_NO_XDH
+    /* reject an all-zero XDH secret; the helper reports the error itself */
+    if(ctx->keyDataId == xmlSecMSCngKeyDataXdhId) {
+        ret = xmlSecMSCngKeyAgreementCheckNonZeroXdhSecret(secret);
+        if(ret < 0) {
+            goto done;
+        }
+    }
+#endif /* XMLSEC_NO_XDH */
 
     /* success */
     res = 0;

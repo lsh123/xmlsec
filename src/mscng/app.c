@@ -706,7 +706,7 @@ xmlSecMSCngIsPrivateKeyCert(PCCERT_CONTEXT cert, BOOL isPersistentKey) {
          * (which requires a CNG key spec and ckc.hNCryptKey != 0). A CAPI-only context
          * cannot arise from the CNG PKCS12 import used by this backend.
          * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/ns-wincrypt-cert_context_property_id */
-        return CertGetCertificateContextProperty(cert, CERT_KEY_CONTEXT_PROP_ID, &ckc, &dwDataLen);
+        return(CertGetCertificateContextProperty(cert, CERT_KEY_CONTEXT_PROP_ID, &ckc, &dwDataLen));
     }
 }
 

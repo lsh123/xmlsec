@@ -834,6 +834,7 @@ xmlSecMSCngKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtx
     in = &(transform->inBuf);
     out = &(transform->outBuf);
     xmlSecAssert2(xmlSecBufferGetSize(in) == 0, -1);
+    xmlSecAssert2(xmlSecBufferIsSecure(out), -1);
 
     ctx = xmlSecMSCngKdfGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);

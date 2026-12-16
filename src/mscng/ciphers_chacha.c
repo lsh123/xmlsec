@@ -431,11 +431,11 @@ xmlSecMSCngChaCha20CipherProcess(xmlSecMSCngChaCha20CipherCtxPtr ctx,
         }
 
         XMLSEC_SAFE_CAST_SIZE_TO_ULONG(inBufSize, dwInSize, return(-1), cipherName);
+        /* unlike the decrypt path below, outSize is never zero here (it includes
+         * the 16-byte authentication tag), so the xmlSecBufferSetMaxSize() call
+         * above guaranteed that out->data is non-NULL and outBuf is never NULL */
         outBuf = xmlSecBufferGetData(out) + outBufSize;
         dwOutSize = dwInSize;
-        if((dwOutSize == 0) && (outBuf == NULL)) {
-            outBuf = &dummy;
-        }
 
         /* the nonce is passed via authInfo.pbNonce, so the pbIV parameter
          * of the AEAD API is not used */

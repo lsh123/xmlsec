@@ -4366,6 +4366,112 @@ test_xmlSecReplaceNodeBuffer_root_element_empty_buffer_fails(void) {
 }
 
 static void
+test_xmlSecReplaceNodeBufferAndReturn_second_top_level_element(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root1;
+    xmlNodePtr root2;
+    xmlNodePtr replaced = NULL;
+    xmlNodePtr cur;
+    static const xmlSecByte buf[] = "<new/>";
+    int ret;
+    int found = 0;
+
+    testStart("xmlSecReplaceNodeBufferAndReturn: a non first top level element is not treated as the document root");
+
+    /* the parser rejects documents with several top level elements, so build
+     * such a malformed document manually */
+    doc = xmlNewDoc(BAD_CAST "1.0");
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root1 = xmlNewDocNode(doc, NULL, BAD_CAST "Root1", NULL);
+    root2 = xmlNewDocNode(doc, NULL, BAD_CAST "Root2", NULL);
+    if((root1 == NULL) || (root2 == NULL)) {
+        testLog("Error: failed to create the top level nodes\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if((xmlAddChild((xmlNodePtr)doc, root1) == NULL) ||
+       (xmlAddChild((xmlNodePtr)doc, root2) == NULL)) {
+        testLog("Error: failed to add the top level nodes\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecReplaceNodeBufferAndReturn(root2, buf, (xmlSecSize)(sizeof(buf) - 1), &replaced);
+    if(ret < 0) {
+        testLog("Error: xmlSecReplaceNodeBufferAndReturn returned %d\n", ret);
+        /* on failure the function frees the target node on some paths but
+         * leaves it attached on others; in both cases the document cleanup
+         * below is safe */
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the returned node must be the one passed in */
+    if(replaced != root2) {
+        testLog("Error: expected the original node to be returned\n");
+        /* best effort cleanup: release the node passed in (detached on
+         * success) and the returned one (owned by the caller) */
+        xmlUnlinkNode(root2);
+        xmlFreeNode(root2);
+        if(replaced != NULL) {
+            xmlUnlinkNode(replaced);
+            xmlFreeNode(replaced);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the first top level element is the document root: it must be left
+     * intact (the parent based root detection replaced it instead) */
+    if(xmlDocGetRootElement(doc) != root1) {
+        testLog("Error: the document root element was replaced\n");
+        /* the returned node is still attached to the document in this case,
+         * so xmlFreeDoc() releases it; freeing it explicitly as well would
+         * be a double-free */
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the returned node must be detached from the tree and owned by the
+     * caller: a still attached node would dangle in the document */
+    if(root2->parent != NULL) {
+        testLog("Error: the returned node is still attached to the tree\n");
+        /* xmlFreeDoc() releases the still attached node */
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the parsed replacement must be linked into the document */
+    for(cur = doc->children; cur != NULL; cur = cur->next) {
+        if((cur->type == XML_ELEMENT_NODE) && (xmlStrcmp(cur->name, BAD_CAST "new") == 0)) {
+            found = 1;
+            break;
+        }
+    }
+    if(!found) {
+        testLog("Error: the parsed replacement node is lost\n");
+        xmlFreeNode(replaced);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeNode(replaced);
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecCheckNodeName_xmlns_empty(void) {
     xmlDocPtr doc;
     xmlNodePtr root;
@@ -4410,6 +4516,68 @@ test_xmlSecCheckNodeName_xmlns_empty(void) {
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecGetNodeNsHref_non_element_nodes_have_no_namespace(void) {
+    static const char xml[] = "<Root xmlns=\"urn:outer\" attr=\"1\"><!--c-->text</Root>";
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr cur;
+    xmlAttrPtr attr;
+
+    testStart("xmlSecGetNodeNsHref: non element nodes have no namespace inside a default namespace");
+
+    doc = xmlReadMemory(xml, (int)sizeof(xml) - 1, "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    if(root == NULL) {
+        testLog("Error: the test doc has no root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* sanity check: an element inherits the default namespace */
+    if((xmlSecGetNodeNsHref(root) == NULL) ||
+       (xmlStrcmp(xmlSecGetNodeNsHref(root), BAD_CAST "urn:outer") != 0)) {
+        testLog("Error: the element did not report the default namespace\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the default namespace does not apply to unprefixed attributes */
+    attr = root->properties;
+    if((attr == NULL) || (xmlStrcmp(attr->name, BAD_CAST "attr") != 0)) {
+        testLog("Error: failed to find the test attribute\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecGetNodeNsHref((xmlNodePtr)attr) != NULL) {
+        testLog("Error: the unprefixed attribute reported a namespace\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the other non element nodes (comment, text) carry no namespace either */
+    for(cur = root->children; cur != NULL; cur = cur->next) {
+        if((cur->type != XML_ELEMENT_NODE) && (xmlSecGetNodeNsHref(cur) != NULL)) {
+            testLog("Error: a non element node reported a namespace\n");
+            xmlFreeDoc(doc);
+            testFinishedFailure();
+            return;
+        }
     }
 
     xmlFreeDoc(doc);
@@ -4685,6 +4853,10 @@ test_xmltree(void) {
     test_xmlSecCheckNodeName_xmlns_empty();
     if(testGroupFinished() != 1) { success = 0; }
 
+    testGroupStart("xmlSecGetNodeNsHref");
+    test_xmlSecGetNodeNsHref_non_element_nodes_have_no_namespace();
+    if(testGroupFinished() != 1) { success = 0; }
+
     testGroupStart("xmlSecFindChild");
     test_xmlSecFindChild_found();
     test_xmlSecFindChild_not_found();
@@ -4760,6 +4932,7 @@ test_xmltree(void) {
     test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments();
     test_xmlSecReplaceNodeBuffer_root_element_with_sibling_comments_rejects_element_list();
     test_xmlSecReplaceNodeBuffer_root_element_empty_buffer_fails();
+    test_xmlSecReplaceNodeBufferAndReturn_second_top_level_element();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecReplaceContent");

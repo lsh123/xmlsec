@@ -55,10 +55,23 @@ see the Copyright file in the distribution for details.
     the key requirements is rejected with an error.
   - (xmlsec-core, **not backward compatible**) Improved URIs classification for local URIs: URIs without
     a scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and
-    all case-insensitive forms of the `file:` URI (`file:/...`, `file://...`) are now classified as `local`
-    instead of `remote`. The applications or command line tool users that relied on the previous classification
-    (for example, using `remote` to allow plain file paths via `--enabled-reference-uris` or
-    `--enabled-retrieval-method-uris`) should now use `local` instead.
+    the case-insensitive local forms of the `file:` URI per RFC 8089 (no authority or the `localhost`
+    authority: `file:/...`, `file:///...`, `file://localhost/...`, and the non-standard rootless
+    `file:...` form) are now classified as `local` instead of `remote`; `file:` URIs with any other
+    authority (`file://host/...`) name a file on a remote host and remain `remote`. The applications or
+    command line tool users that relied on the previous classification (for example, using `remote` to
+    allow plain file paths via `--enabled-reference-uris` or `--enabled-retrieval-method-uris`) should
+    now use `local` instead.
+  - (xmlsec-core, **not backward compatible**) On Windows, uris that resolve to a UNC
+    network path (a path that begins with two separator characters, such as
+    `\\host\share\file.xml`, `file:////host/share/file.xml`, or a percent-encoded
+    variant such as `file:///%2F%2Fhost/share/file.xml`) are now classified as
+    `remote`, but the built-in file handler can still open them: Win32 path handling
+    resolves such a path to an outbound SMB connection authenticated with the
+    credentials of the process. Previously such uris were rejected by the file
+    handler. Applications that allow local uris only (via `xmlSecTransformUriTypeCheck()`
+    or the `--enabled-reference-uris` / `--enabled-retrieval-method-uris` command line
+    options) are not affected: UNC uris are `remote`.
   - (xmlsec-core, **not backward compatible**) Added a strict version check for dynamically loaded xmlsec-crypto
     libraries to ensure version compatibility.
   - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.

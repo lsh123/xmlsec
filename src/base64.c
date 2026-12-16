@@ -570,7 +570,13 @@ xmlSecBase64CtxEncodeFinal(xmlSecBase64CtxPtr ctx, xmlSecByte* outBuf, xmlSecSiz
         }
     }
 
-    if(status != xmlSecBase64StatusDone) {
+    /* the loop stops either after observing xmlSecBase64StatusDone (which takes
+     * one extra iteration that writes no byte) or once the output buffer is
+     * full; a buffer sized exactly to the remaining output fills up before the
+     * Done iteration can run, yet every final byte has been written by then, so
+     * completion is signaled by ctx->inPos == 0 (all pending input flushed)
+     * rather than by the observed status */
+    if(ctx->inPos != 0) {
         xmlSecInvalidSizeOtherError("output base64 buffer size is too small", NULL);
         return(-1);
     }

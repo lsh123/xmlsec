@@ -389,9 +389,12 @@ xmlSecFindNode(const xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) 
 
 /**
  * @brief Gets the node's namespace href.
- * @details Returns the node's namespace href. A node explicitly put into no
- * namespace (e.g. with xmlns="") is reported as having no namespace, so that
- * "no namespace" has a single representation (NULL).
+ * @details Returns the node's namespace href. Per the XML specification the
+ * default namespace applies to element names only, so non element nodes
+ * (unprefixed attributes, text nodes, comments, etc.) are reported as having
+ * no namespace. A node explicitly put into no namespace (e.g. with xmlns="")
+ * is reported as having no namespace too, so that "no namespace" has a single
+ * representation (NULL).
  * @param cur the pointer to node.
  * @return node's namespace href or NULL if the node has no namespace.
  */
@@ -414,6 +417,13 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
             return(NULL);
         }
         return(cur->ns->href);
+    }
+
+    /* the default namespace applies to element names only: unprefixed
+     * attributes are in no namespace (libxml2 leaves attr->ns == NULL for
+     * them) and the other non element nodes carry no namespace either */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(NULL);
     }
 
     /* search for default namespace */
@@ -1085,10 +1095,14 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
      * it. Adding siblings to the root element (or replacing it with a text node)
      * would leave the document with several top level nodes or with a non element
      * root, i.e. with a document that is not well formed. Detect the root element
-     * by its parent and not by its position in the document children list: the
-     * document may also contain comments or processing instructions at the top
-     * level, before or after the root element. */
-    if((node->type == XML_ELEMENT_NODE) && (node->parent == (xmlNodePtr)node->doc)) {
+     * by comparing the node with the result of xmlDocGetRootElement() (the same
+     * check as in xmlSecReplaceNodeAndReturn()): top level comments or processing
+     * instructions around the root element do not affect the result. Note that
+     * xmlDocGetRootElement() returns the first element child of the document, so
+     * for a malformed document with several top level element nodes only the first
+     * one is treated as the root and the remaining ones fall through to the generic
+     * handling below (the parser cannot produce such documents). */
+    if((node->type == XML_ELEMENT_NODE) && (xmlDocGetRootElement(node->doc) == node)) {
         xmlNodePtr oldRoot;
 
         /* an empty buffer must not be used to remove the document root element:
@@ -1110,7 +1124,7 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         /* this unlinks the old root element and returns it to us */
         oldRoot = xmlDocSetRootElement(node->doc, results);
         if(oldRoot == NULL) {
-            /* this should not happen: node is a top level element node, so an
+            /* this should not happen: node is the document root element, so an
              * old root element must exist; note that xmlDocSetRootElement()
              * links the new root into the document even when it returns NULL
              * (no old root element found), so detach the parsed nodes before

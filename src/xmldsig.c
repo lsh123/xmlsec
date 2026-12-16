@@ -492,6 +492,7 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     xmlNodePtr keyInfoNode = NULL;
     xmlNodePtr firstReferenceNode = NULL;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(dsigCtx != NULL, -1);
@@ -520,14 +521,14 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     }
 
     /* read node data */
+
+    /* the unqualified Id attribute is optional per the XML Signature schema */
     xmlSecAssert2(dsigCtx->id == NULL, -1);
-    /* xmlGetProp() returns NULL both when the attribute is absent and when
-     * it cannot allocate the return value, so check for presence first to
-     * report the correct error */
-    if(xmlHasProp(node, xmlSecAttrId)) {
-        dsigCtx->id = xmlGetProp(node, xmlSecAttrId);
+    attr = xmlHasNsProp(node, xmlSecAttrId, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        dsigCtx->id = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(dsigCtx->id == NULL) {
-            xmlSecXmlError("xmlGetProp", xmlSecNodeGetName(node));
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
             return(-1);
         }
     }
@@ -1449,6 +1450,7 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
     xmlSecTransformCtxPtr transformCtx;
     xmlNodePtr digestValueNode = NULL;
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(dsigRefCtx != NULL, -1);
@@ -1460,28 +1462,31 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
 
     transformCtx = &(dsigRefCtx->transformCtx);
 
-    /* read attributes first. All three are optional, but xmlGetProp()
-     * returns NULL both when the attribute is absent and when it cannot
-     * allocate the return value, so each is checked for presence first to
-     * report the correct error on allocation failure */
-    if(xmlHasProp(node, xmlSecAttrURI)) {
-        dsigRefCtx->uri = xmlGetProp(node, xmlSecAttrURI);
+    /* Read attributes first. All three are optional and unqualified per the
+     * XML Signature schema */
+    attr = xmlHasNsProp(node, xmlSecAttrURI, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        dsigRefCtx->uri = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(dsigRefCtx->uri == NULL) {
-            xmlSecXmlError("xmlGetProp", xmlSecNodeGetName(node));
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
             return(-1);
         }
     }
-    if(xmlHasProp(node, xmlSecAttrId)) {
-        dsigRefCtx->id = xmlGetProp(node, xmlSecAttrId);
+
+    attr = xmlHasNsProp(node, xmlSecAttrId, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        dsigRefCtx->id = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(dsigRefCtx->id == NULL) {
-            xmlSecXmlError("xmlGetProp", xmlSecNodeGetName(node));
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
             return(-1);
         }
     }
-    if(xmlHasProp(node, xmlSecAttrType)) {
-        dsigRefCtx->type = xmlGetProp(node, xmlSecAttrType);
+
+    attr = xmlHasNsProp(node, xmlSecAttrType, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        dsigRefCtx->type = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(dsigRefCtx->type == NULL) {
-            xmlSecXmlError("xmlGetProp", xmlSecNodeGetName(node));
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
             return(-1);
         }
     }

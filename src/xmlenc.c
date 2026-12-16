@@ -727,6 +727,7 @@ done:
 static int
 xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase64IfNeeded) {
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(encCtx != NULL, -1);
@@ -768,15 +769,53 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
     xmlSecAssert2(encCtx->recipient == NULL, -1);
     xmlSecAssert2(encCtx->carriedKeyName == NULL, -1);
 
-    encCtx->id = xmlGetProp(node, xmlSecAttrId);
-    encCtx->type = xmlGetProp(node, xmlSecAttrType);
-    encCtx->mimeType = xmlGetProp(node, xmlSecAttrMimeType);
-    encCtx->encoding = xmlGetProp(node, xmlSecAttrEncoding);
+    /* the Id, Type, MimeType and Encoding attributes are optional and
+     * unqualified per the XML Encryption schema */
+    attr = xmlHasNsProp(node, xmlSecAttrId, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        encCtx->id = xmlNodeListGetString(attr->doc, attr->children, 1);
+        if(encCtx->id == NULL) {
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+            return(-1);
+        }
+    }
+    attr = xmlHasNsProp(node, xmlSecAttrType, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        encCtx->type = xmlNodeListGetString(attr->doc, attr->children, 1);
+        if(encCtx->type == NULL) {
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+            return(-1);
+        }
+    }
+    attr = xmlHasNsProp(node, xmlSecAttrMimeType, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        encCtx->mimeType = xmlNodeListGetString(attr->doc, attr->children, 1);
+        if(encCtx->mimeType == NULL) {
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+            return(-1);
+        }
+    }
+    attr = xmlHasNsProp(node, xmlSecAttrEncoding, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        encCtx->encoding = xmlNodeListGetString(attr->doc, attr->children, 1);
+        if(encCtx->encoding == NULL) {
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+            return(-1);
+        }
+    }
     if(encCtx->mode == xmlSecEncCtxModeEncryptedKey) {
         /* the Recipient attribute identifies the intended recipient; the
          * identifier is application-specific, so it is stored for the
-         * application to check and is not validated here */
-        encCtx->recipient = xmlGetProp(node, xmlSecAttrRecipient);
+         * application to check and is not validated here; it is optional
+         * and unqualified per the XML Encryption schema */
+        attr = xmlHasNsProp(node, xmlSecAttrRecipient, NULL);
+        if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+            encCtx->recipient = xmlNodeListGetString(attr->doc, attr->children, 1);
+            if(encCtx->recipient == NULL) {
+                xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+                return(-1);
+            }
+        }
     }
     cur = xmlSecGetNextElementNode(node->children);
 
@@ -1042,6 +1081,7 @@ xmlSecEncCtxCipherDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
 static int
 xmlSecEncCtxCipherReferenceNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     xmlChar* uri;
     int ret;
 
@@ -1049,12 +1089,17 @@ xmlSecEncCtxCipherReferenceNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
     xmlSecAssert2(node != NULL, -1);
 
     /* first read the required uri attr and check that we can process it; the
-     * XML-Enc schema marks the URI attribute as required, so a missing
+     * XML-Enc schema marks the unqualified URI attribute as required, so a missing
      * attribute is rejected (a present but empty value is allowed, it means
      * "the whole document") */
-    uri = xmlGetProp(node, xmlSecAttrURI);
-    if(uri == NULL) {
+    attr = xmlHasNsProp(node, xmlSecAttrURI, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
         xmlSecInvalidDataError("CipherReference node must have a URI attribute", NULL);
+        return(-1);
+    }
+    uri = xmlNodeListGetString(attr->doc, attr->children, 1);
+    if(uri == NULL) {
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
         return(-1);
     }
     ret = xmlSecTransformCtxSetUri(&(encCtx->transformCtx), uri, node);

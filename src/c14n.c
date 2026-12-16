@@ -107,8 +107,8 @@ static int
 xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {
     xmlSecPtrListPtr nsList;
     xmlNodePtr cur;
+    xmlChar *list = NULL;
     xmlAttrPtr attr;
-    xmlChar *list;
     xmlChar *p, *n, *tmp;
     int ret;
 
@@ -123,102 +123,81 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
 
     /* there is only one optional node */
     cur = xmlSecGetNextElementNode(node->children);
-    if(cur != NULL) {
-        if(!xmlSecCheckNodeName(cur, xmlSecNodeInclusiveNamespaces, xmlSecNsExcC14N)) {
-            xmlSecInvalidNodeError(cur, xmlSecNodeInclusiveNamespaces,
-                                   xmlSecTransformGetName(transform));
-            return(-1);
-        }
+    if(cur == NULL) {
+        return(0);
+    }
+    if(!xmlSecCheckNodeName(cur, xmlSecNodeInclusiveNamespaces, xmlSecNsExcC14N)) {
+        xmlSecInvalidNodeError(cur, xmlSecNodeInclusiveNamespaces, xmlSecTransformGetName(transform));
+        return(-1);
+    }
 
-        /* per the W3C Exclusive Canonicalization specification the
-         * PrefixList attribute is optional (its value "may be null"); a
-         * missing attribute is treated the same as an empty string, i.e.
-         * no extra namespaces are included.
-         *
-         * The exc-c14n schema declares PrefixList as an *unqualified*
-         * attribute, so use xmlGetNoNsProp() instead of xmlGetProp(): the
-         * latter matches attributes of any namespace (e.g. it would accept
-         * a "p:PrefixList" attribute and use its value), which diverges
-         * from other implementations; a namespaced-only attribute is
-         * treated as a missing one */
-        list = xmlGetNoNsProp(cur, xmlSecAttrPrefixList);
+    /* Per the W3C Exclusive Canonicalization specification (https://www.w3.org/TR/xml-exc-c14n/)
+     * the unqualified PrefixList attribute is optional (its value "may be null");
+     * a missing attribute is treated the same as an empty string, i.e.
+     * no extra namespaces are included. */
+    attr = xmlHasNsProp(cur, xmlSecAttrPrefixList, NULL);
+    if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->children != NULL)) {
+        list = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(list == NULL) {
-            /* the xmlGetProp() family returns NULL both for a missing
-             * attribute and for an out-of-memory failure (see libxml2's
-             * documentation of xmlGetProp()); use xmlHasProp() to find out
-             * whether the unqualified attribute really exists: it matches
-             * on the local name ignoring the namespace, so the attribute is
-             * unqualified only when the returned xmlAttr has no namespace
-             * (if it did, xmlGetNoNsProp() above would have returned it).
-             * Note that xmlHasProp() may also return a DTD attribute
-             * declaration cast to xmlAttrPtr when the DTD declares a default
-             * or #FIXED value for the attribute: such a declaration is not an
-             * attribute node of the element and its fields are laid out
-             * differently, so the node type must be checked before reading
-             * any other field of it */
-            attr = xmlHasProp(cur, xmlSecAttrPrefixList);
-            if((attr != NULL) && (attr->type == XML_ATTRIBUTE_NODE) && (attr->ns == NULL)) {
-                xmlSecXmlError("xmlGetNoNsProp", xmlSecTransformGetName(transform));
-                return(-1);
-            }
+            xmlSecXmlError("xmlNodeListGetString", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    }
+
+    /* The list of namespaces is XML whitespace separated. The tokens are not validated
+     * as NCNames and duplicates are not rejected: the list is only used by libxml2
+     * for equality comparison against the in-scope prefixes during canonicalization,
+     * so an invalid or duplicated token is simply ignored */
+    for(p = list; ((p != NULL) && ((*p) != '\0')); p = n) {
+        while((*p != '\0') && XMLSEC_IS_XML_SPACE(*p)) {
+            ++p;
+        }
+        if(*p == '\0') {
+            break;
         }
 
-        /* the list of namespaces is XML whitespace separated.
-         * The tokens are not validated as NCNames and duplicates are not
-         * rejected: the list is only used by libxml2 for equality
-         * comparison against the in-scope prefixes during canonicalization,
-         * so an invalid or duplicated token is simply ignored */
-        for(p = list; ((p != NULL) && ((*p) != '\0')); p = n) {
-            while((*p != '\0') && XMLSEC_IS_XML_SPACE(*p)) {
-                ++p;
-            }
-            if(*p == '\0') {
-                break;
-            }
-
-            n = p;
-            while((*n != '\0') && !XMLSEC_IS_XML_SPACE(*n)) {
-                ++n;
-            }
-            if(*n != '\0') {
-                *(n++) = '\0';
-            }
-
-            tmp = xmlStrdup(p);
-            if(tmp == NULL) {
-                xmlSecStrdupError(p, xmlSecTransformGetName(transform));
-                xmlFree(list);
-                return(-1);
-            }
-
-            ret = xmlSecPtrListAdd(nsList, tmp);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecPtrListAdd",
-                                    xmlSecTransformGetName(transform));
-                xmlFree(tmp);
-                xmlFree(list);
-                return(-1);
-            }
+        n = p;
+        while((*n != '\0') && !XMLSEC_IS_XML_SPACE(*n)) {
+            ++n;
         }
-        xmlFree(list);
+        if(*n != '\0') {
+            *(n++) = '\0';
+        }
 
-        /* add NULL at the end */
-        ret = xmlSecPtrListAdd(nsList, NULL);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecPtrListAdd",
-                                xmlSecTransformGetName(transform));
+        tmp = xmlStrdup(p);
+        if(tmp == NULL) {
+            xmlSecStrdupError(p, xmlSecTransformGetName(transform));
+            xmlFree(list);
             return(-1);
         }
 
-        cur = xmlSecGetNextElementNode(cur->next);
+        ret = xmlSecPtrListAdd(nsList, tmp);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformGetName(transform));
+            xmlFree(tmp);
+            xmlFree(list);
+            return(-1);
+        }
+    }
+    if(list != NULL) {
+        xmlFree(list);
+    }
+
+    /* add NULL at the end */
+    ret = xmlSecPtrListAdd(nsList, NULL);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformGetName(transform));
+        return(-1);
     }
 
     /* check that we have nothing else */
+    cur = xmlSecGetNextElementNode(cur->next);
     if(cur != NULL) {
         xmlSecUnexpectedNodeError(cur, xmlSecTransformGetName(transform));
         return(-1);
     }
 
+    /* done */
     return(0);
 }
 

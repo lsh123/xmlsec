@@ -95,7 +95,8 @@ xmlSecTransformIdsGet(void) {
  * @details Initializes the transform klasses. This function is called from the
  * #xmlSecInit function and the application should not call it directly.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (in case of failure,
+ * the state of the transform registry is undefined and the application should terminate).
  */
 int
 xmlSecTransformIdsInit(void) {
@@ -274,25 +275,28 @@ xmlSecTransformIdsRegisterDefault(void) {
  * @param type the expected URI type.
  * @param uri the uri for checking.
  *
- * @return 1 if @p uri matches @p type, 0 if not.
+ * @return 1 if @p uri matches @p type, 0 if not, or a negative value if an error occurs.
  */
 int
 xmlSecTransformUriTypeCheck(xmlSecTransformUriType type, const xmlChar* uri) {
-    xmlSecTransformUriType uriType = 0;
-    const xmlChar* localUri = NULL;
+    xmlSecTransformUriType uriType;
+    int ret;
 
     if((uri == NULL) || (xmlSecStrlen(uri) == 0)) {
         uriType = xmlSecTransformUriTypeEmpty;
     } else if(uri[0] == '#') {
         uriType = xmlSecTransformUriTypeSameDocument;
-    } else if(xmlSecIOFileIsLocalUri(uri, &localUri) != 0) {
-        /* a "file:" uri (case-insensitive, with or without the authority
-         * slashes) or a uri without a scheme (a relative reference or a plain
-         * path such as "../secret.xml" or "/etc/passwd") is dereferenced to a
-         * local file by the file I/O callback */
-        uriType = xmlSecTransformUriTypeLocal;
     } else {
-        uriType = xmlSecTransformUriTypeRemote;
+        ret = xmlSecIOFileIsLocalUri(uri, NULL);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecIOFileIsLocalUri", NULL);
+            return(-1);
+        }
+        if(ret != 0) {
+            uriType = xmlSecTransformUriTypeLocal;
+        } else {
+            uriType = xmlSecTransformUriTypeRemote;
+        }
     }
     return(((uriType & type) != 0) ? 1 : 0);
 }
@@ -1063,7 +1067,12 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
     xmlSecAssert2(hereNode != NULL, -1);
 
     /* check uri */
-    if(xmlSecTransformUriTypeCheck(ctx->enabledUris, uri) != 1) {
+    ret = xmlSecTransformUriTypeCheck(ctx->enabledUris, uri);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformUriTypeCheck", xmlSecErrorsSafeString(uri));
+        goto done;
+    }
+    if(ret != 1) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_URI_TYPE, NULL, "uri=%s", xmlSecErrorsSafeString(uri));
         goto done;
     }
@@ -1837,13 +1846,26 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     xmlSecTransformPtr transform;
     xmlSecTransformId id;
     xmlChar *href;
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(node != NULL, NULL);
     xmlSecAssert2(transformCtx != NULL, NULL);
 
-    href = xmlGetProp(node, xmlSecAttrAlgorithm);
-    if((href == NULL) || (xmlStrlen(href) == 0)) {
+    /* the unqualified Algorithm attribute is required and must not be empty
+     * per the XML Signature schema */
+    attr = xmlHasNsProp(node, xmlSecAttrAlgorithm, NULL);
+    if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+        xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL,
+            "empty or missing");
+        return(NULL);
+    }
+    href = xmlNodeListGetString(attr->doc, attr->children, 1);
+    if(href == NULL) {
+        xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
+        return(NULL);
+    }
+    if(xmlStrlen(href) == 0) {
         xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL, "empty");
         xmlFree(href);
         return(NULL);

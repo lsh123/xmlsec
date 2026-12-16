@@ -289,6 +289,7 @@ done:
 int
 xmlSecX509DataGetNodeContent(xmlNodePtr node, xmlChar** digestAlgorithm) {
     xmlNodePtr cur;
+    xmlAttrPtr attr;
     int ret;
     int content = 0;
 
@@ -356,9 +357,16 @@ xmlSecX509DataGetNodeContent(xmlNodePtr node, xmlChar** digestAlgorithm) {
                 xmlSecAssert2((*digestAlgorithm) == NULL, -1);
 
                 content |= XMLSEC_X509DATA_DIGEST_NODE;
-                (*digestAlgorithm) = xmlGetProp(cur, xmlSecAttrAlgorithm);
+                /* the unqualified Algorithm attribute is required per the XML Signature 1.1 schema */
+                attr = xmlHasNsProp(cur, xmlSecAttrAlgorithm, NULL);
+                if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+                    xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL,
+                        "empty or missing");
+                    return(-1);
+                }
+                (*digestAlgorithm) = xmlNodeListGetString(attr->doc, attr->children, 1);
                 if((*digestAlgorithm) == NULL) {
-                    xmlSecInvalidNodeAttributeError(cur, xmlSecAttrAlgorithm, NULL, "missing");
+                    xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(cur));
                     return(-1);
                 }
             } else {
@@ -775,6 +783,7 @@ xmlSecKeyX509DataValueXmlReadIssuerSerial(xmlSecKeyX509DataValuePtr x509Value, x
 
 static int
 xmlSecKeyX509DataValueXmlRead(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr node, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlAttrPtr attr;
     int ret;
 
     xmlSecAssert2(x509Value != NULL, -1);
@@ -814,10 +823,16 @@ xmlSecKeyX509DataValueXmlRead(xmlSecKeyX509DataValuePtr x509Value, xmlNodePtr no
     } else if(xmlSecCheckNodeName(node, xmlSecNodeX509Digest, xmlSecDSig11Ns)) {
         xmlSecAssert2(x509Value->digestAlgorithm == NULL, -1);
 
-        /* The digest algorithm URI is identified with a required Algorithm attribute */
-        x509Value->digestAlgorithm = xmlGetProp(node, xmlSecAttrAlgorithm);
+        /* The digest algorithm URI is identified with a required unqualified Algorithm attribute */
+        attr = xmlHasNsProp(node, xmlSecAttrAlgorithm, NULL);
+        if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
+            xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL,
+                "empty or missing");
+            return(-1);
+        }
+        x509Value->digestAlgorithm = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(x509Value->digestAlgorithm == NULL) {
-            xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL, "missing");
+            xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
             return(-1);
         }
 

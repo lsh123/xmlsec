@@ -1638,10 +1638,13 @@ xmlSecGnuTLSX509CertCompareSKI(gnutls_x509_crt_t cert, const xmlSecByte * ski, x
         /* no SKI extension in the certificate, no match */
         res = 0;
         goto done;
-    } else if((err != GNUTLS_E_SHORT_MEMORY_BUFFER) || (bufSize <= 0)) {
+    } else if((err != GNUTLS_E_SUCCESS) && (err != GNUTLS_E_SHORT_MEMORY_BUFFER)) {
         xmlSecGnuTLSError("gnutls_x509_crt_get_subject_key_id", err, NULL);
         goto done;
     }
+    /* on GNUTLS_E_SUCCESS the SKI extension is present but empty (bufSize == 0);
+     * the size comparison below rejects it against the caller's non-zero SKI,
+     * as GnuTLS' is_issuer() does */
 
     if(skiSize != bufSize) {
         /* doesn't match */
@@ -1794,13 +1797,22 @@ xmlSecGnuTLSX509CertAkiMatchesSki(gnutls_x509_crt_t cert, gnutls_x509_crt_t issu
 
     /* get AKI size */
     err = gnutls_x509_crt_get_authority_key_id(cert, NULL, &akiSize, &critical);
-    if(err == GNUTLS_E_REQUESTED_DATA_NOT_AVAILABLE) {
-        /* no AKI in the certificate: the check cannot be applied, assume a match */
+    if((err == GNUTLS_E_REQUESTED_DATA_NOT_AVAILABLE) || (err == GNUTLS_E_X509_UNSUPPORTED_EXTENSION)) {
+        /* no AKI key identifier in the certificate: either there is no AKI at
+         * all, or the AKI carries the issuer name and serial number instead
+         * of a key identifier (legal per RFC 5280); the check cannot be
+         * applied, assume a match (GnuTLS' is_issuer() assumes a match in
+         * this situation as well, though it does so for any negative result;
+         * here other failures are reported as errors) */
         return(1);
-    } else if((err != GNUTLS_E_SHORT_MEMORY_BUFFER) || (akiSize == 0)) {
+    } else if((err != GNUTLS_E_SUCCESS) && (err != GNUTLS_E_SHORT_MEMORY_BUFFER)) {
         xmlSecGnuTLSError("gnutls_x509_crt_get_authority_key_id", err, NULL);
         goto done;
     }
+    /* on GNUTLS_E_SUCCESS the key identifier is present but empty: akiSize
+     * stays 0 and the size comparison below treats two empty identifiers as a
+     * match and a zero-size identifier as a mismatch against a non-zero one,
+     * exactly as GnuTLS' is_issuer() does */
 
     /* get SKI size */
     err = gnutls_x509_crt_get_subject_key_id(issuer, NULL, &skiSize, &critical);
@@ -1808,14 +1820,25 @@ xmlSecGnuTLSX509CertAkiMatchesSki(gnutls_x509_crt_t cert, gnutls_x509_crt_t issu
         /* no SKI in the issuer certificate: the check cannot be applied, assume a match */
         res = 1;
         goto done;
-    } else if((err != GNUTLS_E_SHORT_MEMORY_BUFFER) || (skiSize == 0)) {
+    } else if((err != GNUTLS_E_SUCCESS) && (err != GNUTLS_E_SHORT_MEMORY_BUFFER)) {
         xmlSecGnuTLSError("gnutls_x509_crt_get_subject_key_id", err, NULL);
         goto done;
     }
+    /* on GNUTLS_E_SUCCESS the SKI extension is present but empty: skiSize
+     * stays 0 and the size comparison below handles it */
 
     if(akiSize != skiSize) {
         /* doesn't match */
         res = 0;
+        goto done;
+    }
+
+    if(akiSize == 0) {
+        /* both key identifiers are present but empty: they match (a
+           zero-length memcmp of two empty identifiers succeeds, exactly as in
+           GnuTLS' is_issuer()); this also avoids the zero-size allocations
+           below, since xmlMalloc(0) may return NULL */
+        res = 1;
         goto done;
     }
 

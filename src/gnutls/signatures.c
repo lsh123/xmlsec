@@ -1285,12 +1285,18 @@ xmlSecGnuTLSSignatureSign(
         err = gnutls_privkey_sign_hash2(privkey, ctx->signAlgo, ctx->signFlags, &dataToSign, &signature);
         if((err != GNUTLS_E_SUCCESS) || (signature.data == NULL)) {
             xmlSecGnuTLSError("gnutls_privkey_sign_hash2", err, xmlSecTransformGetName(transform));
+            /* free any partially allocated signature data defensively
+               (gnutls_free(NULL) is safe) */
+            gnutls_free(signature.data);
             return(-1);
         }
     } else {
         err = gnutls_privkey_sign_data2(privkey, ctx->signAlgo, ctx->signFlags, &dataToSign, &signature);
         if((err != GNUTLS_E_SUCCESS) || (signature.data == NULL)) {
             xmlSecGnuTLSError("gnutls_privkey_sign_data2", err, xmlSecTransformGetName(transform));
+            /* free any partially allocated signature data defensively
+               (gnutls_free(NULL) is safe) */
+            gnutls_free(signature.data);
             return(-1);
         }
     }

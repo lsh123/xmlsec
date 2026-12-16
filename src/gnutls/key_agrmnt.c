@@ -234,6 +234,7 @@ xmlSecGnuTLSKeyAgreementExecute(xmlSecTransformPtr transform, int last, xmlSecTr
     int ret;
 
     xmlSecAssert2(xmlSecTransformIsValid(transform), -1);
+    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecGnuTLSKeyAgreementSize), -1);
     xmlSecAssert2(((transform->operation == xmlSecTransformOperationEncrypt) ||
                    (transform->operation == xmlSecTransformOperationDecrypt)), -1);
     xmlSecAssert2(transformCtx != NULL, -1);

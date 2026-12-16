@@ -2329,7 +2329,7 @@ xmlSecMSCngX509GetFriendlyNameUnicode(PCCERT_CONTEXT cert) {
         CERT_FRIENDLY_NAME_PROP_ID,
         pbFriendlyName,
         &dwPropSize);
-    if ((bRet == FALSE) || (dwPropSize <= 0)) {
+    if ((bRet == FALSE) || (dwPropSize == 0)) {
         xmlSecMSCngLastError("CertGetCertificateContextProperty", NULL);
         xmlFree(pbFriendlyName);
         return(NULL);

@@ -455,6 +455,7 @@ xmlSecMSCngConcatKdfExecute(xmlSecTransformPtr transform, int last, xmlSecTransf
     in = &(transform->inBuf);
     out = &(transform->outBuf);
     xmlSecAssert2(xmlSecBufferGetSize(in) == 0, -1);
+    xmlSecAssert2(xmlSecBufferIsSecure(out), -1);
 
     ctx = xmlSecMSCngConcatKdfGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);

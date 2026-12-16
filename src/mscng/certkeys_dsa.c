@@ -113,8 +113,10 @@ xmlSecMSCngKeyDataCertGetDsaPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HANDLE
         goto done;
     }
 
-    xmlSecAssert2(spki->PublicKey.cbData != 0, -1);
-    xmlSecAssert2(spki->PublicKey.pbData != NULL, -1);
+    if((spki->PublicKey.cbData == 0) || (spki->PublicKey.pbData == NULL)) {
+        xmlSecInvalidDataError("DSA SPKI: PublicKey BIT STRING is empty or missing", NULL);
+        goto done;
+    }
 
     /* The DSA SubjectPublicKey BIT STRING has no unused bits; a non-zero value
      * would make CryptDecodeObjectEx treat the trailing padding bits as part of

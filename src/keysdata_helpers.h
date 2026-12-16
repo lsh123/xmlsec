@@ -52,12 +52,13 @@ XMLSEC_EXPORT void              xmlSecKeyDataDebugXmlDumpImpl   (xmlSecKeyDataPt
 
 /******************************************************************************
  *
- * Binary key sizes (in bytes)
+ * Binary key sizes (in bytes); the numbers in the XMLSEC_BINARY_KEY_BYTES_FOR_NNN_BITS
+ * macro names are the key sizes in bits, the values are the sizes in bytes
  *
  *****************************************************************************/
-#define XMLSEC_BINARY_KEY_BYTES_SIZE_128            ((xmlSecSize)16)
-#define XMLSEC_BINARY_KEY_BYTES_SIZE_192            ((xmlSecSize)24)
-#define XMLSEC_BINARY_KEY_BYTES_SIZE_256            ((xmlSecSize)32)
+#define XMLSEC_BINARY_KEY_BYTES_FOR_128_BITS        ((xmlSecSize)16)
+#define XMLSEC_BINARY_KEY_BYTES_FOR_192_BITS        ((xmlSecSize)24)
+#define XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS        ((xmlSecSize)32)
 #define XMLSEC_BINARY_KEY_BYTES_SIZE_MAX            ((xmlSecSize)256)
 
 /**

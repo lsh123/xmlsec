@@ -27,6 +27,7 @@
 #include <xmlsec/nss/crypto.h>
 
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 #include "../kw_helpers.h"
 #include "../transform_helpers.h"
 
@@ -176,19 +177,19 @@ xmlSecNssAeadCipherInitialize(xmlSecTransformPtr transform) {
         ctx->mechanism   = CKM_AES_GCM;
         ctx->setupParams = xmlSecNssAeadCipherCtxSetupParamsGcm;
         ctx->keyId       = xmlSecNssKeyDataAesId;
-        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_SIZE_128;
+        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_FOR_128_BITS;
         ctx->isIvPrepended = 1;             /* IV is prepended to ciphertext */
     } else if(transform->id == xmlSecNssTransformAes192GcmId) {
         ctx->mechanism   = CKM_AES_GCM;
         ctx->setupParams = xmlSecNssAeadCipherCtxSetupParamsGcm;
         ctx->keyId       = xmlSecNssKeyDataAesId;
-        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_SIZE_192;
+        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_FOR_192_BITS;
         ctx->isIvPrepended = 1;             /* IV is prepended to ciphertext */
     } else if(transform->id == xmlSecNssTransformAes256GcmId) {
         ctx->mechanism   = CKM_AES_GCM;
         ctx->setupParams = xmlSecNssAeadCipherCtxSetupParamsGcm;
         ctx->keyId       = xmlSecNssKeyDataAesId;
-        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_SIZE_256;
+        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS;
         ctx->isIvPrepended = 1;             /* IV is prepended to ciphertext */
     } else
 #endif /* XMLSEC_NO_AES */
@@ -198,7 +199,7 @@ xmlSecNssAeadCipherInitialize(xmlSecTransformPtr transform) {
         ctx->mechanism   = CKM_CHACHA20_POLY1305;
         ctx->setupParams = xmlSecNssAeadCipherCtxSetupParamsChaCha20Poly1305;
         ctx->keyId       = xmlSecNssKeyDataChaCha20Id;
-        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_SIZE_256;
+        ctx->keySize     = XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS;
         ctx->isIvPrepended = 0;             /* IV is in XML transform node (nonce) */
     } else
 #endif /* XMLSEC_NO_CHACHA20 */

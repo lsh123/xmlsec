@@ -28,6 +28,7 @@
 
 #include "../kw_helpers.h"
 #include "../cast_helpers.h"
+#include "../keysdata_helpers.h"
 
 /******************************************************************************
  *
@@ -134,13 +135,13 @@ xmlSecGCryptKWAesInitialize(xmlSecTransformPtr transform) {
 
     if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformKWAes128Id)) {
         ctx->cipher     = GCRY_CIPHER_AES128;
-        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_SIZE_128;
+        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_FOR_128_BITS;
     } else if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformKWAes192Id)) {
         ctx->cipher     = GCRY_CIPHER_AES192;
-        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_SIZE_192;
+        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_FOR_192_BITS;
     } else if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformKWAes256Id)) {
         ctx->cipher     = GCRY_CIPHER_AES256;
-        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_SIZE_256;
+        keyExpectedSize = XMLSEC_BINARY_KEY_BYTES_FOR_256_BITS;
     } else {
         xmlSecInvalidTransformError(transform);
         return(-1);

@@ -715,20 +715,22 @@ xmlSecGnuTLSAppPemDerPrivKeyLoadMemory(
 
     err = gnutls_x509_privkey_import(x509_privkey, datum, fmt);
     if(err != GNUTLS_E_SUCCESS) {
-        /* the key may be an encrypted PKCS#8 key that the passwordless
-           import above cannot decrypt; if a password is available, retry
-           the import as an encrypted PKCS#8 key using it */
+        /* the key may be encrypted in a format that the passwordless import
+           above cannot decrypt (encrypted PKCS#8, PKCS#12, or the traditional
+           OpenSSL PEM format with a DEK-Info header); if a password is
+           available, retry the import letting GnuTLS auto-detect the format
+           and decrypt the key with the password */
         if(pwd != NULL) {
             /* explicit password is provided by caller */
-            err = gnutls_x509_privkey_import_pkcs8(x509_privkey, datum, fmt, pwd, 0);
+            err = gnutls_x509_privkey_import2(x509_privkey, datum, fmt, pwd, 0);
         } else if(pwdCallback != NULL) {
-            /* probe PKCS#8 first without callback side effects; invoke callback
-             * only when GnuTLS reports password-related decryption failure */
-            err = gnutls_x509_privkey_import_pkcs8(x509_privkey, datum, fmt, "", 0);
-            if((err == GNUTLS_E_DECRYPTION_FAILED) ||
-               (err == GNUTLS_E_INVALID_PASSWORD) ||
-               (err == GNUTLS_E_INVALID_PASSWORD_STRING)
-            ) {
+            /* probe the import first without callback side effects; invoke the
+             * callback only when GnuTLS reports a password-related decryption
+             * failure (GnuTLS remaps every password-related failure, including
+             * a wrong password, to GNUTLS_E_DECRYPTION_FAILED, so this single
+             * check is exhaustive) */
+            err = gnutls_x509_privkey_import2(x509_privkey, datum, fmt, "", 0);
+            if((err == GNUTLS_E_DECRYPTION_FAILED) || (err == GNUTLS_E_INVALID_PASSWORD) || (err == GNUTLS_E_INVALID_PASSWORD_STRING)) {
                 const char * effectivePwd;
                 const char * safePwd;
                 char pwdBuf[2048];
@@ -741,7 +743,7 @@ xmlSecGnuTLSAppPemDerPrivKeyLoadMemory(
                     return(NULL);
                 }
                 safePwd = effectivePwd;
-                err = gnutls_x509_privkey_import_pkcs8(x509_privkey, datum, fmt, safePwd, 0);
+                err = gnutls_x509_privkey_import2(x509_privkey, datum, fmt, safePwd, 0);
                 /* clear the password buffer before returning */
                 xmlSecMemCleanse(pwdBuf, sizeof(pwdBuf));
             }

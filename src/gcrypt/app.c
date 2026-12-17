@@ -96,13 +96,17 @@ Noteworthy changes in version 1.4.3 (2008-09-18)
        available and also drops privileges where needed.  */
     err = gcry_control(GCRYCTL_INIT_SECMEM, 32768, 0);
     if(err != GPG_ERR_NO_ERROR) {
+        /* libgcrypt reports GPG_ERR_GENERAL when the secure memory pool is
+         * allocated but cannot be locked (an mlock() failure); the pool is
+         * still initialized and secure memory remains usable in that case, so
+         * ignore the error. See
+         * https://github.com/lsh123/xmlsec/issues/415 for more details. */
         xmlSecGCryptError("gcry_control(GCRYCTL_INIT_SECMEM)", err, NULL);
-        /* ignore this error because of libgcrypt bug in allocating memory,
-        see https://github.com/lsh123/xmlsec/issues/415 for more details */
-        g_xmlSecGCryptSecureMemoryInitialized = 0;
-    } else {
-        g_xmlSecGCryptSecureMemoryInitialized = 1;
     }
+    /* Mark the secure memory as initialized so that shutdown zeroizes the pool
+     * via GCRYCTL_TERM_SECMEM. GCRYCTL_TERM_SECMEM is a no-op when no pool
+     * exists, so this is safe even if INIT_SECMEM did not create a pool. */
+    g_xmlSecGCryptSecureMemoryInitialized = 1;
 
     /* It is now okay to let Libgcrypt complain when there was/is
       a problem with the secure memory. */

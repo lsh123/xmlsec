@@ -784,7 +784,11 @@ xmlSecGCryptRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* digest algorithm */
+    /* digest algorithm. SHA3 digests are not supported because XML Encryption
+     * 1.1 defines no MGF1-SHA3 variant, so a SHA3 OAEP digest would require a
+     * different MGF1 digest; libgcrypt's OAEP uses a single algorithm for both
+     * the digest and MGF1 (see the digest/MGF1 equality check below), so it
+     * cannot produce the required MGF1 != digest combination. */
     if (oaepParams.digestAlgorithm == NULL) {
 #ifndef XMLSEC_NO_SHA1
         ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;

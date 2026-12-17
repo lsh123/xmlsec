@@ -267,7 +267,7 @@ int                xmlSecMSCngKeyDataCertGetXdhPubkey               (PCERT_PUBLI
 
 /* PQDSA padding info. The layout matches BCRYPT_PQDSA_PADDING_INFO in the
  * Windows SDK, but it is defined locally because the type is not available
- * in all SDK versions. For a signature without a context string, pbCtx and
+ * in all SDK versions. For a signature without a signature context, pbCtx and
  * pszPrehashAlgId must be NULL and cbCtx must be zero. */
 typedef struct _xmlSecMSCngPqdsaPaddingInfo {
     PUCHAR  pbCtx;
@@ -330,19 +330,6 @@ int                xmlSecMSCngKeyDataCertGetMlDsaPubkey               (PCERT_PUB
 #define BCRYPT_KEM_CIPHERTEXT_LENGTH      L"KEMCiphertextLength"
 #endif /* BCRYPT_KEM_CIPHERTEXT_LENGTH */
 
-/* BCryptEncapsulate() and BCryptDecapsulate() are declared by the Windows
- * SDK only when NTDDI_VERSION >= NTDDI_WIN11_GE; provide local prototypes
- * otherwise.  The NTDDI_WIN11_GE macro is only defined by SDKs new enough to
- * declare the functions, so its absence (where it would evaluate to 0 in the
- * comparison) must also force the local prototypes. */
-#if !(defined(NTDDI_VERSION) && defined(NTDDI_WIN11_GE) && (NTDDI_VERSION >= NTDDI_WIN11_GE))
-NTSTATUS WINAPI BCryptEncapsulate(BCRYPT_KEY_HANDLE hKey, PUCHAR pbSecretKey,
-    ULONG cbSecretKey, ULONG* pcbSecretKey, PUCHAR pbCipherText,
-    ULONG cbCipherText, ULONG* pcbCipherText, ULONG dwFlags);
-NTSTATUS WINAPI BCryptDecapsulate(BCRYPT_KEY_HANDLE hKey, PUCHAR pbCipherText,
-    ULONG cbCipherText, PUCHAR pbSecretKey, ULONG cbSecretKey,
-    ULONG* pcbSecretKey, ULONG dwFlags);
-#endif /* !(defined(NTDDI_VERSION) && defined(NTDDI_WIN11_GE) && (NTDDI_VERSION >= NTDDI_WIN11_GE)) */
 
 /* ML-KEM raw key sizes in bytes, verified against the CNG ML-KEM provider
  * on Windows build 26300: public key: ML-KEM-512: 800, ML-KEM-768: 1184,

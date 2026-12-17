@@ -1057,7 +1057,7 @@ xmlSecMSCngSignatureVerify(xmlSecTransformPtr transform,
         xmlSecAssert2(msgData != NULL, -1);
         XMLSEC_SAFE_CAST_SIZE_TO_ULONG(dataSize, dwDataSize, goto done, xmlSecTransformGetName(transform));
 
-        /* no context string, no prehash algorithm */
+        /* no signature context, no prehash algorithm */
         pqdsaPaddingInfo.pbCtx = NULL;
         pqdsaPaddingInfo.cbCtx = 0;
         pqdsaPaddingInfo.pszPrehashAlgId = NULL;
@@ -1361,7 +1361,7 @@ xmlSecMSCngSignatureSign(
         }
         xmlSecAssert2(msgData != NULL, -1);
 
-        /* no context string, no prehash algorithm */
+        /* no signature context, no prehash algorithm */
         pqdsaPaddingInfo.pbCtx = NULL;
         pqdsaPaddingInfo.cbCtx = 0;
         pqdsaPaddingInfo.pszPrehashAlgId = NULL;

@@ -27,9 +27,39 @@
 #include <xmlsec/transforms.h>
 #include <xmlsec/dl.h>
 
+/* Needed for the NTDDI_VERSION checks below; included here so that the
+ * feature detection does not depend on the consumer's include order. */
+#include <sdkddkver.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
+
+/* \cond Exclude from Doxygen */
+
+/******************************************************************************
+ *
+ * Disable unsupported features
+ *
+ *****************************************************************************/
+
+/**
+ * ML-KEM is not available on MinGW: the MinGW-w64 bcrypt.h lacks the
+ * BCryptEncapsulate() and BCryptDecapsulate() declarations (Windows 11+ APIs)
+ * and its libbcrypt.a lacks their import symbols, so ML-KEM key transport
+ * cannot be linked on MinGW
+ */
+#if defined(__MINGW32__) || defined(__MINGW64__)
+#define XMLSEC_NO_MLKEM     1
+#endif /* defined(__MINGW32__) || defined(__MINGW64__) */
+
+/* BCryptEncapsulate() and BCryptDecapsulate() are declared by the Windows
+ * SDK only when NTDDI_VERSION >= NTDDI_WIN11_GE */
+#if !(defined(NTDDI_VERSION) && defined(NTDDI_WIN11_GE) && (NTDDI_VERSION >= NTDDI_WIN11_GE))
+#define XMLSEC_NO_MLKEM     1
+#endif /* !(defined(NTDDI_VERSION) && defined(NTDDI_WIN11_GE) && (NTDDI_VERSION >= NTDDI_WIN11_GE)) */
+
+/* \endcond End exclude from Doxygen */
 
 XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr xmlSecCryptoGetFunctions_mscng(void);
 

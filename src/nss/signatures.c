@@ -56,7 +56,7 @@ struct _xmlSecNssSignatureCtx {
 
     int                 isEdDSA;
     int                 isMlDsa;
-    xmlSecBufferPtr     contextString;
+    xmlSecBufferPtr     signatureContext;
 
     union {
         struct {
@@ -484,9 +484,9 @@ xmlSecNssSignatureFinalize(xmlSecTransformPtr transform) {
     if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
         xmlSecBufferFinalize(&(ctx->preSignBuffer));
     }
-    if (ctx->contextString != NULL) {
-        xmlSecBufferDestroy(ctx->contextString);
-        ctx->contextString = NULL;
+    if (ctx->signatureContext != NULL) {
+        xmlSecBufferDestroy(ctx->signatureContext);
+        ctx->signatureContext = NULL;
     }
 
     memset(ctx, 0, sizeof(xmlSecNssSignatureCtx));
@@ -978,10 +978,10 @@ xmlSecNssSignatureVerify(xmlSecTransformPtr transform,
            CK_SIGN_ADDITIONAL_CONTEXT is also more conservative, since the
            NSS behavior for ulContextLen == 0 is not exercised by any code
            path */
-        if((ctx->contextString != NULL) && (xmlSecBufferGetSize(ctx->contextString) > 0)) {
+        if((ctx->signatureContext != NULL) && (xmlSecBufferGetSize(ctx->signatureContext) > 0)) {
             mldsaParam.hedgeVariant = CKH_HEDGE_PREFERRED;
-            mldsaParam.pContext = xmlSecBufferGetData(ctx->contextString);
-            mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->contextString);
+            mldsaParam.pContext = xmlSecBufferGetData(ctx->signatureContext);
+            mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->signatureContext);
             memset(&mldsaParamItem, 0, sizeof(mldsaParamItem));
             mldsaParamItem.type = siBuffer;
             mldsaParamItem.data = (unsigned char*)&mldsaParam;
@@ -1273,10 +1273,10 @@ xmlSecNssSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTransfor
                    signatures). Omitting CK_SIGN_ADDITIONAL_CONTEXT is also
                    more conservative, since the NSS behavior for ulContextLen
                    == 0 is not exercised by any code path */
-                if((ctx->contextString != NULL) && (xmlSecBufferGetSize(ctx->contextString) > 0)) {
+                if((ctx->signatureContext != NULL) && (xmlSecBufferGetSize(ctx->signatureContext) > 0)) {
                     mldsaParam.hedgeVariant = CKH_HEDGE_PREFERRED;
-                    mldsaParam.pContext = xmlSecBufferGetData(ctx->contextString);
-                    mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->contextString);
+                    mldsaParam.pContext = xmlSecBufferGetData(ctx->signatureContext);
+                    mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->signatureContext);
                     memset(&mldsaParamItem, 0, sizeof(mldsaParamItem));
                     mldsaParamItem.type = siBuffer;
                     mldsaParamItem.data = (unsigned char*)&mldsaParam;
@@ -1545,18 +1545,18 @@ xmlSecNssTransformMLDSANodeRead(
 
     ctx = xmlSecNssSignatureGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(ctx->contextString == NULL, -1);
+    xmlSecAssert2(ctx->signatureContext == NULL, -1);
 
     /* set max size to make sure we have non-NULL buffer for the mechanism params */
-    ctx->contextString = xmlSecBufferCreate(XMLSEC_MLDSA_MAX_SIZE);
-    if (ctx->contextString == NULL) {
+    ctx->signatureContext = xmlSecBufferCreate(XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
+    if (ctx->signatureContext == NULL) {
         xmlSecInternalError("xmlSecBufferCreate", xmlSecTransformGetName(transform));
         return(-1);
     }
 
-    ret = xmlSecTransformMLDSAReadContextString(node, ctx->contextString);
+    ret = xmlSecTransformReadSignatureContext(node, ctx->signatureContext);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecTransformMLDSAReadContextString", xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecTransformReadSignatureContext", xmlSecTransformGetName(transform));
         return(-1);
     }
 

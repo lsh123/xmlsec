@@ -93,7 +93,7 @@ struct _xmlSecOpenSSLEvpSignatureCtx {
     /* signature */
 #if defined(XMLSEC_OPENSSL_API_350)
     const char*         signatureName;
-    xmlSecBufferPtr     contextString;
+    xmlSecBufferPtr     signatureContext;
 #endif /* defined(XMLSEC_OPENSSL_API_350) */
 
     /* signature format and padding (if any) */
@@ -964,8 +964,8 @@ xmlSecOpenSSLEvpSignatureFinalize(xmlSecTransformPtr transform) {
     xmlSecBufferFinalize(&(ctx->preSignBuffer));
 
 #if defined(XMLSEC_OPENSSL_API_350)
-    if(ctx->contextString != NULL) {
-        xmlSecBufferDestroy(ctx->contextString);
+    if(ctx->signatureContext != NULL) {
+        xmlSecBufferDestroy(ctx->signatureContext);
     }
 #endif /* defined(XMLSEC_OPENSSL_API_350) */
 
@@ -1159,11 +1159,11 @@ xmlSecOpenSSLEvpSignatureCreatePkeyCtx(xmlSecTransformPtr transform, xmlSecOpenS
         const xmlChar* providerQuery = NULL;
 
         /* setup params */
-        if ((ctx->contextString != NULL) && (xmlSecBufferGetData(ctx->contextString) != NULL)) {
+        if ((ctx->signatureContext != NULL) && (xmlSecBufferGetData(ctx->signatureContext) != NULL)) {
             params[paramsPos++] = OSSL_PARAM_construct_octet_string(
                 OSSL_SIGNATURE_PARAM_CONTEXT_STRING,
-                xmlSecBufferGetData(ctx->contextString),
-                xmlSecBufferGetSize(ctx->contextString)
+                xmlSecBufferGetData(ctx->signatureContext),
+                xmlSecBufferGetSize(ctx->signatureContext)
             );
         }
         params[paramsPos++] = OSSL_PARAM_construct_end();
@@ -2783,18 +2783,18 @@ xmlSecOpenSSLTransformMLDSANodeRead(
 
     ctx = xmlSecOpenSSLEvpSignatureGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(ctx->contextString == NULL, -1);
+    xmlSecAssert2(ctx->signatureContext == NULL, -1);
 
     /* set max size to make sure we have non-NULL buffer for OpenSSL params */
-    ctx->contextString = xmlSecBufferCreate(XMLSEC_MLDSA_MAX_SIZE);
-    if (ctx->contextString == NULL) {
+    ctx->signatureContext = xmlSecBufferCreate(XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
+    if (ctx->signatureContext == NULL) {
         xmlSecInternalError("xmlSecBufferCreate()", xmlSecTransformGetName(transform));
         return(-1);
     }
 
-    ret = xmlSecTransformMLDSAReadContextString(node, ctx->contextString);
+    ret = xmlSecTransformReadSignatureContext(node, ctx->signatureContext);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecTransformMLDSAReadContextString()", xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecTransformReadSignatureContext()", xmlSecTransformGetName(transform));
         return(-1);
     }
 
@@ -2866,18 +2866,18 @@ xmlSecOpenSSLTransformSLHDSANodeRead(
 
     ctx = xmlSecOpenSSLEvpSignatureGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(ctx->contextString == NULL, -1);
+    xmlSecAssert2(ctx->signatureContext == NULL, -1);
 
     /* set max size to make sure we have non-NULL buffer for OpenSSL params */
-    ctx->contextString = xmlSecBufferCreate(XMLSEC_SLHDSA_MAX_SIZE);
-    if (ctx->contextString == NULL) {
+    ctx->signatureContext = xmlSecBufferCreate(XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
+    if (ctx->signatureContext == NULL) {
         xmlSecInternalError("xmlSecBufferCreate()", xmlSecTransformGetName(transform));
         return(-1);
     }
 
-    ret = xmlSecTransformSLHDSAReadContextString(node, ctx->contextString);
+    ret = xmlSecTransformReadSignatureContext(node, ctx->signatureContext);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecTransformSLHDSAReadContextString()", xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecTransformReadSignatureContext()", xmlSecTransformGetName(transform));
         return(-1);
     }
 
@@ -2984,18 +2984,27 @@ xmlSecOpenSSLTransformEdDSANodeRead(
 
     ctx = xmlSecOpenSSLEvpSignatureGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(ctx->contextString == NULL, -1);
+    xmlSecAssert2(ctx->signatureContext == NULL, -1);
 
     /* set max size to make sure we have non-NULL buffer for OpenSSL params */
-    ctx->contextString = xmlSecBufferCreate(XMLSEC_EDDSA_MAX_SIZE);
-    if (ctx->contextString == NULL) {
+    ctx->signatureContext = xmlSecBufferCreate(XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
+    if (ctx->signatureContext == NULL) {
         xmlSecInternalError("xmlSecBufferCreate()", xmlSecTransformGetName(transform));
         return(-1);
     }
 
-    ret = xmlSecTransformEdDSAReadContextString(node, ctx->contextString);
+    ret = xmlSecTransformReadSignatureContext(node, ctx->signatureContext);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecTransformEdDSAReadContextString()", xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecTransformReadSignatureContext()", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* RFC 8032 requires a non-empty context string for eddsa-ed25519ctx;
+     * see draft-eastlake-rfc9231bis-xmlsec-uris Section 3.3.17. */
+    if (xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformEdDSAEd25519ctxId) &&
+        xmlSecBufferIsEmpty(ctx->signatureContext)) {
+        xmlSecInvalidNodeContentError(node, xmlSecTransformGetName(transform),
+            "eddsa-ed25519ctx requires a non-empty SignatureContext");
         return(-1);
     }
 
@@ -3032,8 +3041,8 @@ XMLSEC_OPENSSL_EVP_SIGNATURE_KLASS_EX(EdDSAEd25519ph, xmlSecOpenSSLTransformEdDS
 
 /**
  * @brief The EdDSA-Ed25519ph signature transform klass.
- * @note The context string is read from the XML, but the klass has no writeNode
- * method, so a context string is never emitted when signing with this transform.
+ * @note The signature context is read from the XML, but the klass has no writeNode
+ * method, so a signature context is never emitted when signing with this transform.
  * @return EdDSA-Ed25519ph signature transform klass.
  */
 xmlSecTransformId
@@ -3058,8 +3067,8 @@ XMLSEC_OPENSSL_EVP_SIGNATURE_KLASS_EX(EdDSAEd448ph, xmlSecOpenSSLTransformEdDSAN
 
 /**
  * @brief The EdDSA-Ed448ph signature transform klass.
- * @note The context string is read from the XML, but the klass has no writeNode
- * method, so a context string is never emitted when signing with this transform.
+ * @note The signature context is read from the XML, but the klass has no writeNode
+ * method, so a signature context is never emitted when signing with this transform.
  * @return EdDSA-Ed448ph signature transform klass.
  */
 xmlSecTransformId

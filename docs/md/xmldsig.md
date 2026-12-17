@@ -119,9 +119,9 @@ XML Security library supports the following features as defined in
 | GOST-R3410-2001 | DEPRECATED | Yes [(1)](#feature-disabled)[(3)](#openssl-gost) | No | Yes [(1)](#feature-disabled) | No | Yes [(1)](#feature-disabled)[(4)](#mscrypto-gost) | No |
 | GOST-R3410-2012 (256 bit) | Optional | Yes [(1)](#feature-disabled)[(3)](#openssl-gost) | No | Yes [(1)](#feature-disabled) | No | Yes [(1)](#feature-disabled)[(4)](#mscrypto-gost) | No |
 | GOST-R3410-2012 (512 bit) | Optional | Yes [(1)](#feature-disabled)[(3)](#openssl-gost) | No | Yes [(1)](#feature-disabled) | No | Yes [(1)](#feature-disabled)[(4)](#mscrypto-gost) | No |
-| [ML-DSA](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) | EXPERIMENTAL | Yes [(1)](#feature-disabled)[(12)](#openssl35-required) | Yes [(1)](#feature-disabled) [(17)](#nss-mldsa-required) | Yes [(1)](#feature-disabled) [(8)](#no-context-string) | Yes [(1)](#feature-disabled) [(8)](#no-context-string) [(16)](#mscng-mldsa) | No | No |
-| [SLH-DSA-SHA2](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) (128, 192, 256; fast and slow variants) | EXPERIMENTAL | Yes [(1)](#feature-disabled)[(12)](#openssl35-required) | No | No | No | No | No |
-| [SLH-DSA-SHAKE](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) (128, 192, 256; fast and slow variants) | EXPERIMENTAL | No | No | No | No | No | No |
+| [ML-DSA](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) | Optional | Yes [(12)](#openssl35-required) | Yes [(17)](#nss-mldsa-required) | Yes [(8)](#no-signature-context) | Yes [(8)](#no-signature-context) [(16)](#mscng-mldsa) | No | No |
+| [SLH-DSA-SHA2](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) (128, 192, 256; fast and slow variants) | Optional | Yes [(12)](#openssl35-required) | No | No | No | No | No |
+| [SLH-DSA-SHAKE](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) (128, 192, 256; fast and slow variants) | Optional | No | No | No | No | No | No |
 | [XMSS](https://www.ietf.org/rfc/rfc9231.html#section-2.2.6) (21 parameter sets) | Optional | No | No | No | No | No | No |
 | [XMSSMT](https://www.ietf.org/rfc/rfc9231.html#section-2.2.6) (56 parameter sets) | Optional | No | No | No | No | No | No |
 | [HSS/LMS](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) | EXPERIMENTAL | No | No | No | No | No | No |
@@ -144,8 +144,8 @@ XML Security library supports the following features as defined in
 5. <a id="dsa-key-value"></a> The Seed and PgenCounter are not supported in the DSAKeyValue element.
 6. <a id="xslt"></a> Requires [LibXSLT](http://xmlsoft.org/XSLT/downloads.html) library.
 7. <a id="mscng-limited-x509-digest"></a> MSCng only supports SHA1 and SHA256 digest algorithms in the X509Digest element.
-8. <a id="no-context-string"></a> The ContextString is not supported.
-9. <a id="eddsa-ctx"></a> Ed25519ctx SHOULD be used with a non-empty context string (per RFC 8032).
+8. <a id="no-signature-context"></a> The SignatureContext is not supported.
+9. <a id="eddsa-ctx"></a> Ed25519ctx MUST be used with a non-empty SignatureContext (per RFC 8032).
 10. <a id="only-ed25519"></a> Only Ed25519 (Curve25519) is supported; the Ed448 (Curve448) is not supported.
 11. <a id="only-x25519"></a> Only X25519 (Curve25519) is supported; the X448 (Curve448) is not supported.
 12. <a id="openssl35-required"></a> Requires OpenSSL 3.5.0 or newer.

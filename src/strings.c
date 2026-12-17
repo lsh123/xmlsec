@@ -98,6 +98,16 @@ const xmlChar xmlSecAttrFilter[]                = "Filter";
 const xmlChar xmlSecAttrRecipient[]             = "Recipient";
 const xmlChar xmlSecAttrTarget[]                = "Target";
 
+
+/******************************************************************************
+ *
+ * Shared SignatureContext element for ML-DSA, SLH-DSA, and EdDSA (currently
+ * an RFC draft https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/)
+ *
+ *****************************************************************************/
+const xmlChar xmlSecNsSignatureContext[]    = "http://www.w3.org/2026/08/xmldsig-more#";
+const xmlChar xmlSecNodeSignatureContext[]  = "SignatureContext";
+
 /******************************************************************************
  *
  * AES strings
@@ -451,18 +461,7 @@ const xmlChar xmlSecNameMLDSAKeyValue[]       = "ml-dsa";
  *
  * ML-DSA signature transform strings (https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/)
  *
- * Note: the SignatureContext element name/namespace below comes from a
- * draft-only, date-stamped namespace (2026/08); the draft defines exactly
- * one SignatureContext element in exactly one namespace, so the same pair
- * is repeated verbatim for SLH-DSA and EdDSA further down (a namespace
- * bump in the draft would require coordinated edits in all three places).
- * Also note that the element is called "SignatureContext" even though the
- * constant names say ContextString.
- *
  *****************************************************************************/
-const xmlChar xmlSecNsMLDSAContextString[]    = "http://www.w3.org/2026/08/xmldsig-more#";
-const xmlChar xmlSecNodeMLDSAContextString[]  = "SignatureContext";
-
 const xmlChar xmlSecNameMLDSA44[]             = "ml-dsa-44";
 const xmlChar xmlSecHrefMLDSA44[]             = "http://www.w3.org/2026/08/xmldsig-more#ml-dsa-44";
 
@@ -504,14 +503,7 @@ const xmlChar xmlSecNameSLHDSAKeyValue[]      = "slh-dsa";
  *
  * SLH-DSA signature transform strings (https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/)
  *
- * See the note above the ML-DSA signature transform strings section
- * regarding the SignatureContext element name and the draft-only,
- * date-stamped namespace.
- *
  *****************************************************************************/
-const xmlChar xmlSecNsSLHDSAContextString[]   = "http://www.w3.org/2026/08/xmldsig-more#";
-const xmlChar xmlSecNodeSLHDSAContextString[] = "SignatureContext";
-
 const xmlChar xmlSecNameSLHDSA_SHA2_128f[]    = "slh-dsa-sha2-128f";
 const xmlChar xmlSecHrefSLHDSA_SHA2_128f[]    = "http://www.w3.org/2026/08/xmldsig-more#slh-dsa-sha2-128f";
 
@@ -541,16 +533,7 @@ const xmlChar xmlSecNameEdDSAKeyValue[]       = "eddsa";
  *
  * EdDSA signature transform strings
  *
- * Note: the SignatureContext namespace below is the draft-only,
- * date-stamped one from draft-eastlake-rfc9231bis-xmlsec-uris (see the
- * note above the ML-DSA signature transform strings section); it
- * intentionally differs from the 2021/04 namespace used by the EdDSA
- * algorithm hrefs below.
- *
  *****************************************************************************/
-const xmlChar xmlSecNsEdDSAContextString[]    = "http://www.w3.org/2026/08/xmldsig-more#";
-const xmlChar xmlSecNodeEdDSAContextString[]  = "SignatureContext";
-
 const xmlChar xmlSecNameEdDSAEd25519[]        = "eddsa-ed25519";
 const xmlChar xmlSecHrefEdDSAEd25519[]        = "http://www.w3.org/2021/04/xmldsig-more#eddsa-ed25519";
 

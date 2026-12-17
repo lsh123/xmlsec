@@ -64,9 +64,9 @@ AUTOCONF = .\configure.txt
 #WITH_RSA=1
 #WITH_RSA_OAEP=1
 #WITH_EC=1
-#WITH_MLDSA=0
-#WITH_MLKEM=0
-#WITH_SLHDSA=0
+#WITH_MLDSA=1
+#WITH_MLKEM=1
+#WITH_SLHDSA=1
 #WITH_EDDSA=1
 #WITH_XDH=1
 #WITH_X509=1
@@ -553,8 +553,8 @@ CFLAGS = $(CFLAGS) /D "WIN32_LEAN_AND_MEAN"
 CFLAGS = $(CFLAGS) /I$(BASEDIR) /I$(BASEDIR)\include
 CFLAGS = $(CFLAGS) /I$(INCPREFIX)
 
-# Crypto algorithm options (set by configure.ps1; 'legacy-features' and
-# 'experimental-features' are resolved to these per-algorithm values).
+# Crypto algorithm options (set by configure.ps1; 'legacy-features' is
+# resolved to these per-algorithm values).
 !if "$(WITH_MD5)" == "1"
 CFLAGS = $(CFLAGS)
 !else

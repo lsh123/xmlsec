@@ -724,11 +724,19 @@ xmlSecGnuTLSAppPemDerPrivKeyLoadMemory(
             /* explicit password is provided by caller */
             err = gnutls_x509_privkey_import2(x509_privkey, datum, fmt, pwd, 0);
         } else if(pwdCallback != NULL) {
-            /* probe the import first without callback side effects; invoke the
-             * callback only when GnuTLS reports a password-related decryption
-             * failure (GnuTLS remaps every password-related failure, including
-             * a wrong password, to GNUTLS_E_DECRYPTION_FAILED, so this single
-             * check is exhaustive) */
+            /* probe the import first with an empty password so that a
+             * genuinely unencrypted key does not trigger the callback; if the
+             * probe reports a password-related failure, invoke the callback and
+             * retry. The three codes below are the password-related failures
+             * GnuTLS reports for the encrypted PKCS#8 and OpenSSL DEK-Info PEM
+             * formats, but the check is not fully exhaustive: for PKCS#12 data
+             * a wrong password fails with GNUTLS_E_DECRYPTION_FAILED only when
+             * the RFC 2898 padding check rejects the decrypted garbage, which
+             * happens with probability ~255/256; in the rare case the garbage
+             * has coincidentally-valid padding the parse fails later with a
+             * non-password error and the callback is skipped. Broadening the
+             * check to parsing errors would invoke the callback for data that
+             * is genuinely not an encrypted key, so this is left as-is. */
             err = gnutls_x509_privkey_import2(x509_privkey, datum, fmt, "", 0);
             if((err == GNUTLS_E_DECRYPTION_FAILED) || (err == GNUTLS_E_INVALID_PASSWORD) || (err == GNUTLS_E_INVALID_PASSWORD_STRING)) {
                 const char * effectivePwd;

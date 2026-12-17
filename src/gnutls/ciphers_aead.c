@@ -341,6 +341,13 @@ xmlSecGnuTLSAeadCipherEncrypt(
         /* AES-GCM mode: prepend the IV randomly generated above to the output */
         xmlSecAssert2(plaintext != NULL || inSize == 0, -1);
 
+        /* guard against a (practically unreachable) size_t overflow when the
+         * input buffer is near SIZE_MAX bytes; mirrors the MSCng AEAD guard */
+        if(inSize > XMLSEC_SIZE_MAX - (ctx->ivSize + ctx->tagSize + 2 * XMLSEC_GNUTLS_AEAD_CIPHER_OUTPUT_SLACK)) {
+            xmlSecInternalError2("xmlSecBufferSetMaxSize", transformName, "inSize=" XMLSEC_SIZE_FMT, inSize);
+            return(-1);
+        }
+
         /* output = IV + ciphertext + tag + extra room */
         outSize = ctx->ivSize + inSize + ctx->tagSize + 2 * XMLSEC_GNUTLS_AEAD_CIPHER_OUTPUT_SLACK;
         ret = xmlSecBufferSetMaxSize(out, outSize);
@@ -378,6 +385,13 @@ xmlSecGnuTLSAeadCipherEncrypt(
         /* ChaCha20-Poly1305 mode: IV/nonce in ctx->iv[] is randomly generated above or pre-set from XML params */
         xmlSecAssert2(ctx->ivInitialized != 0, -1);
         xmlSecAssert2(plaintext != NULL || inSize == 0, -1);
+
+        /* guard against a (practically unreachable) size_t overflow when the
+         * input buffer is near SIZE_MAX bytes; mirrors the MSCng AEAD guard */
+        if(inSize > XMLSEC_SIZE_MAX - (ctx->tagSize + 2 * XMLSEC_GNUTLS_AEAD_CIPHER_OUTPUT_SLACK)) {
+            xmlSecInternalError2("xmlSecBufferSetMaxSize", transformName, "inSize=" XMLSEC_SIZE_FMT, inSize);
+            return(-1);
+        }
 
         outSize = inSize + ctx->tagSize + 2 * XMLSEC_GNUTLS_AEAD_CIPHER_OUTPUT_SLACK;
         ret = xmlSecBufferSetMaxSize(out, outSize);

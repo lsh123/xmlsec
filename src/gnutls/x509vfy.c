@@ -78,6 +78,8 @@ static gnutls_x509_crt_t    xmlSecGnuTLSX509FindSignedCert              (xmlSecP
                                                                          gnutls_x509_crt_t cert);
 static gnutls_x509_crt_t    xmlSecGnuTLSX509FindSignerCert              (xmlSecPtrListPtr certs,
                                                                          gnutls_x509_crt_t cert);
+static int                  xmlSecGnuTLSX509CertAkiMatchesSki           (gnutls_x509_crt_t cert,
+                                                                         gnutls_x509_crt_t issuer);
 static int                  xmlSecGnuTLSX509StoreVerifyCert             (xmlSecGnuTLSX509StoreCtxPtr ctx,
                                                                          gnutls_x509_crt_t* certs_chain,
                                                                          xmlSecSize certs_chain_size,
@@ -373,7 +375,7 @@ xmlSecGnuTLSX509StoreGetTrustedCerts(xmlSecGnuTLSX509StoreCtxPtr ctx,
 
     /* get sizes */
     res_size = xmlSecPtrListGetSize(&(ctx->certsTrusted));
-    if(res_size <= 0) {
+    if(res_size == 0) {
         (*trusted) = NULL;
         (*trusted_size) = 0;
         return(0);
@@ -453,7 +455,7 @@ xmlSecGnuTLSX509StoreGetCrls(
     extra_crls_size = xmlSecPtrListGetSize(extra_crls);
     ctx_crls_size = xmlSecPtrListGetSize(&(ctx->crls));
     res_size = extra_crls_size + ctx_crls_size;
-    if(res_size <= 0) {
+    if(res_size == 0) {
         (*crls) = NULL;
         (*crls_size) = 0;
         return(0);
@@ -521,7 +523,7 @@ xmlSecGnuTLSX509StoreGetCrls(
         ++res_pos;
     }
 
-    if(res_pos <= 0) {
+    if(res_pos == 0) {
         xmlFree(res);
         (*crls) = NULL;
         (*crls_size) = 0;
@@ -646,7 +648,7 @@ xmlSecGnuTLSX509StoreVerifyIssuerCert(
         xmlSecInternalError("xmlSecGnuTLSX509StoreGetTrustedCerts", NULL);
         goto done;
     }
-    if(trusted_size <= 0) {
+    if(trusted_size == 0) {
         res = 0;
         goto done;
     }
@@ -967,7 +969,7 @@ xmlSecGnuTLSX509StoreVerify(
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
 
     certs_size = xmlSecPtrListGetSize(certs);
-    if(certs_size <= 0) {
+    if(certs_size == 0) {
         /* nothing to do */
         return(NULL);
     }
@@ -1207,65 +1209,66 @@ xmlSecGnuTLSX509StoreVerifyCrlTimeValidity(
     return(1);
 }
 
-/*
- * Find the certificate in @p certs that issued @p crl (checked with
- * gnutls_x509_crl_check_issuer). If @p verify_issuer is non-zero, a found
- * certificate is only accepted when its own chain verifies via
- * xmlSecGnuTLSX509StoreVerifyIssuerCert.
- *
- * Returns: 1 if an issuer cert is found (stored in @p issuer_cert), 0 if no
- * cert in @p certs issued @p crl, < 0 on error.
+/* Verify @p crl's signature against a single issuer candidate @p issuer_cert:
+ * 1 if the CRL verifies against this candidate (with @p verify_result holding
+ * the post-filtering gnutls status flags), 0 if the CRL does not verify
+ * against this candidate (the caller should try the next DN-matching
+ * candidate), < 0 on error.
  */
 static int
-xmlSecGnuTLSX509StoreFindCrlIssuerCert(
-    xmlSecGnuTLSX509StoreCtxPtr ctx,
-    xmlSecPtrListPtr certs,
-    xmlSecPtrListPtr extra_certs,
+xmlSecGnuTLSX509StoreVerifyCrlWithIssuer(
     gnutls_x509_crl_t crl,
-    int verify_issuer,
+    gnutls_x509_crt_t issuer_cert,
     const xmlSecKeyInfoCtx* keyInfoCtx,
     const xmlChar* storeName,
-    gnutls_x509_crt_t* issuer_cert
+    unsigned int* verify_result
 ) {
-    xmlSecSize certs_size, ii;
-    gnutls_x509_crt_t cert;
-    unsigned int is_issuer;
+    unsigned int flags = 0;
+    unsigned int result = 0;
+    int err;
     int ret;
 
-    xmlSecAssert2(certs != NULL, -1);
     xmlSecAssert2(crl != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(issuer_cert != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(verify_result != NULL, -1);
 
-    certs_size = xmlSecPtrListGetSize(certs);
-    for(ii = 0; ii < certs_size; ++ii) {
-        cert = xmlSecPtrListGetItem(certs, ii);
-
-        if(cert == NULL) {
-            continue;
-        }
-
-        is_issuer = gnutls_x509_crl_check_issuer(crl, cert);
-        if(is_issuer != 1) {
-            continue;
-        }
-
-        if(verify_issuer != 0) {
-            /* the issuer cert's chain must verify before the cert can be used */
-            ret = xmlSecGnuTLSX509StoreVerifyIssuerCert(ctx, cert, extra_certs, keyInfoCtx);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecGnuTLSX509StoreVerifyIssuerCert", storeName);
-                return(-1);
-            } else if(ret != 1) {
-                continue;
-            }
-        }
-
-        (*issuer_cert) = cert;
-        return(1);
+    ret = xmlSecGnuTLSX509GetVerificationFlags(keyInfoCtx, &flags);
+    if (ret < 0) {
+        xmlSecInternalError("xmlSecGnuTLSX509GetVerificationFlags", storeName);
+        return(-1);
     }
 
-    return(0);
+    err = gnutls_x509_crl_verify(crl, &issuer_cert, 1, flags, &result);
+    if(err != GNUTLS_E_SUCCESS) {
+        xmlSecGnuTLSError("gnutls_x509_crl_verify", err, storeName);
+        return(-1);
+    }
+
+    /* gnutls_x509_crl_verify always compares the CRL's thisUpdate/nextUpdate
+     * against the current time (not gated by GNUTLS_VERIFY_DISABLE_TIME_CHECKS).
+     * When a verification timestamp is set, time validity was already checked
+     * against that timestamp by xmlSecGnuTLSX509StoreVerifyCrlTimeValidity, so
+     * ignore the time-based failure flags here. The skip-time-checks flag
+     * skips the CRL time window checks altogether.
+     */
+    if((keyInfoCtx->certsVerificationTime > 0) ||
+        ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0)) {
+        const unsigned int ignored_verify_result =
+            (unsigned int)(GNUTLS_CERT_REVOCATION_DATA_ISSUED_IN_FUTURE |
+                           GNUTLS_CERT_REVOCATION_DATA_SUPERSEDED);
+        if((result & ignored_verify_result) != 0) {
+            /*
+             * gnutls_x509_crl_verify() also sets GNUTLS_CERT_INVALID when any
+             * specific status flag is present. If we want to ignore all specific
+             * flags above, then GNUTLS_CERT_INVALID must be ignored too.
+             */
+            result &= ~(ignored_verify_result | (unsigned int)GNUTLS_CERT_INVALID);
+        }
+    }
+
+    (*verify_result) = result;
+    return((result == 0) ? 1 : 0);
 }
 
 /* Verify CRL signature: 1 if verified, 0 if not verified, < 0 if error */
@@ -1277,12 +1280,12 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
     const xmlSecKeyInfoCtx* keyInfoCtx,
     const xmlChar* storeName
 ) {
-    gnutls_x509_crt_t issuer_cert = NULL;
+    xmlSecPtrListPtr certs_lists[3];
+    int certs_verify_issuer[3];
     xmlChar *issuer_dn = NULL;
     unsigned int verify_result = 0;
-    unsigned int flags = 0;
-    int issuer_from_trusted = 0;
-    int err;
+    int found_issuer = 0;
+    int tier_ii;
     int res = -1;
     int ret;
 
@@ -1290,38 +1293,104 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
     xmlSecAssert2(crl != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    /* Find the issuer certificate: search trusted certs first (no need to verify trusted issuer certs). */
-    ret = xmlSecGnuTLSX509StoreFindCrlIssuerCert(ctx, &(ctx->certsTrusted), extra_certs, crl, 0,
-        keyInfoCtx, storeName, &issuer_cert);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecGnuTLSX509StoreFindCrlIssuerCert(trusted)", storeName);
-        goto done;
-    }
-    if(ret == 1) {
-        issuer_from_trusted = 1;
-    }
+    /* Search for the CRL issuer certificate. The CRL may be signed by any of
+     * the certificates whose subject DN matches the CRL issuer DN (e.g.
+     * cross-signed or re-issued CAs share the issuer DN), and the DN check
+     * (gnutls_x509_crl_check_issuer) cannot tell the candidates apart, so
+     * every DN-matching candidate is tried against gnutls_x509_crl_verify()
+     * and the first candidate that verifies wins. The tiers are searched in
+     * priority order: trusted certs first (trust anchors need no chain
+     * verification, but their own validity period is checked), then untrusted
+     * certs and caller-supplied (e.g. KeyInfo) certs (their chains must
+     * verify). */
+    certs_lists[0] = &(ctx->certsTrusted);
+    certs_verify_issuer[0] = 0;
+    certs_lists[1] = &(ctx->certsUntrusted);
+    certs_verify_issuer[1] = 1;
+    certs_lists[2] = extra_certs;
+    certs_verify_issuer[2] = 1;
 
-    /* Then untrusted certs and make sure their chain verifies. */
-    if(issuer_cert == NULL) {
-        ret = xmlSecGnuTLSX509StoreFindCrlIssuerCert(ctx, &(ctx->certsUntrusted), extra_certs, crl, 1,
-            keyInfoCtx, storeName, &issuer_cert);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecGnuTLSX509StoreFindCrlIssuerCert(untrusted)", storeName);
-            goto done;
+    for(tier_ii = 0; tier_ii < 3; ++tier_ii) {
+        xmlSecPtrListPtr certs = certs_lists[tier_ii];
+        xmlSecSize certs_size, ii;
+        gnutls_x509_crt_t cert;
+
+        if(certs == NULL) {
+            continue;
+        }
+
+        certs_size = xmlSecPtrListGetSize(certs);
+        for(ii = 0; ii < certs_size; ++ii) {
+            cert = xmlSecPtrListGetItem(certs, ii);
+
+            if(cert == NULL) {
+                continue;
+            }
+
+            if(gnutls_x509_crl_check_issuer(crl, cert) != 1) {
+                continue;
+            }
+            found_issuer = 1;
+
+            if(certs_verify_issuer[tier_ii] != 0) {
+                /* the issuer cert's chain must verify before the cert can be used */
+                ret = xmlSecGnuTLSX509StoreVerifyIssuerCert(ctx, cert, extra_certs, keyInfoCtx);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecGnuTLSX509StoreVerifyIssuerCert", storeName);
+                    goto done;
+                } else if(ret != 1) {
+                    continue;
+                }
+            } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) == 0) {
+                /* gnutls_x509_crl_verify() never checks the issuer cert's own
+                 * validity period (unlike gnutls_x509_crt_list_verify()), so it
+                 * must be checked here for the trusted certs. The untrusted and
+                 * caller-supplied tiers verify the issuer's chain, which
+                 * includes its time window, so only the trusted issuer certs
+                 * still need to be checked. This mirrors the chain path's
+                 * manual time check of the trust anchor(s)
+                 * (xmlSecGnuTLSX509CheckChainAnchorTime), which applies under
+                 * the same conditions: when a verification timestamp is set
+                 * the check runs against it, and otherwise gnutls uses the
+                 * current time for its own CRL time checks, so the issuer cert
+                 * is checked against the current time as well. A candidate
+                 * that fails the time check is skipped: another DN-matching
+                 * candidate may still verify the CRL. */
+                time_t verification_time;
+
+                verification_time = xmlSecGnuTLSX509StoreGetCrlVerificationTime(keyInfoCtx, storeName);
+                if(verification_time == (time_t)-1) {
+                    goto done;
+                }
+
+                ret = xmlSecGnuTLSX509CheckCrtsTime(&cert, 1, verification_time);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecGnuTLSX509CheckCrtsTime(trusted CRL issuer)", storeName);
+                    goto done;
+                } else if(ret != 1) {
+                    /* trusted CRL issuer cert is not yet valid or has expired */
+                    continue;
+                }
+            }
+
+            ret = xmlSecGnuTLSX509StoreVerifyCrlWithIssuer(crl, cert, keyInfoCtx, storeName,
+                &verify_result);
+            if(ret < 0) {
+                goto done;
+            }
+            if(ret == 1) {
+                /* Success */
+                res = 1;
+                goto done;
+            }
+
+            /* This candidate does not verify the CRL: verify_result holds the
+             * post-filtering status flags for the error message below; try
+             * the next candidate. */
         }
     }
 
-    /* And finally caller-supplied (e.g. KeyInfo) certs and make sure their chain verifies. */
-    if((issuer_cert == NULL) && (extra_certs != NULL)) {
-        ret = xmlSecGnuTLSX509StoreFindCrlIssuerCert(ctx, extra_certs, extra_certs, crl, 1,
-            keyInfoCtx, storeName, &issuer_cert);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecGnuTLSX509StoreFindCrlIssuerCert(extra_certs)", storeName);
-            goto done;
-        }
-    }
-
-    if(issuer_cert == NULL) {
+    if(found_issuer == 0) {
         /* Try to get issuer DN for error message */
         issuer_dn = xmlSecGnuTLSX509CrlGetIssuerDN(crl);
         if(issuer_dn != NULL) {
@@ -1332,70 +1401,6 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
         }
         res = 0;
         goto done;
-    }
-
-    /* gnutls_x509_crl_verify() never checks the issuer cert's own validity
-     * period (unlike gnutls_x509_crt_list_verify()), so it must be checked
-     * here. The untrusted/extra issuer paths above verify the issuer's chain,
-     * which includes its time window, so only the trusted issuer cert still
-     * needs to be checked. This mirrors the chain path's manual time check of
-     * the trust anchor(s) (xmlSecGnuTLSX509CheckChainAnchorTime), which
-     * applies under the same conditions: when a verification timestamp is set
-     * the check runs against it, and otherwise gnutls uses the current time
-     * for its own CRL time checks, so the issuer cert is checked against the
-     * current time as well. */
-    if((issuer_from_trusted != 0) &&
-       ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) == 0)) {
-        time_t verification_time;
-
-        verification_time = xmlSecGnuTLSX509StoreGetCrlVerificationTime(keyInfoCtx, storeName);
-        if(verification_time == (time_t)-1) {
-            goto done;
-        }
-
-        ret = xmlSecGnuTLSX509CheckCrtsTime(&issuer_cert, 1, verification_time);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecGnuTLSX509CheckCrtsTime(trusted CRL issuer)", storeName);
-            goto done;
-        } else if(ret != 1) {
-            /* trusted CRL issuer cert is not yet valid or has expired */
-            res = 0;
-            goto done;
-        }
-    }
-
-    ret = xmlSecGnuTLSX509GetVerificationFlags(keyInfoCtx, &flags);
-    if (ret < 0) {
-        xmlSecInternalError("xmlSecGnuTLSX509GetVerificationFlags", storeName);
-        goto done;
-    }
-
-    err = gnutls_x509_crl_verify(crl, &issuer_cert, 1, flags, &verify_result);
-    if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_x509_crl_verify", err, storeName);
-        goto done;
-    }
-
-    /* gnutls_x509_crl_verify always compares the CRL's thisUpdate/nextUpdate
-     * against the current time (not gated by GNUTLS_VERIFY_DISABLE_TIME_CHECKS).
-     * When a verification timestamp is set, time validity was already checked
-     * against that timestamp by xmlSecGnuTLSX509StoreVerifyCrlTimeValidity, so
-     * ignore the time-based failure flags here. The skip-time-checks flag
-     * skips the CRL time window checks altogether.
-     */
-    if((keyInfoCtx->certsVerificationTime > 0) ||
-       ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0)) {
-        const unsigned int ignored_verify_result =
-            (unsigned int)(GNUTLS_CERT_REVOCATION_DATA_ISSUED_IN_FUTURE |
-                           GNUTLS_CERT_REVOCATION_DATA_SUPERSEDED);
-        if((verify_result & ignored_verify_result) != 0) {
-            /*
-             * gnutls_x509_crl_verify() also sets GNUTLS_CERT_INVALID when any
-             * specific status flag is present. If we want to ignore all specific
-             * flags above, then GNUTLS_CERT_INVALID must be ignored too.
-             */
-            verify_result &= ~(ignored_verify_result | (unsigned int)GNUTLS_CERT_INVALID);
-        }
     }
 
     /* Check if verification failed */
@@ -1415,8 +1420,19 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
         goto done;
     }
 
-    /* Success */
-    res = 1;
+    /* Every DN-matching candidate was skipped (tier chain or trusted time
+     * check) without any signature verification failing: fail closed instead
+     * of accepting the CRL unverified. */
+    issuer_dn = xmlSecGnuTLSX509CrlGetIssuerDN(crl);
+    if(issuer_dn != NULL) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, storeName,
+            "no issuer candidate could verify the CRL; issuer=%s",
+            xmlSecErrorsSafeString((const char*)issuer_dn));
+    } else {
+        xmlSecOtherError(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, storeName,
+            "no issuer candidate could verify the CRL");
+    }
+    res = 0;
 
 done:
     if(issuer_dn != NULL) {
@@ -1765,7 +1781,20 @@ xmlSecGnuTLSX509FindSignedCert(xmlSecPtrListPtr certs, gnutls_x509_crt_t cert) {
             xmlFree(issuer);
             goto done;
         } else if(ret == 1) {
-            res = tmp;
+            /* the DNs match; also check the AKI/SKI pair in the dual direction
+             * (the signed cert's AKI against our SKI), mirroring the check that
+             * xmlSecGnuTLSX509FindSignerCert() applies, so that a cert which
+             * merely shares our subject DN without actually being issued by us
+             * does not make us look like a non-leaf */
+            ret = xmlSecGnuTLSX509CertAkiMatchesSki(tmp, cert);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecGnuTLSX509CertAkiMatchesSki", NULL);
+                xmlFree(issuer);
+                goto done;
+            }
+            if(ret == 1) {
+                res = tmp;
+            }
         }
         xmlFree(issuer);
     }

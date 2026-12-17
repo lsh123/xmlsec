@@ -1265,6 +1265,311 @@ test_buffer_hex_read(void) {
 }
 
 /* ------------------------------------------------------------------ */
+/* xmlSecBufferBase64NodeContentReadWithMaxSize tests                 */
+/* ------------------------------------------------------------------ */
+
+static xmlDocPtr
+test_buffer_create_doc_with_content(const xmlChar* content) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+
+    doc = xmlNewDoc(BAD_CAST "1.0");
+    if(doc == NULL) {
+        return(NULL);
+    }
+    root = xmlNewDocNode(doc, NULL, BAD_CAST "Root", content);
+    if(root == NULL) {
+        xmlFreeDoc(doc);
+        return(NULL);
+    }
+    /* xmlDocSetRootElement() returns the previous root element, not an error
+     * code, so there is no error condition to check here. */
+    (void)xmlDocSetRootElement(doc, root);
+    return(doc);
+}
+
+static void
+test_buffer_base64_node_content_read_with_max_size_case_success(
+    const char* name,
+    const xmlChar* content,
+    xmlSecSize maxSize,
+    const xmlSecByte* expectedBytes,
+    xmlSecSize expectedLen
+) {
+    /* stale data pre-filling the buffer before the read */
+    static const xmlSecByte stale[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFF };
+    xmlDocPtr doc = NULL;
+    xmlSecBufferPtr buf = NULL;
+    xmlNodePtr node;
+    int ret;
+
+    testStart(name);
+
+    doc = test_buffer_create_doc_with_content(content);
+    if(doc == NULL) {
+        testLog("Error: failed to create the test document\n");
+        testFinishedFailure();
+        return;
+    }
+    node = xmlDocGetRootElement(doc);
+    if(node == NULL) {
+        testLog("Error: failed to get the document root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: xmlSecBufferCreate(0) failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* pre-fill the buffer so a successful read must overwrite the stale data */
+    if(xmlSecBufferSetData(buf, stale, sizeof(stale)) < 0) {
+        testLog("Error: xmlSecBufferSetData failed\n");
+        goto done;
+    }
+
+    ret = xmlSecBufferBase64NodeContentReadWithMaxSize(buf, node, maxSize);
+    if(ret < 0) {
+        testLog("Error: xmlSecBufferBase64NodeContentReadWithMaxSize(maxSize=" XMLSEC_SIZE_FMT ") failed\n",
+            maxSize);
+        goto done;
+    }
+    if(xmlSecBufferGetSize(buf) != expectedLen) {
+        testLog("Error: size=" XMLSEC_SIZE_FMT " expected " XMLSEC_SIZE_FMT "\n",
+            xmlSecBufferGetSize(buf), expectedLen);
+        goto done;
+    }
+    if((expectedLen > 0) &&
+        (memcmp(xmlSecBufferGetData(buf), expectedBytes, expectedLen) != 0)) {
+        testLog("Error: decoded data mismatch\n");
+        goto done;
+    }
+
+    xmlSecBufferDestroy(buf);
+    buf = NULL;
+    xmlFreeDoc(doc);
+    doc = NULL;
+    testFinishedSuccess();
+    return;
+
+done:
+    if(buf != NULL) {
+        xmlSecBufferDestroy(buf);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+    testFinishedFailure();
+}
+
+static void
+test_buffer_base64_node_content_read_with_max_size_case_failure(
+    const char* name,
+    const xmlChar* content,
+    xmlSecSize maxSize
+) {
+    /* stale data pre-filling the buffer before the read */
+    static const xmlSecByte stale[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFF };
+    xmlDocPtr doc = NULL;
+    xmlSecBufferPtr buf = NULL;
+    xmlNodePtr node;
+    int ret;
+
+    testStart(name);
+
+    doc = test_buffer_create_doc_with_content(content);
+    if(doc == NULL) {
+        testLog("Error: failed to create the test document\n");
+        testFinishedFailure();
+        return;
+    }
+    node = xmlDocGetRootElement(doc);
+    if(node == NULL) {
+        testLog("Error: failed to get the document root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: xmlSecBufferCreate(0) failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* pre-fill the buffer so a failed read must leave it empty */
+    if(xmlSecBufferSetData(buf, stale, sizeof(stale)) < 0) {
+        testLog("Error: xmlSecBufferSetData failed\n");
+        goto done;
+    }
+
+    ret = xmlSecBufferBase64NodeContentReadWithMaxSize(buf, node, maxSize);
+    if(ret >= 0) {
+        testLog("Error: xmlSecBufferBase64NodeContentReadWithMaxSize(maxSize=" XMLSEC_SIZE_FMT ") succeeded but should have failed\n",
+            maxSize);
+        goto done;
+    }
+    /* a failed read must leave the buffer empty unless it's failed maxSize > 0 check */
+    if((maxSize > 0) && !xmlSecBufferIsEmpty(buf)) {
+        testLog("Error: buffer is not empty after a failed read (size=" XMLSEC_SIZE_FMT ")\n",
+            xmlSecBufferGetSize(buf));
+        goto done;
+    }
+
+    xmlSecBufferDestroy(buf);
+    buf = NULL;
+    xmlFreeDoc(doc);
+    doc = NULL;
+    testFinishedSuccess();
+    return;
+
+done:
+    if(buf != NULL) {
+        xmlSecBufferDestroy(buf);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+    testFinishedFailure();
+}
+
+static void
+test_buffer_base64_node_content_read_with_max_size(void) {
+    /* "AQID" base64-decodes to { 0x01, 0x02, 0x03 } */
+    static const xmlSecByte data3[] = { 0x01, 0x02, 0x03 };
+    /* "QQ==" base64-decodes to { 0x41 } */
+    static const xmlSecByte data1[] = { 0x41 };
+    /* "MDEyMzQ1Njc4OWFi" base64-decodes to "0123456789ab" */
+    static const xmlSecByte data12[] = {
+        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b' };
+
+    /* maxSize equal to or greater than the decoded size is accepted */
+    test_buffer_base64_node_content_read_with_max_size_case_success(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - maxSize equal to the decoded size",
+        BAD_CAST "AQID",
+        sizeof(data3),
+        data3,
+        sizeof(data3));
+    test_buffer_base64_node_content_read_with_max_size_case_success(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - maxSize greater than the decoded size",
+        BAD_CAST "AQID",
+        sizeof(data3) + 1,
+        data3,
+        sizeof(data3));
+
+    /* padded base64 with maxSize equal to the decoded size is accepted */
+    test_buffer_base64_node_content_read_with_max_size_case_success(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - padded 'QQ==' with maxSize equal to the decoded size",
+        BAD_CAST "QQ==",
+        sizeof(data1),
+        data1,
+        sizeof(data1));
+
+    /* a longer payload with maxSize exactly equal to the decoded size is accepted */
+    test_buffer_base64_node_content_read_with_max_size_case_success(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - 12-byte payload with maxSize equal to the decoded size",
+        BAD_CAST "MDEyMzQ1Njc4OWFi",
+        sizeof(data12),
+        data12,
+        sizeof(data12));
+
+    /* values that decode to more than maxSize bytes must be rejected */
+    test_buffer_base64_node_content_read_with_max_size_case_failure(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - longer value with maxSize one byte short is rejected",
+        BAD_CAST "AQID",
+        sizeof(data3) - 1);
+    test_buffer_base64_node_content_read_with_max_size_case_failure(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - 12-byte payload with maxSize one byte short is rejected",
+        BAD_CAST "MDEyMzQ1Njc4OWFi",
+        sizeof(data12) - 1);
+    test_buffer_base64_node_content_read_with_max_size_case_failure(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - padded payload with maxSize one byte short is rejected",
+        BAD_CAST "MDEyMzQ1Njc4OWE=",
+        sizeof(data12) - 2);
+    test_buffer_base64_node_content_read_with_max_size_case_failure(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - maxSize 0 with non-empty content is rejected",
+        BAD_CAST "QQ==",
+        0);
+
+    test_buffer_base64_node_content_read_with_max_size_case_success(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - empty content with maxSize greater than 0",
+        BAD_CAST "",
+        5,
+        NULL,
+        0);
+    test_buffer_base64_node_content_read_with_max_size_case_success(
+        "xmlSecBufferBase64NodeContentReadWithMaxSize - whitespace-only content with maxSize greater than 0",
+        BAD_CAST " \n\t ",
+        5,
+        NULL,
+        0);
+}
+
+/* A freshly created zero-size buffer has no data pointer (the buffer does
+ * not allocate until it grows), so the maxSize 0 rejection must not pass
+ * the NULL pointer to the decoder. */
+static void
+test_buffer_base64_node_content_read_with_max_size_zero_fresh_buffer(void) {
+    xmlDocPtr doc = NULL;
+    xmlSecBufferPtr buf = NULL;
+    xmlNodePtr node;
+    int ret;
+
+    testStart("xmlSecBufferBase64NodeContentReadWithMaxSize - maxSize 0 with a fresh buffer is rejected");
+
+    doc = test_buffer_create_doc_with_content(BAD_CAST "AQID");
+    if(doc == NULL) {
+        testLog("Error: failed to create the test document\n");
+        testFinishedFailure();
+        return;
+    }
+    node = xmlDocGetRootElement(doc);
+    if(node == NULL) {
+        testLog("Error: failed to get the document root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: xmlSecBufferCreate(0) failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    ret = xmlSecBufferBase64NodeContentReadWithMaxSize(buf, node, 0);
+    if((ret >= 0) || (!xmlSecBufferIsEmpty(buf))) {
+        testLog("Error: maxSize 0 with a fresh buffer must fail and leave the buffer empty\n");
+        goto done;
+    }
+
+    xmlSecBufferDestroy(buf);
+    buf = NULL;
+    xmlFreeDoc(doc);
+    doc = NULL;
+    testFinishedSuccess();
+    return;
+
+done:
+    if(buf != NULL) {
+        xmlSecBufferDestroy(buf);
+    }
+    if(doc != NULL) {
+        xmlFreeDoc(doc);
+    }
+    testFinishedFailure();
+}
+
+/* ------------------------------------------------------------------ */
 /* xmlSecBuffer grow / realloc path test                               */
 /* ------------------------------------------------------------------ */
 
@@ -1710,6 +2015,8 @@ test_buffer(void) {
     test_buffer_remove_tail();
     test_buffer_reverse();
     test_buffer_hex_read();
+    test_buffer_base64_node_content_read_with_max_size();
+    test_buffer_base64_node_content_read_with_max_size_zero_fresh_buffer();
     test_buffer_grow_beyond_initial_allocation();
     test_buffer_mem_equal();
     test_buffer_mem_cleanse();

@@ -96,6 +96,10 @@ XMLSEC_EXPORT int               xmlSecBufferReadFile            (xmlSecBufferPtr
                                                                  const char* filename);
 XMLSEC_EXPORT int               xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf,
                                                                  xmlNodePtr node);
+XMLSEC_EXPORT int               xmlSecBufferBase64NodeContentReadWithMaxSize
+                                                                (xmlSecBufferPtr buf,
+                                                                 xmlNodePtr node,
+                                                                 xmlSecSize maxSize);
 XMLSEC_EXPORT int               xmlSecBufferBase64NodeContentWrite(xmlSecBufferPtr buf,
                                                                  xmlNodePtr node,
                                                                  int columns);

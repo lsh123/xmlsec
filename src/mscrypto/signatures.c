@@ -611,7 +611,7 @@ xmlSecMSCryptoSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTra
     xmlSecBufferPtr in, out;
     xmlSecSize inSize, outSize;
     int ret;
-    DWORD dwSigLen;
+    DWORD dwSigLen = 0;
     DWORD dwProbeSigLen;
     BYTE *tmpBuf, *outBuf;
 

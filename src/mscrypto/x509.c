@@ -1087,16 +1087,23 @@ xmlSecMSCryptoVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data,
 
 static int
 xmlSecMSCryptoX509CertGetTime(FILETIME t, time_t* res) {
+    ULONGLONG ticks;
     LONGLONG result;
 
     xmlSecAssert2(res != NULL, -1);
 
-    result = t.dwHighDateTime;
-    result = (result) << 32;
-    result |= t.dwLowDateTime;
+    /* Combine the 64-bit FILETIME in unsigned arithmetic: left-shifting the
+     * high 32 bits into a signed 64-bit integer relies on an implementation-
+     * defined conversion back to signed, which wraps negative on common
+     * compilers for FILETIME >= 2^63 (i.e. dates beyond ~year 30848). The tick
+     * count divided by 10^7 always fits in a signed 64-bit integer, so the
+     * epoch conversion below stays well-defined and preserves the signed
+     * (negative-for-pre-1970) semantics. */
+    ticks = ((ULONGLONG)t.dwHighDateTime << 32) | t.dwLowDateTime;
     /* 100 nanoseconds -> seconds */
-    result /= 10000000;
+    ticks /= 10000000;
     /* 1601-01-01 epoch -> 1970-01-01 epoch */
+    result = (LONGLONG)ticks;
     result -= 11644473600LL;
 
     (*res) = (time_t)result;

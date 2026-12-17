@@ -91,6 +91,12 @@ see the Copyright file in the distribution for details.
     untrusted input. Buffers that grow incrementally inside the library (e.g. reading from files)
     still use the doubling allocation mode internally. To restore the old behaviour, call
     `xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeDouble, 1024)` in the application startup code.
+  - (xmlsec-openssl, xmlsec-nss, xmlsec-gnutls, xmlsec-mscng, **not backward compatible**) Enforced
+    the officially supported DSA parameter sets ([XML Signature 1.1, section 6.4.1](https://www.w3.org/TR/xmldsig-core1/#sec-DSA)):
+    the DSA-SHA1 signature transform accepts only DSA keys with a 160-bit order q and the DSA-SHA256
+    signature transform accepts only keys with a 256-bit order q; other combinations (e.g. a 1024-bit key
+    with DSA-SHA256 or a 2048-bit or 3072-bit key with DSA-SHA1) are now rejected with an error, matching
+    the behaviour of the other crypto backends.
   - (xmlsec-openssl, **not backward compatible**) Bumped the minimum supported version of LibreSSL to 4.0.0
     and BoringSSL to later than Oct 2024.
   - (xmlsec-openssl) Refactored RSA-OAEP implementation and added support for AWS-LC and BoringSSL.

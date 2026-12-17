@@ -597,6 +597,129 @@ xmlSecGnuTLSSignatureFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecGnuTLSSignatureCtx));
 }
 
+#ifndef XMLSEC_NO_DSA
+/* returns the size in bits of the DSA key order q value: the size of the
+ * minimal big-endian integer representation, ignoring any leading zero
+ * bytes; returns a negative value on error */
+static int
+xmlSecGnuTLSSignatureGetDsaKeyQSizeBits(const gnutls_datum_t* q) {
+    unsigned int i;
+    unsigned int bits;
+    unsigned char topByte;
+
+    xmlSecAssert2(q != NULL, -1);
+    xmlSecAssert2(q->data != NULL, -1);
+
+    /* skip the leading zero bytes */
+    for(i = 0; i < q->size; i++) {
+        if(q->data[i] != 0) {
+            break;
+        }
+    }
+    if(i == q->size) {
+        /* a zero q is not a valid DSA parameter */
+        return(-1);
+    }
+
+    bits = (q->size - i) * 8;
+    topByte = q->data[i];
+    while((topByte & 0x80) == 0) {
+        bits--;
+        topByte = (unsigned char)(topByte << 1);
+    }
+    return((int)bits);
+}
+
+/* only officially supported DSA parameter sets are accepted (XMLDSIG11
+ * Section 6.4.1): DSA-SHA1 is defined for the (1024, 160) set only and
+ * DSA-SHA256 for the (2048, 256) and (3072, 256) sets only; the
+ * (2048, 224) set is not used by the specification, so the key order q
+ * size must match the requirement of this transform */
+static int
+xmlSecGnuTLSSignatureCheckDsaKeyQSize(xmlSecTransformPtr transform, xmlSecKeyDataPtr key_data) {
+    gnutls_pubkey_t pubkey;
+    gnutls_privkey_t privkey;
+    gnutls_datum_t p, q, g, y, x;
+    int expectedBits = 0;
+    int qBits;
+    int err;
+
+    xmlSecAssert2(transform != NULL, -1);
+    xmlSecAssert2(key_data != NULL, -1);
+
+#ifndef XMLSEC_NO_SHA1
+    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformDsaSha1Id)) {
+        expectedBits = 160;
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+#ifndef XMLSEC_NO_SHA256
+    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformDsaSha256Id)) {
+        expectedBits = 256;
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+    {
+        xmlSecInternalError("unexpected DSA signature transform", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* use whichever key part is available: the public key part may be
+     * missing when the automatic extraction from the private key failed
+     * (some key types do not support pubkey export) */
+    pubkey = xmlSecGnuTLSKeyDataDsaGetPublicKey(key_data);
+    if(pubkey == NULL) {
+        privkey = xmlSecGnuTLSKeyDataDsaGetPrivateKey(key_data);
+        if(privkey == NULL) {
+            xmlSecInternalError("xmlSecGnuTLSKeyDataDsaGetPublicKey/xmlSecGnuTLSKeyDataDsaGetPrivateKey",
+                xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    }
+
+    memset(&p, 0, sizeof(p));
+    memset(&q, 0, sizeof(q));
+    memset(&g, 0, sizeof(g));
+    memset(&y, 0, sizeof(y));
+    memset(&x, 0, sizeof(x));
+
+    if(pubkey != NULL) {
+        /* NULL parameters are allowed since GnuTLS 3.4.1 */
+        err = gnutls_pubkey_export_dsa_raw(pubkey, NULL, &q, NULL, NULL);
+        if(err != GNUTLS_E_SUCCESS) {
+            xmlSecGnuTLSError("gnutls_pubkey_export_dsa_raw", err, xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    } else {
+        err = gnutls_privkey_export_dsa_raw(privkey, &p, &q, &g, &y, &x);
+        /* the other parameters are not needed; free them right away */
+        gnutls_free(p.data);
+        gnutls_free(g.data);
+        gnutls_free(y.data);
+        gnutls_free(x.data);
+        if(err != GNUTLS_E_SUCCESS) {
+            gnutls_free(q.data);
+            xmlSecGnuTLSError("gnutls_privkey_export_dsa_raw", err, xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    }
+
+    qBits = xmlSecGnuTLSSignatureGetDsaKeyQSizeBits(&q);
+    gnutls_free(q.data);
+    if(qBits < 0) {
+        xmlSecInternalError("xmlSecGnuTLSSignatureGetDsaKeyQSizeBits", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    if(qBits != expectedBits) {
+        xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecTransformGetName(transform),
+            "DSA key order q size (%d bits) does not match the %d bits required by this transform; "
+            "only officially supported DSA parameter sets are accepted", qBits, expectedBits);
+        return(-1);
+    }
+
+    return(0);
+}
+#endif /* XMLSEC_NO_DSA */
+
 static int
 xmlSecGnuTLSSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecGnuTLSSignatureCtxPtr ctx;
@@ -614,6 +737,19 @@ xmlSecGnuTLSSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
 
     value = xmlSecKeyGetValue(key);
     xmlSecAssert2(value != NULL, -1);
+
+#ifndef XMLSEC_NO_DSA
+    /* reject DSA keys whose order q size does not match the officially
+     * supported parameter sets for this transform */
+    if(ctx->keyId == xmlSecGnuTLSKeyDataDsaId) {
+        int ret;
+
+        ret = xmlSecGnuTLSSignatureCheckDsaKeyQSize(transform, value);
+        if(ret < 0) {
+            return(-1);
+        }
+    }
+#endif /* XMLSEC_NO_DSA */
 
     /* delete old data if any */
     if(ctx->keyData != NULL) {

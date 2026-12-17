@@ -759,6 +759,17 @@ xmlSecNssKeyTransportCtxFinal(
 
         /* pay attention to mechanism */
         if(ctx->cipher == CKM_RSA_PKCS) {
+            /* For CKM_RSA_PKCS, NSS softoken applies implicit rejection
+             * (a Bleichenbacher countermeasure): RSA_DecryptBlock always reports
+             * success and, for invalid PKCS#1 v1.5 padding, returns a
+             * deterministic synthetic plaintext instead of failing. A corrupted
+             * or tampered ciphertext of exactly the modulus size therefore
+             * "unwraps" successfully and the synthetic key is returned as the
+             * recovered session key. NSS offers no parameter to disable this
+             * (the OpenSSL backend sets OSSL_PKEY_PARAM_IMPLICIT_REJECTION so
+             * that bad padding fails loudly). The OAEP path below is unaffected:
+             * NSS RSA_DecryptOAEP uses explicit rejection and fails on bad
+             * padding. */
             /* target is the mechanism of the unwrapped symmetric key, which is
              * unknown here, so pass CKM_GENERIC_SECRET_KEY_GEN */
             symKey = PK11_PubUnwrapSymKey(ctx->prikey, &oriskv, CKM_GENERIC_SECRET_KEY_GEN, CKA_UNWRAP, 0);

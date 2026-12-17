@@ -377,8 +377,11 @@ xmlSecNssMLKEMExecute(
 }
 
 static int
-xmlSecNssMLKEMEncapsulate(xmlSecNssMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTextOut,
-                          xmlSecBufferPtr sharedSecretOut) {
+xmlSecNssMLKEMEncapsulate(
+    xmlSecNssMLKEMCtxPtr ctx,
+    xmlSecBufferPtr cipherTextOut,
+    xmlSecBufferPtr sharedSecretOut
+) {
     PK11SymKey* symKey = NULL;
     SECItem* ciphertext = NULL;
     SECItem* keyItem;
@@ -418,7 +421,16 @@ xmlSecNssMLKEMEncapsulate(xmlSecNssMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTextOu
      * content decryption */
     if(keyItem->len != KYBER_SHARED_SECRET_BYTES) {
         xmlSecInvalidSizeError("Shared secret", (xmlSecSize)keyItem->len,
-                               (xmlSecSize)KYBER_SHARED_SECRET_BYTES, NULL);
+            (xmlSecSize)KYBER_SHARED_SECRET_BYTES, NULL);
+        goto done;
+    }
+
+    /* validate the ciphertext size before writing either output so a
+     * mismatched ciphertext does not leave the shared secret behind in the
+     * output buffer (matches the OpenSSL and MSCng backends) */
+    if((xmlSecSize)ciphertext->len != ctx->ciphertextSize) {
+        xmlSecInvalidSizeError("Output ciphertext", (xmlSecSize)ciphertext->len,
+            ctx->ciphertextSize, NULL);
         goto done;
     }
 
@@ -430,11 +442,6 @@ xmlSecNssMLKEMEncapsulate(xmlSecNssMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTextOu
     }
 
     /* write the ciphertext */
-    if((xmlSecSize)ciphertext->len != ctx->ciphertextSize) {
-        xmlSecInvalidSizeError("Output ciphertext", (xmlSecSize)ciphertext->len,
-                               ctx->ciphertextSize, NULL);
-        goto done;
-    }
     if(xmlSecBufferSetData(cipherTextOut, ciphertext->data, ciphertext->len) < 0) {
         xmlSecInternalError2("xmlSecBufferSetData(ct)", NULL,
             "size=%u", ciphertext->len);
@@ -455,8 +462,11 @@ done:
 }
 
 static int
-xmlSecNssMLKEMDecapsulate(xmlSecNssMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTextIn,
-                          xmlSecBufferPtr sharedSecretOut) {
+xmlSecNssMLKEMDecapsulate(
+    xmlSecNssMLKEMCtxPtr ctx,
+    xmlSecBufferPtr cipherTextIn,
+    xmlSecBufferPtr sharedSecretOut
+) {
     PK11SymKey* symKey = NULL;
     SECItem* keyItem;
     SECItem ciphertext;
@@ -504,7 +514,7 @@ xmlSecNssMLKEMDecapsulate(xmlSecNssMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTextIn
      * content decryption */
     if(keyItem->len != KYBER_SHARED_SECRET_BYTES) {
         xmlSecInvalidSizeError("Shared secret", (xmlSecSize)keyItem->len,
-                               (xmlSecSize)KYBER_SHARED_SECRET_BYTES, NULL);
+            (xmlSecSize)KYBER_SHARED_SECRET_BYTES, NULL);
         goto done;
     }
 
@@ -640,13 +650,15 @@ xmlSecNssMLKEMProcess(xmlSecTransformPtr transform, xmlSecTransformCtxPtr transf
     if(transform->expectedOutputSize > 0) {
         xmlSecSize outSize = xmlSecBufferGetSize(out);
         if(transform->expectedOutputSize > outSize) {
-            xmlSecInvalidSizeLessThanError("Output data", outSize, transform->expectedOutputSize, xmlSecTransformGetName(transform));
+            xmlSecInvalidSizeLessThanError("Output data", outSize, transform->expectedOutputSize,
+                xmlSecTransformGetName(transform));
             return(-1);
         }
         if(transform->expectedOutputSize < outSize) {
             ret = xmlSecBufferSetSize(out, transform->expectedOutputSize);
             if(ret < 0) {
-                xmlSecInternalError2("xmlSecBufferSetSize", xmlSecTransformGetName(transform), "size=" XMLSEC_SIZE_FMT, transform->expectedOutputSize);
+                xmlSecInternalError2("xmlSecBufferSetSize", xmlSecTransformGetName(transform),
+                    "size=" XMLSEC_SIZE_FMT, transform->expectedOutputSize);
                 return(-1);
             }
         }

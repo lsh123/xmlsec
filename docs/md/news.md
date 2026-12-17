@@ -1,7 +1,117 @@
 # XML Security Library: News
-- **TBD**
+
+- **December 29, 2026**
   The [XML Security Library 1.3.14](download.md) release includes the following changes:
-  - TODO
+  - (xmlsec-core, **not backward compatible**) ML-KEM, ML-DSA, and SLH-DSA are now enabled
+    by default and the implementation follows [RFC9231 draft v12](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/).
+  - (xmlsec-core, **not backward compatible**) Digest and signature transforms now reject
+    empty (0-length) input with an error. To restore the old behaviour (allow empty
+    (0-length) input), use the `--allow-empty-input` command line option or set the
+    `XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT` flag in the `xmlSecDSigCtx` struct / the
+    `XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT` flag in the `xmlSecTransformCtx` struct
+    in your application code.
+  - (xmlsec-core, **not backward compatible**) Key agreement methods with `ConcatKDF` key derivation
+    method now fall back to the KDF digest output size as the derived key length when the uplevel
+    key requirements do not specify a key size.
+  - (xmlsec-core, **not backward compatible**) Added hard cap (adjustable at build time) on
+    maximum HKDF derived key length (`XMLSEC_HKDF_MAX_KEY_LENGTH`, 16320 bytes by default).
+  - (xmlsec-core) Fixed the XPointer transform identifier, the original one is kept as deprecated and
+    will be removed in the future.
+  - (xmlsec-core, **not backward compatible**) Added `--xpath-ops-limit` option and `xmlSecTransformCtxSetDefaultXpathOpsLimit`
+    helper function to control the limit on the number of XPath operations performed by XPath, XPath2 and XPointer transforms
+    (default: `1000000`; `0` disables the limit).
+  - (xmlsec-core, **not backward compatible**) Added `--uri-read-bytes-limit` option and `xmlSecTransformCtxSetDefaultUriReadBytesLimit`
+    helper function to control the limit on the total number of bytes read from a data source uri
+    (default: `0`, meaning the limit is disabled). Additionally, all callbacks for custom URI
+    handlers are now required.
+  - (xmlsec-core, **not backward compatible**) Added the `--max-key-info-children` option (and the `maxKeyInfoChildren`
+    field in the `xmlSecKeyInfoCtx` struct) to limit the number of dsig:KeyInfo child elements
+    processed when reading (default: `10`; `0` disables the limit).
+  - (xmlsec-core, **not backward compatible**) Processing of the `<dsig:RetrievalMethod/>` element now aborts
+    when its optional `Type` attribute specifies a key data class different from the class of the referenced
+    element. To restore the old behaviour (the `Type` attribute is only a hint), use the new
+    `--keyinfo-flags` option with the value `no-retrieval-method-stop-on-mismatch-href` or clear
+    XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF flag in the `flags` field of the `xmlSecKeyInfoCtx`
+    struct in your application code.
+  - (xmlsec-core, **not backward compatible**) Enforced the `<dsig:KeyInfo/>` node processing rule: the first
+    key value matching the key requirements wins and subsequent key values are ignored; a key value not matching
+    the key requirements is rejected with an error.
+  - (xmlsec-core, **not backward compatible**) Improved URIs classification for local URIs: URIs without
+    a scheme (relative references and plain paths such as `../secret.xml` or `C:/file.xml` on Windows) and
+    the case-insensitive local forms of the `file:` URI per RFC 8089 (no authority or the `localhost`
+    authority: `file:/...`, `file:///...`, `file://localhost/...`, and the non-standard rootless
+    `file:...` form) are now classified as `local` instead of `remote`; `file:` URIs with any other
+    authority (`file://host/...`) name a file on a remote host and remain `remote`. The applications or
+    command line tool users that relied on the previous classification (for example, using `remote` to
+    allow plain file paths via `--enabled-reference-uris` or `--enabled-retrieval-method-uris`) should
+    now use `local` instead.
+  - (xmlsec-core, **not backward compatible**) On Windows, uris that resolve to a UNC
+    network path (a path that begins with two separator characters, such as
+    `\\host\share\file.xml`, `file:////host/share/file.xml`, or a percent-encoded
+    variant such as `file:///%2F%2Fhost/share/file.xml`) are now classified as
+    `remote`, but the built-in file handler can still open them: Win32 path handling
+    resolves such a path to an outbound SMB connection authenticated with the
+    credentials of the process. Previously such uris were rejected by the file
+    handler. Applications that allow local uris only (via `xmlSecTransformUriTypeCheck()`
+    or the `--enabled-reference-uris` / `--enabled-retrieval-method-uris` command line
+    options) are not affected: UNC uris are `remote`.
+  - (xmlsec-core, **not backward compatible**) Added a strict version check for dynamically loaded xmlsec-crypto
+    libraries to ensure version compatibility.
+  - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.
+  - (xmlsec-core, **not backward compatible**) ID attributes (`--add-id-attr` command line option) are now
+    registered in the document IDs table only when they are not namespace-qualified. Applications that need to
+    register namespaced ID attributes should use the new `xmlSecAddIDsWithNs()` helper.
+  - (xmlsec-core, **not backward compatible**) Added a hard cap (adjustable at build time) on the number of
+    SourceId values collected from the `mdssi:RelationshipReference` elements processed by the Relationship
+    transform (`XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS`, 100 by default).
+  - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
+    `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the
+    `--enable-visa3d-hack` option) is deprecated and will be removed in the future.
+  - (xmlsec-core) The QName <-> Integer and QName <-> Bitmask mapping helpers (the `xmlSecQName2*()`
+    functions plus `xmlSecGetQName()`) are deprecated and will be removed in the future.
+  - (xmlsec-core, **not backward compatible**) The default buffer allocation mode was changed from
+    `xmlSecAllocModeDouble` to `xmlSecAllocModeExact` to reduce the memory used by buffers sized from
+    untrusted input. Buffers that grow incrementally inside the library (e.g. reading from files)
+    still use the doubling allocation mode internally. To restore the old behaviour, call
+    `xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeDouble, 1024)` in the application startup code.
+  - (xmlsec-openssl, xmlsec-nss, xmlsec-gnutls, xmlsec-mscng, **not backward compatible**) Enforced
+    the officially supported DSA parameter sets ([XML Signature 1.1, section 6.4.1](https://www.w3.org/TR/xmldsig-core1/#sec-DSA)):
+    the DSA-SHA1 signature transform accepts only DSA keys with a 160-bit order q and the DSA-SHA256
+    signature transform accepts only keys with a 256-bit order q; other combinations (e.g. a 1024-bit key
+    with DSA-SHA256 or a 2048-bit or 3072-bit key with DSA-SHA1) are now rejected with an error, matching
+    the behaviour of the other crypto backends.
+  - (xmlsec-openssl, **not backward compatible**) Bumped the minimum supported version of LibreSSL to 4.0.0
+    and BoringSSL to later than Oct 2024.
+  - (xmlsec-openssl) Refactored RSA-OAEP implementation and added support for AWS-LC and BoringSSL.
+  - (xmlsec-openssl) Added the `--rsa-pkcs1-allow-absent-digest-params` option (and the
+    `XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS` flag in the `xmlSecDSigCtx` struct / the
+    `XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS` flag in the `xmlSecTransformCtx` struct)
+    to accept RSA PKCS#1 v1.5 signatures where the DigestInfo digest algorithm parameters are absent
+    instead of ASN.1 NULL, as created by some older implementations. This is off by default.
+  - (xmlsec-nss) Added support for ML-DSA signature and ML-KEM key transport algorithms (requires NSS 3.129 or newer).
+  - (xmlsec-mscng) Added support for ML-DSA signature (requires Windows 11 version 25H2 or Windows Server 2025)
+    and ChaCha20-Poly1305 encryption algorithm (requires Windows 10 version 1803 or newer).
+  - (xmlsec-mscng, xmlsec-mscrypto, **not backward compatible**) Hardened certificates verification:
+    an issuer certificate must now be a CA certificate (the basic constraints extension must have
+    the cA flag set and, if the key usage extension is present, it must include the keyCertSign bit;
+    RFC 5280, sections 4.2.1.3 and 4.2.1.9); and if the basic constraints extension has pathLenConstraint set
+    then the certificate chain depth should not exceed it (RFC 5280, section 4.2.1.9).
+    Documents signed with certificates that violate the above constraints are now rejected, matching
+    the behaviour of the other crypto backends.
+  - (xmlsec-gnutls, **not backward compatible**) Bumped the minimum supported GnuTLS version from
+    3.8.3 to 3.8.4.
+  - (xmlsec-gcrypt, **not backward compatible**) Bumped the minimum supported libgcrypt version from
+    1.4.0 to 1.5.0.
+  - (xmlsec-build, **not backward compatible**) Disabled Triple DES and Triple DES KeyWrap
+    by default (use `--enable-des` option to re-enable both).
+  - (xmlsec-windows) Added per-algorithm options to `configure.ps1` (e.g. `aes=yes`, `md5=no`, `gost2012=yes`)
+    to enable / disable individual crypto algorithms, mirroring the `--enable-*` options of the `configure`
+    script with the same defaults.
+  - (xmlsec-docs) GOST-R3410-2001 algorithm is marked as "deprecated" (already disabled by default).
+  - (xmlsec-docs) SHA1 (and all derivatives); DSA; RSA-PKCS1 v1.5; ChaCha20 algorithms are marked
+    as "use discouraged". These algorithms will be deprecated in the future and disabled by default.
+  - (xmlsec-tests) Migrated tests using obsolete cryptographic algorithms to the modern version.
+    The ugpraded tests are placed in the `tests/*.modern` folders.
   - Many other small fixes (see [commit log](https://github.com/lsh123/xmlsec/commits/xmlsec_1_3_14) for more details).
 
 - **October 27, 2026**

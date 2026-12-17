@@ -15,7 +15,7 @@ see the Copyright file in the distribution for details.
 
 ## News
 
-- **TBD**
+- **December 29, 2026**
   The [XML Security Library 1.3.14](download.md) release includes the following changes:
   - (xmlsec-core, **not backward compatible**) ML-KEM, ML-DSA, and SLH-DSA are now enabled
     by default and the implementation follows [RFC9231 draft v12](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/).
@@ -255,20 +255,5 @@ see the Copyright file in the distribution for details.
   - (xmlsec-windows) Disabled old crypto algorithms (MD5, RIPEMD160), made "mscng" the default crypto engine on Windows, and
     added support for "legacy-features" flag for `configure.js`.
   - Several other small fixes (see [more details](https://github.com/lsh123/xmlsec/commits/1.3.7)).
-
-- **October 22, 2024**
-  The [XML Security Library 1.3.6](download.md) release includes the following changes:
-  - (xmlsec-openssl) Fixed build if OpenSSL 3.0 doesn't have engines support enabled.
-  - (xmlsec-mscng, xmlsec-mscrypto) Added support for multiple trusted certs with the same subject.
-  - (windows) Disabled iconv support by default (use `iconv=yes` option for `configure.js` to re-enable it).
-  - Several other small fixes (see [more details](https://github.com/lsh123/xmlsec/commits/1.3.6)).
-
-- **July 19, 2024**
-  The [XML Security Library 1.3.5 and legacy 1.2.41](download.md) releases include the following changes:
-  - (xmlsec-mscng, xmlsec-mscrypto) Improved certificates verification.
-  - (xmlsec-gnutls) Added support for self-signed certificates.
-  - (xmlsec-core) Fixed deprecated functions in LibXML2 2.13.1, including disabling HTTP support
-    by default (use `--enable-http` option to re-enable it).
-  - Several other small fixes (see [more details](https://github.com/lsh123/xmlsec/commits/xmlsec-1_2_x)).
 
 [News page](news.md)

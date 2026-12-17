@@ -16,8 +16,8 @@
 # pin all library versions include xmlsec (so we can build rc builds or rebuild specific versions if needed)
 libxml2_version="2.15.4"
 libxslt_version="1.1.45"
-openssl_version="4.0.3"
-xmlsec_version="1.3.14"
+openssl_version="4.1.1"
+xmlsec_version="1.3.14-rc1"
 
 orig_pwd=$(pwd)
 # "$0" may use Windows backslash separators (e.g. "scripts\build_windows.sh");

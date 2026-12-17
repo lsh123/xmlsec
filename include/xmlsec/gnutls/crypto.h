@@ -32,11 +32,13 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* \cond Exclude from Doxygen */
+
 /******************************************************************************
  *
- * Check for features available in the current version of GnuTLS.
+ * Disable unsupported features
  *
  *****************************************************************************/
+
 /* RSA-OAEP was added in GnuTLS 3.8.4 (2024) */
 #if GNUTLS_VERSION_NUMBER < 0x030804
 #define XMLSEC_NO_RSA_OAEP      1

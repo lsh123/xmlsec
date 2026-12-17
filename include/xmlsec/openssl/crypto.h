@@ -75,11 +75,11 @@
 
 /******************************************************************************
  *
- * OpenSSL and friends have different capabilities, so we need to define
- * what is supported and what is not.
+ * Disable unsupported features
  *
-*****************************************************************************/
-#if defined(XMLSEC_OPENSSL_IS_AWSLC)
+ *****************************************************************************/
+
+ #if defined(XMLSEC_OPENSSL_IS_AWSLC)
 #define XMLSEC_NO_DH                    1
 #define XMLSEC_NO_DSA                   1
 #define XMLSEC_NO_CAMELLIA              1

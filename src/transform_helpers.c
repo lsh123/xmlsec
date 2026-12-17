@@ -1374,17 +1374,11 @@ xmlSecTransformReadSignatureContext(xmlNodePtr signatureMethodNode, xmlSecBuffer
     /* try to read the signature context from the first child of the SignatureMethod element */
     cur = xmlSecGetNextElementNode(signatureMethodNode->children);
     if((cur != NULL) && xmlSecCheckNodeName(cur, xmlSecNodeSignatureContext, xmlSecNsSignatureContext)) {
-        ret = xmlSecBufferBase64NodeContentRead(res, cur);
+        /* the decoded length is capped during the read */
+        ret = xmlSecBufferBase64NodeContentReadWithMaxSize(res, cur,
+            XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
-            return(-1);
-        }
-
-        /* ensure length is not exceeded */
-        if(xmlSecBufferGetSize(res) > XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE) {
-            xmlSecInvalidNodeContentError3(cur, NULL,
-                "signature context length=" XMLSEC_SIZE_FMT " exceeds max expected length=" XMLSEC_SIZE_FMT,
-                xmlSecBufferGetSize(res), XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
+            xmlSecInternalError("xmlSecBufferBase64NodeContentReadWithMaxSize(SignatureContext)", NULL);
             return(-1);
         }
 
@@ -1493,9 +1487,11 @@ xmlSecTransformPbkdf2ParamsReadSalt(xmlSecTransformPbkdf2ParamsPtr params, xmlNo
         xmlSecInvalidNodeError(cur, xmlSecNodePbkdf2SaltSpecified, NULL);
         return(-1);
     }
-    ret = xmlSecBufferBase64NodeContentRead(&(params->salt), cur);
+    /* the decoded salt length is capped during the read */
+    ret = xmlSecBufferBase64NodeContentReadWithMaxSize(&(params->salt), cur,
+        XMLSEC_PBKDF2_MAX_SALT_LENGTH);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead(Salt)", NULL);
+        xmlSecInternalError("xmlSecBufferBase64NodeContentReadWithMaxSize(Salt)", NULL);
         return(-1);
     }
     /* PBKDF2 requires a non-empty salt */
@@ -1535,11 +1531,6 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
     ret = xmlSecTransformPbkdf2ParamsReadSalt(params, cur);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformPbkdf2ParamsReadSalt", NULL);
-        return(-1);
-    }
-    if(xmlSecBufferGetSize(&(params->salt)) > XMLSEC_PBKDF2_MAX_SALT_LENGTH) {
-        xmlSecInvalidSizeMoreThanError("Salt", xmlSecBufferGetSize(&(params->salt)),
-            XMLSEC_PBKDF2_MAX_SALT_LENGTH, NULL);
         return(-1);
     }
 
@@ -1710,32 +1701,26 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
 
     /* optional: Salt */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeHkdfSalt, xmlSecDSig2021MoreNs))) {
-        ret = xmlSecBufferBase64NodeContentRead(&(params->salt), cur);
+        /* the decoded salt length is capped during the read */
+        ret = xmlSecBufferBase64NodeContentReadWithMaxSize(&(params->salt), cur,
+            XMLSEC_HKDF_MAX_SALT_LENGTH);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferBase64NodeContentRead(salt)", NULL);
+            xmlSecInternalError("xmlSecBufferBase64NodeContentReadWithMaxSize(salt)", NULL);
             return(-1);
         }
         cur = xmlSecGetNextElementNode(cur->next);
-    }
-    if(xmlSecBufferGetSize(&(params->salt)) > XMLSEC_HKDF_MAX_SALT_LENGTH) {
-        xmlSecInvalidSizeMoreThanError("Salt", xmlSecBufferGetSize(&(params->salt)),
-            XMLSEC_HKDF_MAX_SALT_LENGTH, NULL);
-        return(-1);
     }
 
     /* optional: Info */
     if((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeHkdfInfo, xmlSecDSig2021MoreNs))) {
-        ret = xmlSecBufferBase64NodeContentRead(&(params->info), cur);
+        /* the decoded info length is capped during the read */
+        ret = xmlSecBufferBase64NodeContentReadWithMaxSize(&(params->info), cur,
+            XMLSEC_HKDF_MAX_INFO_LENGTH);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferBase64NodeContentRead(info)", NULL);
+            xmlSecInternalError("xmlSecBufferBase64NodeContentReadWithMaxSize(info)", NULL);
             return(-1);
         }
         cur = xmlSecGetNextElementNode(cur->next);
-    }
-    if(xmlSecBufferGetSize(&(params->info)) > XMLSEC_HKDF_MAX_INFO_LENGTH) {
-        xmlSecInvalidSizeMoreThanError("Info", xmlSecBufferGetSize(&(params->info)),
-            XMLSEC_HKDF_MAX_INFO_LENGTH, NULL);
-        return(-1);
     }
 
     /* optional: KeyLength */
@@ -2189,19 +2174,11 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
                 xmlSecNodeAlreadyPresentError(node, xmlSecNodeRsaOAEPparams, NULL);
                 return(-1);
             }
-            ret = xmlSecBufferBase64NodeContentRead(&(oaepParams->oaepParams), cur);
+            /* the decoded OAEPparams size is capped */
+            ret = xmlSecBufferBase64NodeContentReadWithMaxSize(&(oaepParams->oaepParams), cur,
+                XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecBufferBase64NodeContentRead", NULL);
-                return(-1);
-            }
-            if(xmlSecBufferGetSize(&(oaepParams->oaepParams)) > XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE) {
-                /* this is the only bound on the decoded OAEPparams size: the node content
-                 * is decoded as a whole (and entity references, only present in the tree
-                 * if the caller disables XML_PARSE_NOENT, can make it bigger than the
-                 * serialized text), so this check must not be removed as a "duplicate" */
-                xmlSecInvalidSizeMoreThanError("decoded OAEPparams size",
-                    xmlSecBufferGetSize(&(oaepParams->oaepParams)),
-                    XMLSEC_RSA_OAEP_PARAMS_MAX_SIZE, NULL);
+                xmlSecInternalError("xmlSecBufferBase64NodeContentReadWithMaxSize", NULL);
                 return(-1);
             }
             /* the decoded value can legitimately be empty, so the buffer size

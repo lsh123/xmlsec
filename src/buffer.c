@@ -762,6 +762,86 @@ done:
 }
 
 /**
+ * @brief Reads and base64-decodes a node's content into the buffer with a maximum size.
+ * @details Reads the content of the @p node, base64 decodes it and stores the
+ * result in the buffer. The read fails and the buffer is left empty if the
+ * decoded data would be longer than @p maxSize bytes. An empty node content
+ * decodes to zero-length data and is accepted for any @p maxSize (including 0).
+ * @param buf the pointer to buffer object.
+ * @param node the pointer to node.
+ * @param maxSize the maximum number of decoded bytes to accept.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecBufferBase64NodeContentReadWithMaxSize(
+    xmlSecBufferPtr buf,
+    xmlNodePtr node,
+    xmlSecSize maxSize
+) {
+    xmlChar* content = NULL;
+    xmlSecSize contentLen;
+    xmlSecSize outWritten;
+    int ret;
+    int res = -1;
+
+    xmlSecAssert2(buf != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
+    xmlSecAssert2(maxSize > 0, -1);
+
+    content = xmlSecGetNodeContentAndTrim(node);
+    if(content == NULL) {
+        xmlSecInternalError("xmlSecGetNodeContentAndTrim", NULL);
+        goto done;
+    }
+    contentLen = xmlSecStrlen(content);
+    if(contentLen == 0) {
+        /* empty string is valid base64 for zero-length data */
+        ret = xmlSecBufferSetSize(buf, 0);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecBufferSetSize", NULL);
+            /* wipe buffer */
+            xmlSecBufferEmpty(buf);
+            goto done;
+        }
+        res = 0;
+        goto done;
+    }
+
+    ret = xmlSecBufferSetMaxSize(buf, maxSize);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBufferSetMaxSize", NULL);
+        /* wipe buffer */
+        xmlSecBufferEmpty(buf);
+        goto done;
+    }
+
+    ret = xmlSecBase64Decode_ex(content, xmlSecBufferGetData(buf), maxSize, &outWritten);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBase64Decode_ex", NULL);
+        /* wipe the partially-decoded content; the buffer capacity remains unchanged */
+        xmlSecBufferEmpty(buf);
+        goto done;
+    }
+
+    ret = xmlSecBufferSetSize(buf, outWritten);
+    if(ret < 0) {
+        xmlSecInternalError2("xmlSecBufferSetSize", NULL, "size=" XMLSEC_SIZE_FMT, outWritten);
+        /* wipe the decoded content; the buffer capacity remains unchanged */
+        xmlSecBufferEmpty(buf);
+        goto done;
+    }
+
+    /* success */
+    res = 0;
+
+done:
+    if(content != NULL) {
+        xmlFree(content);
+    }
+    return(res);
+}
+
+/**
  * @brief Appends the base64-encoded buffer data to the node content.
  * @details Appends the base64 encoded buffer data to the content of the @p node
  * (the encoded data is added after any content the node already has).

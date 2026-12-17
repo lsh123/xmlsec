@@ -954,9 +954,14 @@ xmlSecMSCryptoCertAdopt(PCCERT_CONTEXT pCert, xmlSecKeyDataType type) {
 #endif /* XMLSEC_NO_DSA */
 
 #ifndef XMLSEC_NO_GOST
-    if (!strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_MAGPRO_PUBKEY_SIGN_R3410_2001_CP) ||
+    /* GOST R34.10 public key OIDs: CryptoPro and MagPro/CryptoCom variants of
+     * both the R34.10-94 and R34.10-2001 parameter sets */
+    if (
+        !strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_MAGPRO_PUBKEY_SIGN_R3410_2001_CP) ||
         !strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_MAGPRO_PUBKEY_SIGN_R3410_2001) ||
-          !strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_MAGPRO_PUBKEY_SIGN_R3410_94_CP)) {
+        !strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_MAGPRO_PUBKEY_SIGN_R3410_94_CP) ||
+        !strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_MAGPRO_PUBKEY_SIGN_R3410_94)
+    ) {
         data = xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataGost2001Id);
         if(data == NULL) {
                 xmlSecInternalError("xmlSecKeyDataCreate(KeyDataGost2001Id)", NULL);
@@ -965,6 +970,15 @@ xmlSecMSCryptoCertAdopt(PCCERT_CONTEXT pCert, xmlSecKeyDataType type) {
     }
 #endif /* XMLSEC_NO_GOST */
 #ifndef XMLSEC_NO_GOST2012
+    /* Note: the szOID_CP_GOST_R3411_12_{256,512}_R3410 OIDs are
+     * CRYPT_SIGN_ALG_OID_GROUP_ID (signature algorithm) OIDs, not
+     * CRYPT_PUBKEY_ALG_OID_GROUP_ID (public key) OIDs, so a conforming
+     * certificate's SubjectPublicKeyInfo.Algorithm would carry the public
+     * key OID instead. They are matched here as leniency for non-standard
+     * certificates carrying a signature OID in their SPKI; whether
+     * CryptImportPublicKeyInfo() accepts such a certificate depends on the
+     * installed CSP, so keep these matches unless verified against a real
+     * CryptoPro/MagPro CSP. */
     if (!strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_CP_GOST_R3410_12_256) ||
         !strcmp(pCert->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId,  szOID_CP_GOST_R3411_12_256_R3410)) {
         data = xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataGost2012_256Id);

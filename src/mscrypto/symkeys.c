@@ -437,7 +437,7 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         if((dwLastError != (DWORD)NTE_NO_MORE_ITEMS) && (dwLastError != (DWORD)ERROR_NO_MORE_ITEMS)) {
             xmlSecMSCryptoError("CryptGetProvParam", NULL);
         } else {
-            xmlSecMSCryptoError2("CryptGetProvParam", NULL, "algId=%u is not supported", algId);
+            xmlSecMSCryptoError2("CryptGetProvParam", NULL, "algId=%lu is not supported", (unsigned long)algId);
         }
         goto done;
     }
@@ -450,13 +450,13 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
          * PP_ENUMALGS_EX contains the key size without the padding so we can't use it.
          */
         if(!CryptGenKey(hProv, algId, 0, &hTempKey)) {
-            xmlSecMSCryptoError2("CryptGenKey", NULL, "algId=%u", algId);
+            xmlSecMSCryptoError2("CryptGenKey", NULL, "algId=%lu", (unsigned long)algId);
             goto done;
         }
 
         dwSize = sizeof(dwProvSessionKeySize);
         if(!CryptGetKeyParam(hTempKey, KP_KEYLEN, (LPBYTE)&dwProvSessionKeySize, &dwSize, 0)) {
-            xmlSecMSCryptoError2("CryptGetKeyParam(KP_KEYLEN)", NULL, "algId=%u", algId);
+            xmlSecMSCryptoError2("CryptGetKeyParam(KP_KEYLEN)", NULL, "algId=%lu", (unsigned long)algId);
             if(!CryptDestroyKey(hTempKey)) {
                 xmlSecMSCryptoError("CryptDestroyKey", NULL);
             }
@@ -482,14 +482,16 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
     /* Get private key's algorithm */
     dwSize = sizeof(ALG_ID);
     if(!CryptGetKeyParam(hPrivateKey, KP_ALGID, (LPBYTE)&dwPrivKeyAlg, &dwSize, 0)) {
-        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_ALGID)", NULL, "failed to get private key algorithm for session key algId=%u", algId);
+        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_ALGID)", NULL,
+            "failed to get private key algorithm for session key algId=%lu", (unsigned long)algId);
         goto done;
     }
 
     /* Get private key's length in bits */
     dwSize = sizeof(dwPublicKeySize);
     if(!CryptGetKeyParam(hPrivateKey, KP_KEYLEN, (LPBYTE)&dwPublicKeySize, &dwSize, 0)) {
-        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_KEYLEN)", NULL, "failed to get private key length for session key algId=%u", algId);
+        xmlSecMSCryptoError2("CryptGetKeyParam(hPrivateKey, KP_KEYLEN)", NULL,
+            "failed to get private key length for session key algId=%lu", (unsigned long)algId);
         goto done;
     }
 
@@ -564,7 +566,7 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
     keyBlob[keyBlobLen - 2] = 2;
 
     if(!CryptImportKey(hProv, keyBlob, keyBlobLen, hPrivateKey, CRYPT_EXPORTABLE, hSessionKey)) {
-        xmlSecMSCryptoError2("CryptImportKey", NULL, "algId=%u", algId);
+        xmlSecMSCryptoError2("CryptImportKey", NULL, "algId=%lu", (unsigned long)algId);
         goto done;
     }
 

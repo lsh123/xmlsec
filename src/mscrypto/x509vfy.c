@@ -1507,8 +1507,10 @@ xmlSecMSCryptoX509StoreAdoptKeyStore (xmlSecKeyDataStorePtr store, HCERTSTORE ke
  * consults CRLs embedded in the document, and the WinAPI chain-engine path
  * (which performs CDP-based revocation checking) runs only when the manual
  * path fails. A chain anchored in a trusted store with no document CRLs
- * therefore undergoes no revocation check. This behavior matches the mscng
- * backend.
+ * therefore undergoes no revocation check. (The mscng backend differs here:
+ * its manual builder consults CRLs loaded via xmlSecMSCngAppKeysMngrCrlLoad*
+ * into a separate memory store rather than document CRLs, and runtime CRL
+ * loading is unimplemented in mscrypto.)
  * @param store the pointer to the X509 key data store instance.
  * @param trustedStore the pointer to certs store.
  * @return 0 on success or a negative value if an error occurs.

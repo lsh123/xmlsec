@@ -271,12 +271,10 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
 
     /* first attempt: try to find the cert with a full-blown subject DN */
 #ifndef XMLSEC_NO_X509
-    if(NULL == pCertContext) {
-        pCertContext = xmlSecMSCryptoX509FindCertBySubject(
-            hStoreHandle,
-            tstrName,
-            X509_ASN_ENCODING | PKCS_7_ASN_ENCODING);
-    }
+    pCertContext = xmlSecMSCryptoX509FindCertBySubject(
+        hStoreHandle,
+        tstrName,
+        X509_ASN_ENCODING | PKCS_7_ASN_ENCODING);
 #endif /* XMLSEC_NO_X509 */
 
     /*
@@ -445,7 +443,7 @@ xmlSecMSCryptoKeysStoreFindKey(xmlSecKeyStorePtr store, const xmlChar* name,
     }
 
     /* Next try to find the key in the MS Certificate store, and construct an xmlSecKey.
-    *  we must have a name to lookup keys in the certificate store.
+    *  We must have a name to look up keys in the certificate store.
     */
     if (name == NULL) {
         goto done;

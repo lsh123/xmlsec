@@ -328,6 +328,15 @@ xmlSecMSCryptoKWDes3Sha1(xmlSecTransformPtr transform,
     xmlSecAssert2(ctx->sha1CryptProvider != 0, -1);
     xmlSecAssert2(ctx->sha1AlgorithmIdentifier != 0, -1);
 
+    /* the output buffer must fit the 20-byte SHA-1 digest; validate before
+     * any crypto operation so a too-small buffer fails fast (matches the
+     * validate-then-work ordering used by the encrypt/decrypt callbacks
+     * in this file) */
+    if(outSize < XMLSEC_KW_DES3_SHA_DIGEST_LENGTH) {
+        xmlSecInvalidSizeLessThanError("outSize", outSize, XMLSEC_KW_DES3_SHA_DIGEST_LENGTH, NULL);
+        return(-1);
+    }
+
     /* create */
     ret = CryptCreateHash(ctx->sha1CryptProvider,
         ctx->sha1AlgorithmIdentifier,
@@ -347,12 +356,6 @@ xmlSecMSCryptoKWDes3Sha1(xmlSecTransformPtr transform,
     ret = CryptHashData(mscHash, in, dwInSize, 0);
     if(ret == 0) {
         xmlSecMSCryptoError2("CryptHashData", NULL, "size=" XMLSEC_SIZE_FMT, inSize);
-        goto done;
-    }
-
-    /* the output buffer must fit the 20-byte SHA-1 digest */
-    if(outSize < XMLSEC_KW_DES3_SHA_DIGEST_LENGTH) {
-        xmlSecInvalidSizeLessThanError("outSize", outSize, XMLSEC_KW_DES3_SHA_DIGEST_LENGTH, NULL);
         goto done;
     }
 

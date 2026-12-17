@@ -1341,148 +1341,39 @@ xmlSecTransformHmacVerify(const xmlSecByte* data, xmlSecSize dataSize,
 
 #if !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA)
 
-
-static xmlNodePtr
-xmlSecTransformReadContextStringFromObjectGetSignatureNode(xmlNodePtr signatureMethodNode) {
-    xmlSecAssert2(signatureMethodNode != NULL, NULL);
-
-    /* Parent of SignatureMethod should be SignedInfo */
-    if(signatureMethodNode->parent == NULL) {
-        return(NULL);
-    }
-    if(xmlSecCheckNodeName(signatureMethodNode->parent, xmlSecNodeSignedInfo, xmlSecDSigNs) == 0) {
-        return(NULL);
-    }
-    /* Parent of SignedInfo should be Signature */
-    if(signatureMethodNode->parent->parent == NULL) {
-        return(NULL);
-    }
-    if(xmlSecCheckNodeName(signatureMethodNode->parent->parent, xmlSecNodeSignature, xmlSecDSigNs) == 0) {
-        return(NULL);
-    }
-
-    /* success! */
-    return(signatureMethodNode->parent->parent);
-}
-
 /*
- * The context string element may be placed in a <ds:Object> element of
- * the <ds:Signature>:
+ * SignatureContext element parser.
  *
- *   <ds:Signature>
- *     ...
- *     <ds:Object>
- *       <mldsa:SignatureContext>base64 encoded context string</mldsa:SignatureContext>
- *     </ds:Object>
- *   </ds:Signature>
+ * CURRENT RFC DRAFT: https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/
  *
- * The <ds:SignatureMethod> node is a child of the <ds:SignedInfo> element,
- * which is a child of the <ds:Signature> element. If the structure is not
- * as expected (the function called outside of the standard <ds:Signature>
- * processing flow), there is nothing to read.
+ * Schema:
  *
- * Note that <ds:Object> is outside of <ds:SignedInfo> and is therefore not
- * integrity-protected by the signature value unless some <ds:Reference> of
- * the containing <ds:Signature> explicitly targets it. An attacker able to
- * modify the document can add a context string element there (or, when the
- * signer used the <ds:SignatureMethod> placement, inject a duplicate that
- * trips the "not more than one SignatureContext element" check below) and
- * change or invalidate the effective context string of an otherwise untouched
- * signature. This cannot lead to a forgery: the context string participates
- * in the signature computation, so a changed context string makes the
- * verification fail, and a duplicate context element is rejected with an
- * error. The practical impact is malleability/availability, so callers
- * relying on the <ds:Object> placement should require the <ds:Object> to be
- * covered by a <ds:Reference>.
+ * <xs:simpleType name="SignatureContextType">
+ *  <xs:restriction base="xs:base64Binary">
+ *   <xs:maxLength value="255"/>
+ *  </xs:restriction>
+ * </xs:simpleType>
+ * <xs:element name="SignatureContext" type="dsig-more26:SignatureContextType"/>
+ *
+ * Example:
+ *
+ * <SignatureMethod Algorithm="http://www.w3.org/2026/08/xmldsig-more#ml-dsa-44">
+ *   <dsig-more26:SignatureContext>base64 encoded signature context</dsig-more26:SignatureContext>
+ * </SignatureMethod>
+ *
  */
-static int
-xmlSecTransformReadContextStringFromObject(
-    xmlNodePtr signatureMethodNode,
-    const xmlChar* name,
-    const xmlChar* ns,
-    xmlSecSize maxSize,
-    xmlSecBufferPtr res,
-    int contextStringsFound
-) {
-    xmlNodePtr signatureNode;
-    xmlNodePtr objectNode;
-    xmlNodePtr objNodeChild;
-    int ret;
-
-    xmlSecAssert2(signatureMethodNode != NULL, -1);
-    xmlSecAssert2(name != NULL, -1);
-    xmlSecAssert2(ns != NULL, -1);
-    xmlSecAssert2(maxSize > 0, -1);
-    xmlSecAssert2(res != NULL, -1);
-
-
-    /* get <ds:Signature> node */
-    signatureNode = xmlSecTransformReadContextStringFromObjectGetSignatureNode(signatureMethodNode);
-    if(signatureNode == NULL) {
-        return(0);
-    }
-
-    /*
-     * Not more than one context string element is allowed per signature: the
-     * context string may have already been read from the <ds:SignatureMethod>
-     * element. The element is counted (instead of checking the result buffer)
-     * because an empty (zero-byte) context string element is legal.
-     */
-    for(objectNode = xmlSecGetNextElementNode(signatureNode->children); objectNode != NULL; objectNode = xmlSecGetNextElementNode(objectNode->next)) {
-        if(!xmlSecCheckNodeName(objectNode, xmlSecNodeObject, xmlSecDSigNs)) {
-            continue;
-        }
-
-        /* process children of <ds:Object> */
-        for(objNodeChild = xmlSecGetNextElementNode(objectNode->children); objNodeChild != NULL; objNodeChild = xmlSecGetNextElementNode(objNodeChild->next)) {
-            if(!xmlSecCheckNodeName(objNodeChild, name, ns)) {
-                continue;
-            }
-            if(contextStringsFound != 0) {
-                xmlSecInvalidNodeContentError(objNodeChild, NULL, "more than one SignatureContext element is not allowed");
-                return(-1);
-            }
-            contextStringsFound = 1;
-
-            ret = xmlSecBufferBase64NodeContentRead(res, objNodeChild);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
-                return(-1);
-            }
-
-            /* ensure length is not exceeded */
-            if(xmlSecBufferGetSize(res) > maxSize) {
-                xmlSecInvalidNodeContentError3(objNodeChild, NULL,
-                    "context string length=" XMLSEC_SIZE_FMT " exceeds max expected length=" XMLSEC_SIZE_FMT,
-                    xmlSecBufferGetSize(res), maxSize);
-                return(-1);
-            }
-        }
-    }
-
-    return(0);
-}
-
-static int
-xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
-    xmlNodePtr signatureMethodNode,
-    const xmlChar* name,
-    const xmlChar* ns,
-    xmlSecSize maxSize,
-    xmlSecBufferPtr res
-) {
+int
+xmlSecTransformReadSignatureContext(xmlNodePtr signatureMethodNode, xmlSecBufferPtr res) {
     xmlNodePtr cur;
-    int contextStringsFound = 0;
     int ret;
 
     xmlSecAssert2(signatureMethodNode != NULL, -1);
     xmlSecAssert2(res != NULL, -1);
     xmlSecAssert2(xmlSecBufferIsEmpty(res), -1);
 
-
-    /* try to read the context string from the first child of the SignatureMethod element */
+    /* try to read the signature context from the first child of the SignatureMethod element */
     cur = xmlSecGetNextElementNode(signatureMethodNode->children);
-    if((cur != NULL) && xmlSecCheckNodeName(cur, name, ns)) {
+    if((cur != NULL) && xmlSecCheckNodeName(cur, xmlSecNodeSignatureContext, xmlSecNsSignatureContext)) {
         ret = xmlSecBufferBase64NodeContentRead(res, cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferBase64NodeContentRead(SignatureContext)", NULL);
@@ -1490,14 +1381,14 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
         }
 
         /* ensure length is not exceeded */
-        if(xmlSecBufferGetSize(res) > maxSize) {
+        if(xmlSecBufferGetSize(res) > XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE) {
             xmlSecInvalidNodeContentError3(cur, NULL,
-                "context string length=" XMLSEC_SIZE_FMT " exceeds max expected length=" XMLSEC_SIZE_FMT,
-                xmlSecBufferGetSize(res), maxSize);
+                "signature context length=" XMLSEC_SIZE_FMT " exceeds max expected length=" XMLSEC_SIZE_FMT,
+                xmlSecBufferGetSize(res), XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE);
             return(-1);
         }
-        contextStringsFound = 1;
 
+        /* move to the next element node */
         cur = xmlSecGetNextElementNode(cur->next);
     }
 
@@ -1507,167 +1398,11 @@ xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
         return(-1);
     }
 
-    /* the context string may also be placed in a <ds:Object> element of the
-     * containing <ds:Signature>; not more than one context string element
-     * is allowed per signature */
-    ret = xmlSecTransformReadContextStringFromObject(signatureMethodNode, name, ns, maxSize, res, contextStringsFound);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformReadContextStringFromObject", NULL);
-        return(-1);
-    }
-
     /* done */
     return(0);
 }
 
 #endif /* !XMLSEC_NO_MLDSA || !XMLSEC_NO_SLHDSA || !XMLSEC_NO_EDDSA */
-
-
-/* ML-DSA */
-#ifndef XMLSEC_NO_MLDSA
-
-
-/*
- * THIS IS EXPERIMENTAL (CURRENT RFC DRAFT: https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/):
- *
- * The context string may be placed in the <SignatureMethod> element:
- *
- * <SignatureMethod Algorithm="http://www.w3.org/2026/08/xmldsig-more#ml-dsa-44">
- *   <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
- * </SignatureMethod>
- *
- * or in a <ds:Object> element of the containing <ds:Signature>:
- *
- * <Signature>
- *   ...
- *   <Object>
- *     <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
- *   </Object>
- * </Signature>
- *
- * Not more than one context string element is allowed per signature.
- */
-int
-xmlSecTransformMLDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
-    int ret;
-
-    xmlSecAssert2(node != NULL, -1);
-    xmlSecAssert2(res != NULL, -1);
-
-    ret = xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
-        node,
-        xmlSecNodeMLDSAContextString,
-        xmlSecNsMLDSAContextString,
-        XMLSEC_MLDSA_MAX_SIZE,
-        res
-    );
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes", NULL);
-        return(-1);
-    }
-
-    /* done */
-    return(0);
-}
-#endif /* XMLSEC_NO_MLDSA */
-
-
-/* SLH-DSA */
-#ifndef XMLSEC_NO_SLHDSA
-
-/*
- * THIS IS EXPERIMENTAL AND NON-STANDARD: the context string element
- * is not defined by the draft specification.
- *
- * The context string may be placed in the <SignatureMethod> element:
- *
- * <SignatureMethod Algorithm="http://www.w3.org/2026/08/xmldsig-more#slh-dsa-sha2-128s">
- *   <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
- * </SignatureMethod>
- *
- * or in a <ds:Object> element of the containing <ds:Signature>:
- *
- * <Signature>
- *   ...
- *   <Object>
- *     <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
- *   </Object>
- * </Signature>
- *
- * Not more than one context string element is allowed per signature.
- */
-int
-xmlSecTransformSLHDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
-    int ret;
-
-    xmlSecAssert2(node != NULL, -1);
-    xmlSecAssert2(res != NULL, -1);
-
-    ret = xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
-        node,
-        xmlSecNodeSLHDSAContextString,
-        xmlSecNsSLHDSAContextString,
-        XMLSEC_SLHDSA_MAX_SIZE,
-        res
-    );
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes", NULL);
-        return(-1);
-    }
-
-    /* done */
-    return(0);
-}
-#endif /* XMLSEC_NO_SLHDSA */
-
-
-/* EdDSA */
-#ifndef XMLSEC_NO_EDDSA
-
-/*
- * THIS IS EXPERIMENTAL AND NON-STANDARD: the context string element
- * is not defined by the draft specification.
- *
- * The context string may be placed in the <SignatureMethod> element:
- *
- * <SignatureMethod Algorithm="http://www.w3.org/2021/04/xmldsig-more#eddsa-ed25519ctx">
- *   <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
- * </SignatureMethod>
- *
- * or in a <ds:Object> element of the containing <ds:Signature>:
- *
- * <Signature>
- *   ...
- *   <Object>
- *     <dsig-more26:SignatureContext>base64 encoded context string</dsig-more26:SignatureContext>
- *   </Object>
- * </Signature>
- *
- * Not more than one context string element is allowed per signature.
- */
-int
-xmlSecTransformEdDSAReadContextString(xmlNodePtr node, xmlSecBufferPtr res) {
-    int ret;
-
-    xmlSecAssert2(node != NULL, -1);
-    xmlSecAssert2(res != NULL, -1);
-
-    ret = xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes(
-        node,
-        xmlSecNodeEdDSAContextString,
-        xmlSecNsEdDSAContextString,
-        XMLSEC_EDDSA_MAX_SIZE,
-        res
-    );
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformReadContextStringFromSignatureMethodOrObjectNodes", NULL);
-        return(-1);
-    }
-
-    /* done */
-    return(0);
-}
-#endif /* XMLSEC_NO_EDDSA */
 
 
 /* PBKDF2 */

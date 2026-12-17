@@ -105,6 +105,14 @@ XMLSEC_EXPORT_VAR const xmlChar xmlSecAttrRecipient[];
 
 /******************************************************************************
  *
+ * Shared SignatureContext element
+ *
+ *****************************************************************************/
+XMLSEC_EXPORT_VAR const xmlChar xmlSecNsSignatureContext[];
+XMLSEC_EXPORT_VAR const xmlChar xmlSecNodeSignatureContext[];
+
+/******************************************************************************
+ *
  * AES strings
  *
  *****************************************************************************/
@@ -451,9 +459,6 @@ XMLSEC_EXPORT_VAR const xmlChar xmlSecNameMLDSAKeyValue[];
  * ML-DSA signature transform strings
  *
  *****************************************************************************/
-XMLSEC_EXPORT_VAR const xmlChar xmlSecNsMLDSAContextString[];
-XMLSEC_EXPORT_VAR const xmlChar xmlSecNodeMLDSAContextString[];
-
 XMLSEC_EXPORT_VAR const xmlChar xmlSecNameMLDSA44[];
 XMLSEC_EXPORT_VAR const xmlChar xmlSecHrefMLDSA44[];
 
@@ -497,9 +502,6 @@ XMLSEC_EXPORT_VAR const xmlChar xmlSecNameSLHDSAKeyValue[];
  * SLH-DSA signature transform strings
  *
  *****************************************************************************/
-XMLSEC_EXPORT_VAR const xmlChar xmlSecNsSLHDSAContextString[];
-XMLSEC_EXPORT_VAR const xmlChar xmlSecNodeSLHDSAContextString[];
-
 XMLSEC_EXPORT_VAR const xmlChar xmlSecNameSLHDSA_SHA2_128f[];
 XMLSEC_EXPORT_VAR const xmlChar xmlSecHrefSLHDSA_SHA2_128f[];
 
@@ -531,9 +533,6 @@ XMLSEC_EXPORT_VAR const xmlChar xmlSecNameEdDSAKeyValue[];
  * EdDSA signature transform strings
  *
  *****************************************************************************/
-XMLSEC_EXPORT_VAR const xmlChar xmlSecNsEdDSAContextString[];
-XMLSEC_EXPORT_VAR const xmlChar xmlSecNodeEdDSAContextString[];
-
 XMLSEC_EXPORT_VAR const xmlChar xmlSecNameEdDSAEd25519[];
 XMLSEC_EXPORT_VAR const xmlChar xmlSecHrefEdDSAEd25519[];
 

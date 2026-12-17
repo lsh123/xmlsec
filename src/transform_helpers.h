@@ -155,34 +155,21 @@ XMLSEC_EXPORT int   xmlSecTransformHmacVerify             (const xmlSecByte *dat
 
 #endif /* XMLSEC_NO_HMAC */
 
-/* ML-DSA (https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) */
-#ifndef XMLSEC_NO_MLDSA
 
-#define XMLSEC_MLDSA_MAX_SIZE   ((xmlSecSize)255)
+#if !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA)
 
-XMLSEC_EXPORT int   xmlSecTransformMLDSAReadContextString (xmlNodePtr node,
-                                                           xmlSecBufferPtr res);
-#endif /* XMLSEC_NO_MLDSA */
+/**
+ * SignatureContext element parser.
+ *
+ * CURRENT RFC DRAFT: https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/
+ */
 
+ /* The decoded signature context MUST NOT exceed 255 octets. */
+#define XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE                   ((xmlSecSize)255)
 
-/* SLH-DSA (https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/) */
-#ifndef XMLSEC_NO_SLHDSA
-
-#define XMLSEC_SLHDSA_MAX_SIZE  ((xmlSecSize)255)
-
-XMLSEC_EXPORT int   xmlSecTransformSLHDSAReadContextString (xmlNodePtr node,
-                                                            xmlSecBufferPtr res);
-#endif /* XMLSEC_NO_SLHDSA */
-
-
-/* EdDSA */
-#ifndef XMLSEC_NO_EDDSA
-
-#define XMLSEC_EDDSA_MAX_SIZE   ((xmlSecSize)255)
-
-XMLSEC_EXPORT int   xmlSecTransformEdDSAReadContextString (xmlNodePtr node,
-                                                           xmlSecBufferPtr res);
-#endif /* XMLSEC_NO_EDDSA */
+XMLSEC_EXPORT int   xmlSecTransformReadSignatureContext     (xmlNodePtr signatureMethodNode,
+                                                             xmlSecBufferPtr res);
+#endif /* !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA) */
 
 
 /* PBKDF2 */
@@ -257,7 +244,7 @@ XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsRead          (xmlSecTransformPbk
  * against oversized buffer allocations (denial of service) when processing
  * untrusted documents. RFC 5869 does not cap the salt length (its test
  * vector A.2 uses an 80-octet salt with SHA-256) and the info value is a
- * context string, so these limits are well above any legitimate use.
+ * signature context, so these limits are well above any legitimate use.
  */
 #if !defined(XMLSEC_HKDF_MAX_SALT_LENGTH)
 #define XMLSEC_HKDF_MAX_SALT_LENGTH  ((xmlSecSize)4096)

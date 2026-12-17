@@ -2381,19 +2381,10 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-mldsa44-with-signature-context" \
-        "sha512 ml-dsa-44" \
-        "ml-dsa" \
-        "$pub_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-pubkey.$pub_key_format"
-
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-mldsa44-with-object-signature-context" \
         "sha512 ml-dsa-44" \
         "ml-dsa" \
         "$pub_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-pubkey.$pub_key_format" \
@@ -2408,13 +2399,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "ml-dsa" \
         "$pub_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-pubkey.$pub_key_format"
 
-    extra_message="Negative test: SignatureContext in SignatureMethod and in Object, should fail"
-    execDSigTest $res_fail \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-mldsa44-with-two-signature-contexts-in-signature-method-and-object" \
-        "sha512 ml-dsa-44" \
-        "ml-dsa" \
-        "$pub_key_option:TestKeyName-ml-dsa-44 $topfolder/keys/ml-dsa/ml-dsa-44-pubkey.$pub_key_format"
 fi
 
 execDSigTest $res_success \
@@ -2426,7 +2410,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-mldsa65-with-signature-context" \
@@ -2436,14 +2420,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-mldsa65-with-object-signature-context" \
-        "sha512 ml-dsa-65" \
-        "ml-dsa" \
-        "$pub_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-ml-dsa-65 $topfolder/keys/ml-dsa/ml-dsa-65-pubkey.$pub_key_format"
 fi
 
 execDSigTest $res_success \
@@ -2455,7 +2431,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-mldsa87-with-signature-context" \
@@ -2465,14 +2441,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-mldsa87-with-object-signature-context" \
-        "sha512 ml-dsa-87" \
-        "ml-dsa" \
-        "$pub_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-ml-dsa-87 $topfolder/keys/ml-dsa/ml-dsa-87-pubkey.$pub_key_format"
 fi
 
 
@@ -2486,7 +2454,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-128f-with-signature-context" \
@@ -2496,14 +2464,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-128f-with-object-signature-context" \
-        "sha512 slh-dsa-sha2-128f" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-128f $topfolder/keys/slh-dsa/slh-dsa-sha2-128f-pubkey.$pub_key_format"
 fi
 
 
@@ -2516,7 +2476,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-128s-with-signature-context" \
@@ -2526,22 +2486,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-128s-with-object-signature-context" \
-        "sha512 slh-dsa-sha2-128s" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-pubkey.$pub_key_format"
-
-    extra_message="Negative test: two SignatureContext elements in Objects, should fail"
-    execDSigTest $res_fail \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-128s-with-two-signature-contexts-in-objects" \
-        "sha512 slh-dsa-sha2-128s" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-128s $topfolder/keys/slh-dsa/slh-dsa-sha2-128s-pubkey.$pub_key_format"
 fi
 
 
@@ -2554,7 +2498,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-192f-with-signature-context" \
@@ -2564,14 +2508,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-192f-with-object-signature-context" \
-        "sha512 slh-dsa-sha2-192f" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-192f $topfolder/keys/slh-dsa/slh-dsa-sha2-192f-pubkey.$pub_key_format"
 fi
 
 execDSigTest $res_success \
@@ -2583,7 +2519,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-192s-with-signature-context" \
@@ -2593,14 +2529,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-192s-with-object-signature-context" \
-        "sha512 slh-dsa-sha2-192s" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-192s $topfolder/keys/slh-dsa/slh-dsa-sha2-192s-pubkey.$pub_key_format"
 fi
 
 execDSigTest $res_success \
@@ -2612,7 +2540,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-256f-with-signature-context" \
@@ -2622,14 +2550,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-256f-with-object-signature-context" \
-        "sha512 slh-dsa-sha2-256f" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-256f $topfolder/keys/slh-dsa/slh-dsa-sha2-256f-pubkey.$pub_key_format"
 fi
 
 execDSigTest $res_success \
@@ -2641,7 +2561,7 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-256s-with-signature-context" \
@@ -2651,14 +2571,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$priv_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-256s-with-object-signature-context" \
-        "sha512 slh-dsa-sha2-256s" \
-        "slh-dsa" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-pubkey.$pub_key_format" \
-        "$priv_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-key.$priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-slh-dsa-sha2-256s $topfolder/keys/slh-dsa/slh-dsa-sha2-256s-pubkey.$pub_key_format"
 fi
 
 
@@ -2709,7 +2621,7 @@ execDSigTest $res_success \
     "$eddsa_priv_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-key.$eddsa_priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format"
 
-# context string is required for Ed25519ctx so no point in checking feature flag
+# signature context is required for Ed25519ctx so no point in checking feature flag
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloped-sha256-eddsa-ed25519ctx-with-signature-context" \
@@ -2719,16 +2631,15 @@ execDSigTest $res_success \
     "$eddsa_priv_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-key.$eddsa_priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format"
 
-execDSigTest $res_success \
+extra_message="Negative test: eddsa-ed25519ctx requires a non-empty SignatureContext in SignatureMethod, should fail"
+execDSigTest $res_fail \
     "" \
-    "aleksey-xmldsig-01/enveloped-sha256-eddsa-ed25519ctx-with-object-signature-context" \
+    "aleksey-xmldsig-01/enveloped-sha256-eddsa-ed25519ctx-without-signature-context" \
     "sha256 eddsa-ed25519ctx" \
     "eddsa" \
-    "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format" \
-    "$eddsa_priv_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-key.$eddsa_priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
 
     execDSigTest $res_success \
         "" \
@@ -2739,14 +2650,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$eddsa_priv_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-key.$eddsa_priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha256-eddsa-ed25519ph-with-object-signature-context" \
-        "sha256 eddsa-ed25519ph" \
-        "eddsa" \
-        "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format" \
-        "$eddsa_priv_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-key.$eddsa_priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-eddsa-ed25519 $topfolder/keys/eddsa/eddsa-ed25519-pubkey.$pub_key_format"
 fi
 
 execDSigTest $res_success \
@@ -2767,7 +2670,7 @@ execDSigTest $res_success \
     "$eddsa_priv_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-key.$eddsa_priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-pubkey.$pub_key_format"
 
-if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
+if [ "z$xmlsec_feature_signature_context" = "zyes" ] ; then
     execDSigTest $res_success \
         "" \
         "aleksey-xmldsig-01/enveloped-sha256-eddsa-ed448ph-with-signature-context" \
@@ -2777,14 +2680,6 @@ if [ "z$xmlsec_feature_context_string" = "zyes" ] ; then
         "$eddsa_priv_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-key.$eddsa_priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-pubkey.$pub_key_format"
 
-    execDSigTest $res_success \
-        "" \
-        "aleksey-xmldsig-01/enveloped-sha256-eddsa-ed448ph-with-object-signature-context" \
-        "sha256 eddsa-ed448ph" \
-        "eddsa" \
-        "$pub_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-pubkey.$pub_key_format" \
-        "$eddsa_priv_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-key.$eddsa_priv_key_format --pwd secret123" \
-        "$pub_key_option:TestKeyName-eddsa-ed448 $topfolder/keys/eddsa/eddsa-ed448-pubkey.$pub_key_format"
 fi
 
 

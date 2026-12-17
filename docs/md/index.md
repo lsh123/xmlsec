@@ -17,10 +17,8 @@ see the Copyright file in the distribution for details.
 
 - **TBD**
   The [XML Security Library 1.3.14](download.md) release includes the following changes:
-  - (xmlsec-core, **not backward compatible**) Experimental implementations for ML-DSA, SLH-DSA, and ML-KEM
-    were converted to follow the [draft RFC](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/).
-    These algorithms are still marked as experimental and disabled by default due to the "draft"
-    status of the RFC.
+  - (xmlsec-core, **not backward compatible**) ML-KEM, ML-DSA, and SLH-DSA are now enabled
+    by default and the implementation follows [RFC9231 draft v12](https://datatracker.ietf.org/doc/draft-eastlake-rfc9231bis-xmlsec-uris/).
   - (xmlsec-core, **not backward compatible**) Digest and signature transforms now reject
     empty (0-length) input with an error. To restore the old behaviour (allow empty
     (0-length) input), use the `--allow-empty-input` command line option or set the

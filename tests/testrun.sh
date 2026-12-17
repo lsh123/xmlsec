@@ -266,11 +266,11 @@ else
     xmlsec_feature_asn1_signatures="no"
 fi
 
-# Support for context string in ML-DSA or SLH-DSA signatures
+# Support for signature context in ML-DSA or SLH-DSA signatures
 if [ "z$crypto" = "zopenssl" ] ; then
-    xmlsec_feature_context_string="yes"
+    xmlsec_feature_signature_context="yes"
 else
-    xmlsec_feature_context_string="no"
+    xmlsec_feature_signature_context="no"
 fi
 
 

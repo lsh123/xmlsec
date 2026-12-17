@@ -101,9 +101,9 @@ $script:withDsa = 1
 $script:withRsa = 1
 $script:withRsaOaep = 1
 $script:withEc = 1
-$script:withMlDsa = 0
-$script:withMlKem = 0
-$script:withSlhDsa = 0
+$script:withMlDsa = 1
+$script:withMlKem = 1
+$script:withSlhDsa = 1
 $script:withEddsa = 1
 $script:withXdh = 1
 $script:withX509 = 1
@@ -191,7 +191,7 @@ function Show-Usage {
     Write-Host "  ftp:                      Enable FTP support (default: '$(if ($script:withFTP) { 'yes' } else { 'no' })')"
     Write-Host "  http:                     Enable HTTP support (default: '$(if ($script:withHTTP) { 'yes' } else { 'no' })')"
     Write-Host "  legacy-features:          Enable legacy features and crypto algorithms (default: '$(if ($script:withLegacyFeatures) { 'yes' } else { 'no' })')"
-    Write-Host "  experimental-features:    Enable experimental features (ML-DSA, ML-KEM, and SLH-DSA) (default: '$(if ($script:withExperimentalFeatures) { 'yes' } else { 'no' })')"
+    Write-Host "  experimental-features:    Experimental features (no-op, kept for compatibility) (default: '$(if ($script:withExperimentalFeatures) { 'yes' } else { 'no' })')"
     Write-Host ""
     Write-Host "Algorithm options:"
     Write-Host "  md5:                      Enable MD5 support (default: 'no, deprecated')"
@@ -209,9 +209,9 @@ function Show-Usage {
     Write-Host "  rsa-pkcs15:               Enable RSA PKCS 1.5 support (default: 'yes, use discouraged')"
     Write-Host "  rsa-oaep:                 Enable RSA OAEP support (default: 'yes')"
     Write-Host "  ec:                       Enable EC support (default: 'yes')"
-    Write-Host "  ml-dsa:                   Enable experimental ML-DSA support (default: 'no')"
-    Write-Host "  ml-kem:                   Enable experimental ML-KEM support (default: 'no')"
-    Write-Host "  slh-dsa:                  Enable experimental SLH-DSA support (default: 'no')"
+    Write-Host "  ml-dsa:                   Enable ML-DSA support (default: 'yes')"
+    Write-Host "  ml-kem:                   Enable ML-KEM support (default: 'yes')"
+    Write-Host "  slh-dsa:                  Enable SLH-DSA support (default: 'yes')"
     Write-Host "  eddsa:                    Enable EdDSA support (default: 'yes')"
     Write-Host "  xdh:                      Enable XDH (X25519/X448) support (default: 'yes')"
     Write-Host "  x509:                     Enable x509 support (default: 'yes')"
@@ -546,18 +546,14 @@ if ($script:errorFlag -ne 0) {
     exit $script:errorFlag
 }
 
-# Apply the 'legacy-features' and 'experimental-features' options the same
-# way configure.ac does: force the legacy/experimental algorithms on unless
-# the user explicitly set the option on the command line.
+# Apply the 'legacy-features' option the same way configure.ac does: force
+# the legacy algorithms on unless the user explicitly set the option on the
+# command line. The 'experimental-features' option is now a no-op kept for
+# backwards compatibility: ML-DSA, ML-KEM, and SLH-DSA are enabled by default.
 if ($script:withLegacyFeatures -eq 1) {
     if (-not $script:algoUserSet.ContainsKey("md5")) { $script:withMd5 = 1 }
     if (-not $script:algoUserSet.ContainsKey("ripemd160")) { $script:withRipemd160 = 1 }
     if (-not $script:algoUserSet.ContainsKey("des")) { $script:withDes = 1 }
-}
-if ($script:withExperimentalFeatures -eq 1) {
-    if (-not $script:algoUserSet.ContainsKey("ml-dsa")) { $script:withMlDsa = 1 }
-    if (-not $script:algoUserSet.ContainsKey("ml-kem")) { $script:withMlKem = 1 }
-    if (-not $script:algoUserSet.ContainsKey("slh-dsa")) { $script:withSlhDsa = 1 }
 }
 
 # Discover crypto support. Reset the per-backend flags first so that only

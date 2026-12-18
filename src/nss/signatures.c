@@ -54,8 +54,13 @@ struct _xmlSecNssSignatureCtx {
      * and require the complete signed data in a buffer */
     xmlSecBuffer        preSignBuffer;
 
+#ifndef XMLSEC_NO_EDDSA
     int                 isEdDSA;
+#endif /* XMLSEC_NO_EDDSA */
+
+#ifndef XMLSEC_NO_MLDSA
     int                 isMlDsa;
+#endif /* XMLSEC_NO_MLDSA */
     xmlSecBufferPtr     signatureContext;
 
     union {
@@ -79,20 +84,61 @@ struct _xmlSecNssSignatureCtx {
 XMLSEC_TRANSFORM_DECLARE(NssSignature, xmlSecNssSignatureCtx)
 #define xmlSecNssSignatureSize XMLSEC_TRANSFORM_SIZE(NssSignature)
 
-static int      xmlSecNssSignatureCheckId               (xmlSecTransformPtr transform);
-static int      xmlSecNssSignatureInitialize            (xmlSecTransformPtr transform);
-static void     xmlSecNssSignatureFinalize              (xmlSecTransformPtr transform);
-static int      xmlSecNssSignatureSetKeyReq             (xmlSecTransformPtr transform,
-                                                                 xmlSecKeyReqPtr keyReq);
-static int      xmlSecNssSignatureSetKey                        (xmlSecTransformPtr transform,
-                                                                 xmlSecKeyPtr key);
-static int      xmlSecNssSignatureVerify                        (xmlSecTransformPtr transform,
-                                                                 const xmlSecByte* data,
-                                                                 xmlSecSize dataSize,
-                                                                 xmlSecTransformCtxPtr transformCtx);
-static int      xmlSecNssSignatureExecute               (xmlSecTransformPtr transform,
-                                                                 int last,
-                                                                 xmlSecTransformCtxPtr transformCtx);
+static int      xmlSecNssSignatureCheckId                   (xmlSecTransformPtr transform);
+static int      xmlSecNssSignatureInitialize                (xmlSecTransformPtr transform);
+static void     xmlSecNssSignatureFinalize                  (xmlSecTransformPtr transform);
+static int      xmlSecNssSignatureSetKeyReq                 (xmlSecTransformPtr transform,
+                                                             xmlSecKeyReqPtr keyReq);
+static int      xmlSecNssSignatureSetKey                    (xmlSecTransformPtr transform,
+                                                             xmlSecKeyPtr key);
+static int      xmlSecNssSignatureVerify                    (xmlSecTransformPtr transform,
+                                                             const xmlSecByte* data,
+                                                             xmlSecSize dataSize,
+                                                             xmlSecTransformCtxPtr transformCtx);
+static int      xmlSecNssSignatureExecute                   (xmlSecTransformPtr transform,
+                                                             int last,
+                                                             xmlSecTransformCtxPtr transformCtx);
+
+/* Helper functions for the incremental (streaming) signature / verify operations
+ * (used by all signature algorithms except EdDSA / ML-DSA) */
+static int      xmlSecNssSignatureIncrementalSetKey         (xmlSecTransformPtr transform,
+                                                             xmlSecKeyDataPtr value);
+static int      xmlSecNssSignatureIncrementalBegin          (xmlSecNssSignatureCtxPtr ctx,
+                                                             xmlSecTransformOperation operation);
+static int      xmlSecNssSignatureIncrementalUpdate         (xmlSecNssSignatureCtxPtr ctx,
+                                                             xmlSecTransformOperation operation,
+                                                             const xmlSecByte* data,
+                                                             unsigned int dataSize);
+static int      xmlSecNssSignatureIncrementalSign           (xmlSecNssSignatureCtxPtr ctx,
+                                                             xmlSecTransformCtxPtr transformCtx,
+                                                             SECItem * signature);
+static int      xmlSecNssSignatureIncrementalVerify         (xmlSecNssSignatureCtxPtr ctx,
+                                                             xmlSecTransformCtxPtr transformCtx,
+                                                             SECItem * signature);
+
+/* Some signature algorithms require the complete signed data in a buffer for signature / verify operations */
+static int      xmlSecNssSignatureIsBuffered                (xmlSecNssSignatureCtxPtr ctx);
+static int      xmlSecNssSignatureBufferedSetKey            (xmlSecTransformPtr transform,
+                                                             xmlSecKeyDataPtr value);
+static int      xmlSecNssSignatureSignBuffer                (xmlSecNssSignatureCtxPtr ctx,
+                                                             SECItem * signature);
+static int      xmlSecNssSignatureVerifyBuffer              (xmlSecNssSignatureCtxPtr ctx,
+                                                             SECItem * signature);
+
+
+static inline int
+xmlSecNssSignatureIsValidOperation(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, 0);
+
+    if(transform->operation == xmlSecTransformOperationSign) {
+        return(1);
+    } else if(transform->operation == xmlSecTransformOperationVerify) {
+        return(1);
+    }
+
+    /* Invalid operation */
+    return(0);
+}
 
 static int
 xmlSecNssSignatureCheckId(xmlSecTransformPtr transform) {
@@ -430,7 +476,7 @@ xmlSecNssSignatureInitialize(xmlSecTransformPtr transform) {
      * PK11_Sign/PK11_SignWithMechanism/PK11_Verify/PK11_VerifyWithMechanism
      * call; for large documents this doubles peak memory compared to the
      * streaming SGN/VFY contexts used for the other algorithms */
-    if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
+    if (xmlSecNssSignatureIsBuffered(ctx) == 1) {
         ret = xmlSecBufferInitialize(&(ctx->preSignBuffer), 0);
         if (ret < 0) {
             xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
@@ -481,7 +527,7 @@ xmlSecNssSignatureFinalize(xmlSecTransformPtr transform) {
         PORT_FreeArena(ctx->arena, PR_FALSE);
     }
 
-    if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
+    if (xmlSecNssSignatureIsBuffered(ctx) == 1) {
         xmlSecBufferFinalize(&(ctx->preSignBuffer));
     }
     if (ctx->signatureContext != NULL) {
@@ -492,6 +538,7 @@ xmlSecNssSignatureFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecNssSignatureCtx));
 }
 
+#ifndef XMLSEC_NO_RSA
 static SECItem*
 xmlSecNssSignatureCreatePssParams(xmlSecNssSignatureCtxPtr ctx) {
     SECKEYRSAPSSParams params;
@@ -591,6 +638,7 @@ xmlSecNssSignatureCreatePssAlgId(xmlSecNssSignatureCtxPtr ctx) {
     /* success */
     return(0);
 }
+#endif /* XMLSEC_NO_RSA */
 
 #ifndef XMLSEC_NO_DSA
 /* only officially supported DSA parameter sets are accepted (XMLDSIG11
@@ -671,7 +719,6 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     int ret;
 
     xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
-    xmlSecAssert2((transform->operation == xmlSecTransformOperationSign) || (transform->operation == xmlSecTransformOperationVerify), -1);
     xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
     xmlSecAssert2(key != NULL, -1);
 
@@ -695,7 +742,353 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     }
 #endif /* XMLSEC_NO_DSA */
 
-    if (transform->operation == xmlSecTransformOperationSign) {
+    if(!xmlSecNssSignatureIsValidOperation(transform)) {
+        xmlSecInvalidTransformError2(transform,
+            "Unsupported operation for Signature transform (operation=%d)",
+            (int)transform->operation);
+        return(-1);
+    }
+
+    /* EdDSA / ML-DSA store the key for the one-shot PK11_Sign / PK11_Verify
+     * calls; the other algorithms set up incremental SGN / VFY contexts */
+    if(xmlSecNssSignatureIsBuffered(ctx) == 1) {
+        ret = xmlSecNssSignatureBufferedSetKey(transform, value);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNssSignatureBufferedSetKey", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    } else {
+        ret = xmlSecNssSignatureIncrementalSetKey(transform, value);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNssSignatureIncrementalSetKey", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    }
+
+    /* done */
+    return(0);
+}
+
+static int
+xmlSecNssSignatureSetKeyReq(xmlSecTransformPtr transform, xmlSecKeyReqPtr keyReq) {
+    xmlSecNssSignatureCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
+    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
+    xmlSecAssert2(keyReq != NULL, -1);
+
+    ctx = xmlSecNssSignatureGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->keyId != NULL, -1);
+
+    keyReq->keyId        = ctx->keyId;
+    if(transform->operation == xmlSecTransformOperationSign) {
+        keyReq->keyType  = xmlSecKeyDataTypePrivate;
+        keyReq->keyUsage = xmlSecKeyUsageSign;
+    } else if(transform->operation == xmlSecTransformOperationVerify) {
+        keyReq->keyType  = xmlSecKeyDataTypePublic;
+        keyReq->keyUsage = xmlSecKeyUsageVerify;
+    } else {
+        xmlSecInvalidTransformError2(transform,
+            "Unsupported operation for Signature transform (operation=%d)",
+            (int)transform->operation);
+        return(-1);
+    }
+
+    return(0);
+}
+static int
+xmlSecNssSignatureVerify(
+    xmlSecTransformPtr transform,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlSecTransformCtxPtr transformCtx
+) {
+    xmlSecNssSignatureCtxPtr ctx;
+    SECItem   signature = { siBuffer, NULL, 0 };
+    int ret;
+
+    xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
+    xmlSecAssert2(transform->operation == xmlSecTransformOperationVerify, -1);
+    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
+    xmlSecAssert2(transform->status == xmlSecTransformStatusFinished, -1);
+    xmlSecAssert2(data != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    ctx = xmlSecNssSignatureGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, -1);
+
+    signature.data = (unsigned char *)data;
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, signature.len, return(-1), xmlSecTransformGetName(transform));
+
+    if(xmlSecNssSignatureIsBuffered(ctx) == 1) {
+        ret = xmlSecNssSignatureVerifyBuffer(ctx, &signature);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNssSignatureVerifyBuffer",
+                xmlSecTransformGetName(transform));
+            transform->status = xmlSecTransformStatusFail;
+            return(-1);
+        }
+    } else {
+        ret = xmlSecNssSignatureIncrementalVerify(ctx, transformCtx, &signature);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNssSignatureIncrementalVerify",
+                xmlSecTransformGetName(transform));
+            transform->status = xmlSecTransformStatusFail;
+            return(-1);
+        }
+    }
+
+    if(ret != 1) {
+        /* signature didn't match */
+        xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH,
+            xmlSecTransformGetName(transform),
+            "signature verification failed");
+        transform->status = xmlSecTransformStatusFail;
+        return(0);
+    }
+
+    /* verification succeeded */
+    transform->status = xmlSecTransformStatusOk;
+    return(0);
+}
+
+static int
+xmlSecNssSignatureExecute(
+    xmlSecTransformPtr transform,
+    int last,
+    xmlSecTransformCtxPtr transformCtx
+) {
+    xmlSecNssSignatureCtxPtr ctx;
+    xmlSecBufferPtr in, out;
+    xmlSecSize inSize, outSize;
+    SECItem signature = { siBuffer, NULL, 0 };
+    int ret;
+
+    xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
+    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
+    xmlSecAssert2(xmlSecNssSignatureIsValidOperation(transform), -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    ctx = xmlSecNssSignatureGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, -1);
+
+    in = &(transform->inBuf);
+    out = &(transform->outBuf);
+    inSize = xmlSecBufferGetSize(in);
+    outSize = xmlSecBufferGetSize(out);
+
+    if(transform->status == xmlSecTransformStatusNone) {
+        xmlSecAssert2(outSize == 0, -1);
+
+        if (xmlSecNssSignatureIsBuffered(ctx) == 1) {
+            /* EdDSA/ML-DSA: no begin needed, just collect data */
+        } else {
+            ret = xmlSecNssSignatureIncrementalBegin(ctx, transform->operation);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecNssSignatureIncrementalBegin",
+                    xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        }
+
+        /* done with initialization */
+        transform->status = xmlSecTransformStatusWorking;
+    }
+
+    if((transform->status == xmlSecTransformStatusWorking) && (inSize > 0)) {
+        unsigned int inLen;
+
+        xmlSecAssert2(outSize == 0, -1);
+
+        /* consume the input data */
+        XMLSEC_SAFE_CAST_SIZE_TO_UINT(inSize, inLen, return(-1), xmlSecTransformGetName(transform));
+        if (xmlSecNssSignatureIsBuffered(ctx) == 1) {
+            /* accumulate data in buffer */
+            ret = xmlSecBufferAppend(&(ctx->preSignBuffer), xmlSecBufferGetData(in), inSize);
+            if (ret < 0) {
+                xmlSecInternalError("xmlSecBufferAppend", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        } else {
+            ret = xmlSecNssSignatureIncrementalUpdate(ctx, transform->operation,
+                xmlSecBufferGetData(in), inLen);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecNssSignatureIncrementalUpdate",
+                    xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        }
+
+        /* remove data from the input buffer */
+        ret = xmlSecBufferRemoveHead(in, inLen);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecBufferRemoveHead", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+    }
+
+    if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
+        xmlSecAssert2(outSize == 0, -1);
+
+        if(transform->operation == xmlSecTransformOperationSign) {
+            if(xmlSecNssSignatureIsBuffered(ctx) == 1) {
+                ret = xmlSecNssSignatureSignBuffer(ctx, &signature);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecNssSignatureSignBuffer",
+                        xmlSecTransformGetName(transform));
+                    SECITEM_FreeItem(&signature, PR_FALSE);
+                    return(-1);
+                }
+            } else {
+                ret = xmlSecNssSignatureIncrementalSign(ctx, transformCtx, &signature);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecNssSignatureIncrementalSign",
+                        xmlSecTransformGetName(transform));
+                    SECITEM_FreeItem(&signature, PR_FALSE);
+                    return(-1);
+                }
+            }
+
+            /* Make sure we have a valid signature */
+            if((signature.data == NULL) || (signature.len == 0)) {
+                xmlSecInternalError("empty signature",
+                    xmlSecTransformGetName(transform));
+                SECITEM_FreeItem(&signature, PR_FALSE);
+                return(-1);
+            }
+
+            /* Output signature */
+            ret = xmlSecBufferSetData(out, signature.data, signature.len);
+            if (ret < 0) {
+                xmlSecInternalError2("xmlSecBufferSetData",
+                    xmlSecTransformGetName(transform),
+                    "size=%u", signature.len);
+                SECITEM_FreeItem(&signature, PR_FALSE);
+                return(-1);
+            }
+
+            /* cleanup */
+            SECITEM_FreeItem(&signature, PR_FALSE);
+        }
+        transform->status = xmlSecTransformStatusFinished;
+    }
+
+    if((transform->status == xmlSecTransformStatusWorking) || (transform->status == xmlSecTransformStatusFinished)) {
+        /* the input buffer must be empty at this point */
+        xmlSecAssert2(xmlSecBufferGetSize(&(transform->inBuf)) == 0, -1);
+    } else {
+        xmlSecInvalidTransformStatusError(transform);
+        return(-1);
+    }
+
+    return(0);
+}
+
+
+
+/* returns 1 if this is a signature verification error, 0 otherwise */
+static int
+xmlSecNssSignatureIsBadSignature(void) {
+    PRErrorCode err = PORT_GetError();
+
+    /* SEC_ERROR_BAD_DER means the DSA/ECDSA signature value is malformed
+     * (e.g. r or s exceeds the key field size); treat it the same as a
+     * plain bad signature */
+    if(
+        (err == SEC_ERROR_BAD_SIGNATURE) ||
+        (err == SEC_ERROR_PKCS7_BAD_SIGNATURE) ||
+        (err == SEC_ERROR_BAD_DER)
+    ) {
+        return(1);
+    } else {
+        return(0);
+    }
+}
+
+/**
+ * @brief Determines if the given algorithm requires a signature which is ASN1 encoded.
+ */
+static int
+xmlSecNssSignatureAlgorithmEncoded(xmlSecTransformCtxPtr transformCtx, SECOidTag alg) {
+    xmlSecAssert2(transformCtx != NULL, 0);
+    xmlSecAssert2(alg != SEC_OID_UNKNOWN, 0);
+
+    /* However, some implementations (e.g. Java) just put the ASN1 structure in the signature
+     * and in this case we ALREADY have ASN1
+     * https://github.com/lsh123/xmlsec/issues/995 */
+    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES) != 0) {
+        return(0);
+    }
+
+#ifndef XMLSEC_NO_DSA
+#ifndef XMLSEC_NO_SHA1
+    if(alg == SEC_OID_ANSIX9_DSA_SIGNATURE_WITH_SHA1_DIGEST) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+#ifndef XMLSEC_NO_SHA256
+    if(alg == SEC_OID_NIST_DSA_SIGNATURE_WITH_SHA256_DIGEST) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+#endif /* XMLSEC_NO_DSA */
+
+#ifndef XMLSEC_NO_EC
+#ifndef XMLSEC_NO_SHA1
+    if(alg == SEC_OID_ANSIX962_ECDSA_SHA1_SIGNATURE) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+#ifndef XMLSEC_NO_SHA224
+    if(alg == SEC_OID_ANSIX962_ECDSA_SHA224_SIGNATURE) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA224 */
+#ifndef XMLSEC_NO_SHA256
+    if(alg == SEC_OID_ANSIX962_ECDSA_SHA256_SIGNATURE) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+#ifndef XMLSEC_NO_SHA384
+    if(alg == SEC_OID_ANSIX962_ECDSA_SHA384_SIGNATURE) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+#ifndef XMLSEC_NO_SHA512
+    if(alg == SEC_OID_ANSIX962_ECDSA_SHA512_SIGNATURE) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+#endif /* XMLSEC_NO_EC */
+    {
+        return(0);
+    }
+}
+
+/************************************************************************************************
+ *
+ * Incremental signature processing
+ *
+ ************************************************************************************************/
+
+/* Sets up the key for the incremental (streaming) signature / verify mechanisms:
+ * stores the key in the context and creates the SGN / VFY context used by the
+ * incremental operations. The transform operation is validated by the caller
+ * (xmlSecNssSignatureSetKey) */
+static int
+xmlSecNssSignatureIncrementalSetKey(xmlSecTransformPtr transform, xmlSecKeyDataPtr value) {
+    xmlSecNssSignatureCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecNssSignatureIsValidOperation(transform), -1);
+
+    ctx = xmlSecNssSignatureGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecNssSignatureIsBuffered(ctx) == 0, -1);
+    xmlSecAssert2(value != NULL, -1);
+
+    if(transform->operation == xmlSecTransformOperationSign) {
+        /* set key for signing */
         if (ctx->u.sig.sigctx) {
             SGN_DestroyContext(ctx->u.sig.sigctx, PR_TRUE);
             ctx->u.sig.sigctx = NULL;
@@ -711,10 +1104,328 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
             return(-1);
         }
 
-        /* EdDSA and ML-DSA use PK11 APIs directly, no streaming context needed */
+#ifndef XMLSEC_NO_RSA
+        if(ctx->alg == SEC_OID_PKCS1_RSA_PSS_SIGNATURE) {
+            int ret;
+            ret = xmlSecNssSignatureCreatePssAlgId(ctx);
+            if (ret != 0) {
+                xmlSecInternalError("xmlSecNssSignatureCreatePssAlgId", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+
+            ctx->u.sig.sigctx = SGN_NewContextWithAlgorithmID(&(ctx->algId), ctx->u.sig.privkey);
+            if (ctx->u.sig.sigctx == NULL) {
+                xmlSecNssError("SGN_NewContextWithAlgorithmID", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        } else
+#endif /* XMLSEC_NO_RSA */
+
+        {
+            ctx->u.sig.sigctx = SGN_NewContext(ctx->alg, ctx->u.sig.privkey);
+            if (ctx->u.sig.sigctx == NULL) {
+                xmlSecNssError("SGN_NewContext", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        }
+
+    } else {
+        /* set key for verification */
+        if (ctx->u.vfy.vfyctx != NULL) {
+            VFY_DestroyContext(ctx->u.vfy.vfyctx, PR_TRUE);
+            ctx->u.vfy.vfyctx = NULL;
+        }
+        if (ctx->u.vfy.pubkey != NULL) {
+            SECKEY_DestroyPublicKey(ctx->u.vfy.pubkey);
+            ctx->u.vfy.pubkey = NULL;
+        }
+
+        ctx->u.vfy.pubkey = xmlSecNssPKIKeyDataGetPubKey(value);
+        if(ctx->u.vfy.pubkey == NULL) {
+            xmlSecInternalError("xmlSecNssPKIKeyDataGetPubKey",
+                                xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
+#ifndef XMLSEC_NO_RSA
+        if(ctx->alg == SEC_OID_PKCS1_RSA_PSS_SIGNATURE) {
+            int ret;
+            ret = xmlSecNssSignatureCreatePssAlgId(ctx);
+            if (ret != 0) {
+                xmlSecInternalError("xmlSecNssSignatureCreatePssAlgId", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+
+            ctx->u.vfy.vfyctx = VFY_CreateContextWithAlgorithmID(
+                ctx->u.vfy.pubkey,
+                NULL,
+                &(ctx->algId),
+                NULL,
+                NULL);
+            if (ctx->u.vfy.vfyctx == NULL) {
+                xmlSecNssError("VFY_CreateContextWithAlgorithmID", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        } else
+#endif /* XMLSEC_NO_RSA */
+
+        {
+            ctx->u.vfy.vfyctx = VFY_CreateContext(
+                ctx->u.vfy.pubkey,
+                NULL,
+                ctx->alg,
+                NULL);
+            if (ctx->u.vfy.vfyctx == NULL) {
+                xmlSecNssError("VFY_CreateContext", xmlSecTransformGetName(transform));
+                return(-1);
+            }
+        }
+    }
+
+    return(0);
+}
+
+/* Begins the incremental (streaming) signature / verify operation:
+ * SGN_Begin for signing, VFY_Begin for verification */
+static int
+xmlSecNssSignatureIncrementalBegin(xmlSecNssSignatureCtxPtr ctx, xmlSecTransformOperation operation) {
+    SECStatus status;
+
+    xmlSecAssert2(ctx != NULL, -1);
+
+    if(operation == xmlSecTransformOperationSign) {
+        xmlSecAssert2(ctx->u.sig.sigctx != NULL, -1);
+
+        status = SGN_Begin(ctx->u.sig.sigctx);
+        if(status != SECSuccess) {
+            xmlSecNssError("SGN_Begin", NULL);
+            return(-1);
+        }
+    } else if(operation == xmlSecTransformOperationVerify) {
+        xmlSecAssert2(ctx->u.vfy.vfyctx != NULL, -1);
+
+        status = VFY_Begin(ctx->u.vfy.vfyctx);
+        if(status != SECSuccess) {
+            xmlSecNssError("VFY_Begin", NULL);
+            return(-1);
+        }
+    } else {
+        xmlSecInternalError("Unsupported operation", NULL);
+        return(-1);
+    }
+
+    /* done */
+    return(0);
+}
+
+/* Updates the incremental (streaming) signature / verify operation with the next chunk of
+ * data: SGN_Update for signing, VFY_Update for verification */
+static int
+xmlSecNssSignatureIncrementalUpdate(
+    xmlSecNssSignatureCtxPtr ctx,
+    xmlSecTransformOperation operation,
+    const xmlSecByte* data,
+    unsigned int dataSize
+) {
+    SECStatus status;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(data != NULL, -1);
+
+    if(operation == xmlSecTransformOperationSign) {
+        xmlSecAssert2(ctx->u.sig.sigctx != NULL, -1);
+
+        status = SGN_Update(ctx->u.sig.sigctx, data, dataSize);
+        if(status != SECSuccess) {
+            xmlSecNssError("SGN_Update", NULL);
+            return(-1);
+        }
+    } else if(operation == xmlSecTransformOperationVerify) {
+        xmlSecAssert2(ctx->u.vfy.vfyctx != NULL, -1);
+
+        status = VFY_Update(ctx->u.vfy.vfyctx, data, dataSize);
+        if(status != SECSuccess) {
+            xmlSecNssError("VFY_Update", NULL);
+            return(-1);
+        }
+    } else {
+        xmlSecInternalError("Unsupported operation", NULL);
+        return(-1);
+    }
+
+    /* done */
+    return(0);
+}
+
+/* signs the entire message using SGN_End; for algorithms which require the signature
+ * to be ASN1 encoded (DSA/ECDSA), decodes it to the raw form and swaps it with the
+ * encoded signature; the caller is responsible for signature cleanup */
+static int
+xmlSecNssSignatureIncrementalSign(
+    xmlSecNssSignatureCtxPtr ctx,
+    xmlSecTransformCtxPtr transformCtx,
+    SECItem * signature
+) {
+    SECStatus status;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->u.sig.sigctx != NULL, -1);
+    xmlSecAssert2(ctx->u.sig.privkey != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+    xmlSecAssert2(signature != NULL, -1);
+
+    status = SGN_End(ctx->u.sig.sigctx, signature);
+    if(status != SECSuccess) {
+        xmlSecNssError("SGN_End", NULL);
+        return(-1);
+    }
+
+    if(xmlSecNssSignatureAlgorithmEncoded(transformCtx, ctx->alg)) {
+        /* This creates a signature which is ASN1 encoded; decode it to the
+         * raw form and swap it with the encoded signature (the encoded
+         * signature is not needed anymore and is freed here) */
+        SECItem* signatureClr;
+        int signatureLen;
+        unsigned int signatureSize;
+
+        /* In these cases the signature length depends on the key parameters. */
+        signatureLen = PK11_SignatureLen(ctx->u.sig.privkey);
+        if(signatureLen < 1) {
+            xmlSecNssError("PK11_SignatureLen", NULL);
+            return(-1);
+        }
+        XMLSEC_SAFE_CAST_INT_TO_UINT(signatureLen, signatureSize, return(-1), NULL);
+
+        signatureClr = DSAU_DecodeDerSigToLen(signature, signatureSize);
+        if(signatureClr == NULL) {
+            xmlSecNssError("DSAU_DecodeDerSigToLen", NULL);
+            return(-1);
+        }
+
+        /* Free the original encoded signature and set it to the raw signature */
+        SECITEM_FreeItem(signature, PR_FALSE);
+        (*signature) = (*signatureClr);
+        PORT_Free(signatureClr);
+    }
+
+    /* done */
+    return(0);
+}
+
+/* returns 1 if signature verified, 0 otherwise, or -1 on error; verifies the signature
+ * using VFY_EndWithSignature */
+static int
+xmlSecNssSignatureIncrementalVerify(xmlSecNssSignatureCtxPtr ctx, xmlSecTransformCtxPtr transformCtx, SECItem * signature) {
+    SECStatus status;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->u.vfy.vfyctx != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+    xmlSecAssert2(signature != NULL, -1);
+
+    if(xmlSecNssSignatureAlgorithmEncoded(transformCtx, ctx->alg)) {
+        /* This creates a signature which is ASN1 encoded */
+        SECItem   signatureDer = { siBuffer, NULL, 0 };
+        SECStatus statusDer;
+
+        statusDer = DSAU_EncodeDerSigWithLen(&signatureDer, signature, signature->len);
+        if(statusDer != SECSuccess) {
+            /* an invalid argument error means the raw signature value is malformed
+             * (e.g. it has an odd length); report it as a verification failure
+             * instead of a processing error */
+            if(PORT_GetError() == PR_INVALID_ARGUMENT_ERROR) {
+                return(0);
+            }
+            xmlSecNssError("DSAU_EncodeDerSigWithLen", NULL);
+            return(-1);
+        }
+        status = VFY_EndWithSignature(ctx->u.vfy.vfyctx, &signatureDer);
+        SECITEM_FreeItem(&signatureDer, PR_FALSE);
+    } else {
+        status = VFY_EndWithSignature(ctx->u.vfy.vfyctx, signature);
+    }
+
+    if(status != SECSuccess) {
+        if(xmlSecNssSignatureIsBadSignature()) {
+            return(0); /* signature verification failed */
+        } else {
+            xmlSecNssError("VFY_EndWithSignature", NULL);
+            return(-1);
+        }
+    }
+
+    /* success, signature verified */
+    return(1);
+}
+
+/************************************************************************************************
+ *
+ * Buffered signature processing
+ *
+ ************************************************************************************************/
+
+/* Some signature algorithms require the complete signed data in a buffer for signature / verify operations */
+static int
+xmlSecNssSignatureIsBuffered(xmlSecNssSignatureCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+#ifndef XMLSEC_NO_EDDSA
+    if (ctx->isEdDSA) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_EDDSA */
+
+#ifndef XMLSEC_NO_MLDSA
+    if ((ctx->isMlDsa)) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_MLDSA */
+    {
+        return(0);
+    }
+}
+
+
+/* Sets up the key for the buffered signature / verify mechanisms (EdDSA / ML-DSA):
+ * NSS provides no incremental context for these algorithms, so the key is stored
+ * in the context for the one-shot PK11_Sign / PK11_Verify calls. The transform
+ * operation is validated by the caller (xmlSecNssSignatureSetKey) */
+static int
+xmlSecNssSignatureBufferedSetKey(xmlSecTransformPtr transform, xmlSecKeyDataPtr value) {
+    xmlSecNssSignatureCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecNssSignatureIsValidOperation(transform), -1);
+
+    ctx = xmlSecNssSignatureGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecNssSignatureIsBuffered(ctx) == 1, -1);
+    xmlSecAssert2(value != NULL, -1);
+
+    if(transform->operation == xmlSecTransformOperationSign) {
+        /* set key for signing */
+        if (ctx->u.sig.sigctx) {
+            SGN_DestroyContext(ctx->u.sig.sigctx, PR_TRUE);
+            ctx->u.sig.sigctx = NULL;
+        }
+        if (ctx->u.sig.privkey) {
+            SECKEY_DestroyPrivateKey(ctx->u.sig.privkey);
+            ctx->u.sig.privkey = NULL;
+        }
+
+        ctx->u.sig.privkey = xmlSecNssPKIKeyDataGetPrivKey(value);
+        if(ctx->u.sig.privkey == NULL) {
+            xmlSecInternalError("xmlSecNssPKIKeyDataGetPrivKey", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+
+#ifndef XMLSEC_NO_EDDSA
         if (ctx->isEdDSA) {
             /* Nothing to do here, will sign in Execute */
-        } else if (ctx->isMlDsa) {
+        }
+#endif /* XMLSEC_NO_EDDSA */
+
+#ifndef XMLSEC_NO_MLDSA
+        if (ctx->isMlDsa) {
             int signatureLen;
             unsigned int expectedSignatureLen;
 
@@ -739,26 +1450,11 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
                     "signatureLen=%d expectedSignatureLen=%u", signatureLen, expectedSignatureLen);
                 return(-1);
             }
-        } else if(ctx->alg == SEC_OID_PKCS1_RSA_PSS_SIGNATURE) {
-            ret = xmlSecNssSignatureCreatePssAlgId(ctx);
-            if (ret != 0) {
-                xmlSecInternalError("xmlSecNssSignatureCreatePssAlgId", xmlSecTransformGetName(transform));
-                return(-1);
-            }
-
-            ctx->u.sig.sigctx = SGN_NewContextWithAlgorithmID(&(ctx->algId), ctx->u.sig.privkey);
-            if (ctx->u.sig.sigctx == NULL) {
-                xmlSecNssError("SGN_NewContextWithAlgorithmID", xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        } else {
-            ctx->u.sig.sigctx = SGN_NewContext(ctx->alg, ctx->u.sig.privkey);
-            if (ctx->u.sig.sigctx == NULL) {
-                xmlSecNssError("SGN_NewContext", xmlSecTransformGetName(transform));
-                return(-1);
-            }
         }
+#endif /* XMLSEC_NO_MLDSA */
+
     } else {
+        /* set key for verification */
         if (ctx->u.vfy.vfyctx != NULL) {
             VFY_DestroyContext(ctx->u.vfy.vfyctx, PR_TRUE);
             ctx->u.vfy.vfyctx = NULL;
@@ -775,10 +1471,14 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
             return(-1);
         }
 
-        /* EdDSA and ML-DSA use PK11 APIs directly, no streaming context needed */
+#ifndef XMLSEC_NO_EDDSA
         if (ctx->isEdDSA) {
             /* Nothing to do here, will verify in Verify */
-        } else if (ctx->isMlDsa) {
+        }
+#endif /* XMLSEC_NO_EDDSA */
+
+#ifndef XMLSEC_NO_MLDSA
+        if (ctx->isMlDsa) {
             /* ML-DSA: verify that the public key is an ML-DSA key and that its
              * parameter set matches the transform variant */
             if (ctx->u.vfy.pubkey->keyType != mldsaKey) {
@@ -793,146 +1493,163 @@ xmlSecNssSignatureSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
                     "paramSet=%u alg=%u", (unsigned int)ctx->u.vfy.pubkey->u.mldsa.paramSet, (unsigned int)ctx->alg);
                 return(-1);
             }
-        } else if(ctx->alg == SEC_OID_PKCS1_RSA_PSS_SIGNATURE) {
-            ret = xmlSecNssSignatureCreatePssAlgId(ctx);
-            if (ret != 0) {
-                xmlSecInternalError("xmlSecNssSignatureCreatePssAlgId", xmlSecTransformGetName(transform));
-                return(-1);
-            }
-
-            ctx->u.vfy.vfyctx = VFY_CreateContextWithAlgorithmID(
-                ctx->u.vfy.pubkey,
-                NULL,
-                &(ctx->algId),
-                NULL,
-                NULL);
-            if (ctx->u.vfy.vfyctx == NULL) {
-                xmlSecNssError("VFY_CreateContextWithAlgorithmID", xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        } else {
-            ctx->u.vfy.vfyctx = VFY_CreateContext(
-                ctx->u.vfy.pubkey,
-                NULL,
-                ctx->alg,
-                NULL);
-            if (ctx->u.vfy.vfyctx == NULL) {
-                xmlSecNssError("VFY_CreateContext", xmlSecTransformGetName(transform));
-                return(-1);
-            }
         }
+#endif /* XMLSEC_NO_MLDSA */
     }
 
     return(0);
 }
 
+/* sign the entire message using PK11_Sign / PK11_SignWithMechanism; the caller is responsible for
+ * signature cleanup */
 static int
-xmlSecNssSignatureSetKeyReq(xmlSecTransformPtr transform, xmlSecKeyReqPtr keyReq) {
-    xmlSecNssSignatureCtxPtr ctx;
-
-    xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
-    xmlSecAssert2((transform->operation == xmlSecTransformOperationSign) || (transform->operation == xmlSecTransformOperationVerify), -1);
-    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
-    xmlSecAssert2(keyReq != NULL, -1);
-
-    ctx = xmlSecNssSignatureGetCtx(transform);
-    xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(ctx->keyId != NULL, -1);
-
-    keyReq->keyId        = ctx->keyId;
-    if(transform->operation == xmlSecTransformOperationSign) {
-        keyReq->keyType  = xmlSecKeyDataTypePrivate;
-        keyReq->keyUsage = xmlSecKeyUsageSign;
-    } else {
-        keyReq->keyType  = xmlSecKeyDataTypePublic;
-        keyReq->keyUsage = xmlSecKeyUsageVerify;
-    }
-    return(0);
-}
-
-/**
- * @brief Determines if the given algorithm requires a signature which is ASN1 encoded.
- */
-static int
-xmlSecNssSignatureAlgorithmEncoded(xmlSecTransformCtxPtr transformCtx, SECOidTag alg) {
-
-    /* However, some implementations (e.g. Java) just put the ASN1 structure in the signature
-     * and in this case we ALREADY have ASN1
-     * https://github.com/lsh123/xmlsec/issues/995 */
-    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES) != 0) {
-        return(0);
-    }
-
-    switch(alg) {
-    case SEC_OID_ANSIX9_DSA_SIGNATURE_WITH_SHA1_DIGEST:
-    case SEC_OID_NIST_DSA_SIGNATURE_WITH_SHA256_DIGEST:
-    case SEC_OID_ANSIX962_ECDSA_SHA1_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA224_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA256_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA384_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA512_SIGNATURE:
-        return(1);
-    default:
-        return(0);
-    }
-}
-
-static int
-xmlSecNssSignatureVerify(xmlSecTransformPtr transform,
-                        const xmlSecByte* data, xmlSecSize dataSize,
-                        xmlSecTransformCtxPtr transformCtx) {
-    xmlSecNssSignatureCtxPtr ctx;
+xmlSecNssSignatureSignBuffer(xmlSecNssSignatureCtxPtr ctx, SECItem * signature) {
+    static const xmlSecByte emptyData = 0;
+    xmlSecSize dataSize;
+    SECItem dataItem = { siBuffer, NULL, 0 };
+    unsigned int sigLen = 0;
+    int signatureLen;
     SECStatus status;
-    SECItem   signature = { siBuffer, NULL, 0 };
 
-    xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
-    xmlSecAssert2(transform->operation == xmlSecTransformOperationVerify, -1);
-    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
-    xmlSecAssert2(transform->status == xmlSecTransformStatusFinished, -1);
-    xmlSecAssert2(data != NULL, -1);
-    xmlSecAssert2(transformCtx != NULL, -1);
-
-    ctx = xmlSecNssSignatureGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecNssSignatureIsBuffered(ctx) == 1, -1);
+    xmlSecAssert2(ctx->u.sig.privkey != NULL, -1);
+    xmlSecAssert2(signature != NULL, -1);
 
-    signature.data = (unsigned char *)data;
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, signature.len, return(-1), xmlSecTransformGetName(transform));
+    /* Get data to be signed from the buffer */
+    dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
+    dataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, dataItem.len, return(-1), NULL);
 
+    if((dataItem.len == 0) && (dataItem.data == NULL)) {
+        /* empty message: use a valid empty buffer to avoid passing a
+         * NULL data pointer to NSS */
+        dataItem.data = (unsigned char *)&emptyData;
+    }
+
+    /* Get signature length */
+    signatureLen = PK11_SignatureLen(ctx->u.sig.privkey);
+    if (signatureLen <= 0) {
+        xmlSecNssError("PK11_SignatureLen", NULL);
+        return(-1);
+    }
+    XMLSEC_SAFE_CAST_INT_TO_UINT(signatureLen, sigLen, return(-1), NULL);
+
+    /* Allocate signature buffer (the caller is responsible for the cleanup) */
+    signature->type = siBuffer;
+    signature->data = (unsigned char *)PORT_Alloc(sigLen);
+    if (signature->data == NULL) {
+        xmlSecNssError2("PORT_Alloc", NULL, "size=%u", sigLen);
+        return(-1);
+    }
+    signature->len = sigLen;
+
+    /* Sign the data */
+#ifndef XMLSEC_NO_EDDSA
     if (ctx->isEdDSA) {
-        /* EdDSA: verify using PK11_Verify with the entire message */
-        xmlSecSize eddsaDataSize;
-        SECItem dataItem = { siBuffer, NULL, 0 };
+        status = PK11_Sign(ctx->u.sig.privkey, signature, &dataItem);
+        if (status != SECSuccess) {
+            xmlSecNssError("PK11_Sign", NULL);
+            return(-1);
+        }
+    } else
+#endif /* XMLSEC_NO_EDDSA */
 
+#ifndef XMLSEC_NO_MLDSA
+    if (ctx->isMlDsa) {
+        /* ML-DSA: sign the entire message using PK11_SignWithMechanism */
+        CK_SIGN_ADDITIONAL_CONTEXT mldsaParam;
+        SECItem mldsaParamItem;
+        const SECItem* mldsaParamPtr = NULL;
+
+        /* an empty (0-byte) context is treated as absent, not passed
+            as a zero-length context: per FIPS 204 the signed message
+            is M' = C || M, so an empty context is byte-identical to
+            no context and the signatures are the same (the OpenSSL
+            backend passes a zero-length context and produces identical
+            signatures). Omitting CK_SIGN_ADDITIONAL_CONTEXT is also
+            more conservative, since the NSS behavior for ulContextLen
+            == 0 is not exercised by any code path */
+        if((ctx->signatureContext != NULL) && (xmlSecBufferGetSize(ctx->signatureContext) > 0)) {
+            mldsaParam.hedgeVariant = CKH_HEDGE_PREFERRED;
+            mldsaParam.pContext = xmlSecBufferGetData(ctx->signatureContext);
+            mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->signatureContext);
+            memset(&mldsaParamItem, 0, sizeof(mldsaParamItem));
+            mldsaParamItem.type = siBuffer;
+            mldsaParamItem.data = (unsigned char*)&mldsaParam;
+            mldsaParamItem.len = sizeof(mldsaParam);
+            mldsaParamPtr = &mldsaParamItem;
+        }
+
+        /* Sign the data */
+        status = PK11_SignWithMechanism(ctx->u.sig.privkey, CKM_ML_DSA, mldsaParamPtr, signature, &dataItem);
+        if (status != SECSuccess) {
+            xmlSecNssError("PK11_SignWithMechanism", NULL);
+            return(-1);
+        }
+    } else
+#endif /* XMLSEC_NO_MLDSA */
+
+    {
+        XMLSEC_UNREFERENCED(status);
+        xmlSecInternalError("Unsupported signature mechanism", NULL);
+        return(-1);
+    }
+
+    /* done */
+    return(0);
+}
+
+/* returns 1 if signature verified, 0 otherwise, or -1 on error*/
+static int
+xmlSecNssSignatureVerifyBuffer(xmlSecNssSignatureCtxPtr ctx, SECItem * signature) {
+    static const xmlSecByte emptyData = 0;
+    xmlSecSize dataSize;
+    SECItem dataItem = { siBuffer, NULL, 0 };
+    SECStatus status;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecNssSignatureIsBuffered(ctx) == 1, -1);
+    xmlSecAssert2(ctx->u.vfy.pubkey != NULL, -1);
+    xmlSecAssert2(signature != NULL, -1);
+
+    /* Get data to be verified from the buffer */
+    dataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, dataItem.len, return(-1), NULL);
+
+    dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
+    if((dataItem.len == 0) && (dataItem.data == NULL)) {
+        /* empty message: use a valid empty buffer to avoid passing a NULL
+         * data pointer to NSS */
+        dataItem.data = (unsigned char *)&emptyData;
+    }
+
+#ifndef XMLSEC_NO_EDDSA
+    if (ctx->isEdDSA) {
         /* Ed25519 signatures have a fixed length (RFC 8032). A wrong-length
          * signature would otherwise make NSS fail with SEC_ERROR_INVALID_ARGS,
          * which is not classified as a verification failure below and would
          * abort the run with a processing error. Report it up front as a
          * verification failure, consistent with the DSA/ECDSA odd-length
          * handling. */
-        if(signature.len != ED25519_SIGN_LEN) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH,
-                             xmlSecTransformGetName(transform),
-                             "signature verification failed");
-            transform->status = xmlSecTransformStatusFail;
+        if(signature->len != ED25519_SIGN_LEN) {
             return(0);
         }
 
-        eddsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
-        XMLSEC_SAFE_CAST_SIZE_TO_UINT(eddsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
-
-        dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
-        if((dataItem.len == 0) && (dataItem.data == NULL)) {
-            /* empty message: use a valid empty buffer to avoid passing a NULL
-             * data pointer to NSS */
-            static const xmlSecByte emptyData = 0;
-            dataItem.data = (unsigned char *)&emptyData;
+        status = PK11_Verify(ctx->u.vfy.pubkey, signature, &dataItem, NULL);
+        if(status != SECSuccess) {
+            if(xmlSecNssSignatureIsBadSignature()) {
+                return(0); /* signature verification failed */
+            } else {
+                xmlSecNssError("PK11_Verify", NULL);
+                return(-1);
+            }
         }
+    } else
+#endif /* XMLSEC_NO_EDDSA */
 
-        status = PK11_Verify(ctx->u.vfy.pubkey, &signature, &dataItem, NULL);
-    } else if (ctx->isMlDsa) {
-        /* ML-DSA: verify using PK11_VerifyWithMechanism with the entire message */
-        xmlSecSize mldsaDataSize;
-        SECItem dataItem = { siBuffer, NULL, 0 };
+#ifndef XMLSEC_NO_MLDSA
+    if (ctx->isMlDsa) {
         CK_SIGN_ADDITIONAL_CONTEXT mldsaParam;
         SECItem mldsaParamItem;
         const SECItem* mldsaParamPtr = NULL;
@@ -951,23 +1668,8 @@ xmlSecNssSignatureVerify(xmlSecTransformPtr transform,
         } else { /* ctx->alg == SEC_OID_ML_DSA_87 */
             expectedSignatureLen = ML_DSA_87_SIGNATURE_LEN;
         }
-        if (signature.len != expectedSignatureLen) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH,
-                             xmlSecTransformGetName(transform),
-                             "signature verification failed");
-            transform->status = xmlSecTransformStatusFail;
+        if (signature->len != expectedSignatureLen) {
             return(0);
-        }
-
-        mldsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
-        XMLSEC_SAFE_CAST_SIZE_TO_UINT(mldsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
-
-        dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
-        if((dataItem.len == 0) && (dataItem.data == NULL)) {
-            /* empty message: use a valid empty buffer to avoid passing a NULL
-             * data pointer to NSS */
-            static const xmlSecByte emptyData = 0;
-            dataItem.data = (unsigned char *)&emptyData;
         }
 
         /* an empty (0-byte) context is treated as absent, not passed as a
@@ -989,399 +1691,38 @@ xmlSecNssSignatureVerify(xmlSecTransformPtr transform,
             mldsaParamPtr = &mldsaParamItem;
         }
 
-        status = PK11_VerifyWithMechanism(ctx->u.vfy.pubkey, CKM_ML_DSA, mldsaParamPtr, &signature, &dataItem, NULL);
-    } else if(xmlSecNssSignatureAlgorithmEncoded(transformCtx, ctx->alg)) {
-        /* This creates a signature which is ASN1 encoded */
-        SECItem   signatureDer = { siBuffer, NULL, 0 };
-        SECStatus statusDer;
-
-        statusDer = DSAU_EncodeDerSigWithLen(&signatureDer, &signature, signature.len);
-        if(statusDer != SECSuccess) {
-            /* an invalid argument error means the raw signature value is malformed
-             * (e.g. it has an odd length); report it as a verification failure
-             * instead of a processing error */
-            if(PORT_GetError() == PR_INVALID_ARGUMENT_ERROR) {
-                xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH,
-                                 xmlSecTransformGetName(transform),
-                                 "signature verification failed");
-                transform->status = xmlSecTransformStatusFail;
-                return(0);
-            }
-            xmlSecNssError("DSAU_EncodeDerSigWithLen",
-                           xmlSecTransformGetName(transform));
-            return(-1);
-        }
-        status = VFY_EndWithSignature(ctx->u.vfy.vfyctx, &signatureDer);
-        SECITEM_FreeItem(&signatureDer, PR_FALSE);
-    } else {
-        status = VFY_EndWithSignature(ctx->u.vfy.vfyctx, &signature);
-    }
-
-    if (status != SECSuccess) {
-        PRErrorCode err;
-
-        err = PORT_GetError();
-        /* SEC_ERROR_BAD_DER means the DSA/ECDSA signature value is malformed
-         * (e.g. r or s exceeds the key field size); treat it the same as a
-         * plain bad signature */
-        if((err == SEC_ERROR_BAD_SIGNATURE) ||
-           (err == SEC_ERROR_PKCS7_BAD_SIGNATURE) ||
-           (err == SEC_ERROR_BAD_DER)
-        ) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_DATA_NOT_MATCH,
-                             xmlSecTransformGetName(transform),
-                             "signature verification failed");
-            transform->status = xmlSecTransformStatusFail;
-            return(0);
-        } else if (ctx->isEdDSA) {
-            xmlSecNssError("PK11_Verify",
-                           xmlSecTransformGetName(transform));
-        } else if (ctx->isMlDsa) {
-            xmlSecNssError("PK11_VerifyWithMechanism",
-                           xmlSecTransformGetName(transform));
-        } else {
-            xmlSecNssError("VFY_EndWithSignature",
-                           xmlSecTransformGetName(transform));
-        }
-        return(-1);
-    }
-
-    transform->status = xmlSecTransformStatusOk;
-    return(0);
-}
-
-/* This decodes a DER-encoded signature into its raw (unencoded) form */
-static SECItem*
-xmlSecNssSignatureDecode(xmlSecNssSignatureCtxPtr ctx, SECItem* signature) {
-    int signatureLen;
-    unsigned int signatureSize;
-    SECItem* res = NULL;
-
-    xmlSecAssert2(ctx != NULL, NULL);
-    xmlSecAssert2(signature != NULL, NULL);
-
-    switch(ctx->alg) {
-    case SEC_OID_ANSIX9_DSA_SIGNATURE_WITH_SHA1_DIGEST:
-    case SEC_OID_NIST_DSA_SIGNATURE_WITH_SHA256_DIGEST:
-    case SEC_OID_ANSIX962_ECDSA_SHA1_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA224_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA256_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA384_SIGNATURE:
-    case SEC_OID_ANSIX962_ECDSA_SHA512_SIGNATURE:
-        /* In these cases the signature length depends on the key parameters. */
-        signatureLen = PK11_SignatureLen(ctx->u.sig.privkey);
-        if(signatureLen < 1) {
-            xmlSecNssError("PK11_SignatureLen", NULL);
-            return(NULL);
-        }
-        XMLSEC_SAFE_CAST_INT_TO_UINT(signatureLen, signatureSize, return(NULL), NULL);
-
-        res = DSAU_DecodeDerSigToLen(signature, signatureSize);
-        if(res == NULL) {
-            xmlSecNssError("DSAU_DecodeDerSigToLen", NULL);
-            return(NULL);
-        }
-        break;
-    default:
-        xmlSecInternalError2("xmlSecNssSignatureDecode", NULL,
-            "unknown algorithm=%u", ctx->alg);
-        return(NULL);
-    }
-    return(res);
-}
-
-static int
-xmlSecNssSignatureExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr transformCtx) {
-    xmlSecNssSignatureCtxPtr ctx;
-    xmlSecBufferPtr in, out;
-    xmlSecSize inSize, outSize;
-    SECStatus status;
-    SECItem signature = { siBuffer, NULL, 0 };
-    int ret;
-
-    xmlSecAssert2(xmlSecNssSignatureCheckId(transform), -1);
-    xmlSecAssert2((transform->operation == xmlSecTransformOperationSign) || (transform->operation == xmlSecTransformOperationVerify), -1);
-    xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssSignatureSize), -1);
-    xmlSecAssert2(transformCtx != NULL, -1);
-
-    ctx = xmlSecNssSignatureGetCtx(transform);
-    xmlSecAssert2(ctx != NULL, -1);
-
-    in = &(transform->inBuf);
-    out = &(transform->outBuf);
-    inSize = xmlSecBufferGetSize(in);
-    outSize = xmlSecBufferGetSize(out);
-
-    if(transform->operation == xmlSecTransformOperationSign) {
-        if (!(ctx->isEdDSA || ctx->isMlDsa)) {
-            xmlSecAssert2(ctx->u.sig.sigctx != NULL, -1);
-        }
-        xmlSecAssert2(ctx->u.sig.privkey != NULL, -1);
-    } else {
-        if (!(ctx->isEdDSA || ctx->isMlDsa)) {
-            xmlSecAssert2(ctx->u.vfy.vfyctx != NULL, -1);
-        }
-        xmlSecAssert2(ctx->u.vfy.pubkey != NULL, -1);
-    }
-
-    if(transform->status == xmlSecTransformStatusNone) {
-        xmlSecAssert2(outSize == 0, -1);
-
-        if ((ctx->isEdDSA) || (ctx->isMlDsa)) {
-            /* EdDSA/ML-DSA: no Begin needed, just collect data */
-        } else if(transform->operation == xmlSecTransformOperationSign) {
-            status = SGN_Begin(ctx->u.sig.sigctx);
-            if(status != SECSuccess) {
-                xmlSecNssError("SGN_Begin",
-                               xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        } else {
-            status = VFY_Begin(ctx->u.vfy.vfyctx);
-            if(status != SECSuccess) {
-                xmlSecNssError("VFY_Begin",
-                               xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        }
-        transform->status = xmlSecTransformStatusWorking;
-    }
-
-    if((transform->status == xmlSecTransformStatusWorking) && (inSize > 0)) {
-        unsigned int inLen;
-
-        xmlSecAssert2(outSize == 0, -1);
-
-        XMLSEC_SAFE_CAST_SIZE_TO_UINT(inSize, inLen, return(-1), xmlSecTransformGetName(transform));
-        if ((ctx->isEdDSA != 0) || (ctx->isMlDsa != 0)) {
-            /* accumulate data in buffer */
-            ret = xmlSecBufferAppend(&(ctx->preSignBuffer), xmlSecBufferGetData(in), inSize);
-            if (ret < 0) {
-                xmlSecInternalError("xmlSecBufferAppend",
-                                   xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        } else if(transform->operation == xmlSecTransformOperationSign) {
-            status = SGN_Update(ctx->u.sig.sigctx, xmlSecBufferGetData(in), inLen);
-            if(status != SECSuccess) {
-                xmlSecNssError("SGN_Update",
-                               xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        } else {
-            status = VFY_Update(ctx->u.vfy.vfyctx, xmlSecBufferGetData(in), inLen);
-            if(status != SECSuccess) {
-                xmlSecNssError("VFY_Update",
-                               xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        }
-
-        ret = xmlSecBufferRemoveHead(in, inLen);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferRemoveHead",
-                                xmlSecTransformGetName(transform));
-            return(-1);
-        }
-    }
-
-    if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
-        xmlSecAssert2(outSize == 0, -1);
-        if(transform->operation == xmlSecTransformOperationSign) {
-            if (ctx->isEdDSA) {
-                /* EdDSA: sign the entire message using PK11_Sign */
-                xmlSecSize eddsaDataSize;
-                SECItem dataItem = { siBuffer, NULL, 0 };
-                unsigned int sigLen = 0;
-                int signatureLen;
-
-                eddsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
-                XMLSEC_SAFE_CAST_SIZE_TO_UINT(eddsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
-
-                dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
-                if((dataItem.len == 0) && (dataItem.data == NULL)) {
-                    /* empty message: use a valid empty buffer to avoid passing a
-                     * NULL data pointer to NSS */
-                    static const xmlSecByte emptyData = 0;
-                    dataItem.data = (unsigned char *)&emptyData;
-                }
-
-                /* Get signature length */
-                signatureLen = PK11_SignatureLen(ctx->u.sig.privkey);
-                if (signatureLen <= 0) {
-                    xmlSecNssError("PK11_SignatureLen", xmlSecTransformGetName(transform));
-                    return(-1);
-                }
-                XMLSEC_SAFE_CAST_INT_TO_UINT(signatureLen, sigLen, return(-1), xmlSecTransformGetName(transform));
-
-                /* Allocate signature buffer */
-                memset(&signature, 0, sizeof(signature));
-                signature.type = siBuffer;
-                signature.data = (unsigned char *)PORT_Alloc(sigLen);
-                if (signature.data == NULL) {
-                    xmlSecNssError2("PORT_Alloc", xmlSecTransformGetName(transform),
-                                   "size=%u", sigLen);
-                    return(-1);
-                }
-                signature.len = sigLen;
-
-                /* Sign the data */
-                status = PK11_Sign(ctx->u.sig.privkey, &signature, &dataItem);
-                if (status != SECSuccess) {
-                    xmlSecNssError("PK11_Sign", xmlSecTransformGetName(transform));
-                    PORT_Free(signature.data);
-                    return(-1);
-                }
-
-                /* Output signature */
-                ret = xmlSecBufferSetData(out, signature.data, signature.len);
-                if (ret < 0) {
-                    xmlSecInternalError2("xmlSecBufferSetData",
-                        xmlSecTransformGetName(transform),
-                        "size=%u", signature.len);
-                    PORT_Free(signature.data);
-                    return(-1);
-                }
-
-                PORT_Free(signature.data);
-            } else if (ctx->isMlDsa) {
-                /* ML-DSA: sign the entire message using PK11_SignWithMechanism */
-                xmlSecSize mldsaDataSize;
-                SECItem dataItem = { siBuffer, NULL, 0 };
-                CK_SIGN_ADDITIONAL_CONTEXT mldsaParam;
-                SECItem mldsaParamItem;
-                const SECItem* mldsaParamPtr = NULL;
-                unsigned int sigLen = 0;
-                int signatureLen;
-
-                mldsaDataSize = xmlSecBufferGetSize(&(ctx->preSignBuffer));
-                XMLSEC_SAFE_CAST_SIZE_TO_UINT(mldsaDataSize, dataItem.len, return(-1), xmlSecTransformGetName(transform));
-
-                dataItem.data = xmlSecBufferGetData(&(ctx->preSignBuffer));
-                if((dataItem.len == 0) && (dataItem.data == NULL)) {
-                    /* empty message: use a valid empty buffer to avoid passing a
-                     * NULL data pointer to NSS */
-                    static const xmlSecByte emptyData = 0;
-                    dataItem.data = (unsigned char *)&emptyData;
-                }
-
-                /* an empty (0-byte) context is treated as absent, not passed
-                   as a zero-length context: per FIPS 204 the signed message
-                   is M' = C || M, so an empty context is byte-identical to
-                   no context and the signatures are the same (the OpenSSL
-                   backend passes a zero-length context and produces identical
-                   signatures). Omitting CK_SIGN_ADDITIONAL_CONTEXT is also
-                   more conservative, since the NSS behavior for ulContextLen
-                   == 0 is not exercised by any code path */
-                if((ctx->signatureContext != NULL) && (xmlSecBufferGetSize(ctx->signatureContext) > 0)) {
-                    mldsaParam.hedgeVariant = CKH_HEDGE_PREFERRED;
-                    mldsaParam.pContext = xmlSecBufferGetData(ctx->signatureContext);
-                    mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->signatureContext);
-                    memset(&mldsaParamItem, 0, sizeof(mldsaParamItem));
-                    mldsaParamItem.type = siBuffer;
-                    mldsaParamItem.data = (unsigned char*)&mldsaParam;
-                    mldsaParamItem.len = sizeof(mldsaParam);
-                    mldsaParamPtr = &mldsaParamItem;
-                }
-
-                /* Get signature length */
-                signatureLen = PK11_SignatureLen(ctx->u.sig.privkey);
-                if (signatureLen <= 0) {
-                    xmlSecNssError("PK11_SignatureLen", xmlSecTransformGetName(transform));
-                    return(-1);
-                }
-                XMLSEC_SAFE_CAST_INT_TO_UINT(signatureLen, sigLen, return(-1), xmlSecTransformGetName(transform));
-
-                /* Allocate signature buffer */
-                memset(&signature, 0, sizeof(signature));
-                signature.type = siBuffer;
-                signature.data = (unsigned char *)PORT_Alloc(sigLen);
-                if (signature.data == NULL) {
-                    xmlSecNssError2("PORT_Alloc", xmlSecTransformGetName(transform),
-                                   "size=%u", sigLen);
-                    return(-1);
-                }
-                signature.len = sigLen;
-
-                /* Sign the data */
-                status = PK11_SignWithMechanism(ctx->u.sig.privkey, CKM_ML_DSA, mldsaParamPtr, &signature, &dataItem);
-                if (status != SECSuccess) {
-                    xmlSecNssError("PK11_SignWithMechanism", xmlSecTransformGetName(transform));
-                    PORT_Free(signature.data);
-                    return(-1);
-                }
-
-                /* Output signature */
-                ret = xmlSecBufferSetData(out, signature.data, signature.len);
-                if (ret < 0) {
-                    xmlSecInternalError2("xmlSecBufferSetData",
-                        xmlSecTransformGetName(transform),
-                        "size=%u", signature.len);
-                    PORT_Free(signature.data);
-                    return(-1);
-                }
-
-                PORT_Free(signature.data);
+        status = PK11_VerifyWithMechanism(
+            ctx->u.vfy.pubkey,
+            CKM_ML_DSA,
+            mldsaParamPtr,
+            signature,
+            &dataItem,
+            NULL
+        );
+        if(status != SECSuccess) {
+            if(xmlSecNssSignatureIsBadSignature()) {
+                return(0); /* signature verification failed */
             } else {
-                memset(&signature, 0, sizeof(signature));
-                status = SGN_End(ctx->u.sig.sigctx, &signature);
-                if(status != SECSuccess) {
-                    xmlSecNssError("SGN_End",
-                                   xmlSecTransformGetName(transform));
-                    return(-1);
-                }
-
-                if(xmlSecNssSignatureAlgorithmEncoded(transformCtx, ctx->alg)) {
-                    /* This creates a signature which is ASN1 encoded */
-                    SECItem * signatureClr;
-
-                    signatureClr = xmlSecNssSignatureDecode(ctx, &signature);
-                    if(signatureClr == NULL) {
-                        xmlSecInternalError("xmlSecNssSignatureDecode", xmlSecTransformGetName(transform));
-                        SECITEM_FreeItem(&signature, PR_FALSE);
-                        return(-1);
-                    }
-
-                    ret = xmlSecBufferSetData(out, signatureClr->data, signatureClr->len);
-                    if(ret < 0) {
-                        xmlSecInternalError2("xmlSecBufferSetData", xmlSecTransformGetName(transform), "size=%u", signatureClr->len);
-                        SECITEM_FreeItem(&signature, PR_FALSE);
-                        SECITEM_FreeItem(signatureClr, PR_TRUE);
-                        return(-1);
-                    }
-
-                    SECITEM_FreeItem(signatureClr, PR_TRUE);
-                } else {
-                    /* This signature is used as-is */
-                    ret = xmlSecBufferSetData(out, signature.data, signature.len);
-                    if(ret < 0) {
-                        xmlSecInternalError2("xmlSecBufferSetData", xmlSecTransformGetName(transform), "size=%u", signature.len);
-                        SECITEM_FreeItem(&signature, PR_FALSE);
-                        return(-1);
-                    }
-                }
-
-                /* cleanup */
-                SECITEM_FreeItem(&signature, PR_FALSE);
+                xmlSecNssError("PK11_VerifyWithMechanism", NULL);
+                return(-1);
             }
         }
-        transform->status = xmlSecTransformStatusFinished;
-    }
+    } else
+#endif /* XMLSEC_NO_MLDSA */
 
-
-    if((transform->status == xmlSecTransformStatusWorking) || (transform->status == xmlSecTransformStatusFinished)) {
-        /* the input buffer must be empty at this point */
-        xmlSecAssert2(xmlSecBufferGetSize(&(transform->inBuf)) == 0, -1);
-    } else {
-        xmlSecInvalidTransformStatusError(transform);
+    {
+        XMLSEC_UNREFERENCED(status);
+        xmlSecInternalError("Unsupported signature mechanism", NULL);
         return(-1);
     }
 
-    return(0);
+    /* success, signature verified */
+    return(1);
 }
+
+
 
 /* Helper macros to define the transform klass */
-
 #define XMLSEC_NSS_SIGNATURE_KLASS_EX(name, readNode)                                                              \
 static xmlSecTransformKlass xmlSecNss ## name ## Klass = {                                                         \
     sizeof(xmlSecTransformKlass),               /* xmlSecSize klassSize */                                         \

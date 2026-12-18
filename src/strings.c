@@ -810,6 +810,7 @@ const xmlChar xmlSecHrefGostR3411_94[]                  = "http://www.w3.org/200
 const xmlChar xmlSecNameGostR3411_2012_256[]                  = "gostr34112012-256";
 const xmlChar xmlSecHrefGostR3411_2012_256[]                  = "urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34112012-256";
 
+/* see http://tools.ietf.org/html/draft-chudov-cryptopro-cpxmldsig-09#section-6.3 */
 const xmlChar xmlSecNameGostR3411_2012_512[]                  = "gostr34112012-512";
 const xmlChar xmlSecHrefGostR3411_2012_512[]                  = "urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34112012-512";
 
@@ -920,7 +921,7 @@ const xmlChar xmlSecNodeXPointer[]              = "XPointer";
  *
  *****************************************************************************/
 const xmlChar xmlSecNameRelationship[]          = "relationship";
-/* Note: ECMA-376 Part 2, Section 13.2.4.8 declares the (fixed) value of the
+/* Note: ECMA-376 Part 2, Section 13.2.4.24 declares the (fixed) value of the
  * RelationshipTransform/@Algorithm attribute as
  * "http://schemas.openxmlformats.org/package/2005/06/RelationshipTransform",
  * but the value used here (".../package/2006/RelationshipTransform") is what

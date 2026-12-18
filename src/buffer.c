@@ -766,10 +766,10 @@ done:
  * @details Reads the content of the @p node, base64 decodes it and stores the
  * result in the buffer. The read fails and the buffer is left empty if the
  * decoded data would be longer than @p maxSize bytes. An empty node content
- * decodes to zero-length data and is accepted for any @p maxSize (including 0).
+ * decodes to zero-length data and is accepted for any @p maxSize greater than 0.
  * @param buf the pointer to buffer object.
  * @param node the pointer to node.
- * @param maxSize the maximum number of decoded bytes to accept.
+ * @param maxSize the maximum number of decoded bytes to accept (must be greater than 0).
  * @return 0 on success or a negative value if an error occurs.
  */
 int

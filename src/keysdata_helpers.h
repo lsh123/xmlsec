@@ -20,11 +20,9 @@
 #include <xmlsec/keysdata.h>
 
 
-/******************************************************************************
- *
- * Reading keys/certificates/CRLs from files
- *
- *****************************************************************************/
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief The initial size (in bytes) of a buffer used to read a key, certificate
@@ -32,10 +30,11 @@
  */
 #define XMLSEC_KEY_DATA_FILE_READ_INIT_BUF_SIZE             4096
 
-
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
+/******************************************************************************
+ *
+ * Debug dump helpers
+ *
+ *****************************************************************************/
 
 XMLSEC_EXPORT void              xmlSecKeyDataDebugDumpImpl      (xmlSecKeyDataPtr data,
                                                                  FILE* output);

@@ -171,7 +171,7 @@ xmlSecTransformKWDes3Execute(xmlSecTransformPtr transform, xmlSecTransformKWDes3
         }
 
         /* bound the size before allocating the output buffer and doing any work:
-         * for the decrypt direction the input is an attacker controlled wrapped blob
+         * for the decrypt direction the input is an attacker-controlled wrapped blob
          * whose only integrity check (the CMS key checksum) is reached after the whole
          * blob is processed (see XMLSEC_KW_DES3_MIN/MAX_OUTPUT_SIZE) */
         if(transform->operation == xmlSecTransformOperationDecrypt) {
@@ -744,7 +744,7 @@ xmlSecTransformKWRfc3394Execute(xmlSecTransformPtr transform, xmlSecTransformKWR
         }
 
         /* bound the size before allocating the output buffer and doing any work:
-         * for the decrypt direction the input is an attacker controlled blob whose
+         * for the decrypt direction the input is an attacker-controlled blob whose
          * only integrity check is available after the whole blob is processed
          * (see XMLSEC_KW_RFC3394_MAX_BLOB_SIZE and XMLSEC_KW_RFC3394_MAX_KEY_SIZE) */
         if(transform->operation == xmlSecTransformOperationEncrypt) {

@@ -969,7 +969,7 @@ xmlSecBnGetNodeValue(xmlSecBnPtr bn, xmlNodePtr cur, xmlSecBnFormat format, int 
  * @param bn the pointer to BN.
  * @param cur the pointer to an XML node.
  * @param format the BN format.
- * @param reverse the flag that indicates if to reverse the buffer before writing.
+ * @param reverse the flag that whether to reverse the buffer before writing.
  * @param addLineBreaks the flag; if it is non-zero then linebreaks will be added before and after new buffer content.
  *
  * Note: the existing content of @p cur is replaced. The formatted value is
@@ -1117,7 +1117,7 @@ xmlSecBnSetNodeValue(
  * @param dataSize the size of BN blob.
  * @param cur the pointer to an XML node.
  * @param format the BN format.
- * @param reverse the flag that indicates if to reverse the buffer before writing.
+ * @param reverse the flag that whether to reverse the buffer before writing.
  * @param addLineBreaks if the flag is non-zero then
  *              linebreaks will be added before and after
  *              new buffer content.

@@ -21,6 +21,7 @@
 #include <xmlsec/transforms.h>
 #include <xmlsec/base64.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private.h>
 
 #include "cast_helpers.h"
 
@@ -150,7 +151,10 @@ static int                      xmlSecBase64CtxDecode           (xmlSecBase64Ctx
                                                                  xmlSecByte* outBuf,
                                                                  xmlSecSize outBufSize,
                                                                  xmlSecSize* outBufResSize);
-
+static int                      xmlSecBase64CtxDecodeFinal      (xmlSecBase64CtxPtr ctx,
+                                                                 xmlSecByte* outBuf,
+                                                                 xmlSecSize outBufSize,
+                                                                 xmlSecSize* outBufResSize);
 
 
 /**
@@ -280,12 +284,6 @@ xmlSecBase64CtxUpdate_ex(xmlSecBase64CtxPtr ctx, const xmlSecByte *in, xmlSecSiz
     return(0);
 }
 
-static inline int
-xmlSecBase64CtxDecodeIsFinished(xmlSecBase64CtxPtr ctx) {
-    xmlSecAssert2(ctx != NULL, -1);
-    return((ctx->inPos == 0) ? 1 : 0);
-}
-
 /**
  * @brief Finishes encoding or decoding and returns the result.
  * @details Encodes or decodes the last piece of data stored in the context
@@ -308,26 +306,17 @@ xmlSecBase64CtxFinal_ex(xmlSecBase64CtxPtr ctx, xmlSecByte *out, xmlSecSize outS
     xmlSecAssert2(outWritten != NULL, -1);
 
     if(ctx->encode != 0) {
-
-        /* the encode path writes at least one byte when there are pending input
-         * bytes (ctx->inPos != 0), so it needs a non-empty buffer in that case */
-        xmlSecAssert2((ctx->inPos == 0) || (outSize > 0), -1);
-
         ret = xmlSecBase64CtxEncodeFinal(ctx, out, outSize, outWritten);
         if(ret < 0) {
             xmlSecInternalError2("xmlSecBase64CtxEncodeFinal", NULL, "outSize=" XMLSEC_SIZE_FMT, outSize);
             return(-1);
         }
     } else {
-        ret = xmlSecBase64CtxDecodeIsFinished(ctx);
+        ret = xmlSecBase64CtxDecodeFinal(ctx, out, outSize, outWritten);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecBase64CtxDecodeIsFinished", NULL);
-            return(-1);
-        } else if(ret != 1) {
-            xmlSecInvalidSizeOtherError("Base64 data is incomplete", NULL);
+            xmlSecInternalError2("xmlSecBase64CtxDecodeFinal", NULL, "outSize=" XMLSEC_SIZE_FMT, outSize);
             return(-1);
         }
-        (*outWritten) = 0;
     }
 
     /* add \0 just in case (if we can); this byte is not counted in (*outWritten) */
@@ -497,9 +486,15 @@ xmlSecBase64CtxDecodeByte(xmlSecBase64CtxPtr ctx, xmlSecByte inByte, xmlSecByte*
 
 
 static int
-xmlSecBase64CtxEncode(xmlSecBase64CtxPtr ctx,
-                     const xmlSecByte* inBuf, xmlSecSize inBufSize, xmlSecSize* inBufResSize,
-                     xmlSecByte* outBuf, xmlSecSize outBufSize, xmlSecSize* outBufResSize) {
+xmlSecBase64CtxEncode(
+    xmlSecBase64CtxPtr ctx,
+    const xmlSecByte* inBuf,
+    xmlSecSize inBufSize,
+    xmlSecSize* inBufResSize,
+    xmlSecByte* outBuf,
+    xmlSecSize outBufSize,
+    xmlSecSize* outBufResSize
+) {
     xmlSecBase64Status status = xmlSecBase64StatusNext;
     xmlSecSize inPos, outPos;
 
@@ -535,9 +530,15 @@ xmlSecBase64CtxEncode(xmlSecBase64CtxPtr ctx,
     return(0);
 }
 
+/* the encode path writes at least one byte when there are pending input
+ * bytes (ctx->inPos != 0), so it needs a non-empty buffer in that case */
 static int
-xmlSecBase64CtxEncodeFinal(xmlSecBase64CtxPtr ctx, xmlSecByte* outBuf, xmlSecSize outBufSize,
-    xmlSecSize* outBufResSize) {
+xmlSecBase64CtxEncodeFinal(
+    xmlSecBase64CtxPtr ctx,
+    xmlSecByte* outBuf,
+    xmlSecSize outBufSize,
+    xmlSecSize* outBufResSize
+) {
 
     xmlSecBase64Status status = xmlSecBase64StatusNext;
     xmlSecSize outPos;
@@ -584,15 +585,21 @@ xmlSecBase64CtxEncodeFinal(xmlSecBase64CtxPtr ctx, xmlSecByte* outBuf, xmlSecSiz
         outBuf[outPos] = '\0'; /* just in case (xmlSecBase64CtxFinal_ex() will store the same '\0' again) */
     }
 
+    /* done */
     (*outBufResSize) = outPos;
     return(0);
 }
 
 
 static int
-xmlSecBase64CtxDecode(xmlSecBase64CtxPtr ctx,
-                     const xmlSecByte* inBuf, xmlSecSize inBufSize, xmlSecSize* inBufResSize,
-                     xmlSecByte* outBuf, xmlSecSize outBufSize, xmlSecSize* outBufResSize
+xmlSecBase64CtxDecode(
+    xmlSecBase64CtxPtr ctx,
+    const xmlSecByte* inBuf,
+    xmlSecSize inBufSize,
+    xmlSecSize* inBufResSize,
+    xmlSecByte* outBuf,
+    xmlSecSize outBufSize,
+    xmlSecSize* outBufResSize
 ) {
     xmlSecBase64Status status = xmlSecBase64StatusNext;
     xmlSecSize inPos, outPos;
@@ -637,12 +644,37 @@ xmlSecBase64CtxDecode(xmlSecBase64CtxPtr ctx,
         ++inPos;
     }
 
+    /* done */
     (*inBufResSize)  = inPos;
     (*outBufResSize) = outPos;
-
     return(0);
 }
 
+/* the decode path should finish decoding of the input 4-character block
+ * and nothing needs to be written out
+ */
+static int
+xmlSecBase64CtxDecodeFinal(
+    xmlSecBase64CtxPtr ctx,
+    xmlSecByte* outBuf,
+    xmlSecSize outBufSize XMLSEC_ATTRIBUTE_UNUSED,
+    xmlSecSize* outBufResSize
+) {
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(outBuf != NULL, -1);
+    xmlSecAssert2(outBufResSize != NULL, -1);
+    XMLSEC_UNREFERENCED(outBufSize);
+
+    /* previous 4 character block should be completely processed */
+    if(ctx->inPos != 0) {
+        xmlSecInvalidSizeOtherError("Base64 data is incomplete", NULL);
+        return(-1);
+    }
+
+    /* done */
+    (*outBufResSize) = 0;
+    return(0);
+}
 
 static xmlSecSize
 xmlSecBase64GetEncodeSize(xmlSecSize columnsSize, xmlSecSize inSize) {

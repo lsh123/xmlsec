@@ -343,7 +343,7 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
 #ifdef XMLSEC_WINDOWS
 
 /* escaping a string converts one char to at most 3 characters ("%XX");
- * for UNC check we need 2 characters (i.e. at most 6 characters in'
+ * for UNC check we need 2 characters (i.e. at most 6 characters in
  * the escaped form); let's take 8 to be safe */
 #define XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN     8
 
@@ -361,7 +361,7 @@ xmlSecIOUriHasScheme(const xmlChar* uri) {
  */
 static int
 xmlSecIOUriIsWindowsUNC(const xmlChar* uri) {
-    char unescaped[8 + XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN + 1]; /* extra character for \0 */
+    char unescaped[XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN + 1]; /* extra character for \0 */
     int len;
 
     xmlSecAssert2(uri != NULL, -1);
@@ -465,8 +465,8 @@ xmlSecIOFileParseUri(const xmlChar* uri, const xmlChar** path) {
     }
 
     /* the rootless "file:path" form: not valid per RFC 8089 (the file path
-     * must be absolute); treat it as a local uri, the path is resolved as an
-     * absolute one (see xmlSecIOFileExtractFilename()) */
+     * must be absolute); treat it as a local uri, the path is resolved as
+     * a relative one (see xmlSecIOFileExtractFilename()) */
     (*path) = p;
     return(1);
 }
@@ -480,7 +480,7 @@ xmlSecIOFileParseUri(const xmlChar* uri, const xmlChar** path) {
  * per RFC 8089: a uri with no authority ("file:///path" or "file:/path"), with the
  * "localhost" authority ("file://localhost/path"; the scheme and the authority are
  * matched case-insensitively), or in the non-standard rootless form ("file:path",
- * which is not valid per RFC 8089 but is treated as an absolute local path; see
+ * which is not valid per RFC 8089 but is treated as a relative local path; see
  * #xmlSecIOFileExtractFilename()).
  * A "file" uri with any other authority ("file://host/path") names a file on a
  * remote host (RFC 8089 section 3) and is not dereferenced to a local file.

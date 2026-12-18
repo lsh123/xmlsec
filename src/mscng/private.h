@@ -154,7 +154,7 @@ int                xmlSecMSCngKeyDataCertGetDhPubkey                (PCERT_PUBLI
 
 /* OID for X942 Diffie-Hellman key agreement; always ANSI LPSTR per CAPI design,
  * even in UNICODE builds. No known MinGW/Windows SDK headers define this name
- * (they define szOID_ANSI_x942_DH with the same value), so this fallback is
+ * (they define szOID_ANSI_X942_DH with the same value), so this fallback is
  * always used. */
 #ifndef szOID_X942_DH
 #define szOID_X942_DH                       "1.2.840.10046.2.1"

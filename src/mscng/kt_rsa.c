@@ -400,7 +400,7 @@ xmlSecMSCngRsaPkcs1OaepProcess(xmlSecTransformPtr transform) {
 
         /* expect inSize == outSize after the checks above; re-check defensively */
         if (inSize != outSize) {
-            xmlSecInvalidSizeError("Output data", outSize, inSize,
+            xmlSecInvalidSizeError("Input data", inSize, outSize,
                 xmlSecTransformGetName(transform));
             return(-1);
         }

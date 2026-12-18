@@ -177,7 +177,7 @@ xmlSecMSCngCbcBlockCipherFinalize(xmlSecTransformPtr transform) {
     xmlSecAssert(ctx != NULL);
 
     if(ctx->pbIV != NULL) {
-        memset(ctx->pbIV, 0, ctx->cbIV);
+        xmlSecMemCleanse(ctx->pbIV, ctx->cbIV);
         xmlFree(ctx->pbIV);
     }
     if(ctx->hKey != NULL) {

@@ -54,13 +54,13 @@
 #define BCRYPT_PBKDF2_ALGORITHM             L"PBKDF2"
 #endif /* BCRYPT_PBKDF2_ALGORITHM */
 
+/* ---- bcrypt.h: KDF parameter identifiers --------------------------------- */
+
 /* MinGW may ship an older bcrypt.h that lacks this KDF identifier.
  * L"TRUNCATE" matches the Windows SDK bcrypt.h (10.0.26100.0). */
 #ifndef BCRYPT_KDF_RAW_SECRET
 #define BCRYPT_KDF_RAW_SECRET               L"TRUNCATE"
 #endif /* BCRYPT_KDF_RAW_SECRET */
-
-/* ---- bcrypt.h: KDF parameter identifiers --------------------------------- */
 
 /* MinGW has an old version of the bcrypt.h file */
 #ifndef KDF_SALT

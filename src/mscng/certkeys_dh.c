@@ -225,6 +225,8 @@ xmlSecMSCngDhParseDhParameters(const xmlSecByte* params, DWORD paramsLen,
     const xmlSecByte** ppG, DWORD* pGLen,
     const xmlSecByte** ppQ, DWORD* pQLen)
 {
+    static const xmlSecByte zero[] = { 0x00 };
+    static const xmlSecByte one[] = { 0x01 };
     const xmlSecByte* end = params + paramsLen;
     const xmlSecByte* paramsEnd = end;
     const xmlSecByte* seq;
@@ -259,6 +261,12 @@ xmlSecMSCngDhParseDhParameters(const xmlSecByte* params, DWORD paramsLen,
         xmlSecInternalError("xmlSecMSCngDerDecodeInteger(P)", NULL);
         return(-1);
     }
+    /* reject P <= 1: a valid DH modulus is greater than 1 */
+    if((xmlSecMSCngDhCompareBigNums(*ppP, *pPLen, zero, sizeof(zero)) == 0) ||
+       (xmlSecMSCngDhCompareBigNums(*ppP, *pPLen, one, sizeof(one)) == 0)) {
+        xmlSecInvalidDataError("DH parameters: P must be greater than 1", NULL);
+        return(-1);
+    }
     next = xmlSecMSCngDerReadTlv(seq, end, 0x02 /* INTEGER */, &tlvLen);
     if(next == NULL) {
         xmlSecInternalError("xmlSecMSCngDerReadTlv(P)", NULL);
@@ -269,6 +277,11 @@ xmlSecMSCngDhParseDhParameters(const xmlSecByte* params, DWORD paramsLen,
     *ppG = xmlSecMSCngDerDecodeInteger(next, end, pGLen);
     if(*ppG == NULL) {
         xmlSecInternalError("xmlSecMSCngDerDecodeInteger(G)", NULL);
+        return(-1);
+    }
+    /* reject G == 0: a valid DH generator is greater than 0 */
+    if(xmlSecMSCngDhCompareBigNums(*ppG, *pGLen, zero, sizeof(zero)) == 0) {
+        xmlSecInvalidDataError("DH parameters: G must be greater than 0", NULL);
         return(-1);
     }
     next = xmlSecMSCngDerReadTlv(next, end, 0x02 /* INTEGER */, &tlvLen);
@@ -372,6 +385,7 @@ xmlSecMSCngKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
     xmlSecSize pSize, gSize, publicSize;
     xmlSecSize offset, blobSize;
     DWORD dwBlobSize;
+    DWORD qLen;
     BCRYPT_DH_KEY_BLOB* dhkey;
     BCRYPT_KEY_HANDLE hKey = NULL;
     NTSTATUS status;
@@ -500,8 +514,8 @@ xmlSecMSCngKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
     hKey = 0; /* now owned by data */
 
     if(xmlSecBufferGetSize(&(dhValue->q)) > 0) {
-        XMLSEC_SAFE_CAST_SIZE_TO_UINT(xmlSecBufferGetSize(&(dhValue->q)), dwBlobSize, goto done, NULL);
-        ret = xmlSecMSCngKeyDataSetDhQ(data, xmlSecBufferGetData(&(dhValue->q)), dwBlobSize);
+        XMLSEC_SAFE_CAST_SIZE_TO_UINT(xmlSecBufferGetSize(&(dhValue->q)), qLen, goto done, NULL);
+        ret = xmlSecMSCngKeyDataSetDhQ(data, xmlSecBufferGetData(&(dhValue->q)), qLen);
         if(ret < 0) {
             xmlSecInternalError("xmlSecMSCngKeyDataSetDhQ", NULL);
             goto done;

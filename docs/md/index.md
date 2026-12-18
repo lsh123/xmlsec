@@ -56,20 +56,16 @@ see the Copyright file in the distribution for details.
     the case-insensitive local forms of the `file:` URI per RFC 8089 (no authority or the `localhost`
     authority: `file:/...`, `file:///...`, `file://localhost/...`, and the non-standard rootless
     `file:...` form) are now classified as `local` instead of `remote`; `file:` URIs with any other
-    authority (`file://host/...`) name a file on a remote host and remain `remote`. The applications or
-    command line tool users that relied on the previous classification (for example, using `remote` to
-    allow plain file paths via `--enabled-reference-uris` or `--enabled-retrieval-method-uris`) should
-    now use `local` instead.
-  - (xmlsec-core, **not backward compatible**) On Windows, uris that resolve to a UNC
-    network path (a path that begins with two separator characters, such as
+    authority (`file://host/...`) name a file on a remote host and remain `remote`. On Windows, URIs
+    that resolve to a UNC network path (a path that begins with two separator characters, such as
     `\\host\share\file.xml`, `file:////host/share/file.xml`, or a percent-encoded
     variant such as `file:///%2F%2Fhost/share/file.xml`) are now classified as
     `remote`, but the built-in file handler can still open them: Win32 path handling
     resolves such a path to an outbound SMB connection authenticated with the
-    credentials of the process. Previously such uris were rejected by the file
-    handler. Applications that allow local uris only (via `xmlSecTransformUriTypeCheck()`
-    or the `--enabled-reference-uris` / `--enabled-retrieval-method-uris` command line
-    options) are not affected: UNC uris are `remote`.
+    credentials of the process. Users of the applications or the command line tool can use the command
+    line tool options (`--enabled-reference-uris` or `--enabled-retrieval-method-uris`) or set the
+    corresponding flags in the `xmlSecDSigCtx` and `xmlSecEncCtx` structs in their application code to
+    enable / disable URI types.
   - (xmlsec-core, **not backward compatible**) Added a strict version check for dynamically loaded xmlsec-crypto
     libraries to ensure version compatibility.
   - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.
@@ -127,7 +123,7 @@ see the Copyright file in the distribution for details.
     as "use discouraged". These algorithms will be deprecated in the future and disabled by default.
   - (xmlsec-tests) Migrated tests using obsolete cryptographic algorithms to the modern version.
     The ugpraded tests are placed in the `tests/*.modern` folders.
-  - Many other small fixes (see [commit log](https://github.com/lsh123/xmlsec/commits/xmlsec_1_3_14) for more details).
+  - Many other small fixes (see [commit log](https://github.com/lsh123/xmlsec/commits/1.3.14) for more details).
 
 - **October 27, 2026**
   The [XML Security Library 1.3.13](download.md) release includes the following changes:

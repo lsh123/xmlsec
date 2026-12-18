@@ -245,7 +245,7 @@ xmlSecOpenSSLRsaPkcs1ProcessImpl(xmlSecOpenSSLRsaPkcs1CtxPtr ctx, const xmlSecBy
          * EVP_PKEY_decrypt() returns 1 on success and 0 or a negative
          * value on failure, with the recovered message length (which
          * may be 0 for a degenerate empty plaintext) delivered via the
-         * outLen parameter. Padding failures are guaranteed to be reported
+         * outLen parameter. Padding failures are best effort to be reported
          * as errors: implicit rejection is disabled in
          * xmlSecOpenSSLRsaPkcs1SetKeyImpl() and OpenSSL < 3.2 (the
          * earliest version with implicit rejection is 3.2) never
@@ -534,7 +534,7 @@ xmlSecOpenSSLRsaPkcs1Process(xmlSecTransformPtr transform) {
         return(-1);
     }
 
-    /* the encoded size is equal to the key size so we could not
+    /* the encoded size is equal to the key size so we cannot
      * process more than that; PKCS#1 v1.5 padding adds at least
      * 11 bytes (00 || 02 || at least 8 bytes of PS || 00), so the
      * plaintext must be at most keySize - 11 bytes long */
@@ -1346,7 +1346,7 @@ xmlSecOpenSSLRsaOaepProcess(xmlSecTransformPtr transform) {
     outSize = xmlSecBufferGetSize(out);
     xmlSecAssert2(outSize == 0, -1);
 
-    /* the encoded size is equal to the key size so we could not
+    /* the encoded size is equal to the key size so we cannot
      * process more than that */
     if (transform->operation == xmlSecTransformOperationEncrypt) {
         encrypt = 1;

@@ -18,7 +18,6 @@
 
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/keysstore.h>
-#include <xmlsec/openssl/x509.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

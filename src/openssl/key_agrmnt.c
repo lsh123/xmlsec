@@ -376,12 +376,15 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(
      * this check a pre-populated key of the wrong type (e.g. a P-256 EC key
      * pair with the x25519 transform, whose 32-byte secret passes the
      * x25519 size validation below, or EC/DH/XDH key data with the
-     * ecdh-es/dh-es transform, which only the expected secret length
-     * derivation below rejects) would be accepted or reported with a less
-     * specific error. Note that the x25519/x448 cross-mismatch (both are
-     * XDH key data) is not caught here; it is rejected by
-     * EVP_PKEY_derive_set_peer() below, which refuses a peer key of a
-     * different type or length. */
+     * ecdh-es/dh-es transform) would be accepted or reported with a less
+     * specific error: on OpenSSL 1.1.1 the expected secret length
+     * derivation below rejects the wrong-type keys, but on 3.x the EC and
+     * DH key managers publish the curve/group prime under the same "p"
+     * parameter name, so the derivation lets the EC<->DH cross-family
+     * mismatches through and this check is the only guard there. Note
+     * that the x25519/x448 cross-mismatch (both are XDH key data) is not
+     * caught here; it is rejected by EVP_PKEY_derive_set_peer() below,
+     * which refuses a peer key of a different type or length. */
     if(!xmlSecKeyDataCheckId(myKeyValue, ctx->keyDataId)) {
         xmlSecInvalidTransformError2(transform,
             "key data \"%s\" is not compatible with this key agreement transform",
@@ -663,7 +666,8 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(
      * For DH, DH_compute_key() strips leading zero bytes, so
      * EVP_PKEY_derive() may report a size smaller than the group modulus
      * size, with the secret left-justified at the front of the buffer
-     * (the trailing bytes are undefined); ECDH and XDH secrets are
+     * (OpenSSL zeroes the trailing bytes, but the API does not
+     * document this); ECDH and XDH secrets are
      * always reported at the full field/key width (OpenSSL left-pads
      * the ECDH shared X coordinate to the field size), so the padding
      * below is a defensive no-op for them. xmlenc-core1 requires the

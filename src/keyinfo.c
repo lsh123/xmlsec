@@ -1332,7 +1332,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     }
     xmlSecTransformCtxReset(&(keyInfoCtx->retrievalMethodCtx));
 
-    /* assume that the data is in XML if we could not find id */
+    /* assume that the data is in XML if we cannot find id */
     if((dataId == xmlSecKeyDataIdUnknown) || ((dataId->usage & xmlSecKeyDataUsageRetrievalMethodNodeXml) != 0)) {
 
         ret = xmlSecKeyDataRetrievalMethodReadXmlResult(

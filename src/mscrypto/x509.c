@@ -514,7 +514,7 @@ xmlSecMSCryptoKeyDataX509Finalize(xmlSecKeyDataPtr data) {
     if (ctx->hMemStore != 0) {
         if (!CertCloseStore(ctx->hMemStore, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", NULL);
-            /* the store could not be closed; nothing else can be done here */
+            /* the store cannot be closed; nothing else can be done here */
         }
     }
 

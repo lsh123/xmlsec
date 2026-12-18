@@ -199,7 +199,7 @@ def main():
             if name.endswith('.c') and name not in listed_c_files:
                 print(f"WARNING: {name} in {src} is not documented by any example entry", file=sys.stderr)
     except OSError as e:
-        print(f"WARNING: could not list {src} to cross-check examples: {e}", file=sys.stderr)
+        print(f"WARNING: cannot list {src} to cross-check examples: {e}", file=sys.stderr)
 
     if _missing_files:
         for path in _missing_files:

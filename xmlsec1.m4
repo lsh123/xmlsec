@@ -141,20 +141,20 @@ int main(int argc, char **argv) {
    fi
 
   if test "x$no_xmlsec1" = x ; then
-     AC_MSG_RESULT(yes (version $xmlsec1_config_major_version.$xmlsec1_config_minor_version.$xmlsec1_config_micro_version))
-     ifelse([$2], , :, [$2])
+    AC_MSG_RESULT(yes (version $xmlsec1_config_major_version.$xmlsec1_config_minor_version.$xmlsec1_config_micro_version))
+    ifelse([$2], , :, [$2])
   else
      AC_MSG_RESULT(no)
      if test "$XMLSEC1_CONFIG" = "no" ; then
-        echo "*** The xmlsec1-config script that comes with libxmlsec1 could not be found"
-       echo "*** If libxmlsec1 was installed in PREFIX, make sure PREFIX/bin is in"
-       echo "*** your path, or set the XMLSEC1_CONFIG environment variable to the"
-       echo "*** full path to xmlsec1-config."
+      echo "*** The xmlsec1-config script that comes with libxmlsec1 cannot be found"
+      echo "*** If libxmlsec1 was installed in PREFIX, make sure PREFIX/bin is in"
+      echo "*** your path, or set the XMLSEC1_CONFIG environment variable to the"
+      echo "*** full path to xmlsec1-config."
      else
-       if test -f conf.xmlsec1test ; then
+      if test -f conf.xmlsec1test ; then
         :
-       else
-           echo "*** Could not run libxmlsec1 test program, checking why..."
+      else
+           echo "*** Cannot run libxmlsec1 test program, checking why..."
            CFLAGS="$CFLAGS $XMLSEC1_CFLAGS"
            LIBS="$LIBS $XMLSEC1_LIBS"
             AC_LANG_PUSH([C])

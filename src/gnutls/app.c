@@ -1026,7 +1026,7 @@ done:
  * @param mngr the keys manager.
  * @param filename the certificate file.
  * @param format the certificate file format.
- * @param type the flag that whether the certificate in @p filename is trusted or not.
+ * @param type the flag indicating whether the certificate in @p filename is trusted or not.
  * @return 0 on success or a negative value otherwise.
  */
 int
@@ -1089,7 +1089,7 @@ xmlSecGnuTLSAppKeysMngrCertLoad(xmlSecKeysMngrPtr mngr,
  * @param data the certificate binary data.
  * @param dataSize the certificate binary data size.
  * @param format the certificate file format.
- * @param type the flag that whether the certificate in @p data is trusted or not.
+ * @param type the flag indicating whether the certificate in @p data is trusted or not.
  * @return 0 on success or a negative value otherwise.
  */
 int

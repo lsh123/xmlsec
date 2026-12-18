@@ -2472,7 +2472,16 @@ xmlSecOpenSSLX509NameReadCallback(
         valueType = MBSTRING_UTF8 ;
         break;
     case XMLSEC_X509_VALUE_TYPE_OCTET_STRING:
-        valueType = B_ASN1_OCTET_STRING;
+        /*
+         * X509_NAME_ENTRY values are MSTRING items that only accept tags
+         * from the B_ASN1_PRINTABLE mask, so OCTET STRING is rejected by
+         * X509_NAME_add_entry_by_txt(). Store the raw octets in a T61String
+         * entry instead: its Latin-1 value domain covers all 256 octet
+         * values and the bytes are preserved byte-exactly on every supported
+         * backend. The DN comparison only looks at the entry value bytes,
+         * so the carrier tag doesn't affect matching.
+         */
+        valueType = V_ASN1_T61STRING;
         break;
     default:
         xmlSecInvalidIntegerDataError("type", type, "should be either utf8 or octet string", NULL);

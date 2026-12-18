@@ -1526,7 +1526,7 @@ xmlSecOpenSSLX509Asn1TimeToTime(const ASN1_TIME * t, time_t * res) {
             return(-1);
         }
 
-        /* this code is copied from OpenSSL asn1/a_utctm.c file */
+        /* this code is copied from OpenSSL asn1/a_time.c file */
         tm.tm_year = g2(t->data);
         if(tm.tm_year < 50) {
             tm.tm_year += 100;

@@ -2254,11 +2254,9 @@ xmlSecCryptoAppShutdown(void) {
 
 /**
  * @brief Initializes the keys manager with default stores.
- * @details Initializes @p mngr with the default keys store for the loaded
- * crypto back-end (a back-end specific keys store that wraps a simple keys
- * store #xmlSecSimpleKeysStoreId internally, except for the GCrypt back-end
- * which uses the simple keys store directly) and default crypto key data
- * stores.
+ * @details Initializes @p mngr with the default keys store and key data stores (if any)
+ * for the loaded crypto back-end (e.g., OpenSSL, GnuTLS, etc.). For details, see the
+ * documentation of the specific crypto back-end.
  * @param mngr the pointer to keys manager.
  * @return 0 on success or a negative value otherwise.
  */

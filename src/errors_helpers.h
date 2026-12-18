@@ -800,12 +800,15 @@ extern "C" {
  * @param transform the transform.
  */
 #define xmlSecInvalidTransformError(transform)              \
+    do {                                                    \
+        const xmlSecTransform* _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
-                   (const char*)xmlSecTransformGetName(transform), \
+                   (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \
                    XMLSEC_ERRORS_R_INVALID_TRANSFORM,       \
                    XMLSEC_ERRORS_NO_MESSAGE                 \
-        )
+        );                                                  \
+    } while(0)
 
 /**
  * @brief Macro. Reports invalid transform errors.
@@ -815,12 +818,15 @@ extern "C" {
  * @param param the extra message param.
  */
 #define xmlSecInvalidTransformError2(transform, msg, param) \
+    do {                                                    \
+        const xmlSecTransform* _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
-                   (const char*)xmlSecTransformGetName(transform), \
+                   (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \
                    XMLSEC_ERRORS_R_INVALID_TRANSFORM,       \
                    (msg), (param)                           \
-        )
+        );                                                  \
+    } while(0)
 
 /**
  * @brief Macro. Reports invalid transform errors.
@@ -831,12 +837,15 @@ extern "C" {
  * @param param2 the extra message param2.
  */
 #define xmlSecInvalidTransformError3(transform, msg, param1, param2) \
+    do {                                                    \
+        const xmlSecTransform* _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
-                   (const char*)xmlSecTransformGetName(transform), \
+                   (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \
                    XMLSEC_ERRORS_R_INVALID_TRANSFORM,       \
                    (msg), (param1), (param2)                \
-        )
+        );                                                  \
+    } while(0)
 
 /**
  * @brief Macro. Reports invalid transform status errors.

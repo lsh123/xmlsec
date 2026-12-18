@@ -149,7 +149,7 @@ XMLSEC_EXPORT int      xmlSecTransformKWDes3Execute             (xmlSecTransform
 /* RFC 3394 does not limit the size of the wrapped key; however, the whole blob has
  * to be buffered and processed (six AES/Camellia block operations per 8 bytes of
  * data) before the only integrity check (the magic ICV block) is reached. Without
- * a limit, an attacker controlled blob of arbitrary size would cost memory and
+ * a limit, an attacker-controlled blob of arbitrary size would cost memory and
  * crypto work proportional to its size and would also produce a key of arbitrary
  * size. Bound the wrapped key to 2048 bits: this is far above every key size the
  * library supports (AES-256 is 256 bit) while keeping the cost of a blob that

@@ -287,8 +287,9 @@ xmlSecCryptoDLLibraryCreate(const xmlChar* name) {
         return(NULL);
     }
 
-    /* if the compiler can't find xmlSecCryptoOpenLibraryAndGetFunctions() here then
-     * the library is misconfigured. */
+    /* This should not be possible because there are the `#error` guards at the top of
+     * the file. But if the compiler can't find xmlSecCryptoOpenLibraryAndGetFunctions()
+     * here then the library is badly misconfigured. */
     getFunctions = xmlSecCryptoOpenLibraryAndGetFunctions(lib);
     if(getFunctions == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
@@ -403,16 +404,33 @@ xmlSecCryptoDLLibraryConstructFilename(const xmlChar* name) {
 
 static xmlChar*
 xmlSecCryptoDLLibraryConstructGetFunctionsName(const xmlChar* name) {
+    xmlChar* lCaseName;
     xmlChar* res;
 
     xmlSecAssert2(name != NULL, NULL);
 
-    res = xmlSecPrintfOneString(BAD_CAST XMLSEC_CRYPTO_DL_GET_FUNCTIONS_TMPL, name);
+    /* lower case the name on Windows (see xmlSecCryptoDLLibrariesListFindByName) */
+    lCaseName = xmlStrdup(name);
+    if(lCaseName == NULL) {
+        xmlSecMallocError(xmlSecStrlen(name) + 1, NULL);
+        return(NULL);
+    }
+#ifdef XMLSEC_WINDOWS
+    for (xmlChar *p = lCaseName; *p != '\0'; p++) {
+        if (*p >= 'A' && *p <= 'Z') {
+            *p += ('a' - 'A');
+        }
+    }
+#endif /* XMLSEC_WINDOWS */
+
+    res = xmlSecPrintfOneString(BAD_CAST XMLSEC_CRYPTO_DL_GET_FUNCTIONS_TMPL, lCaseName);
     if(res == NULL) {
         xmlSecInternalError("xmlSecPrintfOneString", NULL);
+        xmlFree(lCaseName);
         return(NULL);
     }
 
+    xmlFree(lCaseName);
     return(res);
 }
 
@@ -437,7 +455,8 @@ xmlSecCryptoDLLibrariesListFindByName(xmlSecPtrListPtr list, const xmlChar* name
          * case insensitive, so a library loaded under one name (e.g.
          * "openssl") must also be found when it is requested under a different
          * case (e.g. "OpenSSL"); other platforms have case sensitive file
-         * systems and symbol names */
+         * systems and symbol names (also see xmlSecCryptoDLLibraryConstructGetFunctionsName)
+         */
 #ifdef XMLSEC_WINDOWS
         if((lib != NULL) && (lib->name != NULL) && (xmlStrcasecmp(lib->name, name) == 0)) {
 #else /* XMLSEC_WINDOWS */

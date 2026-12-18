@@ -948,7 +948,7 @@ cleanup:
  * @param mngr the keys manager.
  * @param filename the certificate file.
  * @param format the certificate file format.
- * @param type the flag that indicates if the certificate in @p filename
+ * @param type the flag that whether the certificate in @p filename
  *                      is trusted or not.
  * @return 0 on success or a negative value otherwise.
  */

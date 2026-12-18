@@ -239,8 +239,14 @@ xmlSecShutdown(void) {
      * it, because that is the only case where xmlSecInit() replaced the
      * global loader with xmlsec's XXE protection loader. LibXML2 doesn't
      * check for NULL for the external entity loader and there is no
-     * way to restore the "default" LibXML2 loader either. */
-    if(xmlSecDefaultExternalEntityLoader != NULL) {
+     * way to restore the "default" LibXML2 loader either.
+     * Restore it only if the global loader is still xmlsec's XXE protection
+     * loader: the application may have installed its own loader after
+     * xmlSecInit() (via xmlSetExternalEntityLoader() or
+     * xmlSecSetExternalEntityLoader()), in which case that loader must be
+     * left in place */
+    if((xmlSecDefaultExternalEntityLoader != NULL) &&
+       (xmlGetExternalEntityLoader() == xmlSecNoXxeExternalEntityLoader)) {
         xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
     }
 #endif /* LIBXML_VERSION < 21300 */

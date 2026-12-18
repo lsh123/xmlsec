@@ -692,6 +692,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
     xmlSecSize ii, keysSize;
     xmlDocPtr doc;
     xmlNodePtr cur;
+    xmlNodePtr child, next;
     xmlSecKeyDataPtr data;
     xmlSecPtrListPtr idsList;
     xmlSecKeyDataId dataId;
@@ -809,6 +810,33 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
             xmlFreeDoc(doc);
             return(-1);
         }
+
+        /* remove the placeholder nodes that the writer has left empty: a writer
+         * fills a placeholder only when it is allowed to write out the key (e.g.
+         * the <dsig:KeyValue/> writer skips keys whose type does not match
+         * keyInfoCtx.keyReq or whose value's klass lacks the
+         * xmlSecKeyDataUsageKeyValueNodeWrite support; see
+         * xmlSecKeyDataValueXmlWrite() in keyinfo.c). An empty placeholder would
+         * be silently accepted (without any error) when the keys file is loaded
+         * back, producing a value-less key that fails xmlSecKeyIsValid() and is
+         * silently discarded; an empty <dsig:KeyValue/> is also not
+         * schema-valid per xmldsig-core. Written nodes always have content or
+         * children (e.g. the <dsig:KeyName/> content), so only the skipped
+         * placeholders are removed */
+        child = cur->children;
+        while(child != NULL) {
+            next = child->next;
+            if((child->type == XML_ELEMENT_NODE) &&
+               (child->children == NULL) &&
+               (child->content == NULL) &&
+               (child->properties == NULL)
+            ) {
+                xmlUnlinkNode(child);
+                xmlFreeNode(child);
+            }
+            child = next;
+        }
+
         xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
     }
 

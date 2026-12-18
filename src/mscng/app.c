@@ -581,23 +581,16 @@ xmlSecMSCngAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSec
             return(-1);
         }
 
-        /* add cert to the chain */
-        ret = xmlSecMSCngKeyDataX509AdoptCert(kdata, pCert);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecMSCngKeyDataX509AdoptCert", xmlSecKeyDataGetName(kdata));
-            CertFreeCertificateContext(pCert);
-            CertFreeCertificateContext(pKeyCert);
-            return(-1);
-        }
-        pCert = NULL; /* owned by kdata */
-
         /* set the key cert only if the key does not have one yet; otherwise
-         * keep the existing key cert and add this cert to the chain only */
+         * keep the existing key cert and add this cert to the chain only.
+         * The key cert is adopted first so that a failure of this step leaves
+         * the key unmodified (all-or-nothing contract). */
         if(xmlSecMSCngKeyDataX509GetKeyCert(kdata) == NULL) {
             ret = xmlSecMSCngKeyDataX509AdoptKeyCert(kdata, pKeyCert);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecMSCngKeyDataX509AdoptKeyCert", xmlSecKeyDataGetName(kdata));
                 CertFreeCertificateContext(pKeyCert);
+                CertFreeCertificateContext(pCert);
                 return(-1);
             }
             pKeyCert = NULL; /* owned by kdata */
@@ -605,6 +598,17 @@ xmlSecMSCngAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSec
             CertFreeCertificateContext(pKeyCert);
             pKeyCert = NULL;
         }
+
+        /* add cert to the chain; when the key cert was just adopted above,
+         * this is a no-op because the store already holds an identical cert
+         * (see the CertCompareCertificate dedup in AdoptCert) */
+        ret = xmlSecMSCngKeyDataX509AdoptCert(kdata, pCert);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecMSCngKeyDataX509AdoptCert", xmlSecKeyDataGetName(kdata));
+            CertFreeCertificateContext(pCert);
+            return(-1);
+        }
+        pCert = NULL; /* owned by kdata */
 
         break;
     default:
@@ -743,6 +747,8 @@ xmlSecMSCngAppPkcs12LoadMemory(
     PCCERT_CONTEXT cert = NULL;
     PCCERT_CONTEXT certDuplicate = NULL;
     xmlChar* keyName = NULL;
+    int persistKey;
+    DWORD flags;
     int ret;
 
     xmlSecAssert2(data != NULL, NULL);
@@ -781,8 +787,12 @@ xmlSecMSCngAppPkcs12LoadMemory(
         goto cleanup;
     }
 
-    DWORD flags = CRYPT_EXPORTABLE | PKCS12_ALWAYS_CNG_KSP;
-    if (!xmlSecImportGetPersistKey()) {
+    /* read the persist-key setting once so the import flags below and the
+     * private-key predicate in the enumeration loop below use a consistent
+     * value even if the global import setting were changed between the uses */
+    persistKey = xmlSecImportGetPersistKey();
+    flags = CRYPT_EXPORTABLE | PKCS12_ALWAYS_CNG_KSP;
+    if (!persistKey) {
         flags |= PKCS12_NO_PERSIST_KEY;
     }
     certStore = PFXImportCertStore(&pfx, pwdWideChar, flags);
@@ -801,7 +811,7 @@ xmlSecMSCngAppPkcs12LoadMemory(
      * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certenumcertificatesinstore) */
     while((cert = CertEnumCertificatesInStore(certStore, cert)) != NULL) {
         /* multiple private keys, use the first one */
-        if ((privKeyData == NULL) && (xmlSecMSCngIsPrivateKeyCert(cert, xmlSecImportGetPersistKey()) == TRUE)) {
+        if ((privKeyData == NULL) && (xmlSecMSCngIsPrivateKeyCert(cert, persistKey) == TRUE)) {
             /* get key name */
             if (keyName == NULL) {
                 keyName = xmlSecMSCngX509GetFriendlyNameUtf8(cert);

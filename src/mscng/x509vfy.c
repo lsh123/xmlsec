@@ -57,22 +57,29 @@ static int              xmlSecMSCngX509StoreVerifyCertificateChain  (PCCERT_CONT
                                                                      HCERTSTORE crlStore,
                                                                      int checkRevocation);
 
-static FILETIME*
-xmlSecMSCngX509StoreGetVerificationTime(xmlSecKeyInfoCtxPtr keyInfoCtx, FILETIME* timeContainer) {
-    xmlSecAssert2(keyInfoCtx != NULL, NULL);
-    xmlSecAssert2(timeContainer != NULL, NULL);
+/* Returns 0 on success (*outTime is set to the verification time),
+ * 1 if the time checks are explicitly skipped (*outTime is set to NULL),
+ * or a negative value on error. */
+static int
+xmlSecMSCngX509StoreGetVerificationTime(xmlSecKeyInfoCtxPtr keyInfoCtx, FILETIME* timeContainer, FILETIME** outTime) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(timeContainer != NULL, -1);
+    xmlSecAssert2(outTime != NULL, -1);
 
+    (*outTime) = NULL;
     if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0) {
-        return(NULL);
+        return(1);
     } else if(keyInfoCtx->certsVerificationTime > 0) {
         if(xmlSecMSCngUnixTimeToFileTime(keyInfoCtx->certsVerificationTime, timeContainer) < 0) {
             xmlSecInternalError("xmlSecMSCngUnixTimeToFileTime", NULL);
-            return(NULL);
+            return(-1);
         }
-        return(timeContainer);
+        (*outTime) = timeContainer;
+        return(0);
     } else {
         GetSystemTimeAsFileTime(timeContainer);
-        return(timeContainer);
+        (*outTime) = timeContainer;
+        return(0);
     }
 }
 
@@ -1717,10 +1724,10 @@ xmlSecMSCngX509StoreVerifyCertificate(xmlSecMSCngX509StoreCtxPtr ctx, PCCERT_CON
         return(1);
     }
 
-    time = xmlSecMSCngX509StoreGetVerificationTime(keyInfoCtx, &timeContainer);
-    if(time == NULL) {
-        /* time checks are skipped only when explicitly requested */
-        xmlSecAssert2((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0, -1);
+    ret = xmlSecMSCngX509StoreGetVerificationTime(keyInfoCtx, &timeContainer, &time);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngX509StoreGetVerificationTime", NULL);
+        return(-1);
     }
 
     /* verify based on the own trusted certificates */
@@ -1849,10 +1856,10 @@ xmlSecMSCngX509StoreVerifyCrl(xmlSecKeyDataStorePtr store, PCCRL_CONTEXT crl,
     xmlSecAssert2(ctx->trusted != NULL, -1);
     xmlSecAssert2(ctx->untrusted != NULL, -1);
 
-    time = xmlSecMSCngX509StoreGetVerificationTime(keyInfoCtx, &timeContainer);
-    if(time == NULL) {
-        /* time checks are skipped only when explicitly requested */
-        xmlSecAssert2((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) != 0, -1);
+    ret = xmlSecMSCngX509StoreGetVerificationTime(keyInfoCtx, &timeContainer, &time);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecMSCngX509StoreGetVerificationTime", NULL);
+        return(-1);
     }
 
     /* find the issuer certificate in the trusted store first, then in the

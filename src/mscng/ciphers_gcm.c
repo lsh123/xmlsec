@@ -279,7 +279,11 @@ xmlSecMSCngGcmBlockCipherSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) 
         xmlSecMSCngNtError("BCryptGetProperty", xmlSecTransformGetName(transform), status);
         goto done;
     }
-    xmlSecAssert2(dwBytesWritten == sizeof(dwKeyObjectLength), -1);
+    if(dwBytesWritten != sizeof(dwKeyObjectLength)) {
+        xmlSecInternalError2("BCryptGetProperty", xmlSecTransformGetName(transform),
+            "unexpected BCRYPT_OBJECT_LENGTH size=" XMLSEC_SIZE_FMT, (xmlSecSize)dwBytesWritten);
+        goto done;
+    }
 
     ctx->pbKeyObject = xmlMalloc(dwKeyObjectLength);
     if(ctx->pbKeyObject == NULL) {
@@ -306,7 +310,10 @@ xmlSecMSCngGcmBlockCipherSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) 
         goto done;
     }
     blobData = xmlSecBufferGetData(&blob);
-    xmlSecAssert2(blobData != NULL, -1);
+    if(blobData == NULL) {
+        xmlSecInternalError("xmlSecBufferGetData", xmlSecTransformGetName(transform));
+        goto done;
+    }
 
     blobHeader = (BCRYPT_KEY_DATA_BLOB_HEADER*)blobData;
     blobHeader->dwMagic = BCRYPT_KEY_DATA_BLOB_MAGIC;
@@ -470,6 +477,20 @@ xmlSecMSCngGcmBlockCipherCtxInit(xmlSecMSCngGcmBlockCipherCtxPtr ctx,
         xmlSecInvalidSizeLessThanError("AES-GCM provider maximum tag length",
             (xmlSecSize)authTagLengths.dwMaxLength,
             (xmlSecSize)xmlSecMSCngAesGcmTagLengthInBytes,
+            cipherName);
+        return(-1);
+    }
+    /* The required tag length must be an actually reachable value: the provider
+     * supports dwMinLength + k*dwIncrement (k >= 0), so the 16-byte tag is valid
+     * only if it is congruent to the minimum modulo the increment (e.g. a provider
+     * reporting min=13/max=17/inc=2 cannot produce a 16-byte tag). A zero increment
+     * is degenerate and is treated as unconstrained (the min/max checks above still
+     * apply); the real CNG AES-GCM provider reports inc=1. */
+    if((authTagLengths.dwIncrement != 0) &&
+       ((((DWORD)xmlSecMSCngAesGcmTagLengthInBytes - authTagLengths.dwMinLength) % authTagLengths.dwIncrement) != 0)) {
+        xmlSecInvalidSizeDataError("AES-GCM provider tag length increment",
+            (xmlSecSize)authTagLengths.dwIncrement,
+            "compatible with a 16-byte tag",
             cipherName);
         return(-1);
     }

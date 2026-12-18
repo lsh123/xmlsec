@@ -287,10 +287,7 @@ xmlSecMSCngDigestExecute(xmlSecTransformPtr transform,
     xmlSecAssert2(transformCtx != NULL, -1);
 
     in = &(transform->inBuf);
-    xmlSecAssert2(in != NULL, -1);
-
     out = &(transform->outBuf);
-    xmlSecAssert2(out != NULL, -1);
 
     ctx = xmlSecMSCngDigestGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);

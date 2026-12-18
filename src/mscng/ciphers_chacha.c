@@ -401,9 +401,9 @@ xmlSecMSCngChaCha20CipherProcess(xmlSecMSCngChaCha20CipherCtxPtr ctx,
      * 16-byte tag and the (optional) AAD */
     BCRYPT_INIT_AUTH_MODE_INFO(ctx->authInfo);
     ctx->authInfo.pbNonce = ctx->nonce;
-    ctx->authInfo.cbNonce = (ULONG)XMLSEC_CHACHA20_NONCE_SIZE;
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(XMLSEC_CHACHA20_NONCE_SIZE, ctx->authInfo.cbNonce, return(-1), cipherName);
     ctx->authInfo.pbTag = ctx->tag;
-    ctx->authInfo.cbTag = (ULONG)XMLSEC_CHACHA20_POLY1305_TAG_SIZE;
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(XMLSEC_CHACHA20_POLY1305_TAG_SIZE, ctx->authInfo.cbTag, return(-1), cipherName);
     ctx->authInfo.pbAuthData = xmlSecBufferGetData(&(ctx->aad));
     XMLSEC_SAFE_CAST_SIZE_TO_ULONG(xmlSecBufferGetSize(&(ctx->aad)), ctx->authInfo.cbAuthData, return(-1), cipherName);
 

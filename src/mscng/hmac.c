@@ -361,6 +361,11 @@ xmlSecMSCngHmacSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         xmlSecMSCngNtError("BCryptGetProperty", xmlSecTransformGetName(transform), status);
         goto done;
     }
+    if(resultLength != sizeof(hashLength)) {
+        xmlSecInternalError2("BCryptGetProperty", xmlSecTransformGetName(transform),
+            "unexpected BCRYPT_HASH_LENGTH size=" XMLSEC_SIZE_FMT, (xmlSecSize)resultLength);
+        goto done;
+    }
     XMLSEC_SAFE_CAST_ULONG_TO_SIZE(hashLength, ctx->hashSizeInBytes, goto done, xmlSecTransformGetName(transform));
 
     if((ctx->hashSizeInBytes == 0) || (ctx->hashSizeInBytes > XMLSEC_MSCNG_MAX_DIGEST_SIZE)) {

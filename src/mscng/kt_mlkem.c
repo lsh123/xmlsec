@@ -54,6 +54,7 @@
 typedef struct _xmlSecMSCngMLKEMCtx        xmlSecMSCngMLKEMCtx,
                                            *xmlSecMSCngMLKEMCtxPtr;
 struct _xmlSecMSCngMLKEMCtx {
+    xmlSecKeyDataPtr data;               /**< duplicated key data (owns the key handles) */
     BCRYPT_KEY_HANDLE pubkey;           /**< recipient public key handle (used for encapsulation) */
     BCRYPT_KEY_HANDLE privkey;          /**< recipient private key handle (used for decapsulation) */
     DWORD             ciphertextSize;   /**< size of the FIPS 203 ciphertext for this variant */
@@ -187,7 +188,11 @@ xmlSecMSCngMLKEMFinalize(xmlSecTransformPtr transform) {
     ctx = xmlSecMSCngMLKEMGetCtx(transform);
     xmlSecAssert(ctx != NULL);
 
-    /* the key handle is borrowed from the key data, which owns it */
+    /* the key handles are owned by the duplicated key data */
+    if(ctx->data != NULL) {
+        xmlSecKeyDataDestroy(ctx->data);
+        ctx->data = NULL;
+    }
 
     memset(ctx, 0, sizeof(xmlSecMSCngMLKEMCtx));
 }
@@ -241,16 +246,27 @@ xmlSecMSCngMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     ctx = xmlSecMSCngMLKEMGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
     /* the key can only be set once */
-    xmlSecAssert2((ctx->pubkey == 0) && (ctx->privkey == 0), -1);
+    xmlSecAssert2(ctx->data == NULL, -1);
+
+    /* duplicate the key data so that the transform owns the key handles used
+     * during processing (the input key may be destroyed before the transform
+     * is finalized) */
+    ctx->data = xmlSecKeyDataDuplicate(keyValue);
+    if(ctx->data == NULL) {
+        xmlSecInternalError("xmlSecKeyDataDuplicate", xmlSecTransformGetName(transform));
+        return(-1);
+    }
 
     /* Capture both the public and the private key handles (whichever are
      * present in the key data): the encapsulate/decapsulate decision is made
      * in xmlSecMSCngMLKEMProcess based on the transform operation and the
      * required key handle is checked there. */
-    ctx->pubkey  = xmlSecMSCngKeyDataGetPubkey(keyValue);
-    ctx->privkey = xmlSecMSCngKeyDataGetBCryptPrivKey(keyValue);
+    ctx->pubkey  = xmlSecMSCngKeyDataGetPubkey(ctx->data);
+    ctx->privkey = xmlSecMSCngKeyDataGetBCryptPrivKey(ctx->data);
     if((ctx->pubkey == 0) && (ctx->privkey == 0)) {
         xmlSecInternalError("Failed to get the ML-KEM key handle", xmlSecTransformGetName(transform));
+        xmlSecKeyDataDestroy(ctx->data);
+        ctx->data = NULL;
         return(-1);
     }
 

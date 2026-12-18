@@ -362,6 +362,7 @@ static int
 xmlSecMSCngX509CertGetTime(FILETIME in, time_t* out) {
     ULONGLONG ticks;
     LONGLONG result;
+    time_t t;
 
     xmlSecAssert2(out != NULL, -1);
 
@@ -378,8 +379,19 @@ xmlSecMSCngX509CertGetTime(FILETIME in, time_t* out) {
     result = (LONGLONG)ticks;
     result -= 11644473600LL;
 
-    (*out) = (time_t)result;
-
+    /* time_t is 32-bit on some configurations (the 32-bit MinGW runtime, or MSVC
+     * with _USE_32BIT_TIME_T); detect the narrowing so a date outside the time_t
+     * range fails instead of silently wrapping to the opposite side of "now".
+     * The round-trip cast is exact when time_t is 64-bit, so there is no behavior
+     * change on those builds. */
+    t = (time_t)result;
+    if((LONGLONG)t != result) {
+        xmlSecInvalidDataError("date out of time_t range", NULL);
+        return(-1);
+    }
+    
+    /* success */
+    (*out) = t;
     return(0);
 }
 
@@ -479,9 +491,10 @@ xmlSecMSCngVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xm
         xmlSecInvalidDataError("X509 cert context has no pCertInfo", xmlSecKeyDataGetName(data));
         return(-1);
     }
-    /* xmlSecMSCngX509CertGetTime() cannot fail here (it only fails when the out
-     * parameter is NULL, which is asserted non-NULL), so the original values are
-     * not saved and restored on failure, unlike the openssl and gnutls backends */
+    /* xmlSecMSCngX509CertGetTime() writes the output only on success (it fails
+     * when the out parameter is NULL, which is asserted non-NULL, or when the
+     * date is outside the time_t range), so the original values are not saved
+     * and restored on failure, unlike the openssl and gnutls backends */
     ret = xmlSecMSCngX509CertGetTime(ctx->keyCert->pCertInfo->NotBefore, &(key->notValidBefore));
     if(ret < 0) {
         xmlSecInternalError("xmlSecMSCngX509CertGetTime", xmlSecKeyDataGetName(data));
@@ -642,7 +655,7 @@ xmlSecMSCngX509NameWrite(PCERT_NAME_BLOB nm) {
     xmlSecAssert2(nm->cbData > 0, NULL);
 
     csz = CertNameToStr(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, nm, CERT_X500_NAME_STR | CERT_NAME_STR_REVERSE_FLAG, NULL, 0);
-    if(csz <= 0) {
+    if(csz == 0) {
         xmlSecMSCngLastError("CertNameToStr", NULL);
         return(NULL);
     }
@@ -656,7 +669,7 @@ xmlSecMSCngX509NameWrite(PCERT_NAME_BLOB nm) {
     }
 
     csz = CertNameToStr(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, nm, CERT_X500_NAME_STR | CERT_NAME_STR_REVERSE_FLAG, resT, csz + 1);
-    if (csz <= 0) {
+    if (csz == 0) {
         xmlSecMSCngLastError("CertNameToStr", NULL);
         xmlFree(resT);
         return(NULL);
@@ -737,8 +750,15 @@ xmlSecMSCngX509SKIWrite(PCCERT_CONTEXT cert, xmlSecBufferPtr buf) {
     }
 
     rv = CertGetCertificateContextProperty(cert, CERT_KEY_IDENTIFIER_PROP_ID, NULL, &dwSize);
-    if (!rv || dwSize <= 0) {
+    if(!rv) {
         xmlSecMSCngLastError("CertGetCertificateContextProperty", NULL);
+        return(-1);
+    }
+    if(dwSize == 0) {
+        /* the call succeeded but reported a zero-length property; there is no
+         * Win32 error for this call, so reporting GetLastError() here would
+         * surface a stale unrelated value */
+        xmlSecInternalError("CertGetCertificateContextProperty: zero-length property", NULL);
         return(-1);
     }
 

@@ -387,7 +387,7 @@ xmlSecMSCngXdhDerivePubKeyU(BCRYPT_ALG_HANDLE hAlg, BCRYPT_KEY_HANDLE hPrivKeyTe
     /* prepend zeros if needed */
     memset(pubKeyU, 0, pubKeyULen);
     if(cbDerived > pubKeyULen) {
-        cbDerived = pubKeyULen; /* safety guard (min() written out: lowercase min() is MSVC-specific, not standard C) */
+        cbDerived = pubKeyULen; /* safety guard (min() written out: lowercase min/max is not standard before C23 and the Windows headers only provide uppercase MIN/MAX macros) */
     }
     status = BCryptDeriveKey(
         hSelfSecret,

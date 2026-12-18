@@ -800,7 +800,7 @@ xmlSecMSCngSignatureFixBrokenJava(xmlSecMSCngSignatureCtxPtr ctx,
 #ifndef XMLSEC_NO_EC
     if (ctx->keyId == xmlSecMSCngKeyDataEcId) {
         keySize = xmlSecMSCngCertKeyDataGetSizeInBits(ctx->data);
-        if (keySize <= 0) {
+        if (keySize == 0) {
             xmlSecInternalError("xmlSecMSCngCertKeyDataGetSizeInBits", NULL);
             return(-1);
         }
@@ -908,7 +908,7 @@ xmlSecMSCngSignatureFixBrokenASN1(xmlSecMSCngSignatureCtxPtr ctx,
 
     /* get half signature size */
     keySize = xmlSecMSCngCertKeyDataGetSizeInBits(ctx->data);
-    if (keySize <= 0) {
+    if (keySize == 0) {
         xmlSecInternalError("xmlSecMSCngCertKeyDataGetSizeInBits", NULL);
         return(-1);
     }
@@ -929,7 +929,7 @@ xmlSecMSCngSignatureFixBrokenASN1(xmlSecMSCngSignatureCtxPtr ctx,
         &eccSignature,
         &eccSignatureLen
     );
-    if ((status != TRUE) || (eccSignature == NULL) || (eccSignatureLen <= 0)) {
+    if ((status != TRUE) || (eccSignature == NULL) || (eccSignatureLen == 0)) {
         xmlSecMSCngLastError("CryptDecodeObjectEx(X509_ECC_SIGNATURE)", NULL);
         if(eccSignature != NULL) {
             LocalFree(eccSignature);
@@ -938,13 +938,13 @@ xmlSecMSCngSignatureFixBrokenASN1(xmlSecMSCngSignatureCtxPtr ctx,
     }
 
     /* check sizes */
-    if ((eccSignature->r.cbData <= 0) || (halfSize < eccSignature->r.cbData)) {
+    if ((eccSignature->r.cbData == 0) || (halfSize < eccSignature->r.cbData)) {
         xmlSecInternalError3("xmlSecMSCngSignatureFixBrokenASN1", NULL,
             "halfSize=" XMLSEC_SIZE_FMT "; eccSignature->r.cbData=" XMLSEC_SIZE_FMT, halfSize, (xmlSecSize)eccSignature->r.cbData);
         LocalFree(eccSignature);
         return(-1);
     }
-    if ((eccSignature->s.cbData <= 0) || (halfSize < eccSignature->s.cbData)) {
+    if ((eccSignature->s.cbData == 0) || (halfSize < eccSignature->s.cbData)) {
         xmlSecInternalError3("xmlSecMSCngSignatureFixBrokenASN1", NULL,
             "halfSize=" XMLSEC_SIZE_FMT "; eccSignature->s.cbData=" XMLSEC_SIZE_FMT, halfSize, (xmlSecSize)eccSignature->s.cbData);
         LocalFree(eccSignature);
@@ -1289,7 +1289,7 @@ xmlSecMSCngSignatureConvertToASN1(xmlSecMSCngSignatureCtxPtr ctx, xmlSecBufferPt
         &encodedData,
         &encodedDataSize
     );
-    if ((status != TRUE) || (encodedData == NULL) || (encodedDataSize <= 0)) {
+    if ((status != TRUE) || (encodedData == NULL) || (encodedDataSize == 0)) {
         xmlSecMSCngLastError("CryptEncodeObjectEx(X509_ECC_SIGNATURE)", NULL);
         if (encodedData != NULL) {
             LocalFree(encodedData); /* CRYPT_ENCODE_ALLOC_FLAG may allocate even when the call fails */
@@ -1652,7 +1652,7 @@ xmlSecMSCngSignatureStartHash(
         return(-1);
     }
     xmlSecAssert2(cbData == sizeof(DWORD), -1);
-    if (cbHashObject <= 0) {
+    if (cbHashObject == 0) {
         xmlSecInternalError2("BCryptGetProperty",
             xmlSecTransformGetName(transform),
             "unexpected hash object size=" XMLSEC_SIZE_FMT, (xmlSecSize)cbHashObject);
@@ -1680,7 +1680,7 @@ xmlSecMSCngSignatureStartHash(
         return(-1);
     }
     xmlSecAssert2(cbData == sizeof(DWORD), -1);
-    if ((ctx->cbHash <= 0) || (ctx->cbHash > XMLSEC_MSCNG_MAX_DIGEST_SIZE)) {
+    if ((ctx->cbHash == 0) || (ctx->cbHash > XMLSEC_MSCNG_MAX_DIGEST_SIZE)) {
         xmlSecInternalError2("BCryptGetProperty", xmlSecTransformGetName(transform),
             "unexpected hash length=" XMLSEC_SIZE_FMT, (xmlSecSize)ctx->cbHash);
         return(-1);
@@ -1733,7 +1733,7 @@ xmlSecMSCngSignatureUpdateHash(
 
     inData = xmlSecBufferGetData(&transform->inBuf);
     inSize = xmlSecBufferGetSize(&transform->inBuf);
-    if ((inData == NULL) || (inSize <= 0)) {
+    if ((inData == NULL) || (inSize == 0)) {
         /* nothing to do */
         return(0);
     }
@@ -1804,7 +1804,7 @@ xmlSecMSCngSignatureAppendPreSignData(
 
     inData = xmlSecBufferGetData(&transform->inBuf);
     inSize = xmlSecBufferGetSize(&transform->inBuf);
-    if((inData == NULL) || (inSize <= 0)) {
+    if((inData == NULL) || (inSize == 0)) {
         /* nothing to do */
         return(0);
     }

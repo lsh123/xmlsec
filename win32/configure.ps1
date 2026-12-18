@@ -263,7 +263,7 @@ function DiscoverVersion {
     # Get version from configure.ac AC_INIT
     $ver = ParseConfigureAc
     if ($null -eq $ver) {
-        Write-Host "ERROR: Could not discover the package version from '$configFile'."
+        Write-Host "ERROR: Cannot discover the package version from '$configFile'."
         Write-Host "Expected an AC_INIT line of the form: AC_INIT([package],[major.minor.subminor],[url])."
         $script:errorFlag = 1
         return

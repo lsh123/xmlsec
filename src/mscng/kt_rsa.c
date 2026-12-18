@@ -252,7 +252,7 @@ xmlSecMSCngRsaPkcs1OaepProcess(xmlSecTransformPtr transform) {
         return(-1);
     }
 
-    /* the encoded size is equal to the key's size so we could not
+    /* the encoded size is equal to the key's size so we cannot
      * process more than that. Decryption is guarded by the
      * inSize != keySize check below. */
     if((transform->operation == xmlSecTransformOperationEncrypt) && (inSize > keySize)) {

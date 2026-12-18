@@ -282,7 +282,7 @@ xmlSecMSCryptoRsaPkcs1OaepProcess(xmlSecTransformPtr transform) {
         return(-1);
     }
 
-    /* the encoded size is equal to the key's size so we could not
+    /* the encoded size is equal to the key's size so we cannot
      * process more than that */
     if((transform->operation == xmlSecTransformOperationEncrypt) && (inSize > keySize)) {
         xmlSecInvalidSizeMoreThanError("Input data", inSize, keySize,

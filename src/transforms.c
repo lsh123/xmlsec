@@ -1154,7 +1154,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
          * fragments containing characters that would escape the id('...') string
          * literal or the function call in the template below and smuggle an
          * arbitrary XPath expression into it; also reject '%' so that a future
-         * percent-decoding step could not turn "%XX" escapes into such
+         * percent-decoding step cannot turn "%XX" escapes into such
          * characters (XML IDs per the Name production never contain '%', so no
          * legitimate document is affected; full "#xpointer(...)"/"#xmlns(...)"
          * expressions are accepted verbatim above, so this closes no capability

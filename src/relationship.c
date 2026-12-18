@@ -390,7 +390,7 @@ typedef struct _xmlSecRelationshipListItem      xmlSecRelationshipListItem,
                                                 *xmlSecRelationshipListItemPtr;
 struct _xmlSecRelationshipListItem {
     xmlNodePtr                  node;  /**< the Relationship element. */
-    xmlChar*                    id;  /**< the cached value of the Id attribute (NULL if the element has no Id or it could not be read). */
+    xmlChar*                    id;  /**< the cached value of the Id attribute (NULL if the element has no Id or it cannot be read). */
     xmlSecSize                  index;  /**< the position of the element in the collected list (document order), used as a sort tie-break. */
 };
 

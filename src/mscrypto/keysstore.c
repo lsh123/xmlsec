@@ -240,7 +240,7 @@ xmlSecMSCryptoKeysStoreFinalize(xmlSecKeyStorePtr store) {
     if(ctx->hStoreHandle != NULL) {
         if (!CertCloseStore(ctx->hStoreHandle, XMLSEC_CLOSE_STORE_FLAG)) {
             xmlSecMSCryptoError("CertCloseStore", xmlSecKeyStoreGetName(store));
-            /* the store could not be closed; nothing else can be done here */
+            /* the store cannot be closed; nothing else can be done here */
         }
         ctx->hStoreHandle = NULL;
     }

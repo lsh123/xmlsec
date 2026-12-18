@@ -221,7 +221,7 @@ xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec) {
     }
     if(failed != 0) {
         xmlSecOtherError(XMLSEC_ERRORS_R_XMLSEC_FAILED, NULL,
-            "the default XSLT security policy could not be fully applied: the effective "
+            "the default XSLT security policy cannot be fully applied: the effective "
             "policy is a mix of the previous and the requested policy (see the "
             "xsltSetSecurityPrefs errors reported above)");
     }

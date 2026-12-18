@@ -308,7 +308,7 @@ xmlSecNssMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
          * NSS does not expose the parameter set of a private key directly, so
          * compare the key strength (the private key value size in bits, derived
          * from the CKA_PARAMETER_SET attribute) with the expected size for this
-         * variant; a zero strength means the parameter set could not be
+         * variant; a zero strength means the parameter set cannot be
          * determined, in which case the check is skipped and NSS will report a
          * decapsulation error at the execution time if the key does not match */
         if(ctx->params == params_ml_kem512) {

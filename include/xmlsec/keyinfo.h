@@ -123,7 +123,7 @@ typedef enum {
 
 /**
  * @brief Stop on unresolved X509 certificate reference.
- * @details If flag is set then we'll stop when we could not resolve reference
+ * @details If flag is set then we'll stop when we cannot resolve reference
  * to certificate from <dsig:X509IssuerSerial />, <dsig:X509SKI /> or
  * <dsig:X509SubjectName /> elements.
  */

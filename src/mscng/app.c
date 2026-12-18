@@ -934,7 +934,7 @@ cleanup:
          * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certclosestore */
         if (!CertCloseStore(certStore, 0)) {
             xmlSecMSCngLastError("CertCloseStore", NULL);
-            /* the store could not be closed; nothing else can be done here */
+            /* the store cannot be closed; nothing else can be done here */
         }
     }
     return(key);
@@ -948,7 +948,7 @@ cleanup:
  * @param mngr the keys manager.
  * @param filename the certificate file.
  * @param format the certificate file format.
- * @param type the flag that whether the certificate in @p filename
+ * @param type the flag indicating whether the certificate in @p filename
  *                      is trusted or not.
  * @return 0 on success or a negative value otherwise.
  */

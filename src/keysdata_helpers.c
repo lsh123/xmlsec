@@ -1243,7 +1243,7 @@ done:
  * @details Writes the DH key value to @p node. @p writeFunc must fill the
  * required components: &lt;enc:Public/&gt;, &lt;enc:P/&gt; and
  * &lt;enc:Generator/&gt;; if any of them is empty the value is rejected
- * (it could not be read back). The optional &lt;enc:seed/&gt; and
+ * (it cannot be read back). The optional &lt;enc:seed/&gt; and
  * &lt;enc:pgenCounter/&gt; components must be filled together as well:
  * a value carrying only one of them is rejected too.
  * @param id the data id.

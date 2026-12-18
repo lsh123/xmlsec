@@ -1455,7 +1455,7 @@ xmlSecOpenSSLKeyDataDsaGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDsaP
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataDsaId), -1);
     xmlSecAssert2(dsaKeyValue != NULL, -1);
 
-    /* ensure the values are not getting free'd */
+    /* ensure the values are not getting freed */
     dsaKeyValue->notOwner = 1;
 
     dsa = xmlSecOpenSSLKeyDataDsaGetDsa(data);
@@ -2314,7 +2314,7 @@ xmlSecOpenSSLKeyDataDhGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataDhId), -1);
     xmlSecAssert2(dhKeyValue != NULL, -1);
 
-    /* ensure the values are not getting free'd */
+    /* ensure the values are not getting freed */
     dhKeyValue->notOwner = 1;
 
     dh = xmlSecOpenSSLKeyDataDhGetDh(data);
@@ -3799,7 +3799,7 @@ xmlSecOpenSSLKeyDataRsaGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueRsaP
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataRsaId), -1);
     xmlSecAssert2(rsaKeyValue != NULL, -1);
 
-    /* ensure the values are not getting free'd */
+    /* ensure the values are not getting freed */
     rsaKeyValue->notOwner = 1;
 
     rsa = xmlSecOpenSSLKeyDataRsaGetRsa(data);

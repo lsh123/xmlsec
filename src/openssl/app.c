@@ -837,7 +837,6 @@ xmlSecOpenSSLCreateKey(EVP_PKEY ** pKey,  X509 ** keyCert, STACK_OF(X509) ** cer
                  * but we ignore it and continue loading the key without a name.
                  */
                 xmlSecInvalidDataError("unable to set key name from the PKCS#12 file, the key will be loaded without a name", NULL);
-                ret = 0;
             }
         }
     }

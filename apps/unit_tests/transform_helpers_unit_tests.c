@@ -2630,7 +2630,8 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_too_big_fails(void) {
         testFinishedFailure();
         return;
     }
-    xmlNodeSetContent(specifiedNode, BAD_CAST salt);
+    /* ignore errors */
+    (void)xmlNodeSetContent(specifiedNode, BAD_CAST salt);
 
     ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
     if(ret < 0) {
@@ -2697,7 +2698,8 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_at_limit_ok(void) {
         testFinishedFailure();
         return;
     }
-    xmlNodeSetContent(specifiedNode, BAD_CAST salt);
+    /* ignore errors */
+    (void)xmlNodeSetContent(specifiedNode, BAD_CAST salt);
 
     ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
     if(ret < 0) {
@@ -3174,7 +3176,8 @@ test_xmlSecTransformHkdfParamsRead_salt_too_big_fails(void) {
         testFinishedFailure();
         return;
     }
-    xmlNodeSetContent(saltNode, BAD_CAST salt);
+    /* ignore errors */
+    (void)xmlNodeSetContent(saltNode, BAD_CAST salt);
 
     ret = xmlSecTransformHkdfParamsInitialize(&params);
     if(ret < 0) {
@@ -3234,7 +3237,8 @@ test_xmlSecTransformHkdfParamsRead_info_too_big_fails(void) {
         testFinishedFailure();
         return;
     }
-    xmlNodeSetContent(infoNode, BAD_CAST info);
+    /* ignore errors */
+    (void)xmlNodeSetContent(infoNode, BAD_CAST info);
 
     ret = xmlSecTransformHkdfParamsInitialize(&params);
     if(ret < 0) {

@@ -670,7 +670,6 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
 static int
 xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutputBufferPtr buf, xmlNodePtr cur, unsigned int depth, xmlSecTransformCtxPtr transformCtx) {
     xmlSecPtrListPtr list;
-    xmlSecRelationshipListItemPtr item = NULL;
     xmlSecSize ii;
     int ret;
 
@@ -714,6 +713,8 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
          * local name "Relationship" is not mistaken for a real relationship entry.
          */
         if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
+            xmlSecRelationshipListItemPtr item;
+
             /* the current list size is the position of the new item in the collected list (document order) */
             item = xmlSecRelationshipListItemCreate(cur, xmlSecPtrListGetSize(list), transformCtx);
             if(item == NULL) {
@@ -728,7 +729,7 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
                 xmlSecPtrListDestroy(list);
                 return(-1);
             }
-            item = NULL;
+            /* item is now owned by the list */
         } else {
             ret = xmlSecTransformRelationshipProcessNode(transform, buf, cur, depth, transformCtx);
             if(ret < 0) {

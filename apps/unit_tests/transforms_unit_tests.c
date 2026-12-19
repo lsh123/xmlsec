@@ -1262,9 +1262,15 @@ transformsTestCreateTempFile(const char* path) {
     if(f == NULL) {
         return(-1);
     }
-    if((fwrite("test", 1, 4, f) != 4) || (fclose(f) != 0)) {
+    if(fwrite("test", 1, 4, f) != 4) {
+        /* ignore fclose() errors */
+        (void)fclose(f);
         return(-1);
     }
+    if(fclose(f) != 0) {
+        return(-1);
+    }
+    /* done creating the temp file */
     return(0);
 }
 

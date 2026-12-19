@@ -1315,7 +1315,6 @@ xmlSecNssGetCertName(const xmlChar * name) {
         memcpy(p, "           E=", 13);
         cursor = p + 13;
     }
-
     res = CERT_AsciiToName((char*)name2);
     if (res == NULL) {
         xmlSecNssError2("CERT_AsciiToName", NULL, "name2=\"%s\"", xmlSecErrorsSafeString((char*)name2));

@@ -534,7 +534,7 @@ xmlSecAddChild(xmlNodePtr parent, const xmlChar *name, const xmlChar *ns) {
 }
 
 /**
- * @brief Adds @p child node to the @p parent node.
+ * @brief Adds @p child node to the @p parent element node.
  * @details If @p child is attached to another parent, it is first detached
  * from it.
  * @param parent the pointer to an XML node.
@@ -552,6 +552,7 @@ xmlSecAddChildNode(xmlNodePtr parent, xmlNodePtr child) {
     int textNode;
 
     xmlSecAssert2(parent != NULL, NULL);
+    xmlSecAssert2(parent->type == XML_ELEMENT_NODE, NULL);
     xmlSecAssert2(child != NULL, NULL);
     xmlSecAssert2(child != parent, NULL);
 

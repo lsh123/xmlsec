@@ -884,20 +884,13 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(
     }
 
     /* the node is empty at this point, so the leading linefeed is set
-     * with xmlNodeSetContent() (which would wipe the node content) and
+     * with xmlSecNodeSetContent() (which would wipe the node content) and
      * the base64 content is appended afterwards */
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(child, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(child));
-
+        if(xmlSecNodeSetContent(child, xmlSecGetDefaultLineFeed()) < 0) {
             child = NULL;
             goto done;
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(child, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
 #if LIBXML_VERSION >= 21300
@@ -956,22 +949,16 @@ xmlSecKeyX509DataValueXmlWriteString(const xmlChar* content, xmlNodePtr node,
     }
 
     /* clear the content of the current node (might have whitespaces) */
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(cur, NULL) < 0) {
-        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+    if(xmlSecNodeSetContent(cur, NULL) < 0) {
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(cur, NULL);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* @p content is a raw (not XML escaped) value, typically a distinguished name
      * taken from the certificate, which may well contain an '&' (e.g. "O=Smith & Co").
      * xmlNodeSetContent() does not store such a value verbatim: it parses its argument
-     * as CDATA, expanding entity and character references and silently mangling the
-     * value (and it cannot report the failure at all with libxml2 < 2.13.0). Build a
-     * text node instead: the value is then stored as-is and gets escaped on output. */
+     * as an XML attribute value, expanding entity and character references and
+     * silently mangling the value. Build a text node instead: the value is then
+     * stored as-is and gets escaped on output. */
     contentLen = xmlStrlen(content);
     if(contentLen > 0) {
         txt = xmlNewTextLen(content, contentLen);

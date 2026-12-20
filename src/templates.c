@@ -1682,15 +1682,9 @@ xmlSecTmplTransformAddHmacOutputLength(xmlNodePtr transformNode, xmlSecSize bits
     }
 #endif /* defined(_MSC_VER) */
 
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(cur, BAD_CAST buf) < 0) {
-        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+    if(xmlSecNodeSetContent(cur, BAD_CAST buf) < 0) {
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(cur, BAD_CAST buf);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     return(0);
@@ -1742,16 +1736,10 @@ xmlSecTmplTransformAddRsaOaepParam(
         return(-1);
     }
 
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(oaepParamNode, base64) < 0) {
-        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(oaepParamNode));
+    if(xmlSecNodeSetContent(oaepParamNode, base64) < 0) {
         xmlFree(base64);
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(oaepParamNode, base64);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* done */
     xmlFree(base64);

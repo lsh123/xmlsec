@@ -131,6 +131,35 @@ xmlSecGetNodeContentAsHex(const xmlNodePtr cur, xmlSecBufferPtr res) {
 }
 
 /**
+ * @brief Sets node content.
+ * @details Replaces the content of @p node with @p content (passing NULL
+ * clears the content). Wraps the libxml2 xmlNodeSetContent() function:
+ * on libxml2 2.13.0 and later it reports any error (a positive or
+ * negative return value), on earlier versions xmlNodeSetContent()
+ * returns void and no error can be reported.
+ * @param node the pointer to XML node.
+ * @param content the new node content, or NULL to clear the content.
+ * @return 0 on success or a negative value on error.
+ */
+int
+xmlSecNodeSetContent(xmlNodePtr node, const xmlChar* content) {
+    xmlSecAssert2(node != NULL, -1);
+
+#if LIBXML_VERSION >= 21300
+    if(xmlNodeSetContent(node, content) != 0) {
+        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
+        return(-1);
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
+    xmlNodeSetContent(node, content);
+#endif /* LIBXML_VERSION >= 21300 */
+
+    /* success */
+    return(0);
+}
+
+/**
  * @brief Hex-encodes data and sets it as node content.
  * @details Hex-encodes @p data and stores the result as node content for @p node.
  * @param node the pointer to XML node.
@@ -167,16 +196,10 @@ xmlSecSetNodeContentAsHex(xmlNodePtr node, const xmlSecByte* data, xmlSecSize si
     }
     content[2 * size] = '\0';
 
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(node, content) < 0) {
-        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
+    if(xmlSecNodeSetContent(node, content) < 0) {
         xmlFree(content);
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(node, content);
-#endif /* LIBXML_VERSION >= 21300 */
     xmlFree(content);
     return(0);
 }
@@ -969,15 +992,9 @@ xmlSecReplaceContentAndReturn(xmlNodePtr node, xmlNodePtr newNode, xmlNodePtr *r
         }
     } else {
         /* just delete the content */
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(node, NULL) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
+        if(xmlSecNodeSetContent(node, NULL) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(node, NULL);
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
     /* move newNode into node */
@@ -1260,27 +1277,15 @@ xmlSecNodeEncodeAndSetContent(xmlNodePtr node, const xmlChar* buffer) {
             xmlSecXmlError("xmlEncodeSpecialChars", NULL);
             return(-1);
         }
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(node, tmp) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
+        if(xmlSecNodeSetContent(node, tmp) < 0) {
             xmlFree(tmp);
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(node, tmp);
-#endif /* LIBXML_VERSION >= 21300 */
         xmlFree(tmp);
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(node, NULL) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
+        if(xmlSecNodeSetContent(node, NULL) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(node, NULL);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     return(0);
 }
@@ -1992,10 +1997,8 @@ xmlSecQName2IntegerNodeRead(xmlSecQName2IntegerInfoConstPtr info, xmlNodePtr nod
  * @param nodeNs the child node namespace.
  * @param intValue the integer value.
  *
- * Note: if xmlNodeSetContent() fails, the child node created by xmlSecAddChild()
- * is left in the tree (not unlinked or freed).
- *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure,
+ * the state of the tree is undefined).
  */
 int
 xmlSecQName2IntegerNodeWrite(xmlSecQName2IntegerInfoConstPtr info, xmlNodePtr node,
@@ -2027,16 +2030,10 @@ xmlSecQName2IntegerNodeWrite(xmlSecQName2IntegerInfoConstPtr info, xmlNodePtr no
         return(-1);
     }
 
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(cur, qname) < 0) {
-        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+    if(xmlSecNodeSetContent(cur, qname) < 0) {
         xmlFree(qname);
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(cur, qname);
-#endif /* LIBXML_VERSION >= 21300 */
     xmlFree(qname);
     return(0);
 }
@@ -2522,10 +2519,8 @@ done:
  * @param nodeNs the mask nodes namespace.
  * @param mask the bit mask.
  *
- * Note: if xmlNodeSetContent() fails, the child node created by xmlSecAddChild()
- * is left in the tree (not unlinked or freed).
- *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure,
+ * the state of the tree is undefined).
  */
 int
 xmlSecQName2BitMaskNodesWrite(xmlSecQName2BitMaskInfoConstPtr info, xmlNodePtr node,
@@ -2557,16 +2552,10 @@ xmlSecQName2BitMaskNodesWrite(xmlSecQName2BitMaskInfoConstPtr info, xmlNodePtr n
                 return(-1);
             }
 
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, qname) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, qname) < 0) {
                 xmlFree(qname);
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, qname);
-#endif /* LIBXML_VERSION >= 21300 */
             xmlFree(qname);
         }
     }

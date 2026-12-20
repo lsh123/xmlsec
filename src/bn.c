@@ -1060,27 +1060,15 @@ xmlSecBnSetNodeValue(
     /* replace the node content (with the leading linebreak if addLineBreaks
        is set), the value is appended below */
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             xmlFree(content);
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             xmlFree(content);
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
     /* append the formatted value to the content replaced above */

@@ -694,16 +694,18 @@ xmlSecGnuTLSSignatureCheckDsaKeyQSize(xmlSecTransformPtr transform, xmlSecKeyDat
         }
     } else {
         err = gnutls_privkey_export_dsa_raw(privkey, &p, &q, &g, &y, &x);
+        if(err != GNUTLS_E_SUCCESS) {
+            /* on failure GnuTLS frees any parameters it already exported
+             * (leaving dangling data pointers with size 0) and does not
+             * allocate the failing parameter, so nothing must be freed here */
+            xmlSecGnuTLSError("gnutls_privkey_export_dsa_raw", err, xmlSecTransformGetName(transform));
+            return(-1);
+        }
         /* the other parameters are not needed; free them right away */
         gnutls_free(p.data);
         gnutls_free(g.data);
         gnutls_free(y.data);
         gnutls_free(x.data);
-        if(err != GNUTLS_E_SUCCESS) {
-            gnutls_free(q.data);
-            xmlSecGnuTLSError("gnutls_privkey_export_dsa_raw", err, xmlSecTransformGetName(transform));
-            return(-1);
-        }
     }
 
     qBits = xmlSecGnuTLSSignatureGetDsaKeyQSizeBits(&q);

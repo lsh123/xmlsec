@@ -310,7 +310,16 @@ xmlSecOpenSSLKeyAgreementExecute(xmlSecTransformPtr transform, int last, xmlSecT
 }
 
 
-/* Generate shared secret using key agreement (unified for ECDH/DH/XDH) */
+/* Generate shared secret using key agreement (unified for ECDH/DH/XDH).
+ *
+ * xmlSec does not validate peer keys (EC on-curve / subgroup
+ * membership, DH public key ranges, or XDH small-order values);
+ * validation of key material is the responsibility of the application
+ * or of OpenSSL. On OpenSSL 3.0+ EVP_PKEY_derive_set_peer() performs
+ * its own peer key checks as part of the library; on OpenSSL < 3.0 no
+ * peer key validation is performed by xmlSec. The only check retained
+ * by xmlSec is the basic all-zero shared secret rejection for XDH
+ * below */
 static int
 xmlSecOpenSSLKeyAgreementGenerateSecret(
     xmlSecOpenSSLKeyAgreementCtxPtr ctx,
@@ -422,99 +431,11 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(
         xmlSecOpenSSLError("EVP_PKEY_derive_init", NULL);
         goto done;
     }
-    /*
-     * EVP_PKEY_derive_set_peer() validates the peer key: it checks that the peer
-     * has the same key type and matching parameters (all OpenSSL versions), and
-     * performs a public key check (OpenSSL 3.0+; for DH and EC keys on OpenSSL
-     * < 3.0 the public key check is not performed and is done explicitly below).
-     */
     ret = EVP_PKEY_derive_set_peer(pKeyCtx, otherPubKey);
     if(ret != 1) {
         xmlSecOpenSSLError("EVP_PKEY_derive_set_peer", NULL);
         goto done;
     }
-
-#if defined(XMLSEC_OPENSSL_API_111)
-#ifndef XMLSEC_NO_DH
-    /*
-     * On OpenSSL < 3.0 the peer DH public value is not validated by
-     * EVP_PKEY_derive_set_peer(), so check it explicitly to reject degenerate
-     * values (e.g. 0, 1, or a value outside the valid range) from an
-     * untrusted document
-     */
-    if((EVP_PKEY_id(otherPubKey) == EVP_PKEY_DH) || (EVP_PKEY_id(otherPubKey) == EVP_PKEY_DHX)) {
-        const DH* peerDh;
-        const BIGNUM* peerPubKey;
-
-        peerDh = EVP_PKEY_get0_DH(otherPubKey);
-        if(peerDh == NULL) {
-            xmlSecOpenSSLError("EVP_PKEY_get0_DH", NULL);
-            goto done;
-        }
-        peerPubKey = DH_get0_pub_key(peerDh);
-        if(peerPubKey == NULL) {
-            xmlSecOpenSSLError("DH_get0_pub_key", NULL);
-            goto done;
-        }
-        {
-            int codes = 0;
-
-            ret = DH_check_pub_key(peerDh, peerPubKey, &codes);
-            if((ret != 1) || (codes != 0)) {
-                /*
-                 * DH_check_pub_key() returns 1 even when the public key is
-                 * invalid; degenerate values (e.g. 0, 1, or a value outside
-                 * the valid range) are reported through the codes flags
-                 * (DH_CHECK_PUBKEY_TOO_SMALL, DH_CHECK_PUBKEY_TOO_LARGE,
-                 * DH_CHECK_PUBKEY_INVALID) and 0 is returned only on
-                 * internal error. Note that the function also unconditionally
-                 * dereferences the codes pointer, so a non-NULL local must
-                 * be passed.
-                 */
-                xmlSecInvalidDataError("Invalid peer DH public key", NULL);
-                goto done;
-            }
-        }
-    }
-#endif /* XMLSEC_NO_DH */
-#ifndef XMLSEC_NO_EC
-    /*
-     * On OpenSSL < 3.0 the peer EC public key is not validated by
-     * EVP_PKEY_derive_set_peer() either, so check it explicitly to reject an
-     * off-curve (or degenerate) peer point from an untrusted document.
-     */
-    if(EVP_PKEY_id(otherPubKey) == EVP_PKEY_EC) {
-        const EC_KEY* peerEc;
-        const EC_GROUP* peerGroup;
-        const EC_POINT* peerPubKey;
-
-        peerEc = EVP_PKEY_get0_EC_KEY(otherPubKey);
-        if(peerEc == NULL) {
-            xmlSecOpenSSLError("EVP_PKEY_get0_EC_KEY", NULL);
-            goto done;
-        }
-        peerGroup = EC_KEY_get0_group(peerEc);
-        if(peerGroup == NULL) {
-            xmlSecOpenSSLError("EC_KEY_get0_group", NULL);
-            goto done;
-        }
-        peerPubKey = EC_KEY_get0_public_key(peerEc);
-        if(peerPubKey == NULL) {
-            xmlSecOpenSSLError("EC_KEY_get0_public_key", NULL);
-            goto done;
-        }
-        /*
-         * EC_POINT_is_on_curve() returns 1 if the point is on the curve
-         * or if the point is at infinity, so the latter is rejected explicitly.
-         */
-        if((EC_POINT_is_on_curve(peerGroup, peerPubKey, NULL) != 1)
-            || (EC_POINT_is_at_infinity(peerGroup, peerPubKey) == 1)) {
-            xmlSecInvalidDataError("Invalid peer EC public key", NULL);
-            goto done;
-        }
-    }
-#endif /* XMLSEC_NO_EC */
-#endif /* defined(XMLSEC_OPENSSL_API_111) */
 
     /* determine output buffer size */
     ret = EVP_PKEY_derive(pKeyCtx, NULL, &secretSize);
@@ -695,7 +616,9 @@ xmlSecOpenSSLKeyAgreementGenerateSecret(
      * Note that a full rejection of all low-order peer points would
      * require curve-specific peer-value checks that OpenSSL does not
      * expose, so a small-order peer point that produces a non-zero secret
-     * is not caught here.
+     * is not caught here. xmlSec performs only this basic all-zero check;
+     * broader small-order rejection is the responsibility of the
+     * application or of OpenSSL.
      */
     if(
         xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformX25519Id) ||

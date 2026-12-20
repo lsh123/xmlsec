@@ -305,20 +305,23 @@ xmlSecNssCbcCipherCtxFinal(xmlSecNssCbcCipherCtxPtr ctx,
      * https://www.w3.org/TR/xmlenc-core1/#sec-Alg-Block)
      */
     if(encrypt != 0) {
+        xmlSecByte paddingLength;
+
         xmlSecAssert2(inSize < blockSize, -1);
 
         /* create padding */
-        ret = xmlSecBufferSetMaxSize(in, blockSize);
+        ret = xmlSecBufferSetSize(in, blockSize);
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecBufferSetMaxSize", cipherName,
+            xmlSecInternalError2("xmlSecBufferSetSize", cipherName,
                 "size=" XMLSEC_SIZE_FMT, blockSize);
             return(-1);
         }
         inBuf = xmlSecBufferGetData(in);
+        xmlSecAssert2(inBuf != NULL, -1);
 
-        /* generate random padding */
+        /* generate random padding if needed */
         if(blockSize > (inSize + 1)) {
-            xmlSecSize padSize = blockSize - inSize - 1;
+            xmlSecSize padSize = blockSize - (inSize + 1);
             int padLen;
 
             XMLSEC_SAFE_CAST_SIZE_TO_INT(padSize, padLen, return(-1), NULL);
@@ -330,8 +333,10 @@ xmlSecNssCbcCipherCtxFinal(xmlSecNssCbcCipherCtxPtr ctx,
             }
         }
         xmlSecAssert2(blockSize - inSize < 256, -1);
-        XMLSEC_SAFE_CAST_SIZE_TO_BYTE((blockSize - inSize), inBuf[blockSize - 1], return(-1), cipherName);
+        XMLSEC_SAFE_CAST_SIZE_TO_BYTE((blockSize - inSize), paddingLength, return(-1), cipherName);
+        inBuf[blockSize - 1] = paddingLength;
         inSize = blockSize;
+
     } else {
         if(inSize != blockSize) {
             xmlSecInvalidSizeError("Input data", inSize, blockSize, cipherName);

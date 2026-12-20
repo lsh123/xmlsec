@@ -309,16 +309,10 @@ xmlSecKeyDataBinaryValueXmlWrite(
                             xmlSecKeyDataKlassGetName(id));
         return(-1);
     }
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeSetContent(node, str) < 0) {
-        xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
+    if(xmlSecNodeSetContent(node, str) < 0) {
         xmlFree(str);
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(node, str);
-#endif /* LIBXML_VERSION >= 21300 */
     xmlFree(str);
     return(0);
 }
@@ -1079,25 +1073,13 @@ xmlSecKeyValueEcXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
     ret = xmlSecBufferBase64NodeContentWrite(&(data->pubkey), cur, base64LineSize);
@@ -1579,25 +1561,13 @@ xmlSecKeyValueDhXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->p), cur, base64LineSize);
         if(ret < 0) {
@@ -1625,25 +1595,13 @@ xmlSecKeyValueDhXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->q), cur, base64LineSize);
         if(ret < 0) {
@@ -1671,25 +1629,13 @@ xmlSecKeyValueDhXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->generator), cur, base64LineSize);
         if(ret < 0) {
@@ -1716,25 +1662,13 @@ xmlSecKeyValueDhXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->pub), cur, base64LineSize);
     if(ret < 0) {
@@ -1761,25 +1695,13 @@ xmlSecKeyValueDhXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->seed), cur, base64LineSize);
         if(ret < 0) {
@@ -1807,25 +1729,13 @@ xmlSecKeyValueDhXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->pgenCounter), cur, base64LineSize);
         if(ret < 0) {
@@ -2328,25 +2238,13 @@ xmlSecKeyValueDsaXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->p), cur, base64LineSize);
     if(ret < 0) {
@@ -2372,25 +2270,13 @@ xmlSecKeyValueDsaXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->q), cur, base64LineSize);
     if(ret < 0) {
@@ -2416,25 +2302,13 @@ xmlSecKeyValueDsaXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->g), cur, base64LineSize);
     if(ret < 0) {
@@ -2463,25 +2337,13 @@ xmlSecKeyValueDsaXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->x), cur, base64LineSize);
         if(ret < 0) {
@@ -2508,25 +2370,13 @@ xmlSecKeyValueDsaXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->y), cur, base64LineSize);
     if(ret < 0) {
@@ -2925,25 +2775,13 @@ xmlSecKeyValueRsaXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->modulus), cur, base64LineSize);
     if(ret < 0) {
@@ -2969,25 +2807,13 @@ xmlSecKeyValueRsaXmlWrite(
         return(-1);
     }
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     } else {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-            xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+        if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-        xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
     }
     ret = xmlSecBufferBase64NodeContentWrite(&(data->publicExponent), cur, base64LineSize);
     if(ret < 0) {
@@ -3016,25 +2842,13 @@ xmlSecKeyValueRsaXmlWrite(
             return(-1);
         }
         if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
         } else {
-#if LIBXML_VERSION >= 21300
-            if(xmlNodeSetContent(cur, xmlSecStringEmpty) < 0) {
-                xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(cur));
+            if(xmlSecNodeSetContent(cur, xmlSecStringEmpty) < 0) {
                 return(-1);
             }
-#else /* LIBXML_VERSION >= 21300 */
-            /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-            xmlNodeSetContent(cur, xmlSecStringEmpty);
-#endif /* LIBXML_VERSION >= 21300 */
         }
         ret = xmlSecBufferBase64NodeContentWrite(&(data->privateExponent), cur, base64LineSize);
         if(ret < 0) {

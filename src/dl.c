@@ -287,13 +287,14 @@ xmlSecCryptoDLLibraryCreate(const xmlChar* name) {
         return(NULL);
     }
 
-    /* This should not be possible because there are the `#error` guards at the top of
-     * the file. But if the compiler can't find xmlSecCryptoOpenLibraryAndGetFunctions()
-     * here then the library is badly misconfigured. */
+    /* xmlSecCryptoOpenLibraryAndGetFunctions() reports the concrete reason
+     * (missing or incompatible library, failed symbol lookup) on every
+     * failure path; this is only a summary for the ordinary case of a
+     * backend library that could not be loaded */
     getFunctions = xmlSecCryptoOpenLibraryAndGetFunctions(lib);
     if(getFunctions == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_DL_FAILED, NULL,
-            "failed to load the crypto library and obtain its functions (possible misconfiguration)");
+            "failed to load the crypto library and obtain its functions");
         xmlSecCryptoDLLibraryDestroy(lib);
         return(NULL);
     }

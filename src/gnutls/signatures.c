@@ -582,7 +582,11 @@ xmlSecGnuTLSSignatureFinalize(xmlSecTransformPtr transform) {
 
     xmlSecAssert(xmlSecGnuTLSSignatureCheckId(transform));
     xmlSecAssert(xmlSecTransformCheckSize(transform, xmlSecGnuTLSSignatureSize));
-    xmlSecAssert((transform->operation == xmlSecTransformOperationSign) || (transform->operation == xmlSecTransformOperationVerify));
+    /* do not assert on transform->operation here: xmlSecTransformDestroy()
+     * invokes finalize() unconditionally, including for transforms whose
+     * initialize() succeeded but which are destroyed before a caller
+     * assigns an operation, and the cleanup below must run on those
+     * error paths as well */
 
     ctx = xmlSecGnuTLSSignatureGetCtx(transform);
     xmlSecAssert(ctx != NULL);

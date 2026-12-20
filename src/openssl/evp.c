@@ -1323,8 +1323,18 @@ xmlSecOpenSSLKeyDataDsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlS
         xmlSecOpenSSLError("OSSL_PARAM_BLD_new", xmlSecKeyDataGetName(data));
         goto done;
     }
-    if(OSSL_PARAM_BLD_push_size_t(param_bld, OSSL_PKEY_PARAM_BITS, sizeBits) != 1) {
-        xmlSecOpenSSLError("OSSL_PARAM_BLD_push_size_t(bits)", xmlSecKeyDataGetName(data));
+    /* DSA parameter generation only recognizes the FFC "pbits"/"qbits"
+     * parameters, not the generic "bits" used for RSA: pushing "bits" here
+     * would be silently ignored and the provider defaults would be used.
+     * The qbits choice mirrors DSA_generate_parameters_ex() with nqbits=0
+     * (160 bits for p <= 1024, 224 bits for p <= 2048, 256 bits above) */
+    if(OSSL_PARAM_BLD_push_size_t(param_bld, OSSL_PKEY_PARAM_FFC_PBITS, sizeBits) != 1) {
+        xmlSecOpenSSLError("OSSL_PARAM_BLD_push_size_t(pbits)", xmlSecKeyDataGetName(data));
+        goto done;
+    }
+    if(OSSL_PARAM_BLD_push_size_t(param_bld, OSSL_PKEY_PARAM_FFC_QBITS,
+            (sizeBits <= 1024) ? 160 : ((sizeBits <= 2048) ? 224 : 256)) != 1) {
+        xmlSecOpenSSLError("OSSL_PARAM_BLD_push_size_t(qbits)", xmlSecKeyDataGetName(data));
         goto done;
     }
     params = OSSL_PARAM_BLD_to_param(param_bld);
@@ -2180,9 +2190,12 @@ xmlSecOpenSSLKeyDataDhGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSe
         xmlSecOpenSSLError("OSSL_PARAM_BLD_new", xmlSecKeyDataGetName(data));
         goto done;
     }
-    ret = OSSL_PARAM_BLD_push_size_t(param_bld, OSSL_PKEY_PARAM_BITS, sizeBits);
+    /* DH parameter generation only recognizes the FFC "pbits" parameter,
+     * not the generic "bits" used for RSA: pushing "bits" here would be
+     * silently ignored and the provider defaults would be used */
+    ret = OSSL_PARAM_BLD_push_size_t(param_bld, OSSL_PKEY_PARAM_FFC_PBITS, sizeBits);
     if(ret != 1) {
-        xmlSecOpenSSLError("OSSL_PARAM_BLD_push_size_t(bits)", xmlSecKeyDataGetName(data));
+        xmlSecOpenSSLError("OSSL_PARAM_BLD_push_size_t(pbits)", xmlSecKeyDataGetName(data));
         goto done;
     }
 

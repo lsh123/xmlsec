@@ -470,9 +470,8 @@ xmlSecMSCngKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
      * Note: the DH parameters themselves (P, G and the optional Q) are not
      * cryptographically validated on import (e.g. G^Q mod P == 1, G != 1).
      * This matches the OpenSSL backend, which also does not validate DH
-     * parameters on import and only checks the peer's public value
-     * (DH_check_pub_key) at agreement time. A remote peer cannot exploit the
-     * missing checks, because xmlSecMSCngKeyDataDhEnsureValidAgreement()
+     * parameters on import or peer keys at agreement time. A remote peer
+     * cannot exploit the missing checks, because xmlSecMSCngKeyDataDhEnsureValidAgreement()
      * requires the peer's P/G/Q to be identical to the own (trusted) key's
      * and validates both public values' range and subgroup membership before
      * any derivation. The residual risk only applies if the application

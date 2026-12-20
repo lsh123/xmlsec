@@ -149,6 +149,11 @@ xmlSecGCryptAsymKeyDataFinalize(xmlSecKeyDataPtr data) {
     memset(ctx, 0, sizeof(xmlSecGCryptAsymKeyDataCtx));
 }
 
+/* XMLSec does not validate key material (RSA/DSA parameter
+ * ranges, EC on-curve / subgroup membership, or public / private
+ * correspondence); validation of key material is the responsibility
+ * of the application or of libgcrypt. Only the algorithm type is
+ * checked by the callers of this function. */
 static int
 xmlSecGCryptAsymKeyDataAdoptKey(xmlSecKeyDataPtr data, gcry_sexp_t key_pair) {
     xmlSecGCryptAsymKeyDataCtxPtr ctx;

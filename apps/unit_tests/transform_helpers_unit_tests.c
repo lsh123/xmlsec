@@ -2630,8 +2630,12 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_too_big_fails(void) {
         testFinishedFailure();
         return;
     }
-    /* ignore errors */
-    (void)xmlNodeSetContent(specifiedNode, BAD_CAST salt);
+    if(xmlSecNodeSetContent(specifiedNode, BAD_CAST salt) < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
 
     ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
     if(ret < 0) {
@@ -2698,8 +2702,12 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_at_limit_ok(void) {
         testFinishedFailure();
         return;
     }
-    /* ignore errors */
-    (void)xmlNodeSetContent(specifiedNode, BAD_CAST salt);
+    if(xmlSecNodeSetContent(specifiedNode, BAD_CAST salt) < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
 
     ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
     if(ret < 0) {
@@ -3176,8 +3184,12 @@ test_xmlSecTransformHkdfParamsRead_salt_too_big_fails(void) {
         testFinishedFailure();
         return;
     }
-    /* ignore errors */
-    (void)xmlNodeSetContent(saltNode, BAD_CAST salt);
+    if(xmlSecNodeSetContent(saltNode, BAD_CAST salt) < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
 
     ret = xmlSecTransformHkdfParamsInitialize(&params);
     if(ret < 0) {
@@ -3237,8 +3249,12 @@ test_xmlSecTransformHkdfParamsRead_info_too_big_fails(void) {
         testFinishedFailure();
         return;
     }
-    /* ignore errors */
-    (void)xmlNodeSetContent(infoNode, BAD_CAST info);
+    if(xmlSecNodeSetContent(infoNode, BAD_CAST info) < 0) {
+        testLog("Error: failed to set node content\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
 
     ret = xmlSecTransformHkdfParamsInitialize(&params);
     if(ret < 0) {

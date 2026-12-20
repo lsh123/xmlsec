@@ -493,17 +493,11 @@ xmlSecGnuTLSKeyAgreementGenerateSecret(xmlSecGnuTLSKeyAgreementCtxPtr ctx, xmlSe
         goto done;
     }
 
-    /* Note: no explicit SP800-56A low-order point check (n*Q = O) is
-     * performed on the peer public key. For the EC branch this is not
-     * needed: EC key data is restricted to ECDSA keys, which GnuTLS
-     * only assigns to prime-order NIST curves (cofactor 1), so no
-     * non-trivial low-order points exist there; off-curve peer points
-     * are rejected by GnuTLS' point validation, and an identity shared
-     * secret is rejected as well. The XDH branch is different: X25519
-     * has cofactor 8 and X448 has cofactor 4, and GnuTLS rejects only
-     * an all-zero shared secret, so a small-order peer public key that
-     * produces a non-zero secret is not caught here (the same residual
-     * gap documented in the OpenSSL backend). */
+    /* XMLSec does not validate peer keys (EC on-curve / subgroup
+     * membership or X25519/X448 small-order values); validation of key
+     * material is the responsibility of the application or of GnuTLS.
+     * Only the basic all-zero shared secret rejection performed by
+     * GnuTLS and the derived secret length check below are retained. */
     /* derive shared secret; GnuTLS allocates secretDatum.data */
     err = gnutls_privkey_derive_secret(myPrivKey, otherPubKey, NULL, &secretDatum, 0);
     if(err != GNUTLS_E_SUCCESS) {

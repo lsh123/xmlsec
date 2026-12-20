@@ -606,6 +606,8 @@ xmlSecMSCngKeyAgreementNormalizeSecret(xmlSecBufferPtr secret, xmlSecSize expect
  * all low-order peer points would require curve-specific
  * peer-value checks that CNG does not expose, so a small-order peer
  * point that produces a non-zero secret is not caught here.
+ * XMLSec performs only this basic all-zero check; broader small-order
+ * rejection is the responsibility of the application or of CNG.
  * @param secret the secure buffer holding the derived secret.
  * @return 0 on success or a negative value on failure.
  */

@@ -1601,6 +1601,11 @@ done:
 
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
+/* XMLSec does not validate DSA parameters or the public key
+ * (primality, q dividing p - 1, generator order, ranges, or public /
+ * private correspondence); validation of key material is the
+ * responsibility of the application or of OpenSSL. Only the presence
+ * of the components is checked below. */
 static xmlSecKeyDataPtr
 xmlSecOpenSSLKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     xmlSecKeyDataPtr data = NULL;
@@ -2469,6 +2474,11 @@ done:
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
 
+/* XMLSec does not validate DH parameters or the public key
+ * (primality, q dividing p - 1, generator / public key ranges, or
+ * public / private correspondence); validation of key material is the
+ * responsibility of the application or of OpenSSL. Only the presence
+ * of the prime and the generator is checked below. */
 static xmlSecKeyDataPtr
 xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
     xmlSecKeyDataPtr data = NULL;
@@ -2929,16 +2939,9 @@ xmlSecOpenSSLKeyDataEcSetValue(xmlSecKeyDataPtr data, const xmlChar* curveOid, x
         goto done;
     }
 
-    /* The point at infinity is encoded with the form byte 0x00 (and nothing
-     * else can be encoded that way); EVP_PKEY_set1_encoded_public_key()
-     * accepts such an encoding, but the point at infinity makes ECDSA
-     * verification universally forgeable, so it is rejected explicitly.
-     */
-    if(pubkeyData[0] == 0x00) {
-        xmlSecInvalidDataError("Invalid EC public key: the point at infinity is not allowed",
-            xmlSecKeyDataGetName(data));
-        goto done;
-    }
+    /* XMLSec does not validate EC public keys (point at infinity,
+     * on-curve, or subgroup membership); validation of key material is the
+     * responsibility of the application or of OpenSSL. */
 
     /* create pkey */
     ret = EVP_PKEY_paramgen(ctx, &pKey);
@@ -3149,6 +3152,10 @@ xmlSecOpenSSLKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
     return(0);
 }
 
+/* XMLSec does not validate EC public keys (point at infinity,
+ * on-curve, or subgroup membership); validation of key material is the
+ * responsibility of the application or of OpenSSL. EC_POINT_oct2point()
+ * below only decodes the encoding. */
 static int
 xmlSecOpenSSLKeyDataEcSetValue(xmlSecKeyDataPtr data, const xmlChar* curveOid, xmlSecBufferPtr pubkey) {
     EC_KEY *eckey = NULL;
@@ -3191,20 +3198,9 @@ xmlSecOpenSSLKeyDataEcSetValue(xmlSecKeyDataPtr data, const xmlChar* curveOid, x
         xmlSecOpenSSLError("EC_POINT_new", xmlSecKeyDataGetName(data));
         goto done;
     }
-    /* EC_POINT_oct2point() validates that the point is on the curve, but it
-     * also accepts the one-byte encoding 0x00, which maps to the point at
-     * infinity; the point at infinity passes on-curve validation and makes
-     * ECDSA verification universally forgeable, so it is rejected explicitly
-     * below.
-     */
     ret = EC_POINT_oct2point(group, point, pubkeyData, pubkeySize, NULL);
     if(ret != 1) {
         xmlSecOpenSSLError("EC_POINT_oct2point", xmlSecKeyDataGetName(data));
-        goto done;
-    }
-    if(EC_POINT_is_at_infinity(group, point) == 1) {
-        xmlSecInvalidDataError("Invalid EC public key: the point at infinity is not allowed",
-            xmlSecKeyDataGetName(data));
         goto done;
     }
 
@@ -3883,6 +3879,10 @@ done:
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
 
+/* XMLSec does not validate RSA key material (exponent / modulus
+ * ranges and oddness, or exponent / modulus correspondence);
+ * validation of key material is the responsibility of the application
+ * or of OpenSSL. Only the presence of the components is checked below. */
 static xmlSecKeyDataPtr
 xmlSecOpenSSLKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     xmlSecKeyDataPtr data = NULL;

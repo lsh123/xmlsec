@@ -314,7 +314,12 @@ xmlSecNssKeyAgreementExecute(xmlSecTransformPtr transform, int last, xmlSecTrans
     return(0);
 }
 
-/* Derive shared secret using NSS PK11_PubDeriveWithKDF with CKM_ECDH1_DERIVE */
+/* Derive shared secret using NSS PK11_PubDeriveWithKDF with CKM_ECDH1_DERIVE.
+ * XMLSec does not validate peer keys (EC on-curve / subgroup
+ * membership, DH public key ranges, or X25519/X448 small-order
+ * values); validation of key material is the responsibility of the
+ * application or of NSS / the PKCS#11 token. Only the derived secret
+ * length is checked below. */
 static int
 xmlSecNssKeyAgreementGenerateSecret(xmlSecNssKeyAgreementCtxPtr ctx,
                                      xmlSecTransformOperation operation,
@@ -429,7 +434,7 @@ xmlSecNssKeyAgreementGenerateSecret(xmlSecNssKeyAgreementCtxPtr ctx,
         }
     }
 
-    /* derive shared secret via PKCS#11 CKM_ECDH1_DERIVE; NSS routes this to the
+    /* Derive shared secret via PKCS#11 CKM_ECDH1_DERIVE; NSS routes this to the
      * correct ECDH operation for both regular EC and Montgomery-curve (X25519)
      * keys based on the key type, not the mechanism alone. Note: routing of
      * ecMontKey (X25519) keys through this path requires a recent NSS (added

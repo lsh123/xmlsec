@@ -827,6 +827,11 @@ done:
     return(-1);
 }
 
+/* XMLSec does not validate DSA parameters or the public key
+ * (primality, q dividing p - 1, generator order, ranges, or public /
+ * private correspondence); the values are adopted verbatim and
+ * validation of key material is the responsibility of the application
+ * or of NSS. */
 static xmlSecKeyDataPtr
 xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     xmlSecKeyDataPtr data = NULL;
@@ -1054,6 +1059,10 @@ xmlSecNssKeyDataRsaXmlWrite(
         xmlSecNssKeyDataRsaWrite));
 }
 
+/* XMLSec does not validate RSA key material (exponent / modulus
+ * ranges and oddness, or exponent / modulus correspondence); the
+ * values are adopted verbatim and validation of key material is the
+ * responsibility of the application or of NSS. */
 static xmlSecKeyDataPtr
 xmlSecNssKeyDataRsaRead(
     xmlSecKeyDataId id,
@@ -1335,7 +1344,9 @@ xmlSecNssKeyDataEcGetOidTagFromOid(const xmlChar * oid) {
     return(SEC_OID_UNKNOWN);
 }
 
-
+/* XMLSec does not validate EC public keys (point at infinity,
+ * on-curve, or subgroup membership); validation of key material is the
+ * responsibility of the application or of NSS. */
 static xmlSecKeyDataPtr
 xmlSecNssKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     xmlSecKeyDataPtr data = NULL;

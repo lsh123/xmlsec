@@ -559,13 +559,13 @@ xmlSecGCryptPkSignatureCheckDsaKeyQSize(xmlSecKeyDataPtr key_data) {
 
     s_q = gcry_sexp_find_token(s_key, "q", 0);
     if(s_q == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(q)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(q)", NULL);
         return(-1);
     }
     m_q = gcry_sexp_nth_mpi(s_q, 1, GCRYMPI_FMT_USG);
     gcry_sexp_release(s_q);
     if(m_q == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi", NULL);
         return(-1);
     }
 
@@ -943,7 +943,7 @@ xmlSecGCryptDsaSign(int digest XMLSEC_ATTRIBUTE_UNUSED, xmlSecKeyDataPtr key_dat
     /* find signature value */
     s_tmp = gcry_sexp_find_token(s_sig, "sig-val", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(sig-val)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(sig-val)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -951,7 +951,7 @@ xmlSecGCryptDsaSign(int digest XMLSEC_ATTRIBUTE_UNUSED, xmlSecKeyDataPtr key_dat
 
     s_tmp = gcry_sexp_find_token(s_sig, "dsa", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(dsa)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(dsa)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -960,26 +960,26 @@ xmlSecGCryptDsaSign(int digest XMLSEC_ATTRIBUTE_UNUSED, xmlSecKeyDataPtr key_dat
     /* r */
     s_r = gcry_sexp_find_token(s_sig, "r", 0);
     if(s_r == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(r)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(r)", NULL);
         goto done;
     }
 
     m_r = gcry_sexp_nth_mpi(s_r, 1, GCRYMPI_FMT_USG);
     if(m_r == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi(r)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi(r)", NULL);
         goto done;
     }
 
     /* s */
     s_s = gcry_sexp_find_token(s_sig, "s", 0);
     if(s_s == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(s)", NULL);
         goto done;
     }
 
     m_s = gcry_sexp_nth_mpi(s_s, 1, GCRYMPI_FMT_USG);
     if(m_s == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi(s)", NULL);
         goto done;
     }
 
@@ -1238,7 +1238,7 @@ xmlSecGCryptRsaPkcs1Sign(int digest, xmlSecKeyDataPtr key_data,
     XMLSEC_SAFE_CAST_SIZE_TO_INT(dgstSize, dgstLen, return(-1), NULL);
     algo_name = gcry_md_algo_name(digest);
     if(algo_name == NULL) {
-        xmlSecGCryptError2("gcry_md_algo_name", (gpg_error_t)GPG_ERR_NO_ERROR, NULL,
+        xmlSecInternalError2("gcry_md_algo_name", NULL,
             "digest=%d", digest);
         goto done;
     }
@@ -1261,7 +1261,7 @@ xmlSecGCryptRsaPkcs1Sign(int digest, xmlSecKeyDataPtr key_data,
     /* find signature value */
     s_tmp = gcry_sexp_find_token(s_sig, "sig-val", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(sig-val)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(sig-val)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -1269,7 +1269,7 @@ xmlSecGCryptRsaPkcs1Sign(int digest, xmlSecKeyDataPtr key_data,
 
     s_tmp = gcry_sexp_find_token(s_sig, "rsa", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(rsa)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(rsa)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -1277,7 +1277,7 @@ xmlSecGCryptRsaPkcs1Sign(int digest, xmlSecKeyDataPtr key_data,
 
     s_tmp = gcry_sexp_find_token(s_sig, "s", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(s)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -1285,7 +1285,7 @@ xmlSecGCryptRsaPkcs1Sign(int digest, xmlSecKeyDataPtr key_data,
 
     m_sig = gcry_sexp_nth_mpi(s_sig, 1, GCRYMPI_FMT_USG);
     if(m_sig == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi(s)", NULL);
         goto done;
     }
 
@@ -1351,7 +1351,7 @@ xmlSecGCryptRsaPkcs1Verify(int digest, xmlSecKeyDataPtr key_data,
     XMLSEC_SAFE_CAST_SIZE_TO_INT(dgstSize, dgstLen, return(-1), NULL);
     algo_name = gcry_md_algo_name(digest);
     if(algo_name == NULL) {
-        xmlSecGCryptError2("gcry_md_algo_name", (gpg_error_t)GPG_ERR_NO_ERROR, NULL,
+        xmlSecInternalError2("gcry_md_algo_name", NULL,
             "digest=%d", digest);
         goto done;
     }
@@ -1447,7 +1447,7 @@ xmlSecGCryptRsaPssSign(int digest, xmlSecKeyDataPtr key_data,
     XMLSEC_SAFE_CAST_SIZE_TO_INT(dgstSize, dgstLen, return(-1), NULL);
     algo_name = gcry_md_algo_name(digest);
     if(algo_name == NULL) {
-        xmlSecGCryptError2("gcry_md_algo_name", (gpg_error_t)GPG_ERR_NO_ERROR, NULL,
+        xmlSecInternalError2("gcry_md_algo_name", NULL,
             "digest=%d", digest);
         goto done;
     }
@@ -1473,7 +1473,7 @@ xmlSecGCryptRsaPssSign(int digest, xmlSecKeyDataPtr key_data,
     /* find signature value */
     s_tmp = gcry_sexp_find_token(s_sig, "sig-val", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(sig-val)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(sig-val)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -1481,7 +1481,7 @@ xmlSecGCryptRsaPssSign(int digest, xmlSecKeyDataPtr key_data,
 
     s_tmp = gcry_sexp_find_token(s_sig, "rsa", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(rsa)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(rsa)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -1489,7 +1489,7 @@ xmlSecGCryptRsaPssSign(int digest, xmlSecKeyDataPtr key_data,
 
     s_tmp = gcry_sexp_find_token(s_sig, "s", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(s)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -1497,7 +1497,7 @@ xmlSecGCryptRsaPssSign(int digest, xmlSecKeyDataPtr key_data,
 
     m_sig = gcry_sexp_nth_mpi(s_sig, 1, GCRYMPI_FMT_USG);
     if(m_sig == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi(s)", NULL);
         goto done;
     }
 
@@ -1563,7 +1563,7 @@ xmlSecGCryptRsaPssVerify(int digest, xmlSecKeyDataPtr key_data,
     XMLSEC_SAFE_CAST_SIZE_TO_INT(dgstSize, dgstLen, return(-1), NULL);
     algo_name = gcry_md_algo_name(digest);
     if(algo_name == NULL) {
-        xmlSecGCryptError2("gcry_md_algo_name", (gpg_error_t)GPG_ERR_NO_ERROR, NULL,
+        xmlSecInternalError2("gcry_md_algo_name", NULL,
             "digest=%d", digest);
         goto done;
     }
@@ -2243,7 +2243,7 @@ xmlSecGCryptEcdsaSign(int digest, xmlSecKeyDataPtr key_data,
 
     algo_name = gcry_md_algo_name(digest);
     if(algo_name == NULL) {
-        xmlSecGCryptError2("gcry_md_algo_name", (gpg_error_t)GPG_ERR_NO_ERROR, NULL,
+        xmlSecInternalError2("gcry_md_algo_name", NULL,
             "digest=%d", digest);
         goto done;
     }
@@ -2274,7 +2274,7 @@ xmlSecGCryptEcdsaSign(int digest, xmlSecKeyDataPtr key_data,
     /* find signature value */
     s_tmp = gcry_sexp_find_token(s_sig, "sig-val", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(sig-val)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(sig-val)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -2282,7 +2282,7 @@ xmlSecGCryptEcdsaSign(int digest, xmlSecKeyDataPtr key_data,
 
     s_tmp = gcry_sexp_find_token(s_sig, "ecdsa", 0);
     if(s_tmp == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(ecdsa)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(ecdsa)", NULL);
         goto done;
     }
     gcry_sexp_release(s_sig);
@@ -2291,26 +2291,26 @@ xmlSecGCryptEcdsaSign(int digest, xmlSecKeyDataPtr key_data,
     /* r */
     s_r = gcry_sexp_find_token(s_sig, "r", 0);
     if(s_r == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(r)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(r)", NULL);
         goto done;
     }
 
     m_r = gcry_sexp_nth_mpi(s_r, 1, GCRYMPI_FMT_USG);
     if(m_r == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi(r)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi(r)", NULL);
         goto done;
     }
 
     /* s */
     s_s = gcry_sexp_find_token(s_sig, "s", 0);
     if(s_s == NULL) {
-        xmlSecGCryptError("gcry_sexp_find_token(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_find_token(s)", NULL);
         goto done;
     }
 
     m_s = gcry_sexp_nth_mpi(s_s, 1, GCRYMPI_FMT_USG);
     if(m_s == NULL) {
-        xmlSecGCryptError("gcry_sexp_nth_mpi(s)", (gcry_error_t)GPG_ERR_NO_ERROR, NULL);
+        xmlSecInternalError("gcry_sexp_nth_mpi(s)", NULL);
         goto done;
     }
 
@@ -2392,7 +2392,7 @@ xmlSecGCryptEcdsaVerify(int digest, xmlSecKeyDataPtr key_data,
 
     algo_name = gcry_md_algo_name(digest);
     if(algo_name == NULL) {
-        xmlSecGCryptError2("gcry_md_algo_name", (gpg_error_t)GPG_ERR_NO_ERROR, NULL,
+        xmlSecInternalError2("gcry_md_algo_name", NULL,
             "digest=%d", digest);
         goto done;
     }

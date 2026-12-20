@@ -877,22 +877,6 @@ xmlSecGnuTLSAppPkcs8KeyLoadMemory(const xmlSecByte * data, xmlSecSize dataSize, 
     datum.data = (xmlSecByte*)data; /* for const */
     XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, datum.size, return(NULL), NULL);
 
-    /*
-     * Resolve the password: use the explicit password if it is given,
-     * otherwise obtain it from the password callback.
-     */
-    effectivePwd = xmlSecGnuTLSAppResolvePwd(pwd, pwdCallback, pwdCallbackCtx, pwdBuf, sizeof(pwdBuf));
-    if((effectivePwd == NULL) && (pwdCallback != NULL)) {
-        /* the password callback failed; the error is reported by xmlSecGnuTLSAppResolvePwd */
-        xmlSecMemCleanse(pwdBuf, sizeof(pwdBuf));
-        return(NULL);
-    }
-
-    /* Normalize a NULL password to an empty string, which is the conventional
-     * "no password" value (the OpenSSL backend treats a NULL password as an
-     * empty password). */
-    safePwd = (effectivePwd != NULL) ? effectivePwd : "";
-
     /* read the private key from pkcs8 */
     err = gnutls_x509_privkey_init(&x509_privkey);
     if(err != GNUTLS_E_SUCCESS) {
@@ -900,11 +884,43 @@ xmlSecGnuTLSAppPkcs8KeyLoadMemory(const xmlSecByte * data, xmlSecSize dataSize, 
         xmlSecMemCleanse(pwdBuf, sizeof(pwdBuf));
         return(NULL);
     }
-    /* unencrypted PKCS#8 keys are imported with GNUTLS_PKCS_PLAIN; if that
-     * fails the key is retried as an encrypted PKCS#8 key using the provided
-     * password */
-    err = gnutls_x509_privkey_import_pkcs8(x509_privkey, &datum, fmt, safePwd, GNUTLS_PKCS_PLAIN);
+    /* Unencrypted PKCS#8 keys are imported with GNUTLS_PKCS_PLAIN (which
+     * ignores the password argument). Probe with an empty password first so
+     * that a genuinely unencrypted key does not trigger the password
+     * callback; only if the probe fails with a password-related error, or
+     * an explicit password was given, retry as an encrypted PKCS#8 key,
+     * mirroring xmlSecGnuTLSAppPemDerPrivKeyLoadMemory. With no password
+     * source available, the retry uses an empty password, so keys
+     * encrypted with an empty password still load */
+    err = gnutls_x509_privkey_import_pkcs8(x509_privkey, &datum, fmt, "", GNUTLS_PKCS_PLAIN);
     if(err != GNUTLS_E_SUCCESS) {
+        if(pwd != NULL) {
+            /* explicit password is provided by caller */
+            effectivePwd = pwd;
+            safePwd = effectivePwd;
+        } else if((err == GNUTLS_E_DECRYPTION_FAILED) || (err == GNUTLS_E_INVALID_PASSWORD) ||
+                  (err == GNUTLS_E_INVALID_PASSWORD_STRING)) {
+            if(pwdCallback != NULL) {
+                effectivePwd = xmlSecGnuTLSAppResolvePwd(pwd, pwdCallback, pwdCallbackCtx, pwdBuf, sizeof(pwdBuf));
+                if(effectivePwd == NULL) {
+                    /* the password callback failed; the error is reported by xmlSecGnuTLSAppResolvePwd */
+                    gnutls_x509_privkey_deinit(x509_privkey);
+                    xmlSecMemCleanse(pwdBuf, sizeof(pwdBuf));
+                    return(NULL);
+                }
+                safePwd = effectivePwd;
+            } else {
+                /* no password source: retry with an empty password */
+                safePwd = "";
+            }
+        } else {
+            /* the plain import failed for a non-password reason:
+             * do not invoke the callback */
+            xmlSecGnuTLSError("gnutls_x509_privkey_import_pkcs8", err, NULL);
+            gnutls_x509_privkey_deinit(x509_privkey);
+            xmlSecMemCleanse(pwdBuf, sizeof(pwdBuf));
+            return(NULL);
+        }
         err = gnutls_x509_privkey_import_pkcs8(x509_privkey, &datum, fmt, safePwd, 0);
         if(err != GNUTLS_E_SUCCESS) {
             xmlSecGnuTLSError("gnutls_x509_privkey_import_pkcs8", err, NULL);

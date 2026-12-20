@@ -229,14 +229,17 @@ xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) 
          * libxml2 stores namespace nodes in XPath node sets as copies whose
          * ->next field points at the hosting element. For non-namespace nodes
          * xmlXPathNodeSetContains() compares nodes by pointer only; for
-         * namespace nodes it also matches a copy on the hosting element
-         * (->next) plus the prefix, without comparing the namespace URI
-         * (xpath.c, both libxml2 2.9.13 and 2.12.10). So the fast path below
-         * matches the very ns node from the document (e.g. a set built via
-         * the public API) and, since a prefix can be declared at most once on
-         * a given element, the libxml2 copies for the same hosting element
-         * and prefix as well. The manual match below is the stricter version
-         * used for the remaining cases: it compares the namespace URI too.
+         * namespace nodes it matches by pointer identity, or when both
+         * entries have an equal non-NULL ->next and an equal prefix, without
+         * comparing the namespace URI (xpath.c, all supported libxml2
+         * versions). A real namespace node's ->next points at the next
+         * namespace declaration on its element (or is NULL), never at the
+         * hosting element, so the fast path below does not match a real
+         * namespace node against a libxml2 copy; it matches the node itself
+         * by pointer identity (e.g. a set built via the public API). The
+         * manual match below is the primary mechanism for matching real
+         * namespace nodes against the libxml2 copies: it compares the
+         * hosting element (->next), the prefix and the namespace URI.
          *
          * On a single element the prefix uniquely identifies the namespace
          * declaration (XML well-formedness forbids duplicate namespace
@@ -877,7 +880,9 @@ xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
             return(0);
         }
     }
-    /* if the callback interrupted the walk during the node itself, stop the tree walk cleanly */
+
+    /* defensive check: if the callback interrupted the walk during the node
+     * itself, stop the tree walk cleanly */
     if(ctx->interrupted) {
         return(0);
     }

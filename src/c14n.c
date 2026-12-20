@@ -145,9 +145,11 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
     }
 
     /* The list of namespaces is XML whitespace separated. The tokens are not validated
-     * as NCNames and duplicates are not rejected: the list is only used by libxml2
-     * for equality comparison against the in-scope prefixes during canonicalization,
-     * so an invalid or duplicated token is simply ignored */
+     * as NCNames and duplicates are not rejected: they are passed through to libxml2,
+     * which compares them against the in-scope prefixes during canonicalization and
+     * simply ignores tokens that do not match. The special token "#default" is valid
+     * (see the Exclusive XML Canonicalization specification) and selects the default
+     * namespace, so it must not be rejected here */
     for(p = list; ((p != NULL) && ((*p) != '\0')); p = n) {
         while((*p != '\0') && XMLSEC_IS_XML_SPACE(*p)) {
             ++p;

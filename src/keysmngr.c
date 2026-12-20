@@ -296,13 +296,19 @@ xmlSecKeyStoreCreate(xmlSecKeyStoreId id) {
  */
 void
 xmlSecKeyStoreDestroy(xmlSecKeyStorePtr store) {
+    xmlSecSize objSize;
+
     xmlSecAssert(xmlSecKeyStoreIsValid(store));
     xmlSecAssert(store->id->objSize > 0);
 
+    /* cache the size before finalize() runs: a finalize() that clears or frees
+     * anything reachable through store->id would otherwise turn the zeroization
+     * below into a NULL dereference or a cleanse with a bogus size */
+    objSize = store->id->objSize;
     if(store->id->finalize != NULL) {
         (store->id->finalize)(store);
     }
-    xmlSecMemCleanse(store, store->id->objSize);
+    xmlSecMemCleanse(store, objSize);
     xmlFree(store);
 }
 

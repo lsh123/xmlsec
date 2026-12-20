@@ -247,8 +247,7 @@ xmlSecKeyDataX509XmlRead(
              * come from the keys manager; we lose other KeyInfo data (like KeyName) */
             ret = xmlSecKeySwap(key, foundKey);
             if(ret < 0) {
-                xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, NULL,
-                    "key data does not match the key requirements");
+                xmlSecInternalError("xmlSecKeySwap", NULL);
                 goto done;
             }
             /* the found key was swapped into the output key, we will cleanup old key value later */

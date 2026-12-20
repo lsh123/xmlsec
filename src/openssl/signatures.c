@@ -103,12 +103,14 @@ struct _xmlSecOpenSSLEvpSignatureCtx {
 
 
 #ifndef XMLSEC_NO_DSA
-static int      xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL    (xmlSecSize keyOrderSizeBits,
+static int      xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL    (xmlSecTransformCtxPtr transformCtx,
+                                                                 xmlSecSize keyOrderSizeBits,
                                                                  const xmlSecByte * data,
                                                                  xmlSecSize dataSize,
                                                                  unsigned char ** out,
                                                                  int * outLen);
-static int      xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig    (xmlSecSize keyOrderSizeBits,
+static int      xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig    (xmlSecTransformCtxPtr transformCtx,
+                                                                 xmlSecSize keyOrderSizeBits,
                                                                  xmlSecBufferPtr data);
 #endif /* XMLSEC_NO_DSA */
 
@@ -1457,7 +1459,7 @@ xmlSecOpenSSLEvpSignatureVerify(xmlSecTransformPtr transform,
     case xmlSecOpenSSLEvpSignatureFormat_Dsa:
 #ifndef XMLSEC_NO_DSA
         /* convert XMLDSig data to the format expected by OpenSSL */
-        ret = xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(ctx->keyOrderSizeBits, data, dataSize, &fixedData, &fixedDataLen);
+        ret = xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(transformCtx, ctx->keyOrderSizeBits, data, dataSize, &fixedData, &fixedDataLen);
         if((ret < 0) || (fixedData == NULL) || (fixedDataLen <= 0)) {
             xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL", xmlSecTransformGetName(transform));
             goto done;
@@ -1595,7 +1597,7 @@ xmlSecOpenSSLEvpSignatureSign(xmlSecTransformPtr transform, xmlSecTransformCtxPt
     case xmlSecOpenSSLEvpSignatureFormat_Dsa:
 #ifndef XMLSEC_NO_DSA
         /* convert OpenSSL data to the format expected by XMLDSig */
-        ret = xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(ctx->keyOrderSizeBits, out);
+        ret = xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(transformCtx, ctx->keyOrderSizeBits, out);
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig", xmlSecTransformGetName(transform));
             goto done;
@@ -2087,8 +2089,60 @@ xmlSecOpenSSLTransformRsaPssSha3_512GetKlass(void) {
 #ifndef XMLSEC_NO_DSA
 
 
+/* however some implementations (e.g. Java) just put ASN1 structure in the signature
+ * https://github.com/lsh123/xmlsec/issues/995 */
 static int
-xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(xmlSecSize keyOrderSizeBits,
+xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL_WithASN1(const xmlSecByte * data, xmlSecSize dataSize, unsigned char ** out, int * outLen)
+{
+    DSA_SIG* sig = NULL;
+    const unsigned char *signData = data;
+    int dataLen;
+    ptrdiff_t consumed;
+    xmlSecSize consumedSize;
+    int res = -1;
+    int ret;
+
+    xmlSecAssert2(data != NULL, -1);
+    xmlSecAssert2(dataSize > 0, -1);
+    xmlSecAssert2(out != NULL, -1);
+    xmlSecAssert2((*out) == NULL, -1);
+    xmlSecAssert2(outLen != NULL, -1);
+
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(dataSize, dataLen, return(-1), NULL);
+
+    sig = d2i_DSA_SIG(NULL, &signData, dataLen);
+    if (sig == NULL) {
+        xmlSecOpenSSLError("d2i_DSA_SIG", NULL);
+        goto done;
+    }
+
+    /* check that no bytes remain */
+    consumed = signData - data;
+    XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, NULL);
+    if(consumedSize < dataSize) {
+        xmlSecInvalidSizeDataError("Remaining bytes", (dataSize - consumedSize), "0 bytes", NULL);
+        goto done;
+    }
+
+    ret = i2d_DSA_SIG(sig, out); /* ret is size of signature on success */
+    if (ret < 0) {
+        xmlSecOpenSSLError("i2d_DSA_SIG", NULL);
+        goto done;
+    }
+
+    /* success */
+    (*outLen) = ret;
+    res = 0;
+
+done:
+    if(sig != NULL) {
+        DSA_SIG_free(sig);
+    }
+    return(res);
+}
+
+static int
+xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(xmlSecTransformCtxPtr transformCtx, xmlSecSize keyOrderSizeBits,
     const xmlSecByte * data, xmlSecSize dataSize,
     unsigned char ** out, int * outLen
 ) {
@@ -2101,12 +2155,23 @@ xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(xmlSecSize keyOrderSizeBits,
     int res = -1;
     int ret;
 
+    xmlSecAssert2(transformCtx != NULL, -1);
     xmlSecAssert2(keyOrderSizeBits > 0, -1);
     xmlSecAssert2(data != NULL, -1);
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(out != NULL, -1);
     xmlSecAssert2((*out) == NULL, -1);
     xmlSecAssert2(outLen != NULL, -1);
+
+    /* if we need to support ASN1 signatures then simply re-parse it in the output */
+    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES) != 0) {
+        ret = xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL_WithASN1(data, dataSize, out, outLen);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL_WithASN1", NULL);
+            return(-1);
+        }
+        return(0);
+    }
 
     /* get half of signature size in bytes: the DSA r/s I2OSP width comes from
      * the order q size (RFC 6931), not from the digest size */
@@ -2197,7 +2262,7 @@ done:
 }
 
 static int
-xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(xmlSecSize keyOrderSizeBits, xmlSecBufferPtr data) {
+xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(xmlSecTransformCtxPtr transformCtx, xmlSecSize keyOrderSizeBits, xmlSecBufferPtr data) {
     xmlSecByte * buf;
     xmlSecSize bufSize, bufHalfSize, keySizeBytes;
     int bufLen, signHalfLen, rLen, sLen;
@@ -2209,8 +2274,14 @@ xmlSecOpenSSLEvpSignatureDsa_OpenSSL2XmlDSig(xmlSecSize keyOrderSizeBits, xmlSec
     int ret;
     int res = -1;
 
+    xmlSecAssert2(transformCtx != NULL, -1);
     xmlSecAssert2(keyOrderSizeBits > 0, -1);
     xmlSecAssert2(data != NULL, -1);
+
+    /* if we need to generate ASN1 signatures then simply do nothing since OpenSSL already did it for us */
+    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES) != 0) {
+        return(0);
+    }
 
     buf = xmlSecBufferGetData(data);
     bufSize = xmlSecBufferGetSize(data);

@@ -246,10 +246,11 @@ xmlSecOpenSSLRsaPkcs1ProcessImpl(xmlSecOpenSSLRsaPkcs1CtxPtr ctx, const xmlSecBy
          * value on failure, with the recovered message length (which
          * may be 0 for a degenerate empty plaintext) delivered via the
          * outLen parameter. Padding failures are reported as errors:
-         * disabling implicit rejection is a best-effort operation in
-         * xmlSecOpenSSLRsaPkcs1SetKeyImpl() and OpenSSL < 3.2 (the
-         * earliest version with implicit rejection is 3.2) never
-         * performed it.
+         * xmlSecOpenSSLRsaPkcs1SetKeyImpl() disables implicit rejection
+         * and fails if that is not possible; it only skips the step when
+         * the parameter is absent, as in OpenSSL < 3.2 (the earliest
+         * version with implicit rejection is 3.2) which never performed
+         * implicit rejection.
          */
         ret = EVP_PKEY_decrypt(ctx->pKeyCtx, outBuf, &outLen, inBuf, inSize);
         if (ret <= 0) {

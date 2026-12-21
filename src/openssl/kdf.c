@@ -944,7 +944,7 @@ xmlSecOpenSSLHkdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         goto done;
     }
 
-    /* set PRF digest (required) */
+    /* set PRF digest (defaults to SHA256 if not specified) */
     ret = xmlSecOpenSSLHkdfSetDigestNameFromHref(ctx, params.prfAlgorithmHref);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLHkdfSetDigestNameFromHref", xmlSecTransformGetName(transform));

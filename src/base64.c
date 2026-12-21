@@ -454,7 +454,7 @@ xmlSecBase64CtxDecodeByte(xmlSecBase64CtxPtr ctx, xmlSecByte inByte, xmlSecByte*
      * tells encoders to pad with zero bits; it never requires decoders
      * to reject non-zero leftover bits. RFC 4648 §3.5
      * (http://www.ietf.org/rfc/rfc4648.txt) likewise merely permits
-     * decoders to reject such input ("decoders MAY chose to reject").
+     * decoders to reject such input.
      * Rejecting it here would make documents that other XMLDSig
      * implementations decode and digest identically to us today fail
      * verification, so treat any change as a deliberate wire-format

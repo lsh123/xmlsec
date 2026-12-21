@@ -819,7 +819,8 @@ done:
  * @param store the pointer to X509 key data store.
  * @param cert the pointer to NSS X509 certificate.
  * @param type the certificate type (trusted/untrusted).
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure,
+ * the state of the store and the certificate trust is undefined).
  */
 int
 xmlSecNssX509StoreAdoptCert(xmlSecKeyDataStorePtr store, CERTCertificate* cert, xmlSecKeyDataType type) {

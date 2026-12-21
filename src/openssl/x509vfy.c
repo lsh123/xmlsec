@@ -460,12 +460,13 @@ xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked(X509 * cert, STACK_OF(X509_REVOKE
             return(-1);
         }
 
-        /* revocation matching policy: this backend's CRL model matches revocations
-         * by serial number only. OpenSSL's own CRL machinery additionally honors
-         * the optional CRLEntry 'digest' attribute; a revoked certificate expressed
-         * through a digest-based CRLEntry whose serial differs from the
-         * certificate serial is not detected here. Publishers that rely on
-         * digest-based CRLEntries must set the matching serial number as well. */
+        /* revocation matching policy: this backend matches revocations by
+         * serial number only (enforcing the revocation date only when an
+         * explicit verification time is set). The optional CRL entry
+         * certificateIssuer extension and the removeFromCRL reason code are
+         * ignored; unlike OpenSSL's CRL lookup, an entry with the same serial
+         * for a different issuer or marked removeFromCRL is treated as a
+         * revocation. */
         if (ASN1_INTEGER_cmp(cert_serial, revoked_cert_serial) != 0) {
             continue;
         }
@@ -1692,8 +1693,9 @@ xmlSecOpenSSLX509VerifyCRLTimeValidity(X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoC
     thisUpdate = X509_CRL_get0_lastUpdate(crl);
     nextUpdate = X509_CRL_get0_nextUpdate(crl);
 
-    /* Policy note: thisUpdate and nextUpdate are OPTIONAL in the CRL grammar.
-     * A CRL that omits either bound is treated as unbounded on that side and
+    /* Policy note: nextUpdate is OPTIONAL in the CRL grammar while thisUpdate
+     * is required, so the NULL handling below is only defensive for malformed
+     * CRLs. A CRL that omits a bound is treated as unbounded on that side and
      * passes the time-validity check: this is deliberately more permissive than
      * OpenSSL's built-in CRL handling (which requires both timestamps), chosen
      * to match real-world issuer-provided CRLs. */

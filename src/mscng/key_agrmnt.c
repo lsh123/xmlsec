@@ -273,8 +273,8 @@ xmlSecMSCngKeyAgreementGetPublicKey(xmlSecKeyDataPtr keyValue, NCRYPT_KEY_HANDLE
         0,
         &cbBlob,
         0);
-    if(status != STATUS_SUCCESS) {
-        xmlSecMSCngNtError("BCryptExportKey", NULL, status);
+    if((status != STATUS_SUCCESS) || (cbBlob == 0)) {
+        xmlSecMSCngNtError2("BCryptExportKey(size)", NULL, status, "cbBlob=%lu", cbBlob);
         goto done;
     }
     pbBlob = (PUCHAR)xmlMalloc(cbBlob);

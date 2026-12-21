@@ -893,7 +893,9 @@ done:
 }
 
 
-/* returns 1 if matches, 0 if not, or a negative value on error */
+/* returns 1 if matches, 0 if not, or a negative value if the certificate
+ * public key cannot be extracted (key comparison errors are treated as a
+ * mismatch, i.e. 0) */
 static int
 xmlSecOpenSSLAppCheckCertMatchesKey(EVP_PKEY * pKey,  X509 * cert) {
     EVP_PKEY * certKey;

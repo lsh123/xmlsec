@@ -170,7 +170,8 @@ extern "C" {
  * @details Macro. The XMLSec library macro for reporting generic XML errors.
  * @param errorFunction the failed function.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
- * @param msg the extra message.
+ * @param msg the extra message (must be a string literal prepended to the error
+ * format; % sequences in it are interpreted as conversions).
  * @param param the extra message param.
  * @note The reported error is the thread-local last libxml2 error
  * (xmlGetLastError()); if the failing call did not set a new error
@@ -226,7 +227,8 @@ extern "C" {
  * @param errorFunction the failed function.
  * @param ctxt the parser context.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
- * @param msg the extra message.
+ * @param msg the extra message (must be a string literal prepended to the error
+ * format; % sequences in it are interpreted as conversions).
  * @param param the extra message param.
  * @note The reported error is the last libxml2 error in the given
  * parser context (xmlCtxtGetLastError(ctxt)); if the failing call
@@ -673,7 +675,8 @@ extern "C" {
  * @details Macro. The XMLSec library macro for reporting invalid node content errors.
  * @param node the node.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
- * @param msg the extra message.
+ * @param msg the extra message (must be a string literal prepended to the error
+ * format; % sequences in it are interpreted as conversions).
  * @param param the extra message param.
  */
 #define xmlSecInvalidNodeContentError2(node, errorObject, msg, param) \
@@ -694,7 +697,8 @@ extern "C" {
  * @details Macro. The XMLSec library macro for reporting invalid node content errors.
  * @param node the node.
  * @param errorObject the specific error object (e.g. transform, key data, etc).
- * @param msg the extra message.
+ * @param msg the extra message (must be a string literal prepended to the error
+ * format; % sequences in it are interpreted as conversions).
  * @param param1 the extra message param1.
  * @param param2 the extra message param2.
  */

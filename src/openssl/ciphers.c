@@ -1026,6 +1026,9 @@ xmlSecOpenSSLEvpBlockCipherSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key
         return(-1);
     }
     xmlSecAssert2(xmlSecBufferGetData(buffer) != NULL, -1);
+
+    /* note: an oversized key buffer is accepted; only the first
+     * cipherKeySize bytes are used as the key (the remainder is ignored) */
     memcpy(ctx->key, xmlSecBufferGetData(buffer), cipherKeySize);
 
     ctx->keyInitialized = 1;

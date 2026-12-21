@@ -189,7 +189,8 @@ xmlSecNssMLKEMInitialize(xmlSecTransformPtr transform) {
         ctx->params = params_ml_kem768;
         /* NSS kyber.h ships no MLKEM768 macros (the 768 variant kept the
          * legacy KYBER768 names); align these lines with the MLKEM512 and
-         * MLKEM1024 naming above if a future NSS adds the MLKEM768 macros */
+         * MLKEM1024 naming above and below if a future NSS adds the
+         * MLKEM768 macros */
         ctx->ciphertextSize = KYBER768_CIPHERTEXT_BYTES;
     } else if(xmlSecTransformCheckId(transform, xmlSecNssTransformMLKEM1024Id)) {
         ctx->params = params_ml_kem1024;
@@ -249,6 +250,8 @@ xmlSecNssMLKEMSetKeyReq(xmlSecTransformPtr transform, xmlSecKeyReqPtr keyReq) {
     return(0);
 }
 
+/* returns 0 on success or a negative value otherwise (on failure the transform state is
+ * undefined and the transform should not be used) */
 static int
 xmlSecNssMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecNssMLKEMCtxPtr ctx;
@@ -277,13 +280,13 @@ xmlSecNssMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         ctx->pubKey = xmlSecNssPKIKeyDataGetPubKey(xmlSecKeyGetValue(key));
         if(ctx->pubKey == NULL) {
             xmlSecInternalError("xmlSecNssPKIKeyDataGetPubKey",
-                                xmlSecTransformGetName(transform));
+                xmlSecTransformGetName(transform));
             return(-1);
         }
         /* verify that the public key parameter set matches the transform variant */
         if(ctx->pubKey->u.kyber.params != ctx->params) {
             xmlSecInvalidTypeError("ML-KEM public key parameter set mismatch",
-                                   xmlSecTransformGetName(transform));
+                xmlSecTransformGetName(transform));
             return(-1);
         }
     }
@@ -300,7 +303,7 @@ xmlSecNssMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         ctx->privKey = xmlSecNssPKIKeyDataGetPrivKey(xmlSecKeyGetValue(key));
         if(ctx->privKey == NULL) {
             xmlSecInternalError("xmlSecNssPKIKeyDataGetPrivKey",
-                                xmlSecTransformGetName(transform));
+                xmlSecTransformGetName(transform));
             return(-1);
         }
 
@@ -321,14 +324,14 @@ xmlSecNssMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
         privKeyStrengthInBits = SECKEY_PrivateKeyStrengthInBits(ctx->privKey);
         if((privKeyStrengthInBits != 0) && ((xmlSecSize)privKeyStrengthInBits != (8 * expectedPrivKeySize))) {
             xmlSecInvalidTypeError("ML-KEM private key parameter set mismatch",
-                                   xmlSecTransformGetName(transform));
+                xmlSecTransformGetName(transform));
             return(-1);
         }
     }
 
     if((ctx->pubKey == NULL) && (ctx->privKey == NULL)) {
         xmlSecInternalError("the ML-KEM key has neither a public nor a private key",
-                            xmlSecTransformGetName(transform));
+            xmlSecTransformGetName(transform));
         return(-1);
     }
 

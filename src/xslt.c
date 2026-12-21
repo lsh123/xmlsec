@@ -172,10 +172,12 @@ xmlSecXsltCopySecPref(xsltSecurityPrefsPtr src, xsltSecurityPrefsPtr dst, xsltSe
  * to disable everything.
  *
  * Note the merge semantics: only the non-NULL check functions of @p sec are copied
- * into the xmlsec default security preferences object. In libxslt a NULL check
- * function means "unrestricted", so a category left NULL in @p sec stays forbidden
- * in the effective policy; use a non-NULL "allow" check (e.g. xsltSecurityAllow)
- * to permit a category.
+ * into the xmlsec default security preferences object, so a category left NULL in
+ * @p sec keeps its current value (all categories are forbidden right after
+ * initialization, but a category allowed by a previous call stays allowed). In
+ * libxslt a NULL check function means "unrestricted", so use a non-NULL "allow"
+ * check (e.g. xsltSecurityAllow) to permit a category and xsltSecurityForbid to
+ * forbid it again.
  *
  * Also note that the security preferences apply to the whole process while xmlsec
  * is initialized (see xmlSecTransformXsltInitialize() and the "Initialization and

@@ -540,11 +540,16 @@ xmlSecMSCngAppKeyCertLoad(
  * @param data the certificate binary data.
  * @param dataSize the certificate binary data size.
  * @param format the certificate file format.
- * @return 0 on success or a negative value otherwise.
+ * @return 0 on success or a negative value otherwise (on failure the key state is
+ * undefined and the key should not be used).
  */
 int
-xmlSecMSCngAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSecSize dataSize,
-                                xmlSecKeyDataFormat format) {
+xmlSecMSCngAppKeyCertLoadMemory(
+    xmlSecKeyPtr key,
+    const xmlSecByte* data,
+    xmlSecSize dataSize,
+    xmlSecKeyDataFormat format
+) {
     PCCERT_CONTEXT pCert = NULL;
     PCCERT_CONTEXT pKeyCert = NULL;
     xmlSecKeyDataPtr kdata;
@@ -584,7 +589,8 @@ xmlSecMSCngAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSec
         /* set the key cert only if the key does not have one yet; otherwise
          * keep the existing key cert and add this cert to the chain only.
          * The key cert is adopted first so that a failure of this step leaves
-         * the key unmodified (all-or-nothing contract). */
+         * the key unmodified; a failure of the subsequent chain adoption does
+         * not (see function documentation above). */
         if(xmlSecMSCngKeyDataX509GetKeyCert(kdata) == NULL) {
             ret = xmlSecMSCngKeyDataX509AdoptKeyCert(kdata, pKeyCert);
             if(ret < 0) {

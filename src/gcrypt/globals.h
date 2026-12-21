@@ -83,8 +83,8 @@
     } while(0)
 
 /**
- * @brief Macro. Reports GCrypt crypto errors.
- * @details Macro. The XMLSec library macro for reporting GCrypt crypto errors.
+ * @brief Macro. Reports GCrypt crypto errors with an extra message and one param.
+ * @details Macro. The XMLSec library macro for reporting GCrypt crypto errors with an extra message and one param.
  * @param errorFunction the failed function name.
  * @param errCode the GCrypt error code.
  * @param errorObject the specific error object (e.g. transform, key data, etc).

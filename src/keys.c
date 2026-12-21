@@ -907,8 +907,8 @@ xmlSecKeySetValue(xmlSecKeyPtr key, xmlSecKeyDataPtr value) {
  * @param keyReq the pointer to the key requirements.
  *
  * @return 0 on success (if @p value is already the key's value, nothing is
- * destroyed and nothing is adopted; otherwise the value is destroyed because
- * the key already has a value or ownership is taken)
+ * destroyed and nothing is adopted; if the key already has a value, @p value
+ * is destroyed; otherwise ownership of @p value is taken)
  * or a negative value if an error occurs (caller is responsible for destroying @p value).
  */
 int

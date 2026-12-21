@@ -352,13 +352,19 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
  * @details Validates signature in the @p node. The verification result is returned
  * in @p status and @p failureReason members of the @p dsigCtx object.
  *
- * Note that some verification failures are reported both by returning a negative value
+ * Note: some verification failures are reported both by returning a negative value
  * and by setting @p status to #xmlSecDSigStatusInvalid with a meaningful @p failureReason
  * (for example, when the key is not found: #xmlSecDSigFailureReasonKeyNotFound). In this
  * case @p status and @p failureReason remain meaningful even though the return value is
  * negative. This is intentionally different from a reference digest failure
  * (#xmlSecDSigFailureReasonReference), where the function returns 0 and the failure is
  * reported only in @p status.
+ *
+ * Note: the digest mismatches for references listed in &lt;dsig:Manifest/&gt; elements
+ * are not reflected in @p status or @p failureReason at all: the per-reference statuses
+ * in the manifestReferences list must be inspected instead, because the digests within
+ * a Manifest are checked at the application's discretion (XML Signature 1.1 REC
+ * section 5.1).
  *
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param node the pointer to the &lt;dsig:Signature/&gt; node.

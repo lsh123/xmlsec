@@ -339,6 +339,9 @@ xmlSecStrlen(const xmlChar* str) {
  * @brief Formats a string using a template and a fragment.
  * @details The function takes a template string and a fragment string, calculates the required
  * buffer size, and formats the resulting string into a newly allocated buffer.
+ * Strings longer than INT_MAX are not supported: xmlStrlen() saturates to 0 for such
+ * strings, so an over-long fragment would be silently omitted from the result
+ * instead of causing an error.
  * @param tmpl the template string (must contain a single "%s" placeholder).
  * @param str the fragment string.
  *

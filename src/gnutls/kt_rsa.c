@@ -809,7 +809,8 @@ xmlSecGnuTLSRsaOaepEncrypt(
     plaintext.data = xmlSecBufferGetData(inBuf);
     XMLSEC_SAFE_CAST_SIZE_TO_UINT(inSize, plaintext.size, return(-1), NULL);
 
-    /* OAEP label (RFC 8017). A NULL label selects the empty label (the
+    /* OAEP label (RFC 8017). The label datum is always passed; a
+     * zero-length label (NULL data) selects the empty label (the
      * default). */
     labelData = xmlSecBufferGetData(&(ctx->oaepParams));
     labelSize = xmlSecBufferGetSize(&(ctx->oaepParams));
@@ -927,7 +928,8 @@ xmlSecGnuTLSRsaOaepDecrypt(
     ciphertext.data = xmlSecBufferGetData(inBuf);
     XMLSEC_SAFE_CAST_SIZE_TO_UINT(inSize, ciphertext.size, return(-1), NULL);
 
-    /* OAEP label (RFC 8017). A NULL label selects the empty label (the
+    /* OAEP label (RFC 8017). The label datum is always passed; a
+     * zero-length label (NULL data) selects the empty label (the
      * default). */
     labelData = xmlSecBufferGetData(&(ctx->oaepParams));
     labelSize = xmlSecBufferGetSize(&(ctx->oaepParams));

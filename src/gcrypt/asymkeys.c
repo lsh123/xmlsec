@@ -91,6 +91,8 @@ xmlSecGCryptAsymKeyDataInitialize(xmlSecKeyDataPtr data) {
     return(0);
 }
 
+/* returns 0 on success or a negative value if an error occurs (on failure,
+ * the state of dst is undefined and dst must not be used) */
 static int
 xmlSecGCryptAsymKeyDataDuplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
     xmlSecGCryptAsymKeyDataCtxPtr ctxDst;
@@ -1918,6 +1920,7 @@ xmlSecGCryptKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
     xmlSecAssert2(data != NULL, -1);
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecGCryptKeyDataEcId), -1);
     xmlSecAssert2(ecValue != NULL, -1);
+    xmlSecAssert2(ecValue->curve == NULL, -1);
 
     /* get the public key */
     s_pub_key = xmlSecGCryptKeyDataEcGetPublicKey(data);

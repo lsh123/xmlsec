@@ -201,8 +201,8 @@ xmlSecGCryptHmacFinalize(xmlSecTransformPtr transform) {
     if(ctx->digestCtx != NULL) {
         /*
          * gcry_md_close() is void: there is no error status to check and
-         * nothing to report on failure; at worst a failed close just leaks
-         * the HMAC digest handle.
+         * nothing to report; it unconditionally wipes and frees the HMAC
+         * digest handle.
          */
         gcry_md_close(ctx->digestCtx);
     }

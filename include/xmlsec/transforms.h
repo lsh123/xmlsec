@@ -299,6 +299,7 @@ struct _xmlSecTransformCtx {
     xmlSecSize                                  binaryChunkSize;  /**< the chunk size for binary transforms processing. */
     xmlSecSize                                  uriReadBytesLimit;  /**< the limit on the total number of bytes read from a data source uri (if 0 then the limit is disabled). */
     xmlSecSize                                  xpathOpsLimit;  /**< the limit on the number of XPath operations per XPath expression performed by XPath, XPath2 and XPointer transforms (if 0 then the limit is disabled). */
+    xmlSecSize                                  maxTransforms;  /**< the limit on the number of <dsig:Transforms /> child elements (ie <dsig:Transform /> elements) processed when reading (if 0 then the limit check is disabled). */
     xmlSecTransformUriType                      enabledUris;  /**< the allowed transform data source uri types. By default only the Empty and SameDocument URI types are enabled; dereferencing local or remote URIs requires explicit opt-in. */
     xmlSecPtrList                               enabledTransforms;  /**< the list of enabled transforms; if the list is empty (default) then all registered transforms are enabled. */
     xmlSecTransformCtxPreExecuteCallback        preExecCallback;  /**< the callback called after preparing the transform chain and right before actual data processing; application can use this callback to change transforms parameters, insert additional transforms in the chain or do additional validation (and abort transform execution if needed). */
@@ -371,6 +372,9 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultUriReadBytes
 
 XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetDefaultXpathOpsLimit(void);
 XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultXpathOpsLimit(xmlSecSize xpathOpsLimit);
+
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetDefaultMaxTransforms(void);
+XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultMaxTransforms(xmlSecSize maxTransforms);
 
 XMLSEC_EXPORT xmlSecKeyDataPtr          xmlSecTransformCtxExtraKeyDataGet       (xmlSecTransformCtxPtr ctx,
                                                                                  xmlSecKeyDataId dataId);

@@ -247,6 +247,21 @@ extern "C" {
 #define XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN            54
 
 /**
+ * @brief Max allowed number of <dsig:X509Data /> child elements reached.
+ */
+#define XMLSEC_ERRORS_R_MAX_X509DATA_CHILDREN           55
+
+/**
+ * @brief Max allowed number of <dsig:Transforms /> child elements reached.
+ */
+#define XMLSEC_ERRORS_R_MAX_TRANSFORMS_CHILDREN         56
+
+/**
+ * @brief Max allowed number of <dsig:Reference /> elements reached.
+ */
+#define XMLSEC_ERRORS_R_MAX_REFERENCES                  57
+
+/**
  * @brief Max EncryptedKey level reached.
  */
 #define XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL                61

@@ -146,6 +146,9 @@ static int                      xmlSecKeyX509DataValueIsEmpty               (xml
  * the validation key): each child node is read and validated on its own, and
  * checking that the child nodes are consistent with each other and with the
  * found key is left to the crypto backends and the callers.
+ * The number of child nodes processed is limited by
+ * keyInfoCtx-&gt;maxX509DataChildren (0 disables the limit): processing is aborted
+ * with the #XMLSEC_ERRORS_R_MAX_X509DATA_CHILDREN error when the limit is reached.
  * The keys manager (@p keyInfoCtx-&gt;keysMngr) is optional: when it is NULL the XML
  * is still read and validated, but no key is looked up and no read function is called,
  * so the output key and @p data are left untouched and the function returns 0. Callers
@@ -168,6 +171,7 @@ xmlSecKeyDataX509XmlRead(
     xmlSecKeyX509DataValue x509Value;
     int x509ValueInitialized = 0;
     xmlNodePtr cur;
+    xmlSecSize childrenCount = 0;
     xmlSecKeyPtr foundKey = NULL;
     int res = -1;
     int ret;
@@ -185,6 +189,14 @@ xmlSecKeyDataX509XmlRead(
     x509ValueInitialized = 1;
 
     for(cur = xmlSecGetNextElementNode(node->children); cur != NULL; cur = xmlSecGetNextElementNode(cur->next)) {
+        /* stop processing when the max number of <dsig:X509Data /> child elements is reached */
+        ++childrenCount;
+        if((keyInfoCtx->maxX509DataChildren != 0) && (childrenCount > keyInfoCtx->maxX509DataChildren)) {
+            xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_X509DATA_CHILDREN, "X509Data",
+                "cur=" XMLSEC_SIZE_FMT ";max=" XMLSEC_SIZE_FMT, childrenCount, keyInfoCtx->maxX509DataChildren);
+            goto done;
+        }
+
         /* cleanup for the next node: each child node is processed with its own
          * data only */
         xmlSecKeyX509DataValueReset(&x509Value, 0);

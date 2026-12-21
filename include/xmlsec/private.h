@@ -621,6 +621,18 @@ struct _xmlSecCryptoDLFunctions {
 #endif /* !defined(XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_CHILDREN) */
 
 /**
+ * @brief The default max number of &lt;dsig:X509Data/&gt; child elements.
+ * @details This limit is applied when reading &lt;dsig:X509Data/&gt; elements to prevent
+ * excessive processing of child elements. The default max number of &lt;dsig:X509Data/&gt; child
+ * elements processed when reading is 10 but it can be changed at compile time or
+ * at runtime by setting the maxX509DataChildren field of the xmlSecKeyInfoCtx struct.
+ * Note: 0 disables the limit.
+ */
+#if !defined(XMLSEC_KEYINFO_DEFAULT_MAX_X509DATA_CHILDREN)
+#define XMLSEC_KEYINFO_DEFAULT_MAX_X509DATA_CHILDREN            10
+#endif /* !defined(XMLSEC_KEYINFO_DEFAULT_MAX_X509DATA_CHILDREN) */
+
+/**
  * @brief The default max recursion level for &lt;dsig11:KeyInfoReference/&gt; elements.
  * @details The default max recursion level when processing &lt;dsig11:KeyInfoReference/&gt; element
  * is 1 but it can be changed at compile time or at runtime by
@@ -682,6 +694,19 @@ struct _xmlSecCryptoDLFunctions {
 #endif /* XMLSEC_NO_X509 */
 
 /**
+ * @brief The default max total number of &lt;dsig:Reference/&gt; elements per signature.
+ * @details This limit is applied when processing &lt;dsig:Signature/&gt; elements to prevent
+ * excessive processing of references: it covers both the &lt;dsig:SignedInfo/&gt; and the
+ * &lt;dsig:Manifest/&gt; references. The default max total number of references processed
+ * per signature is 10 but it can be changed at compile time or at runtime by setting
+ * the maxReferences field of the xmlSecDSigCtx struct.
+ * Note: 0 disables the limit.
+ */
+#if !defined(XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES)
+#define XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES                  10
+#endif /* !defined(XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES) */
+
+/**
  * @brief The default binary chunk size for transform contexts.
  * @details The default binary chunk size is 64 KB but it can be changed at compile
  * time or at runtime using the #xmlSecTransformCtxSetDefaultBinaryChunkSize function.
@@ -719,6 +744,17 @@ struct _xmlSecCryptoDLFunctions {
 #if !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_XPATH_OPS_LIMIT)
 #define XMLSEC_TRANSFORM_CTX_DEFAULT_XPATH_OPS_LIMIT            ((xmlSecSize)1000000)
 #endif /* !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_XPATH_OPS_LIMIT) */
+
+/**
+ * @brief The default max number of &lt;dsig:Transforms/&gt; child elements for transform contexts.
+ * @details The default max number of Transforms child elements (ie &lt;dsig:Transform/&gt; elements)
+ * is 10 but it can be changed at compile time or at runtime using the
+ * #xmlSecTransformCtxSetDefaultMaxTransforms function.
+ * Note: 0 disables the limit.
+ */
+#if !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_TRANSFORMS_CHILDREN)
+#define XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_TRANSFORMS_CHILDREN    ((xmlSecSize)10)
+#endif /* !defined(XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_TRANSFORMS_CHILDREN) */
 
 
 /******************************************************************************

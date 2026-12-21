@@ -1207,6 +1207,16 @@ execDSigTest $res_success \
     "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
     "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
 
+# same test as above but with the max number of transforms=2
+# should fail: the <dsig:Transforms /> element has 4 child elements
+extra_message="Negative test: max number of transforms=2 is not enough, should fail"
+execDSigTest $res_fail \
+    "xmldsig2ed-tests.modern" \
+    "defCan-3" \
+    "c14n11 xslt xpath sha256 hmac-sha256" \
+    "hmac" \
+    "--max-transforms 2 --enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-1-SUN" \
@@ -2324,17 +2334,30 @@ execDSigTest $res_success \
     "ec x509" \
     "--insecure --enabled-key-data x509"
 
+# the <dsig:X509Data /> element of this test has 13 child elements, so bump
+# the default max number of X509Data children=10 to 15 (see the negative test
+# below for the default limit)
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/x509data-test" \
     "xpath2 sha256 rsa-sha256" \
     "rsa x509" \
-    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
+    "--max-x509-data-children 15 --trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
     "$priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key.$priv_key_format --pwd secret123" \
-    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format"
+    "--max-x509-data-children 15 --trusted-$cert_format $topfolder/keys/cacert.$cert_format"
 
 # verify that XML debug output is correct and contains the expected elements and values
 execDSigPrintXmlDebugTest \
+    "" \
+    "aleksey-xmldsig-01/x509data-test" \
+    "xpath2 sha256 rsa-sha256" \
+    "rsa x509" \
+    "--max-x509-data-children 15 --trusted-$cert_format $topfolder/keys/cacert.$cert_format"
+
+# same test as above but with the default max number of X509Data children=10
+# should fail: the <dsig:X509Data /> element has 13 child elements
+extra_message="Negative test: default max number of X509Data children=10 is not enough, should fail"
+execDSigTest $res_fail \
     "" \
     "aleksey-xmldsig-01/x509data-test" \
     "xpath2 sha256 rsa-sha256" \
@@ -3107,14 +3130,16 @@ execDSigTest $res_success \
     "--enabled-reference-uris any --enabled-retrieval-method-uris local --lax-key-search $priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123 $url_map_xml_stylesheet_2005"\
     "--enabled-reference-uris any --enabled-retrieval-method-uris local --trusted-$cert_format $topfolder/keys/cacert.$cert_format --trusted-$cert_format $topfolder/keys/ca2cert.$cert_format $url_map_xml_stylesheet_2005"
 
+# The document contains 21 references (more than the default max of 10),
+# so the limit has to be increased.
 execDSigTest $res_success \
     "" \
     "merlin-xmldsig-twenty-three/signature" \
     "base64 xpath xslt enveloped-signature c14n-with-comments sha1 dsa-sha1" \
     "dsa x509" \
-    "--enabled-reference-uris any --trusted-$cert_format $topfolder/merlin-xmldsig-twenty-three/certs/merlin.$cert_format --verification-gmt-time 2005-01-01+10:00:00 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005" \
-    "--enabled-reference-uris any --lax-key-search $priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005" \
-    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005"
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/merlin-xmldsig-twenty-three/certs/merlin.$cert_format --verification-gmt-time 2005-01-01+10:00:00 --max-references 25 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005" \
+    "--enabled-reference-uris any --lax-key-search --max-references 25 $priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --max-references 25 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005"
 
 
 ##########################################################################
@@ -3278,14 +3303,16 @@ execDSigTest $res_success \
     "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris local --lax-key-search $priv_key_option $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--enabled-reference-uris any $url_map_xml_stylesheet_2005 --enabled-retrieval-method-uris local --enabled-key-data retrieval-method,raw-x509-cert,x509 --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format --trusted-$cert_format $topfolder/keys/cacert.$cert_format"
 
+# The document contains 21 references (more than the default max of 10),
+# so the limit has to be increased.
 execDSigTest $res_success \
     "merlin-xmldsig-twenty-three.modern" \
     "signature" \
     "base64 xpath xslt enveloped-signature c14n-with-comments sha256 ecdsa-sha256" \
     "ec x509" \
-    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005 --trusted-$cert_format $topfolder/keys/cacert.$cert_format --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format" \
-    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005 --lax-key-search $priv_key_option $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--enabled-reference-uris any $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005 --trusted-$cert_format $topfolder/keys/cacert.$cert_format --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format"
+    "--enabled-reference-uris any --max-references 25 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005 --trusted-$cert_format $topfolder/keys/cacert.$cert_format --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format" \
+    "--enabled-reference-uris any --max-references 25 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005 --lax-key-search $priv_key_option $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-reference-uris any --max-references 25 $url_map_xml_stylesheet_2005 $url_map_xml_stylesheet_b64_2005 --trusted-$cert_format $topfolder/keys/cacert.$cert_format --untrusted-$cert_format $topfolder/keys/ca2cert.$cert_format"
 
 
 ##########################################################################
@@ -3447,8 +3474,19 @@ execDSigTest $res_success \
 ##########################################################################
 
 # The document contains references with empty (0-length) digest input, so
-# the test has to allow empty input.
+# the test has to allow empty input. The document contains 27 references
+# (more than the default max of 10), so the limit has to be increased.
 execDSigTest $res_success \
+    "" \
+    "merlin-c14n-three/signature" \
+    "c14n c14n-with-comments exc-c14n exc-c14n-with-comments xpath sha1 dsa-sha1" \
+    "dsa" \
+    "--allow-empty-input --enabled-key-data key-value,dsa --max-references 30"
+
+# same test as above but with the default max number of references=10
+# should fail: the document contains 27 references
+extra_message="Negative test: default max number of references=10 is not enough, should fail"
+execDSigTest $res_fail \
     "" \
     "merlin-c14n-three/signature" \
     "c14n c14n-with-comments exc-c14n exc-c14n-with-comments xpath sha1 dsa-sha1" \
@@ -3468,15 +3506,16 @@ execDSigTest $res_success \
 #
 
 # The document contains references with empty (0-length) digest input, so
-# the test has to allow empty input.
+# the test has to allow empty input. The document contains 27 references
+# (more than the default max of 10), so the limit has to be increased.
 execDSigTest $res_success \
     "merlin-c14n-three.modern" \
     "signature" \
     "c14n c14n-with-comments exc-c14n exc-c14n-with-comments xpath sha256 ecdsa-sha256" \
     "ec key-value" \
-    "--allow-empty-input --enabled-key-data key-value,ec" \
-    "--allow-empty-input --enabled-key-data key-name,key-value,ec $priv_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--allow-empty-input --enabled-key-data key-value,ec"
+    "--allow-empty-input --enabled-key-data key-value,ec --max-references 30" \
+    "--allow-empty-input --enabled-key-data key-name,key-value,ec --max-references 30 $priv_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-key$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--allow-empty-input --enabled-key-data key-value,ec --max-references 30"
 
 
 ##########################################################################
@@ -3558,12 +3597,14 @@ execDSigTest $res_success \
 #
 ##########################################################################
 
+# The document contains 12 references (more than the default max of 10),
+# so the limit has to be increased.
 execDSigTest $res_success \
     "phaos-xmldsig-three" \
     "signature-big" \
     "base64 xslt xpath sha1 rsa-sha1" \
     "rsa x509" \
-    "--enabled-reference-uris any --lax-key-search --pubkey-cert-$cert_format certs/rsa-cert.$cert_format $url_map_rfc3161"
+    "--enabled-reference-uris any --lax-key-search --pubkey-cert-$cert_format certs/rsa-cert.$cert_format --max-references 15 $url_map_rfc3161"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three" \
@@ -3753,13 +3794,15 @@ execDSigTest $res_fail \
     "rsa x509" \
     "--trusted-$cert_format certs/rsa-ca-cert.$cert_format"
 
+# this should fail because the signing cert is revoked by the CRL
+# embedded in the KeyInfo
 extra_message="Negative test: CRL present"
 execDSigTest $res_fail \
     "phaos-xmldsig-three" \
     "signature-rsa-manifest-x509-data-crl" \
     "sha1 rsa-sha1" \
     "rsa x509" \
-    "--trusted-$cert_format certs/rsa-ca-cert.$cert_format"
+    "--trusted-$cert_format certs/rsa-ca-cert.$cert_format --verification-gmt-time 2009-01-01+10:00:00 --enabled-reference-uris any $url_map_rfc3161"
 
 
 ##########################################################################
@@ -3774,14 +3817,16 @@ execDSigTest $res_fail \
 # ecdsa-sha256 (prime256v1) and hmac-sha256 (hmackey.bin).
 #
 
+# The document contains 12 references (more than the default max of 10),
+# so the limit has to be increased.
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
     "signature-big" \
     "base64 xslt xpath sha256 rsa-sha256" \
     "rsa x509" \
-    "--lax-key-search --pubkey-cert-$cert_format $topfolder/keys/rsa/rsa-2048-cert.$cert_format --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search $priv_key_option $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123 --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --pubkey-cert-$cert_format $topfolder/keys/rsa/rsa-2048-cert.$cert_format --enabled-reference-uris any $url_map_rfc3161"
+    "--lax-key-search --pubkey-cert-$cert_format $topfolder/keys/rsa/rsa-2048-cert.$cert_format --enabled-reference-uris any --max-references 15 $url_map_rfc3161" \
+    "--lax-key-search --max-references 15 $priv_key_option $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123 --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --pubkey-cert-$cert_format $topfolder/keys/rsa/rsa-2048-cert.$cert_format --enabled-reference-uris any --max-references 15 $url_map_rfc3161"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \

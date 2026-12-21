@@ -314,6 +314,7 @@ static xmlSecSize g_xmlSecTransformCtxDefaultBinaryChunkSize = XMLSEC_TRANSFORM_
 static unsigned int g_xmlSecTransformCtxDefaultMaxDepth = XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_DEPTH;
 static xmlSecSize g_xmlSecTransformCtxDefaultUriReadBytesLimit = XMLSEC_TRANSFORM_CTX_DEFAULT_URI_READ_BYTES_LIMIT; /* 0 means unlimited */
 static xmlSecSize g_xmlSecTransformCtxDefaultXpathOpsLimit = XMLSEC_TRANSFORM_CTX_DEFAULT_XPATH_OPS_LIMIT; /* 0 means unlimited */
+static xmlSecSize g_xmlSecTransformCtxDefaultMaxTransformsChildren = XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_TRANSFORMS_CHILDREN; /* 0 means unlimited */
 
 
 static int      xmlSecTransformCtxCheckIfEnabled        (xmlSecTransformCtxPtr transformCtx,
@@ -426,6 +427,33 @@ xmlSecTransformCtxGetDefaultXpathOpsLimit(void) {
 void
 xmlSecTransformCtxSetDefaultXpathOpsLimit(xmlSecSize xpathOpsLimit) {
     g_xmlSecTransformCtxDefaultXpathOpsLimit = xpathOpsLimit;
+}
+
+/**
+ * @brief Gets the default max number of Transforms child elements.
+ * @details Gets the default limit on the number of &lt;dsig:Transforms/&gt; child elements
+ * (ie &lt;dsig:Transform/&gt; elements) processed when reading.
+ *
+ * @return the current default max Transforms children value (0 means unlimited).
+ */
+xmlSecSize
+xmlSecTransformCtxGetDefaultMaxTransforms(void) {
+    return(g_xmlSecTransformCtxDefaultMaxTransformsChildren);
+}
+
+
+/**
+ * @brief Sets the default max number of Transforms child elements.
+ * @details Sets the default limit on the number of &lt;dsig:Transforms/&gt; child elements
+ * (ie &lt;dsig:Transform/&gt; elements) processed when reading. The limit allows an application
+ * to protect itself from the documents with an excessive number of transforms.
+ * If set to 0, the limit check is disabled.
+ * This function is not thread safe and should only be called during initialization.
+ * @param maxTransforms the new default max Transforms children value.
+ */
+void
+xmlSecTransformCtxSetDefaultMaxTransforms(xmlSecSize maxTransforms) {
+    g_xmlSecTransformCtxDefaultMaxTransformsChildren = maxTransforms;
 }
 
 /**
@@ -637,6 +665,7 @@ xmlSecTransformCtxInitialize(xmlSecTransformCtxPtr ctx) {
     ctx->maxDepth = xmlSecTransformCtxGetDefaultMaxDepth();
     ctx->uriReadBytesLimit = xmlSecTransformCtxGetDefaultUriReadBytesLimit();
     ctx->xpathOpsLimit = xmlSecTransformCtxGetDefaultXpathOpsLimit();
+    ctx->maxTransforms = xmlSecTransformCtxGetDefaultMaxTransforms();
 
     /* done */
     return(0);
@@ -712,14 +741,15 @@ xmlSecTransformCtxCopyUserPref(xmlSecTransformCtxPtr dst, xmlSecTransformCtxPtr 
     xmlSecAssert2(dst != NULL, -1);
     xmlSecAssert2(src != NULL, -1);
 
-    dst->userData          = src->userData;
-    dst->flags             = src->flags;
-    dst->maxDepth          = src->maxDepth;
-    dst->binaryChunkSize   = src->binaryChunkSize;
-    dst->uriReadBytesLimit = src->uriReadBytesLimit;
-    dst->xpathOpsLimit     = src->xpathOpsLimit;
-    dst->enabledUris       = src->enabledUris;
-    dst->preExecCallback   = src->preExecCallback;
+    dst->userData               = src->userData;
+    dst->flags                  = src->flags;
+    dst->maxDepth               = src->maxDepth;
+    dst->binaryChunkSize        = src->binaryChunkSize;
+    dst->uriReadBytesLimit      = src->uriReadBytesLimit;
+    dst->xpathOpsLimit          = src->xpathOpsLimit;
+    dst->maxTransforms  = src->maxTransforms;
+    dst->enabledUris            = src->enabledUris;
+    dst->preExecCallback        = src->preExecCallback;
 
     xmlSecPtrListEmpty(&(dst->enabledTransforms));
     ret = xmlSecPtrListCopy(&(dst->enabledTransforms), &(src->enabledTransforms));
@@ -957,6 +987,9 @@ xmlSecTransformCtxNodeRead(xmlSecTransformCtxPtr ctx, xmlNodePtr node,
  * @brief Reads transforms from &lt;dsig:Transform/&gt; children and appends to chain.
  * @details Reads transforms from the &lt;dsig:Transform/&gt; children of the @p node and
  * appends them to the current transforms chain in @p ctx object.
+ * The number of children processed is limited by ctx-&gt;maxTransforms
+ * (0 disables the limit): processing is aborted with the
+ * #XMLSEC_ERRORS_R_MAX_TRANSFORMS_CHILDREN error when the limit is reached.
  * @param ctx the pointer to transforms chain processing context.
  * @param node the pointer to &lt;dsig:Transform/&gt; nodes parent node.
  * @param usage the transform's usage (signature, encryption, etc.).
@@ -967,6 +1000,7 @@ int
 xmlSecTransformCtxNodesListRead(xmlSecTransformCtxPtr ctx, xmlNodePtr node, xmlSecTransformUsage usage) {
     xmlSecTransformPtr transform;
     xmlNodePtr cur;
+    xmlSecSize childrenCount = 0;
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -975,6 +1009,14 @@ xmlSecTransformCtxNodesListRead(xmlSecTransformCtxPtr ctx, xmlNodePtr node, xmlS
 
     cur = xmlSecGetNextElementNode(node->children);
     while((cur != NULL) && xmlSecCheckNodeName(cur, xmlSecNodeTransform, xmlSecDSigNs)) {
+        /* stop processing when the max number of <dsig:Transforms /> child elements is reached */
+        ++childrenCount;
+        if((ctx->maxTransforms != 0) && (childrenCount > ctx->maxTransforms)) {
+            xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_TRANSFORMS_CHILDREN, "Transforms",
+                "cur=" XMLSEC_SIZE_FMT ";max=" XMLSEC_SIZE_FMT, childrenCount, ctx->maxTransforms);
+            return(-1);
+        }
+
         transform = xmlSecTransformNodeRead(cur, usage, ctx);
         if(transform == NULL) {
             xmlSecInternalError("xmlSecTransformNodeRead",
@@ -1666,6 +1708,10 @@ xmlSecTransformCtxDebugDump(xmlSecTransformCtxPtr ctx, FILE* output) {
 
     fprintf(output, "== flags: 0x%08x\n", ctx->flags);
     fprintf(output, "== maxDepth: %u\n", ctx->maxDepth);
+    fprintf(output, "== maxTransforms: " XMLSEC_SIZE_FMT "\n", ctx->maxTransforms);
+    fprintf(output, "== uriReadBytesLimit: " XMLSEC_SIZE_FMT "\n", ctx->uriReadBytesLimit);
+    fprintf(output, "== xpathOpsLimit: " XMLSEC_SIZE_FMT "\n", ctx->xpathOpsLimit);
+    fprintf(output, "== enabled uris: 0x%08x\n", (unsigned int)ctx->enabledUris);
     if(xmlSecPtrListGetSize(&(ctx->enabledTransforms)) > 0) {
         fprintf(output, "== enabled transforms: ");
         xmlSecTransformIdListDebugDump(&(ctx->enabledTransforms), output);
@@ -1700,6 +1746,10 @@ xmlSecTransformCtxDebugXmlDump(xmlSecTransformCtxPtr ctx, FILE* output) {
 
     fprintf(output, "<Flags>%08x</Flags>\n", ctx->flags);
     fprintf(output, "<MaxDepth>%u</MaxDepth>\n", ctx->maxDepth);
+    fprintf(output, "<MaxTransforms>" XMLSEC_SIZE_FMT "</MaxTransforms>\n", ctx->maxTransforms);
+    fprintf(output, "<UriReadBytesLimit>" XMLSEC_SIZE_FMT "</UriReadBytesLimit>\n", ctx->uriReadBytesLimit);
+    fprintf(output, "<XPathOpsLimit>" XMLSEC_SIZE_FMT "</XPathOpsLimit>\n", ctx->xpathOpsLimit);
+    fprintf(output, "<EnabledUris>0x%08x</EnabledUris>\n", (unsigned int)ctx->enabledUris);
     if(xmlSecPtrListGetSize(&(ctx->enabledTransforms)) > 0) {
         fprintf(output, "<EnabledTransforms>\n");
         xmlSecTransformIdListDebugXmlDump(&(ctx->enabledTransforms), output);

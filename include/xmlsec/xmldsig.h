@@ -175,10 +175,8 @@ struct _xmlSecDSigCtx {
     xmlChar*                    id;  /**< the pointer to Id attribute of &lt;dsig:Signature/&gt; node. */
     xmlSecPtrList               signedInfoReferences;  /**< the list of references in &lt;dsig:SignedInfo/&gt; node. */
     xmlSecPtrList               manifestReferences;  /**< the list of references in &lt;dsig:Manifest/&gt; nodes. */
-
-    /* reserved for future */
-    void*                       reserved0;  /**< reserved for the future. */
-    void*                       reserved1;  /**< reserved for the future. */
+    xmlSecSize                  maxReferences;  /**< the max total number of &lt;dsig:Reference/&gt; elements processed for this signature (both the &lt;dsig:SignedInfo/&gt; and the &lt;dsig:Manifest/&gt; references); the processing is aborted and the #XMLSEC_ERRORS_R_MAX_REFERENCES error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
+    xmlSecSize                  curReferences;  /**< the current total number of &lt;dsig:Reference/&gt; elements processed for this signature (both the &lt;dsig:SignedInfo/&gt; and the &lt;dsig:Manifest/&gt; references); the field is incremented during the signature processing and is used to enforce the maxReferences limit; the initial value is 0. */
 };
 
 /* constructor/destructor */

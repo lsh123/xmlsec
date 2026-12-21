@@ -877,6 +877,7 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(
 ) {
     xmlNodePtr child = NULL;
     xmlChar *content = NULL;
+    int ret;
 
     xmlSecAssert2(buf != NULL, NULL);
     xmlSecAssert2(node != NULL, NULL);
@@ -899,35 +900,25 @@ xmlSecKeyX509DataValueXmlWriteBase64Blob(
      * with xmlSecNodeSetContent() (which would wipe the node content) and
      * the base64 content is appended afterwards */
     if(addLineBreaks) {
-        if(xmlSecNodeSetContent(child, xmlSecGetDefaultLineFeed()) < 0) {
+        ret = xmlSecNodeSetContent(child, xmlSecGetDefaultLineFeed());
+        if(ret < 0) {
             child = NULL;
             goto done;
         }
     }
 
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeAddContent(child, content) < 0) {
-        xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(child));
-
+    ret = xmlSecNodeAddContent(child, content);
+    if(ret < 0) {
         child = NULL;
         goto done;
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-    xmlNodeAddContent(child, content);
-#endif /* LIBXML_VERSION >= 21300 */
 
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeAddContent(child, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(child));
+        ret = xmlSecNodeAddContent(child, xmlSecGetDefaultLineFeed());
+        if(ret < 0) {
             child = NULL;
             goto done;
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-        xmlNodeAddContent(child, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
     /* success */

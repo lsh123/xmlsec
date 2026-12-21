@@ -160,6 +160,64 @@ xmlSecNodeSetContent(xmlNodePtr node, const xmlChar* content) {
 }
 
 /**
+ * @brief Sets node content with an explicit length.
+ * @details Replaces the content of @p node with the first @p len bytes of
+ * @p content. Wraps the libxml2 xmlNodeSetContentLen() function: on
+ * libxml2 2.13.0 and later it reports any error (a positive or negative
+ * return value), on earlier versions xmlNodeSetContentLen() returns void
+ * and no error can be reported.
+ * @param node the pointer to XML node.
+ * @param content the new node content.
+ * @param len the length of the @p content in bytes.
+ * @return 0 on success or a negative value on error.
+ */
+int
+xmlSecNodeSetContentLen(xmlNodePtr node, const xmlChar* content, int len) {
+    xmlSecAssert2(node != NULL, -1);
+
+#if LIBXML_VERSION >= 21300
+    if(xmlNodeSetContentLen(node, content, len) != 0) {
+        xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(node));
+        return(-1);
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeSetContentLen() returns void and cannot report errors */
+    xmlNodeSetContentLen(node, content, len);
+#endif /* LIBXML_VERSION >= 21300 */
+
+    /* success */
+    return(0);
+}
+
+/**
+ * @brief Appends content to a node.
+ * @details Appends @p content to the end of the @p node content. Wraps the
+ * libxml2 xmlNodeAddContent() function: on libxml2 2.13.0 and later it reports
+ * any error (a positive or negative return value), on earlier versions
+ * xmlNodeAddContent() returns void and no error can be reported.
+ * @param node the pointer to XML node.
+ * @param content the content to append to the node.
+ * @return 0 on success or a negative value on error.
+ */
+int
+xmlSecNodeAddContent(xmlNodePtr node, const xmlChar* content) {
+    xmlSecAssert2(node != NULL, -1);
+
+#if LIBXML_VERSION >= 21300
+    if(xmlNodeAddContent(node, content) != 0) {
+        xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(node));
+        return(-1);
+    }
+#else /* LIBXML_VERSION >= 21300 */
+    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
+    xmlNodeAddContent(node, content);
+#endif /* LIBXML_VERSION >= 21300 */
+
+    /* success */
+    return(0);
+}
+
+/**
  * @brief Hex-encodes data and sets it as node content.
  * @details Hex-encodes @p data and stores the result as node content for @p node.
  * @param node the pointer to XML node.

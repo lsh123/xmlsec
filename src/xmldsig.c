@@ -330,17 +330,10 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
     outBuf = xmlSecBufferGetData(dsigCtx->result);
     outSize = xmlSecBufferGetSize(dsigCtx->result);
     XMLSEC_SAFE_CAST_SIZE_TO_INT(outSize, outLen, return(-1), NULL);
-#if LIBXML_VERSION >= 21300
-    /* xmlNodeSetContentLen() returns 0 on success, 1 on error and
-     * -1 if a memory allocation failed */
-    if(xmlNodeSetContentLen(dsigCtx->signValueNode, outBuf, outLen) != 0) {
-        xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(dsigCtx->signValueNode));
+    ret = xmlSecNodeSetContentLen(dsigCtx->signValueNode, outBuf, outLen);
+    if(ret < 0) {
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContentLen() returns void and cannot report errors */
-    xmlNodeSetContentLen(dsigCtx->signValueNode, outBuf, outLen);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* set success status and we are done */
     xmlSecDSigCtxMarkAsSucceeded(dsigCtx);
@@ -1549,7 +1542,7 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
     ret = xmlSecTransformCtxSetUri(transformCtx, dsigRefCtx->uri, node);
     if(ret < 0) {
         xmlSecInternalError2("xmlSecTransformCtxSetUri", NULL,
-                             "uri=%s", xmlSecErrorsSafeString(dsigRefCtx->uri));
+            "uri=%s", xmlSecErrorsSafeString(dsigRefCtx->uri));
         return(-1);
     }
 
@@ -1560,7 +1553,7 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
                                         cur, xmlSecTransformUsageDSigTransform);
         if(ret < 0) {
             xmlSecInternalError2("xmlSecTransformCtxNodesListRead", NULL,
-                                 "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
+                "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
             return(-1);
         }
 
@@ -1575,8 +1568,9 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
 
         /* preDigestMemBufMethod is known to be NULL: checked at the function entry */
         dsigRefCtx->preDigestMemBufMethod = xmlSecTransformCtxCreateAndAppend(
-                                                transformCtx,
-                                                xmlSecTransformMemBufId);
+            transformCtx,
+            xmlSecTransformMemBufId
+        );
         if(dsigRefCtx->preDigestMemBufMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend(xmlSecTransformMemBufId)", NULL);
             return(-1);
@@ -1588,8 +1582,7 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
         dsigRefCtx->digestMethod = xmlSecTransformCtxNodeRead(&(dsigRefCtx->transformCtx),
                                         cur, xmlSecTransformUsageDigestMethod);
         if(dsigRefCtx->digestMethod == NULL) {
-            xmlSecInternalError("xmlSecTransformCtxNodeRead",
-                                xmlSecNodeGetName(cur));
+            xmlSecInternalError("xmlSecTransformCtxNodeRead", xmlSecNodeGetName(cur));
             return(-1);
         }
 
@@ -1653,7 +1646,7 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
         xmlSecSize outSize;
         int outLen;
 
-        if((dsigRefCtx->result == NULL) || (xmlSecBufferGetData(dsigRefCtx->result) == NULL)) {
+        if((dsigRefCtx->result == NULL) || (xmlSecBufferIsEmpty(dsigRefCtx->result) == 1)) {
             xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, NULL, NULL);
             return(-1);
         }
@@ -1662,17 +1655,10 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
         outBuf = xmlSecBufferGetData(dsigRefCtx->result);
         outSize = xmlSecBufferGetSize(dsigRefCtx->result);
         XMLSEC_SAFE_CAST_SIZE_TO_INT(outSize, outLen, return(-1), NULL);
-#if LIBXML_VERSION >= 21300
-        /* xmlNodeSetContentLen() returns 0 on success, 1 on error and
-         * -1 if a memory allocation failed */
-        if(xmlNodeSetContentLen(digestValueNode, outBuf, outLen) != 0) {
-            xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(digestValueNode));
+        ret = xmlSecNodeSetContentLen(digestValueNode, outBuf, outLen);
+        if(ret < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContentLen() returns void and cannot report errors */
-        xmlNodeSetContentLen(digestValueNode, outBuf, outLen);
-#endif /* LIBXML_VERSION >= 21300 */
 
         /* set success status and we are done */
         dsigRefCtx->status = xmlSecDSigStatusSucceeded;

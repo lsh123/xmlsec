@@ -1041,7 +1041,8 @@ xmlSecNodeSetGetChildren(xmlDocPtr doc, const xmlNodePtr parent, int withComment
 /* Returns a private copy of the walk roots @p nodes sorted into document
  * order with duplicate entries removed, or NULL if an error occurs. The
  * copy holds node pointers only; release it with xmlXPathFreeNodeSet()
- * (which does not free the actual nodes). NULL entries (only possible for
+ * (which frees the set itself and any namespace nodes it holds, but not
+ * the actual document nodes). NULL entries (only possible for
  * manually built node lists) are skipped. The fast path walk emits the
  * subtrees rooted at the walk roots root-by-root in walk-roots order (see
  * xmlSecNodeSetWalkFast), so it preserves document order only when the

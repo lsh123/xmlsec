@@ -223,6 +223,8 @@ xmlSecMSCngMLKEMSetKeyReq(xmlSecTransformPtr transform, xmlSecKeyReqPtr keyReq) 
     return(0);
 }
 
+/* returns 0 on success or a negative value otherwise (on failure the transform state is
+ * undefined and the transform should not be used) */
 static int
 xmlSecMSCngMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecMSCngMLKEMCtxPtr ctx;

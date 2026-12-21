@@ -227,8 +227,8 @@ xmlSecGnuTLSAsymKeyDataAdoptKey(xmlSecKeyDataPtr data, gnutls_pubkey_t pubkey, g
         }
     }
 
-    /* release the old keys only after the new keys are confirmed, so that
-     * a failure above leaves the existing keys intact */
+    /* release the old keys; a failed pubkey extraction above is
+     * non-fatal, so the new pair may be privkey-only */
     if(ctx->pubkey != NULL) {
         gnutls_pubkey_deinit(ctx->pubkey);
     }
@@ -286,6 +286,8 @@ xmlSecGnuTLSAsymKeyDataGenerate(xmlSecKeyDataPtr data, gnutls_pk_algorithm_t alg
     return(0);
 }
 
+/* returns 0 on success or a negative value if an error occurs (on failure,
+ * the state of dst is undefined and dst must not be used) */
 static int
 xmlSecGnuTLSAsymKeyDataDuplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
     xmlSecGnuTLSAsymKeyDataCtxPtr ctxDst;
@@ -2267,7 +2269,7 @@ xmlSecGnuTLSAsymKeyDataCreate(gnutls_pubkey_t pubkey, gnutls_privkey_t privkey) 
     case GNUTLS_PK_GOST_12_256:
         keyData = xmlSecKeyDataCreate(xmlSecGnuTLSKeyDataGost2012_256Id);
         if(keyData == NULL) {
-            xmlSecInternalError("xmlSecKeyDataCreate(2012_256Id)", NULL);
+            xmlSecInternalError("xmlSecKeyDataCreate(Gost2012_256Id)", NULL);
             return(NULL);
         }
 
@@ -2283,7 +2285,7 @@ xmlSecGnuTLSAsymKeyDataCreate(gnutls_pubkey_t pubkey, gnutls_privkey_t privkey) 
     case GNUTLS_PK_GOST_12_512:
         keyData = xmlSecKeyDataCreate(xmlSecGnuTLSKeyDataGost2012_512Id);
         if(keyData == NULL) {
-            xmlSecInternalError("xmlSecKeyDataCreate(2012_512Id)", NULL);
+            xmlSecInternalError("xmlSecKeyDataCreate(Gost2012_512Id)", NULL);
             return(NULL);
         }
 

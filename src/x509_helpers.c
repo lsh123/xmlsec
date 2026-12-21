@@ -1781,8 +1781,9 @@ xmlSecX509SerialNumberRead(const xmlChar *str, xmlSecByte *res, xmlSecSize resSi
     }
 
     /* XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES bytes can hold at most
-     * XMLSEC_X509_MAX_SERIAL_NUMBER_CHARS decimal digits; reject anything longer
-     * to avoid unnecessary CPU work on untrusted input */
+     * XMLSEC_X509_MAX_SERIAL_NUMBER_CHARS - 1 decimal digits (the macro value
+     * includes room for the NUL terminator); reject anything longer to avoid
+     * unnecessary CPU work on untrusted input */
     if(xmlStrlen(str) >= XMLSEC_X509_MAX_SERIAL_NUMBER_CHARS) {
         xmlSecInvalidSizeOtherError("integer string is too long", NULL);
         return(-1);

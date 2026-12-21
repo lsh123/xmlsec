@@ -655,8 +655,10 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
 /*
  * This handler is consulted last, so if it matched everything then any uri that was
  * not handled by a more specific handler would be passed to fopen() verbatim. This is
- * why the handler matches local file uris and plain paths only: a uri with a scheme
- * that has no handler is rejected instead of being opened.
+ * why the handler matches only uris that can be opened by fopen(): local file uris and
+ * plain paths on all platforms, plus (on Windows only) remote file uris and UNC paths
+ * that fopen() resolves; a uri with a scheme that has no handler is rejected instead
+ * of being opened.
  *
  * Returns 1 if the handler can handle the given filename, 0 otherwise.
  */

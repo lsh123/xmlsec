@@ -732,7 +732,7 @@ xmlSecNssPbkdf2Derive(xmlSecNssKdfCtxPtr ctx, xmlSecBufferPtr out) {
     }
 
     keyItem = PK11_GetKeyData(symKey);
-    if(keyItem == NULL) {
+    if((keyItem == NULL) || (keyItem->data == NULL)) {
         xmlSecNssError("PK11_GetKeyData", NULL);
         goto done;
     }
@@ -991,7 +991,7 @@ xmlSecNssHkdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecBuffer
     }
 
     rawKey = PK11_GetKeyData(derived);
-    if(rawKey == NULL) {
+    if((rawKey == NULL) || (rawKey->data == NULL)) {
         xmlSecNssError("PK11_GetKeyData", NULL);
         goto done;
     }

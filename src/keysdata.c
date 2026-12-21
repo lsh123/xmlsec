@@ -151,9 +151,10 @@ xmlSecKeyDataIdsShutdown(void) {
 
 /**
  * @brief Registers a key data klass in the global list (enabled).
- * @details Registers @p id in the global list of key data klasses and enables this key data.
- * The registration doesn't check for duplicates in the "all" list; it is the caller's responsibility
- * to avoid registering the same klass multiple times.
+ * @details Registers @p id in the global list of key data klasses and enables
+ * this key data. The registration doesn't check for duplicates in the "all"
+ * list; it is the caller's responsibility to avoid registering the same klass
+ * multiple times.
  *
  * This function is not thread safe: it grows the global key data lists without
  * any synchronization and must not run concurrently with another registration or with
@@ -162,7 +163,9 @@ xmlSecKeyDataIdsShutdown(void) {
  *
  * @param id the key data klass.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure
+ * the state of the global key data lists is undefined and the application
+ * should not use them).
  */
 int
 xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {

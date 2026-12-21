@@ -511,7 +511,7 @@ xmlSecOpenSSLEvpKeyDataGetType(xmlSecKeyDataPtr data) {
     pKey = xmlSecOpenSSLEvpKeyDataGetEvp(data);
     xmlSecAssert2(pKey != NULL, xmlSecKeyDataTypeUnknown);
 
-    /* check if the key is in memory */
+    /* check if the key is external (engine-backed, e.g. stored on an HSM) */
 #if !defined(OPENSSL_NO_ENGINE)
     if (EVP_PKEY_get0_engine(pKey) != NULL) {
         /* there is no way to determine if a key is public or private when

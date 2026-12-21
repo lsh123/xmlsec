@@ -592,10 +592,9 @@ xmlSecMSCngRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
 #ifndef XMLSEC_NO_SHA224
     if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha224) == 0) {
         /* SHA-224 is not in the documented set of hash algorithms supported by
-         * CNG and it is rejected by the provider at use time (for example,
-         * NCryptEncrypt/NCryptDecrypt fails with NTSTATUS 0x80090027). Reject
-         * it here so that the error is clear; note that mscng does not define
-         * the SHA-224 digest transform at all, so this algorithm cannot
+         * CNG and it is expected to be rejected by the provider at use time.
+         * Reject it here so that the error is clear; note that mscng does not
+         * define the SHA-224 digest transform at all, so this algorithm cannot
          * be used with this backend. */
         xmlSecInvalidTransformError2(transform,
             "digest algorithm=\"%s\" is not supported for rsa/oaep",

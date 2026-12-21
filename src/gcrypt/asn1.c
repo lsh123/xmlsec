@@ -398,10 +398,13 @@ xmlSecGCryptAsn1ParseIntegerSequence(
                                 xmlSecInvalidDataError("unsupported key format: a SEQUENCE was found inside a BIT STRING (e.g. an RSA key in SPKI/SubjectPublicKeyInfo form); use the traditional PKCS#1 format instead", NULL);
                             } else if((remaining >= 1) && ((*p == 0x04) || (*p == 0x03))) {
                                 if((*objectids_out_size) > 0) {
-                                    /* a curve OID was seen (the [0] ECParameters
-                                       namedCurve field) but it is not in the list
-                                       of supported curves */
-                                    xmlSecInvalidDataError("EC key curve OID is not supported (the namedCurve OID in the [0] ECParameters field is not in the list of supported curves); the key cannot be loaded", NULL);
+                                    /* at least one OID was seen (e.g. the
+                                       ecPublicKey algorithm OID), but none
+                                       of them is a supported curve OID:
+                                       either the curve OID is missing or
+                                       it is not in the list of supported
+                                       curves */
+                                    xmlSecInvalidDataError("EC key curve OID is missing or not supported (the namedCurve OID in the [0] ECParameters field is missing or is not in the list of supported curves); the key cannot be loaded", NULL);
                                 } else {
                                     /* the EC point prefixes (0x04 uncompressed,
                                        0x03 or 0x02 compressed; 0x03 is also the

@@ -435,7 +435,7 @@ xmlSecMSCryptoAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xml
     case xmlSecKeyDataFormatCertDer:
         XMLSEC_SAFE_CAST_SIZE_TO_ULONG(dataSize, dwDataSize, return(-1), NULL);
 
-        /* read cert and make a copy for key cert */
+        /* read cert and duplicate the context for the key cert */
         pCert = CertCreateCertificateContext(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, data, dwDataSize);
         if (NULL == pCert) {
             xmlSecInternalError2("CertCreateCertificateContext", xmlSecKeyDataGetName(kdata),
@@ -750,7 +750,7 @@ done:
          * the returned key is intentionally kept alive beyond this function, so
          * CERT_CLOSE_STORE_CHECK_FLAG cannot be used here: it always fails with
          * CRYPT_E_PENDING_CLOSE in that case (the store itself is closed either
-         * way and the contexts remain valid). Key and chain certs are copies in
+         * way and the contexts remain valid). Key and chain certs are duplicates in
          * an internal memory store and do not reference this store. See
          * https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certclosestore */
         if (!CertCloseStore(hCertStore, 0)) {

@@ -1143,10 +1143,11 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
         oldRoot = xmlDocSetRootElement(node->doc, results);
         if(oldRoot == NULL) {
             /* this should not happen: node is the document root element, so an
-             * old root element must exist; note that xmlDocSetRootElement()
-             * links the new root into the document even when it returns NULL
-             * (no old root element found), so detach the parsed nodes before
-             * releasing them to avoid leaving a dangling doc->children pointer */
+             * old root element must exist; a NULL return means an internal
+             * failure inside xmlDocSetRootElement() (the new root is left
+             * unlinked in the known libxml2 versions), but detach the parsed
+             * nodes before releasing them anyway in case some version links
+             * the new root into the document before failing */
             xmlSecXmlError("xmlDocSetRootElement", xmlSecNodeGetName(node));
             xmlUnlinkNode(results);
             xmlFreeNodeList(results);

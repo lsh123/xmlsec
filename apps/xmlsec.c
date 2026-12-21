@@ -257,6 +257,18 @@ static xmlSecAppCmdLineParam xpathOpsLimitParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam maxTransformsChildrenParam = {
+    xmlSecAppCmdLineTopicCryptoConfig,
+    "--max-transforms",
+    NULL,
+    "--max-transforms <count>"
+    "\n\tlimits the number of <dsig:Transforms /> child elements (ie <dsig:Transform /> elements)"
+    "\n\tprocessed when reading (up to <count>); default is 10; set to 0 to disable the limit",
+    xmlSecAppCmdLineParamTypeNumber,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 static xmlSecAppCmdLineParam verboseParam = {
     xmlSecAppCmdLineTopicGeneral,
     "--verbose",
@@ -908,6 +920,19 @@ static xmlSecAppCmdLineParam enabledRefUrisParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam maxReferencesParam = {
+    xmlSecAppCmdLineTopicDSigCommon,
+    "--max-references",
+    NULL,
+    "--max-references <count>"
+    "\n\tlimits the total number of <dsig:Reference/> elements processed per signature"
+    "\n\t(both in <dsig:SignedInfo> and <dsig:Manifest> elements) to <count>;"
+    "\n\tdefault is 10; set to 0 to disable the limit",
+    xmlSecAppCmdLineParamTypeNumber,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 static xmlSecAppCmdLineParam enableVisa3DHackParam = {
     xmlSecAppCmdLineTopicDSigCommon,
     "--enable-visa3d-hack",
@@ -1194,6 +1219,18 @@ static xmlSecAppCmdLineParam depthParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam maxX509DataChildrenParam = {
+    xmlSecAppCmdLineTopicX509Certs,
+    "--max-x509-data-children",
+    NULL,
+    "--max-x509-data-children <count>"
+    "\n\tlimits the number of <dsig:X509Data /> child elements processed when"
+    "\n\treading (up to <count>); set to 0 to disable the limit; default is 10",
+    xmlSecAppCmdLineParamTypeNumber,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 static xmlSecAppCmdLineParam X509SkipStrictChecksParam = {
     xmlSecAppCmdLineTopicX509Certs,
     "--X509-skip-strict-checks",
@@ -1224,6 +1261,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &storeReferencesParam,
     &storeSignaturesParam,
     &enabledRefUrisParam,
+    &maxReferencesParam,
     &enableVisa3DHackParam,
     &enableAsn1SignaturesHackParam,
     &relationshipLegacyParam,
@@ -1328,6 +1366,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &verificationGmtTimeParam,
     &X509SkipTimeChecksParam,
     &depthParam,
+    &maxX509DataChildrenParam,
     &X509SkipStrictChecksParam,
     &X509DontVerifyCertsParam,
 #endif /* XMLSEC_NO_X509 */
@@ -1344,6 +1383,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &transformMaxDepthParam,
     &uriReadBytesLimitParam,
     &xpathOpsLimitParam,
+    &maxTransformsChildrenParam,
     &xxeParam,
     &urlMapParam,
     &helpParam,
@@ -1772,6 +1812,17 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
         xmlSecTransformCtxSetDefaultXpathOpsLimit((xmlSecSize)limit);
     }
 
+    /* transforms children limit */
+    if(xmlSecAppCmdLineParamIsSet(&maxTransformsChildrenParam)) {
+        int limit = xmlSecAppCmdLineParamGetInt(&maxTransformsChildrenParam, 0);
+        if(limit < 0) {
+            fprintf(stderr, "Error: max number of Transforms children should be greater than or equal to zero\n");
+            xmlSecAppPrintUsage();
+            goto done;
+        }
+        xmlSecTransformCtxSetDefaultMaxTransforms((xmlSecSize)limit);
+    }
+
     /* load keys */
     if(xmlSecAppLoadKeys() < 0) {
         fprintf(stderr, "Error: keys manager creation failed\n");
@@ -2143,6 +2194,15 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
         }
     }
 
+    if(xmlSecAppCmdLineParamIsSet(&maxReferencesParam)) {
+        int maxReferences = xmlSecAppCmdLineParamGetInt(&maxReferencesParam, 0);
+        if(maxReferences < 0) {
+            fprintf(stderr, "Error: max number of references should be greater than or equal to zero\n");
+            return(-1);
+        }
+        dsigCtx->maxReferences = (xmlSecSize)maxReferences;
+    }
+
     return(0);
 }
 
@@ -2452,6 +2512,14 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             return(-1);
         }
         keyInfoCtx->certsVerificationDepth = depth;
+    }
+    if(xmlSecAppCmdLineParamIsSet(&maxX509DataChildrenParam)) {
+        int maxX509DataChildren = xmlSecAppCmdLineParamGetInt(&maxX509DataChildrenParam, 0);
+        if(maxX509DataChildren < 0) {
+            fprintf(stderr, "Error: max number of X509Data children should be greater than or equal to zero\n");
+            return(-1);
+        }
+        keyInfoCtx->maxX509DataChildren = (xmlSecSize)maxX509DataChildren;
     }
     if(xmlSecAppCmdLineParamIsSet(&X509SkipStrictChecksParam)) {
         keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_STRICT_CHECKS;

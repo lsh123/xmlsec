@@ -30,6 +30,7 @@
 #include <xmlsec/membuf.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private.h>
 
 #include "cast_helpers.h"
 #include "transform_helpers.h"
@@ -53,6 +54,8 @@ static int      xmlSecDSigCtxProcessManifestNode        (xmlSecDSigCtxPtr dsigCt
 
 static int      xmlSecDSigCtxProcessReferences          (xmlSecDSigCtxPtr dsigCtx,
                                                          xmlNodePtr firstReferenceNode);
+
+static int      xmlSecDSigCtxCheckMaxReferences         (xmlSecDSigCtxPtr dsigCtx);
 
 
 static void     xmlSecDSigCtxMarkAsSucceeded            (xmlSecDSigCtxPtr dsigCtx);
@@ -168,6 +171,7 @@ xmlSecDSigCtxInitialize(xmlSecDSigCtxPtr dsigCtx, xmlSecKeysMngrPtr keysMngr) {
     }
 
     dsigCtx->enabledReferenceUris = xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
+    dsigCtx->maxReferences = XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES;
     return(0);
 }
 
@@ -818,6 +822,34 @@ xmlSecDSigCtxProcessSignedInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node, xm
 }
 
 
+/**
+ * @brief Checks that the max total number of references per signature is not reached.
+ * @details Checks that the total number of references processed for the current signature
+ * (ie both the &lt;dsig:SignedInfo/&gt; and the &lt;dsig:Manifest/&gt; references, see the
+ * dsigCtx-&gt;curReferences field) hasn't reached the dsigCtx-&gt;maxReferences limit
+ * (0 disables the limit); reports the #XMLSEC_ERRORS_R_MAX_REFERENCES error and returns
+ * a negative value otherwise.
+ * @param dsigCtx the pointer to dsig context.
+ * @return 0 on success or a negative value otherwise.
+ */
+static int
+xmlSecDSigCtxCheckMaxReferences(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    if((dsigCtx->maxReferences != 0) && (dsigCtx->curReferences >= dsigCtx->maxReferences)) {
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_REFERENCES, "Reference",
+            "cur=" XMLSEC_SIZE_FMT ";max=" XMLSEC_SIZE_FMT, dsigCtx->curReferences + 1, dsigCtx->maxReferences);
+        return(-1);
+    }
+
+    /* update the total number of references processed */
+    ++dsigCtx->curReferences;
+
+    /* done */
+    return(0);
+}
+
+
 static int
 xmlSecDSigCtxProcessReferences(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr firstReferenceNode) {
     xmlSecDSigReferenceCtxPtr dsigRefCtx;
@@ -835,6 +867,11 @@ xmlSecDSigCtxProcessReferences(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr firstReferen
         /* already checked but we trust none */
         if(!xmlSecCheckNodeName(cur, xmlSecNodeReference, xmlSecDSigNs)) {
             xmlSecInvalidNodeError(cur, xmlSecNodeReference, NULL);
+            return(-1);
+        }
+
+        /* stop processing when the max total number of references is reached */
+        if(xmlSecDSigCtxCheckMaxReferences(dsigCtx) < 0) {
             return(-1);
         }
 
@@ -1019,6 +1056,11 @@ xmlSecDSigCtxProcessManifestNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     /* process references */
     cur = xmlSecGetNextElementNode(node->children);
     while((cur != NULL) && (xmlSecCheckNodeName(cur, xmlSecNodeReference, xmlSecDSigNs))) {
+        /* stop processing when the max total number of references is reached */
+        if(xmlSecDSigCtxCheckMaxReferences(dsigCtx) < 0) {
+            return(-1);
+        }
+
         /* create reference context */
         dsigRefCtx = xmlSecDSigReferenceCtxCreate(dsigCtx, xmlSecDSigReferenceOriginManifest);
         if(dsigRefCtx == NULL) {
@@ -1133,6 +1175,7 @@ xmlSecDSigCtxDebugDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
     fprintf(output, "== flags: 0x%08x\n", dsigCtx->flags);
     fprintf(output, "== flags2: 0x%08x\n", dsigCtx->flags2);
+    fprintf(output, "== enabled reference uris: 0x%08x\n", (unsigned int)dsigCtx->enabledReferenceUris);
 
     if(dsigCtx->id != NULL) {
         fprintf(output, "== Id: \"%s\"\n", (const char*)dsigCtx->id);
@@ -1156,6 +1199,8 @@ xmlSecDSigCtxDebugDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
         xmlSecKeyDebugDump(dsigCtx->signKey, output);
     }
 
+    fprintf(output, "== References (cur/max): " XMLSEC_SIZE_FMT "/" XMLSEC_SIZE_FMT "\n",
+            dsigCtx->curReferences, dsigCtx->maxReferences);
     fprintf(output, "== SignedInfo References List:\n");
     xmlSecPtrListDebugDump(&(dsigCtx->signedInfoReferences), output);
 
@@ -1203,6 +1248,7 @@ xmlSecDSigCtxDebugXmlDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
 
     fprintf(output, "<Flags>%08x</Flags>\n", dsigCtx->flags);
     fprintf(output, "<Flags2>%08x</Flags2>\n", dsigCtx->flags2);
+    fprintf(output, "<EnabledReferenceUris>0x%08x</EnabledReferenceUris>\n", (unsigned int)dsigCtx->enabledReferenceUris);
 
     fprintf(output, "<Id>");
     xmlSecPrintXmlString(output, dsigCtx->id);
@@ -1232,6 +1278,8 @@ xmlSecDSigCtxDebugXmlDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
         fprintf(output, "</SignatureKey>\n");
     }
 
+    fprintf(output, "<References cur=\"" XMLSEC_SIZE_FMT "\" max=\"" XMLSEC_SIZE_FMT "\" />\n",
+        dsigCtx->curReferences, dsigCtx->maxReferences);
     fprintf(output, "<SignedInfoReferences>\n");
     xmlSecPtrListDebugXmlDump(&(dsigCtx->signedInfoReferences), output);
     fprintf(output, "</SignedInfoReferences>\n");

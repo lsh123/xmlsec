@@ -323,6 +323,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
 
 #ifndef XMLSEC_NO_X509
     keyInfoCtx->certsVerificationDepth = XMLSEC_KEYINFO_DEFAULT_MAX_CERT_VERIFICATION_DEPTH;
+    keyInfoCtx->maxX509DataChildren = XMLSEC_KEYINFO_DEFAULT_MAX_X509DATA_CHILDREN;
 #endif /* XMLSEC_NO_X509 */
 
     ret = xmlSecKeyReqInitialize(&(keyInfoCtx->keyReq));
@@ -546,6 +547,7 @@ xmlSecKeyInfoCtxCopyUserPref(xmlSecKeyInfoCtxPtr dst, xmlSecKeyInfoCtxPtr src) {
 #ifndef XMLSEC_NO_X509
     dst->certsVerificationTime  = src->certsVerificationTime;
     dst->certsVerificationDepth = src->certsVerificationDepth;
+    dst->maxX509DataChildren    = src->maxX509DataChildren;
 #endif /* XMLSEC_NO_X509 */
 
     return(0);
@@ -643,6 +645,12 @@ xmlSecKeyInfoCtxDebugDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
         fprintf(output, "== enabled key data: all\n");
     }
 
+    fprintf(output, "== maxKeyInfoChildren: " XMLSEC_SIZE_FMT "\n", keyInfoCtx->maxKeyInfoChildren);
+#ifndef XMLSEC_NO_X509
+    fprintf(output, "== maxX509DataChildren: " XMLSEC_SIZE_FMT "\n", keyInfoCtx->maxX509DataChildren);
+    fprintf(output, "== certsVerificationDepth: %d\n", keyInfoCtx->certsVerificationDepth);
+#endif /* XMLSEC_NO_X509 */
+
     fprintf(output, "== RetrievalMethod level (cur/max): %d/%d\n",
             keyInfoCtx->curRetrievalMethodLevel, keyInfoCtx->maxRetrievalMethodLevel);
     xmlSecTransformCtxDebugDump(&(keyInfoCtx->retrievalMethodCtx), output);
@@ -691,6 +699,12 @@ xmlSecKeyInfoCtxDebugXmlDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
     } else {
         fprintf(output, "<EnabledKeyData>all</EnabledKeyData>\n");
     }
+
+    fprintf(output, "<MaxKeyInfoChildren>" XMLSEC_SIZE_FMT "</MaxKeyInfoChildren>\n", keyInfoCtx->maxKeyInfoChildren);
+#ifndef XMLSEC_NO_X509
+    fprintf(output, "<MaxX509DataChildren>" XMLSEC_SIZE_FMT "</MaxX509DataChildren>\n", keyInfoCtx->maxX509DataChildren);
+    fprintf(output, "<CertsVerificationDepth>%d</CertsVerificationDepth>\n", keyInfoCtx->certsVerificationDepth);
+#endif /* XMLSEC_NO_X509 */
 
     fprintf(output, "<RetrievalMethodLevel cur=\"%d\" max=\"%d\" />\n",
         keyInfoCtx->curRetrievalMethodLevel, keyInfoCtx->maxRetrievalMethodLevel);

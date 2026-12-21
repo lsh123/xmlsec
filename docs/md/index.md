@@ -42,6 +42,17 @@ see the Copyright file in the distribution for details.
   - (xmlsec-core, **not backward compatible**) Added the `--max-key-info-children` option (and the `maxKeyInfoChildren`
     field in the `xmlSecKeyInfoCtx` struct) to limit the number of dsig:KeyInfo child elements
     processed when reading (default: `10`; `0` disables the limit).
+  - (xmlsec-core, **not backward compatible**) Added the `--max-x509-data-children` option (and the `maxX509DataChildren`
+    field in the `xmlSecKeyInfoCtx` struct) to limit the number of dsig:X509Data child elements
+    processed when reading (default: `10`; `0` disables the limit); processing is aborted with an error
+    when the limit is reached.
+  - (xmlsec-core, **not backward compatible**) Added the `--max-transforms` option (and the `maxTransforms`
+    field in the `xmlSecTransformCtx` struct with the `xmlSecTransformCtxSetDefaultMaxTransforms` helper function)
+    to limit the number of dsig:Transforms child elements (ie dsig:Transform elements) processed when reading
+    (default: `10`; `0` disables the limit); processing is aborted with an error when the limit is reached.
+  - (xmlsec-core, **not backward compatible**) Added the `--max-references` option (and the `maxReferences` field in the `xmlSecDSigCtx` struct) to limit the total number of
+    dsig:Reference elements processed per signature (in both dsig:SignedInfo and dsig:Manifest elements;
+    default: `10`; `0` disables the limit); processing is aborted with an error when the limit is reached.
   - (xmlsec-core, **not backward compatible**) Processing of the `<dsig:RetrievalMethod/>` element now aborts
     when its optional `Type` attribute specifies a key data class different from the class of the referenced
     element. To restore the old behaviour (the `Type` attribute is only a hint), use the new

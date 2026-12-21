@@ -224,6 +224,7 @@ struct _xmlSecKeyInfoCtx {
     /* x509 certificates */
     time_t                              certsVerificationTime;  /**< the time to use for X509 certificates verification ("not valid before" and "not valid after" checks); if not positive (0 by default) then we verify certificates against the system's clock "now". */
     int                                 certsVerificationDepth;  /**< the max certificate chain length (default is 9). */
+    xmlSecSize                          maxX509DataChildren;  /**< the max number of child elements of the <dsig:X509Data /> element processed when reading; processing is aborted and the #XMLSEC_ERRORS_R_MAX_X509DATA_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
 #endif /* XMLSEC_NO_X509 */
 
     /* internal data */

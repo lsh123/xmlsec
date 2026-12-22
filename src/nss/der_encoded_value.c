@@ -219,6 +219,7 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     SECKEYPublicKey *pubkey = NULL;
     SECItem *secItem = NULL;
     xmlChar *content = NULL;
+    int ret;
     int res = -1;
 
     xmlSecAssert2(id == xmlSecNssKeyDataDEREncodedKeyValueId, -1);
@@ -256,15 +257,10 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
         xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeAddContent(node, content) < 0) {
-        xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(node));
+    ret = xmlSecNodeAddContent(node, content);
+    if(ret < 0) {
         goto done;
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-    xmlNodeAddContent(node, content);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     res = 0;

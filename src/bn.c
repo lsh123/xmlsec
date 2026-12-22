@@ -1072,28 +1072,18 @@ xmlSecBnSetNodeValue(
     }
 
     /* append the formatted value to the content replaced above */
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeAddContent(cur, content) < 0) {
-        xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(cur));
+    ret = xmlSecNodeAddContent(cur, content);
+    if(ret < 0) {
         xmlFree(content);
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-    xmlNodeAddContent(cur, content);
-#endif /* LIBXML_VERSION >= 21300 */
     xmlFree(content);
 
     if(addLineBreaks) {
-#if LIBXML_VERSION >= 21300
-        if(xmlNodeAddContent(cur, xmlSecGetDefaultLineFeed()) < 0) {
-            xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(cur));
+        ret = xmlSecNodeAddContent(cur, xmlSecGetDefaultLineFeed());
+        if(ret < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-        xmlNodeAddContent(cur, xmlSecGetDefaultLineFeed());
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
     return(0);

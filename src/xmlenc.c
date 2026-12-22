@@ -996,17 +996,10 @@ xmlSecEncCtxEncDataNodeWrite(xmlSecEncCtxPtr encCtx) {
         }
         XMLSEC_SAFE_CAST_SIZE_TO_INT(inSize, inLen, return(-1), NULL);
 
-#if LIBXML_VERSION >= 21300
-        /* xmlNodeSetContentLen() returns 0 on success, 1 on error and
-         * -1 if a memory allocation failed */
-        if(xmlNodeSetContentLen(encCtx->cipherValueNode, inBuf, inLen) != 0) {
-            xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(encCtx->cipherValueNode));
+        ret = xmlSecNodeSetContentLen(encCtx->cipherValueNode, inBuf, inLen);
+        if(ret < 0) {
             return(-1);
         }
-#else /* LIBXML_VERSION >= 21300 */
-        /* libxml2 < 2.13.0: xmlNodeSetContentLen() returns void and cannot report errors */
-        xmlNodeSetContentLen(encCtx->cipherValueNode, inBuf, inLen);
-#endif /* LIBXML_VERSION >= 21300 */
         encCtx->resultReplaced = 1;
     }
 

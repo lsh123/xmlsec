@@ -291,6 +291,7 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr k
     gnutls_pubkey_t pubkey;
     gnutls_datum_t datum = { NULL, 0 };
     xmlChar* content = NULL;
+    int ret;
     int err;
     int res = -1;
 
@@ -325,15 +326,10 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr k
         xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-#if LIBXML_VERSION >= 21300
-    if(xmlNodeAddContent(node, content) < 0) {
-        xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(node));
+    ret = xmlSecNodeAddContent(node, content);
+    if(ret < 0) {
         goto done;
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-    xmlNodeAddContent(node, content);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     res = 0;

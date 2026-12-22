@@ -51,6 +51,11 @@ XMLSEC_EXPORT int               xmlSecGetNodeContentAsHex (const xmlNodePtr cur,
                                                          xmlSecBufferPtr res);
 XMLSEC_EXPORT int               xmlSecNodeSetContent    (xmlNodePtr node,
                                                          const xmlChar* content);
+XMLSEC_EXPORT int               xmlSecNodeSetContentLen (xmlNodePtr node,
+                                                         const xmlChar* content,
+                                                         int len);
+XMLSEC_EXPORT int               xmlSecNodeAddContent    (xmlNodePtr node,
+                                                         const xmlChar* content);
 XMLSEC_EXPORT int               xmlSecSetNodeContentAsHex (xmlNodePtr node,
                                                          const xmlSecByte* data,
                                                          xmlSecSize size);

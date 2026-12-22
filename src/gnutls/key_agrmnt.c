@@ -419,11 +419,29 @@ xmlSecGnuTLSKeyAgreementGenerateSecret(xmlSecGnuTLSKeyAgreementCtxPtr ctx, xmlSe
             goto done;
         }
 
-        /* derive the expected shared-secret length from the peer key:
-         * the field size in bytes (32 for P-256, 48 for P-384, 66 for P-521) */
-        ret = gnutls_pubkey_get_pk_algorithm(otherPubKey, &peerKeyBits);
+        /* defensive double check the peer key algorithm: EC key data holds ECDSA keys only
+         * (see xmlSecGnuTLSKeyDataEcAdoptKey) and the ecdh-es transform
+         * performs raw ECDH on them */
+        ret = gnutls_pubkey_get_pk_algorithm(otherPubKey, NULL);
         if(ret < 0) {
             xmlSecGnuTLSError("gnutls_pubkey_get_pk_algorithm", ret, xmlSecTransformGetName(transform));
+            goto done;
+        }
+        if(ret != GNUTLS_PK_ECDSA) {
+            const char *actualAlgoName = gnutls_pk_algorithm_get_name((gnutls_pk_algorithm_t)ret);
+            xmlSecInvalidTransformError2(transform,
+                "peer key data algorithm \"%s\" is not supported for this key agreement transform",
+                xmlSecErrorsSafeString(actualAlgoName));
+            goto done;
+        }
+
+        /* derive the expected shared-secret length from the peer key's curve:
+         * the field size in bytes (32 for P-256, 48 for P-384, 66 for P-521).
+         * The curves match (checked above) and the export succeeded, so the
+         * curve size is known and non-zero */
+        peerKeyBits = (unsigned int)gnutls_ecc_curve_get_size(peerKeyCurve) * 8;
+        if(peerKeyBits == 0) {
+            xmlSecInternalError("gnutls_ecc_curve_get_size returned zero", xmlSecTransformGetName(transform));
             goto done;
         }
         expectedSecretLen = XMLSEC_BITS_TO_BYTES(peerKeyBits);

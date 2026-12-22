@@ -261,20 +261,36 @@ xmlSecGnuTLSX509CheckCrtsTime(const gnutls_x509_crt_t * cert_list, xmlSecSize ce
 /**
  * @brief Checks that the trust anchor(s) of @p certs_chain are time valid at @p ts.
  *
- * The anchor(s) checked here are the certs from @p trusted that issued the
- * topmost cert of @p certs_chain (as determined by gnutls_x509_crt_check_issuer()).
- * The rest of the trusted store is irrelevant to this chain and is not checked:
- * an unrelated expired or future-dated cert in the store must not break the
- * verification of a valid chain.
+ * The anchor(s) checked here are the trusted certs that issued the topmost
+ * chain cert (as determined by gnutls_x509_crt_check_issuer()). A self-signed
+ * last chain cert is ignored, matching GnuTLS, which drops it before
+ * verifying the chain against the trusted list. The rest of the trusted store
+ * is irrelevant to this chain and is not checked: an unrelated expired or
+ * future-dated cert in the store must not break the verification of a valid
+ * chain.
  *
- * This covers issuer-based anchoring only. GnuTLS can also anchor a chain on a
- * trusted cert that shares a subject DN and public key with a non-topmost chain
- * cert (its name+key chain-truncation path, e.g. a CA upgraded from intermediate
- * CA to self-signed CA); such an anchor is not collected here, so under
- * GNUTLS_VERIFY_DISABLE_TIME_CHECKS its validity period is not manually checked
- * either. This is a narrow, known limitation: it requires a non-default
- * verification time and a trusted cert that is a same-name/same-key twin of a
- * non-topmost chain cert.
+ * Remaining limitations:
+ * - gnutls_x509_crt_check_issuer() matches only on the raw DN and AKI/SKI (a
+ *   missing AKI in the chain cert or a missing SKI in the trusted cert counts
+ *   as a match) and does not verify signatures, so a same-DN different-key
+ *   decoy in the trusted store cannot be ruled out when the AKI/SKI pair is
+ *   absent: if such a decoy is time valid at @p ts, it would keep the chain
+ *   accepted even when the actual signer is not. Ruling it out would require
+ *   verifying the topmost chain cert signature against each candidate anchor.
+ * - GnuTLS may also anchor the chain via its name+key chain-truncation path
+ *   (a trusted cert sharing a subject DN and public key with a non-topmost
+ *   chain cert, e.g. a CA upgraded from intermediate CA to self-signed CA;
+ *   see _gnutls_check_if_same_key() in lib/x509/verify.c), which
+ *   gnutls_x509_crt_check_issuer() does not match. Such an anchor is
+ *   therefore not collected here and is not time checked. Reproducing that
+ *   path would require comparing raw SPKI blobs, which GnuTLS does not
+ *   expose: its public API has no accessor for the raw subjectPublicKeyInfo
+ *   of a certificate.
+ *
+ * Both limitations only matter for a non-default verification time (@p ts
+ * comes from keyInfoCtx->certsVerificationTime; the function is not called
+ * when GnuTLS performs its own time checks) and require the relevant cert to
+ * be loaded in the operator-managed trusted store.
  *
  * @return 1 if at least one anchor cert is time valid (or no anchor was found
  * in the trusted store), 0 if no anchor cert is time valid, or a negative value
@@ -288,6 +304,7 @@ xmlSecGnuTLSX509CheckChainAnchorTime(
 ) {
     gnutls_x509_crt_t* anchors = NULL;
     xmlSecSize anchorsSize = 0;
+    xmlSecSize topmostIndex;
     xmlSecSize ii;
     int res = -1;
 
@@ -296,6 +313,17 @@ xmlSecGnuTLSX509CheckChainAnchorTime(
     if(certs_chain[certs_chain_size - 1] == NULL) {
         xmlSecInternalError("topmost chain cert is NULL", NULL);
         return(-1);
+    }
+    topmostIndex = certs_chain_size - 1;
+
+    /* GnuTLS drops a self-signed last certificate before verifying the chain
+     * against the trusted list (see _gnutls_verify_crt_status() in
+     * lib/x509/verify.c): search for the anchors of the new topmost cert in
+     * that case */
+    if((certs_chain_size > 1) &&
+       (gnutls_x509_crt_check_issuer(certs_chain[certs_chain_size - 1],
+                                     certs_chain[certs_chain_size - 1]) == 1)) {
+        topmostIndex = certs_chain_size - 2;
     }
 
     /* collect the trusted certs that issued the topmost chain cert; these are
@@ -307,13 +335,14 @@ xmlSecGnuTLSX509CheckChainAnchorTime(
     for(ii = 0; ii < trusted_size; ++ii) {
         const gnutls_x509_crt_t crt = trusted[ii];
         gnutls_x509_crt_t* tmp;
-        unsigned int is_anchor;
+        int is_anchor;
 
         if(crt == NULL) {
             continue;
         }
-        is_anchor = gnutls_x509_crt_check_issuer(certs_chain[certs_chain_size - 1], crt);
-        if(is_anchor != 1) {
+
+        is_anchor = (gnutls_x509_crt_check_issuer(certs_chain[topmostIndex], crt) == 1);
+        if(is_anchor == 0) {
             continue;
         }
 
@@ -723,6 +752,7 @@ xmlSecGnuTLSX509StoreVerifyCert(xmlSecGnuTLSX509StoreCtxPtr ctx,
     unsigned int certs_chain_len, trusted_len, crls_len;
     unsigned int flags = 0;
     unsigned int verify = 0;
+    xmlSecSize intermediatesSize;
     int err;
     int ret;
 
@@ -736,15 +766,25 @@ xmlSecGnuTLSX509StoreVerifyCert(xmlSecGnuTLSX509StoreCtxPtr ctx,
         return(1);
     }
 
-    /* enforce the requested maximum certificate chain length: this backend
-     * compares the whole chain size (including the leaf certificate) against
-     * the limit, while the OpenSSL backend enforces it via
-     * X509_VERIFY_PARAM_set_depth, which counts intermediate certificates only */
+    /* enforce the requested maximum certificate chain length: count the
+     * intermediate certificates only (the chain certs after the leaf, minus a
+     * self-signed tail which GnuTLS drops before verifying the chain),
+     * matching the OpenSSL backend, which enforces the same limit via
+     * X509_VERIFY_PARAM_set_depth (intermediate certificates only) */
+    intermediatesSize = certs_chain_size - 1;
+    if((certs_chain_size > 1) &&
+        (gnutls_x509_crt_check_issuer(certs_chain[certs_chain_size - 1],
+                                        certs_chain[certs_chain_size - 1]) == 1)) {
+        /* GnuTLS drops a self-signed last certificate before verifying the
+            * chain against the trusted list: it does not count towards the
+            * depth */
+        --intermediatesSize;
+    }
     if((keyInfoCtx->certsVerificationDepth > 0) &&
-       (certs_chain_size > (xmlSecSize)keyInfoCtx->certsVerificationDepth)) {
+        (intermediatesSize > (xmlSecSize)keyInfoCtx->certsVerificationDepth)) {
         xmlSecOtherError3(XMLSEC_ERRORS_R_CERT_VERIFY_FAILED, NULL,
-            "certificate chain length " XMLSEC_SIZE_FMT " exceeds the requested maximum depth %d",
-            certs_chain_size, keyInfoCtx->certsVerificationDepth);
+            "certificate chain intermediate certificates count " XMLSEC_SIZE_FMT " exceeds the requested maximum depth %d",
+            intermediatesSize, keyInfoCtx->certsVerificationDepth);
         return(0);
     }
 
@@ -1302,7 +1342,8 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
      * priority order: trusted certs first (trust anchors need no chain
      * verification, but their own validity period is checked), then untrusted
      * certs and caller-supplied (e.g. KeyInfo) certs (their chains must
-     * verify). */
+     * verify). In the latter two tiers the CRL signature check runs before
+     * the issuer chain verification (see below) to keep the search cheap. */
     certs_lists[0] = &(ctx->certsTrusted);
     certs_verify_issuer[0] = 0;
     certs_lists[1] = &(ctx->certsUntrusted);
@@ -1333,7 +1374,27 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
             found_issuer = 1;
 
             if(certs_verify_issuer[tier_ii] != 0) {
-                /* the issuer cert's chain must verify before the cert can be used */
+                /* try the cheap, decisive check first: does this candidate's
+                 * key actually sign the CRL? The CRL signature check is a
+                 * single signature verification, while the issuer chain
+                 * verification below rebuilds and verifies a whole chain;
+                 * checking the signature first avoids a full chain
+                 * verification for every DN-matching candidate that does not
+                 * sign the CRL (bounded CPU amplification from
+                 * attacker-supplied same-DN certs). The outcome is unchanged:
+                 * a candidate wins only if both checks pass, and the
+                 * candidates are tried in the same order. */
+                ret = xmlSecGnuTLSX509StoreVerifyCrlWithIssuer(crl, cert, keyInfoCtx, storeName,
+                    &verify_result);
+                if(ret < 0) {
+                    goto done;
+                } else if(ret != 1) {
+                    /* this candidate does not sign the CRL: try the next one */
+                    continue;
+                }
+
+                /* the candidate signs the CRL: the issuer cert's chain must
+                 * verify before the cert can be used */
                 ret = xmlSecGnuTLSX509StoreVerifyIssuerCert(ctx, cert, extra_certs, keyInfoCtx);
                 if(ret < 0) {
                     xmlSecInternalError("xmlSecGnuTLSX509StoreVerifyIssuerCert", storeName);
@@ -1341,6 +1402,10 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
                 } else if(ret != 1) {
                     continue;
                 }
+
+                /* Success */
+                res = 1;
+                goto done;
             } else if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS) == 0) {
                 /* gnutls_x509_crl_verify() never checks the issuer cert's own
                  * validity period (unlike gnutls_x509_crt_list_verify()), so it
@@ -1420,17 +1485,18 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
         goto done;
     }
 
-    /* Every DN-matching candidate was skipped (tier chain or trusted time
-     * check) without any signature verification failing: fail closed instead
-     * of accepting the CRL unverified. */
+    /* No candidate won: every DN-matching candidate was either skipped
+     * (trusted time check) or failed the issuer chain verification despite
+     * verifying the CRL signature: fail closed instead of accepting the CRL
+     * unverified. */
     issuer_dn = xmlSecGnuTLSX509CrlGetIssuerDN(crl);
     if(issuer_dn != NULL) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, storeName,
-            "no issuer candidate could verify the CRL; issuer=%s",
+            "no issuer candidate could be used to verify the CRL; issuer=%s",
             xmlSecErrorsSafeString((const char*)issuer_dn));
     } else {
         xmlSecOtherError(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, storeName,
-            "no issuer candidate could verify the CRL");
+            "no issuer candidate could be used to verify the CRL");
     }
     res = 0;
 

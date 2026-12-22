@@ -378,21 +378,21 @@ xmlSecGnuTLSHmacExecute(xmlSecTransformPtr transform, int last, xmlSecTransformC
         inSize = 0;
     }
     if((transform->status == xmlSecTransformStatusWorking) && (last != 0)) {
+        xmlSecSize dgstSize;
+
         xmlSecAssert2(outSize == 0, -1);
+
+        /* HMACOutputLength can only truncate the digest, not extend it past the bytes we have */
+        dgstSize = (xmlSecSize)gnutls_hmac_get_len(ctx->hmacAlgo);
+        if(XMLSEC_BITS_TO_BYTES(ctx->hmacSizeInBits) > dgstSize) {
+            xmlSecInvalidSizeMoreThanError("HMAC output length",
+                XMLSEC_BITS_TO_BYTES(ctx->hmacSizeInBits), dgstSize,
+                xmlSecTransformGetName(transform));
+            return(-1);
+        }
 
         /* get hash */
         gnutls_hmac_output(ctx->hmac, ctx->hmacOutput);
-
-        /* HMACOutputLength can only truncate the digest, not extend it past the bytes we have */
-        {
-            xmlSecSize dgstSize = (xmlSecSize)gnutls_hmac_get_len(ctx->hmacAlgo);
-            if(XMLSEC_BITS_TO_BYTES(ctx->hmacSizeInBits) > dgstSize) {
-                xmlSecInvalidSizeMoreThanError("HMAC output length",
-                    XMLSEC_BITS_TO_BYTES(ctx->hmacSizeInBits), dgstSize,
-                    xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        }
 
         /* write results if needed */
         if(transform->operation == xmlSecTransformOperationSign) {

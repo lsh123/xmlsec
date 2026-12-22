@@ -671,14 +671,22 @@ xmlSecGnuTLSRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
      * runtime; reject them early with a clear error instead. */
     if((digestAlg == GNUTLS_DIG_SHA1) || (digestAlg == GNUTLS_DIG_SHA224)) {
         if(transform->id == xmlSecGnuTLSTransformRsaOaepId) {
-            /* the XMLEnc 1.0 identifier fixes MGF1 to SHA1 and GnuTLS requires
-             * the MGF1 digest to equal the OAEP digest, so the only digest the
-             * transform can use is SHA1; since GnuTLS has no SHA1 OAEP support
-             * the transform cannot be used at all */
+            /* Per XMLEnc 1.1 (section 5.5.2) the XMLEnc 1.0
+             * rsa-oaep-mgf1p identifier fixes MGF1 to SHA1, and GnuTLS
+             * requires the MGF1 digest to equal the OAEP digest, so a
+             * spec-conformant document for this identifier would need
+             * the OAEP digest to be SHA1 as well - which GnuTLS cannot
+             * use for RSA-OAEP. (This backend, like the OpenSSL backend,
+             * still accepts an explicit MGF element for the 1.0
+             * identifier, so rsa-oaep-mgf1p can be used on GnuTLS with a
+             * non-SHA1 OAEP digest as long as MGF1 matches it; the merlin
+             * conformance tests covering this are disabled for this backend
+             * in the test suite.) Only the SHA1/SHA-224 OAEP digest is
+             * rejected here. */
             xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_TRANSFORM, NULL,
-                "GnuTLS does not support the XMLEnc 1.0 RSA-OAEP transform "
-                "(rsa-oaep-mgf1p): its MGF1 is fixed to SHA1, which GnuTLS "
-                "cannot use for RSA-OAEP");
+                "GnuTLS does not support RSA-OAEP with the SHA1 or "
+                "SHA-224 digest algorithm: use SHA-256, SHA-384 or "
+                "SHA-512 with a matching MGF1 digest instead");
         } else {
             xmlSecInvalidTransformError2(transform,
                 "GnuTLS does not support RSA-OAEP with the SHA1 or SHA-224 digest algorithm (%s): "

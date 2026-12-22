@@ -697,6 +697,7 @@ xmlSecMSCryptoKeyDataGetMSCryptoProviderInfo(xmlSecKeyDataPtr data) {
     xmlSecMSCryptoKeyDataCtxPtr ctx;
     LPBYTE pInfoData = NULL;
     DWORD dwInfoDataLength = 0;
+    DWORD dwProbedInfoDataLength = 0;
 
     xmlSecAssert2(xmlSecKeyDataIsValid(data), NULL);
     xmlSecAssert2(xmlSecKeyDataCheckSize(data, xmlSecMSCryptoKeyDataSize), NULL);
@@ -717,6 +718,7 @@ xmlSecMSCryptoKeyDataGetMSCryptoProviderInfo(xmlSecKeyDataPtr data) {
         xmlSecInvalidDataError("certificate carries no key provider info", NULL);
         return (NULL);
     }
+    dwProbedInfoDataLength = dwInfoDataLength;
 
     pInfoData = (LPBYTE)xmlMalloc(dwInfoDataLength);
     if(pInfoData == NULL) {
@@ -726,6 +728,19 @@ xmlSecMSCryptoKeyDataGetMSCryptoProviderInfo(xmlSecKeyDataPtr data) {
 
     if(!CertGetCertificateContextProperty(ctx->pCert, CERT_KEY_PROV_INFO_PROP_ID, pInfoData, &dwInfoDataLength)) {
         xmlSecMSCryptoError("CertGetCertificateContextProperty", NULL);
+        xmlFree(pInfoData);
+        return (NULL);
+    }
+
+    /* the second call may succeed with a shorter write if the property changed
+     * between the two calls (Microsoft Learn: the returned size "can be
+     * slightly smaller than size of buffer specified on input"); reject that
+     * case instead of returning a buffer with uninitialized trailing bytes
+     * that the caller would read as CRYPT_KEY_PROV_INFO fields */
+    if(dwInfoDataLength != dwProbedInfoDataLength) {
+        xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+            "key provider info size changed between calls: probed=%lu; actual=%lu",
+            (unsigned long)dwProbedInfoDataLength, (unsigned long)dwInfoDataLength);
         xmlFree(pInfoData);
         return (NULL);
     }
@@ -748,6 +763,14 @@ xmlSecMSCryptoKeyDataDuplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
 
     ctxSrc = xmlSecMSCryptoKeyDataGetCtx(src);
     xmlSecAssert2(ctxSrc != NULL, -1);
+
+    /* the core dispatch (xmlSecKeyDataDuplicate) always passes a freshly
+     * created destination, so dst == src can only happen through a direct
+     * call; duplicating a key data into itself must be a no-op because the
+     * destroy below would otherwise wipe the source's key and cert first */
+    if(dst == src) {
+        return(0);
+    }
 
     /* destroy the old key and cert before releasing the provider it belongs to
      * (same order as xmlSecMSCryptoKeyDataFinalize) */

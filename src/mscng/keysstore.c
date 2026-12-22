@@ -13,6 +13,7 @@
 #include "globals.h"
 
 #include <string.h>
+#include <wchar.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
@@ -307,7 +308,11 @@ xmlSecMSCngKeysStoreFindCert(xmlSecKeyStorePtr store, const xmlChar* name, xmlSe
                 continue;
             }
 
-            if(lstrcmpW(lpwName, lpwFriendlyName) == 0) {
+            /* Compare FriendlyName to name; use the ordinal (WCHAR-by-WCHAR)
+             * comparison wcscmp instead of the locale-dependent lstrcmpW so
+             * that the exactness of the match does not depend on the thread
+             * locale */
+            if(wcscmp(lpwName, lpwFriendlyName) == 0) {
                 cert = pCertCtxIter;
                 xmlFree((void*)lpwFriendlyName);
                 break;

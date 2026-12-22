@@ -21,6 +21,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
@@ -186,8 +187,8 @@ xmlSecMSCryptoOpenDefaultCertStore(void) {
         xmlChar* storeNameUtf8;
 
         /* the conversion to UTF-8 may have overwritten GetLastError()
-         * for CertOpenStore() failure. This is an edge case
-         * we ignore */
+         * for CertOpenStore() failure. This is an edge case and
+         * we ignore it. */
         storeNameUtf8 = xmlSecWin32ConvertTstrToUtf8(storeName);
         xmlSecMSCryptoError2("CertOpenStore", NULL,
             "storeName=%s", xmlSecErrorsSafeString(storeNameUtf8));
@@ -311,7 +312,11 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
             /* CertGetCertificateContextProperty takes a generic LPVOID and has
              * no _A/_W variant; the friendly-name property (CERT_FRIENDLY_NAME_PROP_ID)
              * is always a NULL-terminated UTF-16 string, so it can be compared
-             * with lstrcmpW regardless of the library's TCHAR width */
+             * with wcscmp regardless of the library's TCHAR width.
+             * Per the API contract, zero the size variable before the sizing
+             * call (NULL buffer) on every iteration so that the size probed
+             * for a previous certificate is never passed in. */
+            dwPropSize = 0;
             if (TRUE != CertGetCertificateContextProperty(pCertCtxIter,
                                                       CERT_FRIENDLY_NAME_PROP_ID,
                                                       NULL,
@@ -349,8 +354,11 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
              * size can theoretically differ between the probe and the fetch; reject
              * anything that does not match the probed size exactly (intentionally
              * stricter than the allocation, which has 2 extra bytes for the NUL
-             * terminator). */
-            if ((dwFetchSize == 0) || (dwFetchSize > dwPropSize)) {
+             * terminator). Also reject odd sizes: the property is a UTF-16 string
+             * whose byte count must be even, otherwise the terminators written
+             * below would split a WCHAR and the comparison would read
+             * uninitialized bytes. */
+            if ((dwFetchSize == 0) || ((dwFetchSize % 2) != 0) || (dwFetchSize > dwPropSize)) {
                 xmlSecInternalError3("CertGetCertificateContextProperty(friendly name size mismatch)",
                     xmlSecKeyStoreGetName(store),
                     "fetched=" XMLSEC_SIZE_FMT ", expected=" XMLSEC_SIZE_FMT,
@@ -363,8 +371,11 @@ xmlSecMSCryptoKeysStoreFindCert(xmlSecKeyStorePtr store, HCERTSTORE hStoreHandle
             pbFriendlyName[dwFetchSize] = 0;
             pbFriendlyName[dwFetchSize + 1] = 0;
 
-            /* Compare FriendlyName to name */
-            if (lstrcmpW(lpwName, (LPCWSTR)pbFriendlyName) == 0) {
+            /* Compare FriendlyName to name; use the ordinal (WCHAR-by-WCHAR)
+             * comparison wcscmp instead of the locale-dependent lstrcmpW so
+             * that the exactness of the match does not depend on the thread
+             * locale */
+            if (wcscmp(lpwName, (LPCWSTR)pbFriendlyName) == 0) {
                 pCertContext = pCertCtxIter;
                 pCertCtxIter = NULL; /* just in case */
                 xmlFree(pbFriendlyName);

@@ -285,6 +285,8 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
     }
     if(!CryptDestroyKey(hKey)) {
         xmlSecMSCryptoError("CryptDestroyKey", NULL);
+        hKey = 0; /* nothing we can do and there is no point retrying */
+        goto done;
     }
     hKey = 0;
 
@@ -312,6 +314,17 @@ xmlSecMSCryptoCreatePrivateExponentOneKey(HCRYPTPROV hProv, HCRYPTKEY *hPrivateK
         goto done;
     }
     bitLen = rsaPubKey->bitlen;
+
+    /* the field walk below computes offsets with floor divisions of bitLen,
+     * while the BLOB layout uses ceiling divisions (modulus and
+     * privateExponent are ceil(bitlen/8) bytes, the other fields are
+     * ceil(bitlen/16) bytes): reject a zero bitlen or a bitlen that is not
+     * a multiple of 16 so that the computed offsets match the BLOB layout */
+    if((bitLen == 0) || ((bitLen % 16) != 0)) {
+        xmlSecInternalError2("CryptExportKey", NULL,
+            "rsaPubKey->bitlen=%lu", bitLen);
+        goto done;
+    }
 
     /* Modify the Exponent in Key BLOB format; Key BLOB format is documented in the SDK */
     rsaPubKey->pubexp = 1;
@@ -398,6 +411,7 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
     ALG_ID dwPrivKeyAlg;
     LPBYTE keyBlob = NULL;
     DWORD keyBlobLen = 0, rndBlobSize, dwSize, n;
+    HCRYPTKEY hTempKey = 0;
     PUBLICKEYSTRUC* pubKeyStruc;
     ALG_ID* pAlgId;
     DWORD dwPublicKeySize;
@@ -443,7 +457,6 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
     }
 
     if(bCheckKeyLength) {
-        HCRYPTKEY hTempKey = 0;
         DWORD dwProvSessionKeySize = 0;
 
         /* We have to get the key size (including padding) from an HCRYPTKEY handle.
@@ -457,14 +470,14 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         dwSize = sizeof(dwProvSessionKeySize);
         if(!CryptGetKeyParam(hTempKey, KP_KEYLEN, (LPBYTE)&dwProvSessionKeySize, &dwSize, 0)) {
             xmlSecMSCryptoError2("CryptGetKeyParam(KP_KEYLEN)", NULL, "algId=%lu", (unsigned long)algId);
-            if(!CryptDestroyKey(hTempKey)) {
-                xmlSecMSCryptoError("CryptDestroyKey", NULL);
-            }
             goto done;
         }
         if(!CryptDestroyKey(hTempKey)) {
             xmlSecMSCryptoError("CryptDestroyKey", NULL);
+            hTempKey = 0; /* nothing we can do and there is no point retrying */
+            goto done;
         }
+        hTempKey = 0;
 
         /* yell if key is too big (use 64-bit arithmetic to avoid overflow);
          * report a plain size error: this is a logical validation failure,
@@ -507,6 +520,17 @@ xmlSecMSCryptoImportPlainSessionBlob(HCRYPTPROV hProv, HCRYPTKEY hPrivateKey,
         goto done;
     }
     rndBlobSize = (DWORD)((LONGLONG)(dwPublicKeySize / 8) - ((LONGLONG)dwKeyMaterialLen + 3));
+
+    /* the SIMPLEBLOB encryptedkey field is a PKCS #1 type 2 encryption
+     * block, whose padding string must be at least 8 nonzero random bytes:
+     * reject a blob whose random padding area would be shorter */
+    if(rndBlobSize < 8) {
+        xmlSecInvalidSizeLessThanError("random padding size",
+            (xmlSecSize)rndBlobSize,
+            (xmlSecSize)8,
+            NULL);
+        goto done;
+    }
 
     /* Simple key BLOBs, type SIMPLEBLOB, are used to store and transport session keys outside a CSP.
      * Base provider simple-key BLOBs are always encrypted with a key exchange public key. The pbData
@@ -577,6 +601,11 @@ done:
     if(keyBlob != NULL) {
         xmlSecMemCleanse(keyBlob, keyBlobLen);
         xmlFree(keyBlob);
+    }
+    if(hTempKey != 0) {
+        if(!CryptDestroyKey(hTempKey)) {
+            xmlSecMSCryptoError("CryptDestroyKey", NULL);
+        }
     }
     return(res);
 }

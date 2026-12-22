@@ -1787,6 +1787,13 @@ xmlSecMSCryptoCertStrToName(DWORD dwCertEncodingType, LPCTSTR pszX500, DWORD dwS
     xmlSecAssert2(pszX500 != NULL, NULL);
     xmlSecAssert2(len != NULL, NULL);
 
+    /* CertStrToName's pcbEncoded parameter is [in, out]: before the sizing
+     * call below (pbEncoded == NULL) it must contain the size of the output
+     * buffer, which is 0 for a sizing call (see the sizing-call example in
+     * the documentation); initialize *len so that an uninitialized value
+     * from the callers is never read */
+    (*len) = 0;
+
     /* CertStrToName's pcbEncoded out-parameter is a byte count (not a TCHAR count), per
      * the SDK SAL annotation _Out_writes_bytes_to_opt_(*pcbEncoded, *pcbEncoded). So the
      * callers can assign *len directly to CERT_NAME_BLOB.cbData / CERT_INFO.Issuer.cbData

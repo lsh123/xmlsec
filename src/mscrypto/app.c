@@ -597,15 +597,15 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
         goto done;
     }
 
-    wcPwd = xmlSecWin32ConvertUtf8ToUnicode((const xmlChar*)pwd);
-    if (wcPwd == NULL) {
-        xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(pwd)", NULL);
-        goto done;
-    }
-    /* remember the exact wide-string size so cleanup can wipe the plaintext password */
     wcPwdLen = (DWORD)MultiByteToWideChar(CP_UTF8, 0, (LPCCH)pwd, -1, NULL, 0);
     if(wcPwdLen == 0) {
         xmlSecMSCryptoError("MultiByteToWideChar", NULL);
+        goto done;
+    }
+
+    wcPwd = xmlSecWin32ConvertUtf8ToUnicode((const xmlChar*)pwd);
+    if (wcPwd == NULL) {
+        xmlSecInternalError("xmlSecWin32ConvertUtf8ToUnicode(pwd)", NULL);
         goto done;
     }
 
@@ -633,10 +633,16 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
     while (1) {
         /* CertEnumCertificatesInStore automatically frees the previous certificate context
          * (see https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certenumcertificatesinstore).
-         * A NULL return value indicates the end of the enumeration; the documented failure
-         * codes either mean the list is exhausted (CRYPT_E_NOT_FOUND, ERROR_NO_MORE_FILES)
-         * or cannot occur here because pCert always comes from hCertStore (E_INVALIDARG),
-         * so treating any NULL return as end-of-enumeration is safe. */
+         * A NULL return value is treated as the end of the enumeration. The
+         * documentation does not establish that the listed failure codes are
+         * exhaustive, so an unexpected enumeration error would be
+         * indistinguishable from EOF here (GetLastError() is not checked,
+         * consistent with the other enumeration loops in the mscrypto and
+         * mscng back-ends). That is acceptable because hCertStore is a
+         * freshly created in-memory store (PFXImportCertStore above) where
+         * enumeration errors are not expected, and chain verification is
+         * fail-closed: a truncated certificate set can only cause a
+         * verification failure, never a bypass. */
         pCert = CertEnumCertificatesInStore(hCertStore, pCert);
         if(pCert == NULL) {
             break;
@@ -656,7 +662,7 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
             keyData = xmlSecMSCryptoCertAdopt(tmpcert, xmlSecKeyDataTypePrivate | xmlSecKeyDataTypePublic);
             if(keyData == NULL) {
                 xmlSecInternalError("xmlSecMSCryptoCertAdopt",
-                                    xmlSecKeyDataGetName(x509Data));
+                    xmlSecKeyDataGetName(x509Data));
                 goto done;
             }
             tmpcert = NULL;
@@ -664,14 +670,14 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
             tmpcert = CertDuplicateCertificateContext(pCert);
             if(tmpcert == NULL) {
                 xmlSecMSCryptoError("CertDuplicateCertificateContext",
-                                    xmlSecKeyDataGetName(x509Data));
+                    xmlSecKeyDataGetName(x509Data));
                 goto done;
             }
 
             ret = xmlSecMSCryptoKeyDataX509AdoptKeyCert(x509Data, tmpcert);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecMSCryptoKeyDataX509AdoptKeyCert",
-                                    xmlSecKeyDataGetName(x509Data));
+                    xmlSecKeyDataGetName(x509Data));
                 goto done;
             }
             tmpcert = NULL;

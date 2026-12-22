@@ -219,7 +219,13 @@ xmlSecGnuTLSKeyDataX509AddCertInternal(xmlSecGnuTLSX509DataCtxPtr ctx, gnutls_x5
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(cert != NULL, -1);
 
-    /* we don't want duplicate certs */
+    /* we don't want the exact same cert twice: if this cert object is already
+     * in the list, remove it so it can be re-inserted below (the list owns it,
+     * so it must not be deinited: gnutls_x509_crt_t does NOT use refcounting;
+     * if this ever changes then this code will leak certs).
+     * Content-equal certs with distinct pointers are NOT deduplicated here
+     * (matching the OpenSSL backend, which only removes the exact pointer):
+     * the key-cert double-add case is handled in xmlSecGnuTLSKeyDataX509AdoptCert() */
     size = xmlSecPtrListGetSize(&(ctx->certsList));
     for(ii = 0; ii < size; ++ii) {
         cert2 = xmlSecPtrListGetItem(&(ctx->certsList), ii);
@@ -228,20 +234,8 @@ xmlSecGnuTLSKeyDataX509AddCertInternal(xmlSecGnuTLSX509DataCtxPtr ctx, gnutls_x5
         }
         if(cert2 == cert) {
             gnutls_x509_crt_t sameCert;
-            /* the exact same cert is already in the list: the list owns it, so
-             * it must not be deinited (gnutls_x509_crt_t does NOT use refcounting)
-             * If this ever changes then this code will leak certs. */
             sameCert = (gnutls_x509_crt_t)xmlSecPtrListRemoveAndReturn(&(ctx->certsList), ii);
             xmlSecAssert2(sameCert == cert, -1);
-            break;
-        } else if(gnutls_x509_crt_equals(cert, cert2) == 1) {
-            /* a content-equal cert with a distinct pointer can be replaced
-             * by the new one */
-            ret = xmlSecPtrListRemove(&(ctx->certsList), ii);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecPtrListRemove(certsList)", NULL);
-                return(-1);
-            }
             break;
         }
     }
@@ -315,7 +309,7 @@ xmlSecGnuTLSKeyDataX509AdoptCert(xmlSecKeyDataPtr data, gnutls_x509_crt_t cert) 
     xmlSecAssert2(ctx != NULL, -1);
 
     /* pkcs12 files sometimes have key cert twice: as the key cert and as the cert in the chain */
-    if((ctx->keyCert != NULL) && ((cert == ctx->keyCert) || (gnutls_x509_crt_equals(cert, ctx->keyCert) == 1))) {
+    if((ctx->keyCert != NULL) && ((cert == ctx->keyCert) || (gnutls_x509_crt_equals(cert, ctx->keyCert) != 0))) {
         if(cert != ctx->keyCert) {
             gnutls_x509_crt_deinit(cert); /* the list owns ctx->keyCert; the caller expects data to own the cert on success. */
         }

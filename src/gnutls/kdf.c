@@ -1021,6 +1021,22 @@ xmlSecGnuTLSHkdfGenerateKey(
         infoDatum.size = 0;
     }
 
+    /* get PRK length for this MAC */
+    prkLen = (xmlSecSize)gnutls_hmac_get_len(ctx->u.hkdf.mac);
+    if(prkLen == 0) {
+        xmlSecInternalError2("gnutls_hmac_get_len", transformName, "prkLen=" XMLSEC_SIZE_FMT, prkLen);
+        return(-1);
+    }
+
+    /* HKDF-Expand output length must not exceed 255 * HashLen (RFC 5869, section 2.3);
+     * validate before allocating the output buffer
+     */
+    if(outLen > (255 * prkLen)) {
+        xmlSecInvalidSizeMoreThanError("HKDF output length",
+            outLen, 255 * prkLen, transformName);
+        return(-1);
+    }
+
     /* allocate output buffer */
     ret = xmlSecBufferSetSize(out, outLen);
     if(ret < 0) {
@@ -1031,13 +1047,6 @@ xmlSecGnuTLSHkdfGenerateKey(
     outData = xmlSecBufferGetData(out);
     xmlSecAssert2(outData != NULL, -1);
 
-    /* get PRK length for this MAC */
-    prkLen = (xmlSecSize)gnutls_hmac_get_len(ctx->u.hkdf.mac);
-    if(prkLen == 0) {
-        xmlSecInternalError2("gnutls_hmac_get_len", transformName, "prkLen=" XMLSEC_SIZE_FMT, prkLen);
-        return(-1);
-    }
-
     /* allocate PRK buffer (secure, so the key material is cleansed
      * when the buffer is released) */
     prkBuffer = xmlSecBufferCreate(prkLen);
@@ -1047,7 +1056,7 @@ xmlSecGnuTLSHkdfGenerateKey(
     }
     xmlSecBufferMakeSecure(prkBuffer);
     prk = xmlSecBufferGetData(prkBuffer);
-    xmlSecAssert2(prk != NULL, -1);
+    xmlSecAssert2(prk != NULL, -1); /* just in case */
 
     /* HKDF-Extract: PRK = HMAC-Hash(salt, IKM)
      * gnutls_hkdf_extract(mac, key, salt, output) */

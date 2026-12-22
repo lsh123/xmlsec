@@ -36,6 +36,10 @@
 #define XMLSEC_GNUTLS_BLOCK_CIPHER_MAX_IV_SIZE                32
 #define XMLSEC_GNUTLS_BLOCK_CIPHER_MAX_BLOCK_SIZE             32
 #define XMLSEC_GNUTLS_BLOCK_CIPHER_PAD_SIZE                   (2 * XMLSEC_GNUTLS_BLOCK_CIPHER_MAX_BLOCK_SIZE)
+/* the ChaCha20 block size is 64 bytes (see gnutls_cipher_get_block_size());
+ * stream ciphers are not limited by XMLSEC_GNUTLS_BLOCK_CIPHER_MAX_BLOCK_SIZE
+ * because they never use the padding buffer */
+#define XMLSEC_GNUTLS_CHACHA20_BLOCK_SIZE                     64
 
 /******************************************************************************
  *
@@ -51,7 +55,7 @@ struct _xmlSecGnuTLSBlockCipherCtx {
     xmlSecSize                  blockSize;
     xmlSecSize                  ivSize;
     int                         isIvPrepended;  /* 1 for CBC (IV prepended to stream), 0 for stream ciphers (IV from XML) */
-    int                         accumulateAll;  /* 1 to accumulate all input and process it in a single cipher call (a design choice; GnuTLS supports incremental updates) */
+    int                         isStream;       /* 1 for stream ciphers (e.g. ChaCha20): no padding; Update() processes all complete blocks and keeps only the partial tail */
     xmlSecSize                  ivRandomOffset;
 
     gnutls_cipher_hd_t          cipher;
@@ -176,8 +180,7 @@ xmlSecGnuTLSBlockCipherCtxUpdateBlock(xmlSecGnuTLSBlockCipherCtxPtr ctx, const x
     xmlSecAssert2(in != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    /* The total amount of data encrypted or decrypted must then be a multiple of the block size or an error will occur. */
-    xmlSecAssert2((inSize % ctx->blockSize) == 0, -1);
+    xmlSecAssert2((ctx->isStream != 0) || ((inSize % ctx->blockSize) == 0), -1);
     outSize = xmlSecBufferGetSize(out);
 
     /* prepare: ensure we have enough space */
@@ -229,12 +232,13 @@ xmlSecGnuTLSBlockCipherCtxUpdate(xmlSecGnuTLSBlockCipherCtxPtr ctx, xmlSecBuffer
     inSize = xmlSecBufferGetSize(in);
     inBlocksSize = ctx->blockSize * (inSize / ctx->blockSize);
     if(inBlocksSize == 0) {
-        /* wait for more data: we want to make sure we keep the last chunk in the input buffer for
-         * padding check/removal on decryption
+        /* wait for more data: for block ciphers we want to make sure we keep the last chunk in the input buffer for
+         * padding check/removal on decryption; for stream ciphers we keep the partial tail (< blockSize) for the
+         * Final() call, since only the last call may process a partial block
          */
         return(0);
     }
-    if(inBlocksSize == inSize) {
+    if((ctx->isStream == 0) && (inBlocksSize == inSize)) {
         xmlSecAssert2(inBlocksSize >= ctx->blockSize, -1);
         inBlocksSize -= ctx->blockSize; /* ensure we keep the last block around for Final() call to add/check/remove padding */
     }
@@ -292,8 +296,10 @@ xmlSecGnuTLSBlockCipherCtxFinal(xmlSecGnuTLSBlockCipherCtxPtr ctx, xmlSecBufferP
     xmlSecAssert2(inBuf != NULL, -1);
     inSize = xmlSecBufferGetSize(in);
 
-    if(ctx->blockSize <= 1) {
-        /* stream cipher: no padding, process all remaining data in one call */
+    if(ctx->isStream != 0) {
+        /* stream cipher: no padding, process all remaining data in one call
+         * (the tail is smaller than the block size; only the last call for a
+         * stream cipher may process a partial block -- see CtxUpdate) */
         if(inSize > 0) {
             ret = xmlSecGnuTLSBlockCipherCtxUpdateBlock(ctx, inBuf, inSize, out, encrypt, cipherName);
             if(ret < 0) {
@@ -526,11 +532,15 @@ xmlSecGnuTLSBlockCipherInitialize(xmlSecTransformPtr transform) {
         ctx->keyId          = xmlSecGnuTLSKeyDataChaCha20Id;
         ctx->algorithm      = GNUTLS_CIPHER_CHACHA20_32;
         ctx->keySize        = XMLSEC_CHACHA20_KEY_SIZE;
-        /* stream cipher: set sizes explicitly and skip gnutls size lookup */
-        ctx->blockSize      = 1;
+        /* stream cipher: set sizes explicitly and skip gnutls size lookup.
+         * The ChaCha20 block size is 64 bytes; each cipher call must process a
+         * multiple of the block size (except the last call) to keep the
+         * keystream in sync -- see CtxUpdate()/CtxFinal().
+         */
+        ctx->blockSize      = XMLSEC_GNUTLS_CHACHA20_BLOCK_SIZE;
         ctx->ivSize         = XMLSEC_CHACHA20_IV_SIZE;
         ctx->isIvPrepended  = 0;
-        ctx->accumulateAll  = 1;  /* stream cipher: all input must be accumulated and processed in a single cipher call */
+        ctx->isStream       = 1;
     } else
 #endif /* XMLSEC_NO_CHACHA20 */
 
@@ -547,7 +557,10 @@ xmlSecGnuTLSBlockCipherInitialize(xmlSecTransformPtr transform) {
             return(-1);
         }
     }
-    xmlSecAssert2(ctx->blockSize <= XMLSEC_GNUTLS_BLOCK_CIPHER_MAX_BLOCK_SIZE, -1);
+    /* the block size limit guards the padding buffer used by block ciphers;
+     * stream ciphers never use it and may have a larger block size (ChaCha20: 64)
+     */
+    xmlSecAssert2((ctx->isStream != 0) || (ctx->blockSize <= XMLSEC_GNUTLS_BLOCK_CIPHER_MAX_BLOCK_SIZE), -1);
 
     if (ctx->ivSize == 0) {
         ctx->ivSize = gnutls_cipher_get_iv_size(ctx->algorithm);
@@ -681,37 +694,14 @@ xmlSecGnuTLSBlockCipherExecute(xmlSecTransformPtr transform, int last, xmlSecTra
         encrypt = 0;
     }
     if(transform->status == xmlSecTransformStatusWorking) {
-        if(ctx->accumulateAll) {
-            /* Stream cipher (e.g. ChaCha20): ALL data must be processed in a single cipher call.
-             * Accumulate until last=1. */
-            if(last == 0) {
-                return(0);
-            }
-            /* last=1: initialize and process everything in one shot (skip CtxUpdate) */
-            if(encrypt && (ctx->isIvPrepended == 0) && (transform->hereNode == NULL)) {
-                /* The IV is not prepended to the output: it must be written
-                 * to the XML transform node via NodeWrite. Without a node
-                 * there is no destination for the generated IV and the
-                 * ciphertext would be undecryptable, so refuse to encrypt. */
-                xmlSecInvalidDataError("nonce is expected to be written to XML transform node",
-                    xmlSecTransformGetName(transform));
-                return(-1);
-            }
-            if(ctx->ctxInitialized == 0) {
-                ret = xmlSecGnuTLSBlockCipherCtxInit(ctx, in, out, encrypt, xmlSecTransformGetName(transform));
-                if(ret < 0) {
-                    xmlSecInternalError("xmlSecGnuTLSBlockCipherCtxInit", xmlSecTransformGetName(transform));
-                    return(-1);
-                }
-            }
-            ret = xmlSecGnuTLSBlockCipherCtxFinal(ctx, in, out, encrypt, xmlSecTransformGetName(transform));
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecGnuTLSBlockCipherCtxFinal", xmlSecTransformGetName(transform));
-                return(-1);
-            }
-            transform->status = xmlSecTransformStatusFinished;
-            xmlSecAssert2(xmlSecBufferGetSize(in) == 0, -1);
-            return(0);
+        if((ctx->isStream != 0) && (encrypt != 0) && (ctx->isIvPrepended == 0) && (transform->hereNode == NULL)) {
+            /* The IV is not prepended to the output: it must be written
+             * to the XML transform node via NodeWrite. Without a node
+             * there is no destination for the generated IV and the
+             * ciphertext would be undecryptable, so refuse to encrypt. */
+            xmlSecInvalidDataError("nonce is expected to be written to XML transform node",
+                xmlSecTransformGetName(transform));
+            return(-1);
         }
 
         if(ctx->ctxInitialized == 0) {
@@ -907,7 +897,7 @@ xmlSecGnuTLSTransformDes3CbcGetKlass(void) {
  *
  * ChaCha20 stream cipher transform
  *
- * Uses the block cipher framework with isIvPrepended=0, blockSize=1.
+ * Uses the block cipher framework with isIvPrepended=0, isStream=1, blockSize=64.
  * IV layout: counter[4 bytes] + nonce[12 bytes] = 16 bytes total.
  * NodeRead/NodeWrite handle XML parameter reading/writing.
  *

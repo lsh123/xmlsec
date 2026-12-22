@@ -298,6 +298,7 @@ xmlSecGnuTLSAsymKeyDataDuplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
     xmlSecAssert2(xmlSecGnuTLSAsymKeyDataIsValidId(dst->id), -1);
     xmlSecAssert2(xmlSecKeyDataIsValid(src), -1);
     xmlSecAssert2(xmlSecGnuTLSAsymKeyDataIsValidId(src->id), -1);
+    xmlSecAssert2(dst->id == src->id, -1);
 
     ctxDst = xmlSecGnuTLSAsymKeyDataGetCtx(dst);
     xmlSecAssert2(ctxDst != NULL, -1);
@@ -1420,10 +1421,12 @@ xmlSecGnuTLSKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     size = xmlSecBufferGetSize(&(rsaValue->privateExponent));
     if(size > 0) {
         /* GnuTLS requires the RSA prime factors (p, q) as inputs to its
-         * private key import API (gnutls_privkey_import_rsa_raw), and the
+         * private key import API (gnutls_privkey_import_rsa_raw2), and the
          * RSAKeyValue format does not carry them. As a result, a private RSA
-         * key written by xmlSecGnuTLSKeyDataRsaWrite (which emits
-         * privateExponent) cannot be read back by this function. */
+         * key in the RSAKeyValue format (e.g. one carrying a privateExponent
+         * written by another backend) cannot be read back by this function;
+         * xmlSecGnuTLSKeyDataRsaWrite emits public components only for
+         * private RSA keys for the same reason. */
         xmlSecInvalidDataError("private RSA keys are not supported: GnuTLS requires the RSA prime factors "
             "(Prime1 and Prime2), which are not available in the RSAKeyValue format",
             xmlSecKeyDataKlassGetName(id));
@@ -1483,7 +1486,6 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     gnutls_pubkey_t pubkey = NULL;
     gnutls_datum_t modulus = { NULL, 0 };
     gnutls_datum_t publicExponent = { NULL, 0 };
-    gnutls_datum_t privateExponent = { NULL, 0 };
     int ret;
     int err;
     int res = -1;
@@ -1496,11 +1498,22 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* get components */
     privkey = xmlSecGnuTLSKeyDataRsaGetPrivateKey(data);
     pubkey = xmlSecGnuTLSKeyDataRsaGetPublicKey(data);
+
+    /* Note: the privateExponent is never emitted, even when @p writePrivateKey
+     * is set: GnuTLS requires the RSA prime factors (p, q) as inputs to its
+     * private key import API (gnutls_privkey_import_rsa_raw2) and the
+     * RSAKeyValue format does not carry them (this backend's reader rejects a
+     * privateExponent for the same reason; see the note in
+     * xmlSecGnuTLSKeyDataRsaRead). Private RSA keys are therefore written as
+     * public components only, so that everything this backend writes can be
+     * read back by it. */
+    XMLSEC_UNREFERENCED(writePrivateKey);
+
     if(privkey != NULL) {
         err = gnutls_privkey_export_rsa_raw2(privkey,
                     &modulus,           /* m */
                     &publicExponent,    /* e */
-                    &privateExponent,   /* d */
+                    NULL,               /* d (never emitted, see above) */
                     NULL,               /* p */
                     NULL,               /* q */
                     NULL,               /* u */
@@ -1547,21 +1560,6 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         goto done;
     }
 
-    /* privateExponent (only if available and requested)
-     * Note: the privateExponent written here cannot be read back by this
-     * backend; see the note in xmlSecGnuTLSKeyDataRsaRead */
-    if((writePrivateKey != 0) && (privkey != NULL)) {
-        if((privateExponent.data == NULL) || (privateExponent.size <= 0)) {
-            xmlSecInternalError("RSA privateExponent parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
-            goto done;
-        }
-        ret = xmlSecBufferAppend(&(rsaValue->privateExponent), privateExponent.data, privateExponent.size);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferAppend(privateExponent)", xmlSecKeyDataKlassGetName(id));
-            goto done;
-        }
-    }
-
     /* success */
     res = 0;
 
@@ -1571,10 +1569,6 @@ done:
     }
     if(publicExponent.data != NULL) {
         gnutls_free(publicExponent.data);
-    }
-    if(privateExponent.data != NULL) {
-        xmlSecMemCleanse(privateExponent.data, privateExponent.size);
-        gnutls_free(privateExponent.data);
     }
 
     return(res);

@@ -1244,7 +1244,9 @@ xmlSecGnuTLSPkcs12LoadMemory(const xmlSecByte* data, xmlSecSize dataSize, const 
         goto done;
     }
 
-    /* we will search for key cert using the key id */
+    /* we will search for key cert using the key id; a pkcs12 object without
+     * certificates is still valid (RFC 7292 allows a key-only pkcs12) and
+     * produces a key without X509 data, matching the OpenSSL backend */
     certsSize = xmlSecPtrListGetSize(certsList);
     if(certsSize > 0) {
         size_t cert_id_size = 0;
@@ -1287,14 +1289,13 @@ xmlSecGnuTLSPkcs12LoadMemory(const xmlSecByte* data, xmlSecSize dataSize, const 
             }
         }
 
-        /* check we have key cert */
+        /* there are certificates in the pkcs12 but none matches the key */
         if((*key_cert) == NULL) {
             xmlSecOtherError(XMLSEC_ERRORS_R_CERT_NOT_FOUND, NULL,
                              "Certificate for the private key was not found in pkcs12 object");
             goto done;
         }
     }
-
 
     /* success!!! */
     res = 0;

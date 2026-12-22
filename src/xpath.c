@@ -11,6 +11,7 @@
  */
 #include "globals.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include <libxml/tree.h>
@@ -184,8 +185,12 @@ xmlSecXPathDataRegisterNamespaces(xmlSecXPathDataPtr data, xmlNodePtr node) {
     /* register namespaces */
     for(cur = node; cur != NULL; cur = cur->parent) {
         for(ns = cur->nsDef; ns != NULL; ns = ns->next) {
-            /* check that we have no other namespace with the same prefix already registered */
-            if((ns->prefix != NULL) && (xmlXPathNsLookup(data->ctx, ns->prefix) == NULL)) {
+            /* check that we have no other namespace with the same prefix already registered;
+             * skip entries with a prefix but a NULL href (libxml2's fallback
+             * for undefined prefixes): xmlXPathRegisterNs() with a NULL href
+             * unregisters instead of registering and returns -1, which would
+             * spuriously fail the whole lookup */
+            if((ns->prefix != NULL) && (ns->href != NULL) && (xmlXPathNsLookup(data->ctx, ns->prefix) == NULL)) {
                 ret = xmlXPathRegisterNs(data->ctx, ns->prefix, ns->href);
                 if(ret != 0) {
                     xmlSecXmlError2("xmlXPathRegisterNs", NULL,
@@ -380,8 +385,122 @@ xmlSecXPathDataListGetKlass(void) {
 /* collect-callback context: the materialized node list of a node set */
 typedef struct {
     xmlNodeSetPtr nodes;
+    xmlSecSize maxNodes; /* maximum number of nodes to collect; 0 = unlimited */
+    xmlNodePtr* seenNodes; /* open-addressing hash set of collected node pointers */
+    xmlSecSize seenNodesSize; /* number of slots in seenNodes (a power of two, or 0) */
+    xmlSecSize seenNodesCount; /* number of occupied slots in seenNodes */
     int failed;
 } xmlSecXPathNodeSetCollectCtx;
+
+/* hashes a node pointer for the collect-callback deduplication set */
+static xmlSecSize
+xmlSecXPathNodeSetSeenNodeHash(xmlNodePtr node) {
+    uintptr_t value;
+
+    xmlSecAssert2(node != NULL, 0);
+
+    value = (uintptr_t)node;
+
+    /* mix the pointer bits: node pointers are aligned, so the low bits alone
+     * do not distinguish entries well */
+    value ^= value >> 16;
+    value *= (uintptr_t)0x7feb352dU;
+    value ^= value >> 15;
+    return((xmlSecSize)value);
+}
+
+/* grows the collect-callback seen-nodes hash set to at least one more entry */
+static int
+xmlSecXPathNodeSetSeenNodesGrow(xmlSecXPathNodeSetCollectCtx* ctx) {
+    xmlNodePtr* oldNodes;
+    xmlSecSize oldSize;
+    xmlNodePtr* newNodes;
+    xmlSecSize newSize;
+    xmlSecSize ii;
+
+    xmlSecAssert2(ctx != NULL, -1);
+
+    if(ctx->seenNodesSize == 0) {
+        newSize = 32;
+    } else {
+        if(ctx->seenNodesSize > (XMLSEC_SIZE_MAX / 2)) {
+            xmlSecInvalidSizeMoreThanError("seen nodes hash size", ctx->seenNodesSize,
+                XMLSEC_SIZE_MAX / 2, NULL);
+            return(-1);
+        }
+        newSize = ctx->seenNodesSize * 2;
+    }
+    if(newSize > (XMLSEC_SIZE_MAX / sizeof(xmlNodePtr))) {
+        xmlSecInvalidSizeMoreThanError("seen nodes hash size", newSize,
+            XMLSEC_SIZE_MAX / sizeof(xmlNodePtr), NULL);
+        return(-1);
+    }
+
+    newNodes = (xmlNodePtr*)xmlMalloc(newSize * sizeof(xmlNodePtr));
+    if(newNodes == NULL) {
+        xmlSecMallocError(newSize * sizeof(xmlNodePtr), NULL);
+        return(-1);
+    }
+    memset(newNodes, 0, newSize * sizeof(xmlNodePtr));
+
+    oldNodes = ctx->seenNodes;
+    oldSize = ctx->seenNodesSize;
+    ctx->seenNodes = newNodes;
+    ctx->seenNodesSize = newSize;
+    ctx->seenNodesCount = 0;
+
+    /* reinsert the old entries into the new table */
+    for(ii = 0; ii < oldSize; ++ii) {
+        if(oldNodes[ii] != NULL) {
+            xmlSecSize mask = newSize - 1;
+            xmlSecSize pos = xmlSecXPathNodeSetSeenNodeHash(oldNodes[ii]) & mask;
+
+            while(ctx->seenNodes[pos] != NULL) {
+                pos = (pos + 1) & mask;
+            }
+            ctx->seenNodes[pos] = oldNodes[ii];
+            ++ctx->seenNodesCount;
+        }
+    }
+    if(oldNodes != NULL) {
+        xmlFree(oldNodes);
+    }
+
+    /* done */
+    return(0);
+}
+
+/* adds @p node to the collect-callback seen-nodes hash set; returns 1 if the
+ * node was added, 0 if it was already present, or -1 on error */
+static int
+xmlSecXPathNodeSetAddSeenNode(xmlSecXPathNodeSetCollectCtx* ctx, xmlNodePtr node) {
+    xmlSecSize mask;
+    xmlSecSize pos;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
+
+    /* keep the load factor at or below 50% */
+    if((ctx->seenNodesSize == 0) || (ctx->seenNodesCount >= (ctx->seenNodesSize / 2))) {
+        if(xmlSecXPathNodeSetSeenNodesGrow(ctx) < 0) {
+            return(-1);
+        }
+    }
+
+    mask = ctx->seenNodesSize - 1;
+    pos = xmlSecXPathNodeSetSeenNodeHash(node) & mask;
+    while(ctx->seenNodes[pos] != NULL) {
+        if(ctx->seenNodes[pos] == node) {
+            return(0);
+        }
+        pos = (pos + 1) & mask;
+    }
+    ctx->seenNodes[pos] = node;
+    ++ctx->seenNodesCount;
+
+    /* success */
+    return(1);
+}
 
 /* the walk callback appends every visited node to the list in @p data; returns
  * a negative value to stop the walk on an out of memory error */
@@ -393,14 +512,36 @@ xmlSecXPathNodeSetCollectCb(
     void* data
 ) {
     xmlSecXPathNodeSetCollectCtx* ctx = (xmlSecXPathNodeSetCollectCtx*)data;
+    int ret;
 
     xmlSecAssert2(nset != NULL, -1);
     xmlSecAssert2(cur != NULL, -1);
     xmlSecAssert2(ctx != NULL, -1);
     XMLSEC_UNREFERENCED(parent);
 
+    /* xmlXPathNodeSetAddUnique() only appends (it does not check for
+     * duplicates), and the walk reports a namespace node once per
+     * descendant element, so dedup explicitly to keep the collected
+     * set unique as its name claims. The walk passes actual document
+     * node pointers (for namespace nodes, the declarations returned by
+     * xmlGetNsList(), not XPath copies), so pointer identity is a valid
+     * key for the hash set. */
+    ret = xmlSecXPathNodeSetAddSeenNode(ctx, cur);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecXPathNodeSetAddSeenNode", NULL);
+        ctx->failed = 1;
+        return(-1);
+    }
+    if(ret == 0) {
+        return(0);
+    }
     if(xmlXPathNodeSetAddUnique(ctx->nodes, cur) < 0) {
         xmlSecXmlError("xmlXPathNodeSetAddUnique", NULL);
+        ctx->failed = 1;
+        return(-1);
+    }
+    if((ctx->maxNodes > 0) && (((xmlSecSize)ctx->nodes->nodeNr) > ctx->maxNodes)) {
+        xmlSecInvalidSizeMoreThanError("materialized node set size", (xmlSecSize)ctx->nodes->nodeNr, ctx->maxNodes, NULL);
         ctx->failed = 1;
         return(-1);
     }
@@ -408,25 +549,36 @@ xmlSecXPathNodeSetCollectCb(
 }
 
 /* materializes @p nset into a libxml2 node list containing every node of the
- * set; returns NULL on error. Note that the materialization is unbounded (O(n)
- * time and memory for an n-node input) and the collected node set feeds the
- * quadratic membership-test fallback of xmlSecNodeSetWalk(); see the
- * performance note for XMLSEC_TRANSFORM_XPATH_TMPL */
+ * set; returns NULL on error. The number of collected nodes is bounded by
+ * @p transformCtx->xpathOpsLimit (0 = unlimited, as for expression
+ * evaluation), so an attacker-chosen large document cannot make the clip
+ * below allocate an unbounded node list; exceeding the limit fails the
+ * transform instead. The collected node set still feeds the quadratic
+ * membership-test fallback of xmlSecNodeSetWalk(); see the performance
+ * note for XMLSEC_TRANSFORM_XPATH_TMPL */
 static xmlNodeSetPtr
-xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset) {
+xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset, xmlSecTransformCtxPtr transformCtx) {
     xmlSecXPathNodeSetCollectCtx ctx;
     int ret;
 
     xmlSecAssert2(nset != NULL, NULL);
+    xmlSecAssert2(transformCtx != NULL, NULL);
 
     ctx.nodes = xmlXPathNodeSetCreate(NULL);
     if(ctx.nodes == NULL) {
         xmlSecXmlError("xmlXPathNodeSetCreate", NULL);
         return(NULL);
     }
+    ctx.maxNodes = transformCtx->xpathOpsLimit;
+    ctx.seenNodes = NULL;
+    ctx.seenNodesSize = 0;
+    ctx.seenNodesCount = 0;
     ctx.failed = 0;
 
     ret = xmlSecNodeSetWalk(nset, xmlSecXPathNodeSetCollectCb, &ctx);
+    if(ctx.seenNodes != NULL) {
+        xmlFree(ctx.seenNodes);
+    }
     if((ret < 0) || (ctx.failed != 0)) {
         xmlXPathFreeNodeSet(ctx.nodes);
         return(NULL);
@@ -436,7 +588,7 @@ xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset) {
 
 /** Duplicates a node set for use in the XPath clip operation. */
 static xmlSecNodeSetPtr
-xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset) {
+xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset, xmlSecTransformCtxPtr transformCtx) {
     xmlSecNodeSetPtr res = NULL;
 
     xmlSecAssert2(nset != NULL, NULL);
@@ -453,7 +605,7 @@ xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset) {
 
         /* otherwise we need to "calculate" the node set first by collecting its nodes
          * since the node set may consist of multiple linked "subnodesets" */
-        inputNodes = xmlSecXPathNodeSetCollect(nset);
+        inputNodes = xmlSecXPathNodeSetCollect(nset, transformCtx);
         if(inputNodes == NULL) {
             xmlSecInternalError("xmlSecXPathNodeSetCollect", NULL);
             return(NULL);
@@ -517,11 +669,12 @@ xmlSecXPathNodeSetIsFullDocument(xmlSecNodeSetPtr nset) {
  * the end of the chain is therefore equivalent to clipping after every union,
  * and it makes the chain evaluate to I ∩ F = O per the spec.
  *
- * Note that the clip materializes the whole input node set and the resulting
- * chain hits the node-set layer's quadratic fallback, so verifying an
- * attacker-chosen large document with an XPath2 union transform can consume
- * unbounded CPU and memory (see the performance note for
- * XMLSEC_TRANSFORM_XPATH_TMPL).
+ * Note that the clip materializes the input node set (bounded by
+ * transformCtx->xpathOpsLimit, see xmlSecXPathNodeSetCollect()) and the
+ * resulting chain hits the node-set layer's quadratic fallback, so
+ * verifying an attacker-chosen large document with an XPath2 union
+ * transform can still consume quadratic CPU (see the performance note
+ * for XMLSEC_TRANSFORM_XPATH_TMPL).
  */
 static xmlSecNodeSetPtr
 xmlSecXPathDataListExecute(
@@ -573,7 +726,7 @@ xmlSecXPathDataListExecute(
         for(pos = 0; pos < xmlSecPtrListGetSize(dataList); ++pos) {
             data = (xmlSecXPathDataPtr)xmlSecPtrListGetItem(dataList, pos);
             if((data != NULL) && (data->nodeSetOp == xmlSecNodeSetUnion)) {
-                clipNset = xmlSecXPathNodeSetDuplicateForClip(nset);
+                clipNset = xmlSecXPathNodeSetDuplicateForClip(nset, transformCtx);
                 if(clipNset == NULL) {
                     xmlSecInternalError("xmlSecXPathNodeSetDuplicateForClip", NULL);
                     return(NULL);
@@ -790,17 +943,17 @@ xmlSecTransformXPathGetKlass(void) {
  *
  * Performance note (known limitation): the template result is a fully
  * materialized node set holding every node of the document (elements,
- * attributes, text, comments, PIs and namespace nodes), and the XPath2 union
- * clip in xmlSecXPathNodeSetDuplicateForClip() materializes the whole input
- * as well. Node sets with namespace nodes or non-intersection operations
- * cannot use the fast path, so xmlSecNodeSetWalk() falls back to its
- * quadratic membership tests: verifying an attacker-chosen large document
- * with an XPath/XPath2 transform can consume unbounded CPU and memory
- * (transformCtx->xpathOpsLimit bounds only libxml2's expression evaluation
- * and does not apply here). A fix requires a node-set layer redesign (lazy
- * predicate evaluation, non-linear membership tests or a node-count cap that
- * would reject currently valid documents on large inputs) and is deferred to
- * a dedicated design pass. */
+ * attributes, text, comments, PIs and namespace nodes). Node sets with
+ * namespace nodes or non-intersection operations cannot use the fast path,
+ * so xmlSecNodeSetWalk() falls back to its quadratic membership tests:
+ * verifying an attacker-chosen large document with an XPath/XPath2
+ * transform can consume quadratic CPU. The XPath2 union clip
+ * (xmlSecXPathNodeSetDuplicateForClip()) is bounded by
+ * transformCtx->xpathOpsLimit, which also bounds the expression
+ * evaluation, but the walk itself has no node-count cap. A full fix
+ * requires a node-set layer redesign (lazy predicate evaluation or
+ * non-linear membership tests) and is deferred to a dedicated design
+ * pass. */
 #define XMLSEC_TRANSFORM_XPATH_TMPL "(//. | //@* | //namespace::*)[boolean(%s)]"
 
 static int

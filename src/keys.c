@@ -372,7 +372,8 @@ xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
  * @param dst the pointer to destination object.
  * @param src the pointer to source object.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs (on failure,
+ * the state of the destination object is undefined).
  */
 int
 xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
@@ -803,7 +804,8 @@ xmlSecKeySetName(xmlSecKeyPtr key, const xmlChar* name) {
  * embedded NUL bytes are rejected because the key name is used as an identity
  * for store lookups that compare NUL-terminated strings.
  * @param key the pointer to key.
- * @param name the new key name.
+ * @param name the new key name (NULL clears the name; a non-NULL name with
+ * nameSize == 0 sets an empty name).
  * @param nameSize the size of @p name.
  *
  * @return 0 on success or a negative value if an error occurs.
@@ -815,26 +817,32 @@ xmlSecKeySetNameEx(xmlSecKeyPtr key, const xmlChar* name, xmlSecSize nameSize) {
 
     xmlSecAssert2(key != NULL, -1);
 
-    /* prepare the new name first so that a failure leaves the old name intact */
-    if((name != NULL) && (nameSize > 0)) {
-        /* nameSize might include the terminating NUL byte, ignore it */
-        if(name[nameSize - 1] == '\0') {
-            --nameSize;
-        }
-        XMLSEC_SAFE_CAST_SIZE_TO_INT(nameSize, nameLen, return(-1), NULL);
+    /* prepare the new name first so that a failure leaves the old name intact;
+     * a non-NULL @p name with nameSize == 0 sets an empty name (consistent
+     * with a one-byte "\0" name); only a NULL @p name clears the name */
+    if(name != NULL) {
+        if(nameSize > 0) {
+            /* nameSize might include the terminating NUL byte, ignore it */
+            if(name[nameSize - 1] == '\0') {
+                --nameSize;
+            }
+            XMLSEC_SAFE_CAST_SIZE_TO_INT(nameSize, nameLen, return(-1), NULL);
 
-        /* the key name is an identity used for store lookups that compare
-         * NUL-terminated strings (see xmlSecKeyMatch()), so reject names with
-         * embedded NUL bytes instead of storing a name that would ambiguously
-         * match a shorter requested name */
-        if(memchr(name, 0, nameSize) != NULL) {
-            xmlSecInvalidDataError("the key name contains an embedded NUL byte", NULL);
-            return(-1);
+            /* the key name is an identity used for store lookups that compare
+             * NUL-terminated strings (see xmlSecKeyMatch()), so reject names with
+             * embedded NUL bytes instead of storing a name that would ambiguously
+             * match a shorter requested name */
+            if(memchr(name, 0, nameSize) != NULL) {
+                xmlSecInvalidDataError("the key name contains an embedded NUL byte", NULL);
+                return(-1);
+            }
+        } else {
+            nameLen = 0;
         }
 
         newName = xmlStrndup(name, nameLen);
         if(newName == NULL) {
-            /* do not call xmlSecStrdupError() here: it computes xmlStrlen(name),
+            /* do not call xmlSecStrdupError() here: it computes strlen(name),
              * but name may not be NUL-terminated (only nameSize bytes are valid) */
             xmlSecMallocError(nameLen, NULL);
             return(-1);

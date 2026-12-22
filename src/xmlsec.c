@@ -339,9 +339,6 @@ xmlSecStrlen(const xmlChar* str) {
  * @brief Formats a string using a template and a fragment.
  * @details The function takes a template string and a fragment string, calculates the required
  * buffer size, and formats the resulting string into a newly allocated buffer.
- * Strings longer than INT_MAX are not supported: xmlStrlen() saturates to 0 for such
- * strings, so an over-long fragment would be silently omitted from the result
- * instead of causing an error.
  * @param tmpl the template string (must contain a single "%s" placeholder).
  * @param str the fragment string.
  *
@@ -351,7 +348,6 @@ xmlSecStrlen(const xmlChar* str) {
 xmlChar *
 xmlSecPrintfOneString(const xmlChar* tmpl, const xmlChar* str) {
     const xmlChar* insertionPoint;
-    int templateLen, fragmentLen, len;
     xmlSecSize insertionPointPos, templateSize, fragmentSize, size;
     xmlChar* buf;
 
@@ -363,23 +359,20 @@ xmlSecPrintfOneString(const xmlChar* tmpl, const xmlChar* str) {
     XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE((insertionPoint - tmpl), insertionPointPos, return(NULL), NULL);
 
     /* exact size: the template minus the 2 chars of "%s", plus the fragment, plus the terminating NUL */
-    templateLen = xmlStrlen(tmpl);
-    fragmentLen = xmlStrlen(str);
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(templateLen, templateSize, return(NULL), NULL);
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(fragmentLen, fragmentSize, return(NULL), NULL);
+    templateSize = strlen((const char*)tmpl);
+    fragmentSize = strlen((const char*)str);
     xmlSecAssert2(templateSize >= (insertionPointPos + 2), NULL);
-    if(templateLen > (INT_MAX - 1)) {
-        xmlSecInvalidSizeMoreThanError("templateLen", (xmlSecSize)templateLen, (xmlSecSize)(INT_MAX - 1), NULL);
+    if(templateSize > (XMLSEC_SIZE_MAX - 1)) {
+        xmlSecInvalidSizeMoreThanError("templateSize", (xmlSecSize)templateSize, (xmlSecSize)(XMLSEC_SIZE_MAX - 1), NULL);
         return(NULL);
     }
-    if(fragmentLen > (INT_MAX - templateLen + 1)) {
-        xmlSecInvalidSizeMoreThanError("fragmentLen", (xmlSecSize)fragmentLen, (xmlSecSize)(INT_MAX - templateLen + 1), NULL);
+    if(fragmentSize > (XMLSEC_SIZE_MAX - templateSize + 1)) {
+        xmlSecInvalidSizeMoreThanError("fragmentSize", (xmlSecSize)fragmentSize, (xmlSecSize)(XMLSEC_SIZE_MAX - templateSize + 1), NULL);
         return(NULL);
     }
-    len = (templateLen - 2) + fragmentLen + 1;
+    size = (templateSize - 2) + fragmentSize + 1;
 
     /* allocate output buffer and write the result */
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(NULL), NULL);
     buf = (xmlChar*)xmlMalloc(size);
     if(buf == NULL) {
         xmlSecMallocError(size, NULL);
@@ -389,8 +382,8 @@ xmlSecPrintfOneString(const xmlChar* tmpl, const xmlChar* str) {
     /* avoid xmlStrPrintf since it generates warnings for format */
     memcpy(buf, tmpl, insertionPointPos);
     memcpy(buf + insertionPointPos, str, fragmentSize);
-    memcpy(buf + insertionPointPos + fragmentLen, insertionPoint + 2, templateSize - insertionPointPos - 2);
-    buf[len - 1] = '\0';
+    memcpy(buf + insertionPointPos + fragmentSize, insertionPoint + 2, templateSize - insertionPointPos - 2);
+    buf[size - 1] = '\0';
 
     /* done */
     return(buf);

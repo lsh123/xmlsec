@@ -313,11 +313,9 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
 
     /* the status cannot change in Sign mode: reference processing either
      * succeeds for all references or fails with a hard error that aborts
-     * above (see xmlSecDSigCtxProcessReferences()); keep the guard that is
-     * meaningful in xmlSecDSigCtxVerify() for symmetry */
-    if(dsigCtx->status != xmlSecDSigStatusUnknown) {
-        return(0);
-    }
+     * above (see xmlSecDSigCtxProcessReferences()), so unlike
+     * xmlSecDSigCtxVerify() there is no early return on status here: the
+     * success path below must always run in Sign mode */
 
     /* check what we've got */
     dsigCtx->result = dsigCtx->transformCtx.result;

@@ -1846,12 +1846,19 @@ int
 xmlSecTmplTransformAddXsltStylesheet(xmlNodePtr transformNode, const xmlChar *xslt) {
     xmlDocPtr xsltDoc;
     xmlNodePtr xsltRoot;
+    int len;
     int ret;
 
     xmlSecAssert2(transformNode != NULL, -1);
     xmlSecAssert2(xslt != NULL, -1);
 
-    xsltDoc = xmlReadMemory((const char*)xslt, xmlStrlen(xslt), NULL, NULL, xmlSecParserGetDefaultOptions());
+    len = xmlStrlen(xslt);
+    if((len <= 0) && ((*xslt) != '\0')) {
+        xmlSecInvalidDataError("XSLT data is too long", NULL);
+        return(-1);
+    }
+
+    xsltDoc = xmlReadMemory((const char*)xslt, len, NULL, NULL, xmlSecParserGetDefaultOptions());
     if(xsltDoc == NULL) {
         xmlSecXmlError("xmlReadMemory", NULL);
         return(-1);

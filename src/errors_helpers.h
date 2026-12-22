@@ -17,6 +17,8 @@
 #endif /* XMLSEC_PRIVATE */
 
 #include <errno.h>
+#include <string.h>
+
 #include <libxml/parser.h>
 
 #include <xmlsec/exports.h>
@@ -135,8 +137,7 @@ extern "C" {
                     "xmlStrdup",                            \
                     XMLSEC_ERRORS_R_STRDUP_FAILED,          \
                     "size=" XMLSEC_SIZE_T_FMT,              \
-                    (size_t)((_xmlsec_str != NULL) ?        \
-                        xmlStrlen(_xmlsec_str) : 0)         \
+                    ((_xmlsec_str != NULL) ? strlen((const char*)_xmlsec_str) : 0) \
         );                                                  \
     } while(0)
 

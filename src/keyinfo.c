@@ -1436,10 +1436,13 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(
     xmlSecAssert2(keyInfoCtx->mode == xmlSecKeyInfoModeRead, -1);
 
     /* read doc: the dereferenced data is parsed strictly (without XML_PARSE_RECOVER): the key data
-     * must not be extracted from a malformed document by guessing its structure.  */
+     * must not be extracted from a malformed document by guessing its structure; the
+     * dereferenced bytes are untrusted, so entity substitution, external DTD
+     * loading and relaxed text/entity limits (XML_PARSE_HUGE) are disabled as
+     * in xmlSecKeyDataRetrievalMethodCheckIfXml() */
     XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(-1), NULL);
     options = xmlSecParserGetDefaultOptions();
-    options &= ~(XML_PARSE_RECOVER);
+    options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
     if(doc == NULL) {
         xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));
@@ -1525,7 +1528,7 @@ xmlSecKeyDataRetrievalMethodCheckIfXml(const xmlChar* buffer, xmlSecSize bufferS
      * needed to look at the root element and both are attack vectors, and we keep libxml2's
      * own limits in place (no XML_PARSE_HUGE) to avoid spending time on a huge input.
      */
-    XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(0), NULL);
+    XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(0), NULL); /* assume that huge buffer is not XML */
     options = xmlSecParserGetDefaultOptions();
     options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
@@ -1758,9 +1761,12 @@ xmlSecKeyDataKeyInfoReferenceReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr 
     XMLSEC_SAFE_CAST_SIZE_TO_INT(bufferSize, bufferLen, return(-1), NULL);
 
     /* Note: the dereferenced data is parsed strictly (without XML_PARSE_RECOVER): the key data
-     * must not be extracted from a malformed document by guessing its structure. */
+     * must not be extracted from a malformed document by guessing its structure; the
+     * dereferenced bytes are untrusted, so entity substitution, external DTD
+     * loading and relaxed text/entity limits (XML_PARSE_HUGE) are disabled as
+     * in xmlSecKeyDataRetrievalMethodCheckIfXml() */
     options = xmlSecParserGetDefaultOptions();
-    options &= ~(XML_PARSE_RECOVER);
+    options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
     if(doc == NULL) {
         xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));

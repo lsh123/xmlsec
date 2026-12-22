@@ -368,6 +368,12 @@ xmlSecIOUriIsWindowsUNC(const xmlChar* uri) {
 
     /* we don't need the full URI, just the first few characters to check for UNC */
     len = xmlStrlen(uri);
+    if((len <= 0) && ((*uri) != '\0')) {
+        /* xmlStrlen returns 0 for strings longer than INT_MAX */
+        xmlSecInvalidDataError("URI is too long", NULL);
+        return(-1);
+    }
+
     if(len >= XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN) {
         len = XMLSEC_WINDOWS_UNC_PREFIX_CHECK_LEN;
     }
@@ -595,6 +601,9 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
     char* unescaped = NULL;
     int ii;
     int ret;
+#ifdef XMLSEC_WINDOWS
+    int len;
+#endif /* XMLSEC_WINDOWS */
 
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
@@ -620,7 +629,13 @@ xmlSecIOFileExtractFilename(const char * filename, char** out) {
 
 #ifdef XMLSEC_WINDOWS
     /* Ignore the leading slash, as in file:///C:/file.txt */
-    if(xmlStrlen(escaped) >= 4) {
+    len = xmlStrlen(escaped);
+    if((len <= 0) && ((*escaped) != '\0')) {
+        /* xmlStrlen returns 0 for strings longer than INT_MAX */
+        xmlSecInvalidDataError("URI is too long", NULL);
+        return(-1);
+    }
+    if(len >= 4) {
         if((escaped[0] == '/') && (xmlSecIOUriIsAsciiAlpha(escaped[1]) == 1) && (escaped[2] == ':') && ((escaped[3] == '/') || (escaped[3] == '\\'))) {
             escaped += 1;
         }
@@ -698,7 +713,13 @@ xmlSecIOFileOpen(char const* filename) {
         filename = tmp;
     }
 
-    /* open file; Note: the secure CRT functions (_wfopen_s()/fopen_s() and
+    /* open file; Note: on failure the xmlSecIOError() calls below log
+     * the (percent-decoded) filename verbatim, so a local path carrying
+     * key material (e.g. a private key file) can end up in application
+     * error logs. This matches the raw URI logging in
+     * xmlSecTransformInputURIOpen() (see the comment there): the right
+     * fix is a shared URI/path-redacting error helper, not a local one. */
+    /* Note: the secure CRT functions (_wfopen_s()/fopen_s() and
      * errno_t) are available on MSVC and MinGW only: Cygwin's libc does not
      * implement the Microsoft/Annex-K secure CRT, so Cygwin builds (for which
      * XMLSEC_WINDOWS is also defined, see include/xmlsec/exports.h) fall
@@ -1148,22 +1169,20 @@ xmlSecTransformInputURIPopBin(
     }
     XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, (*dataSize), return(-1), NULL);
 
-    /* update the total number of bytes read from the uri; saturate the counter at
-     * XMLSEC_SIZE_MAX (an overflow would require reading more than XMLSEC_SIZE_MAX bytes)
-     * because the value is used for the limit check only */
+    /* update the total number of bytes read from the uri; fail if adding
+     * @p dataSize would overflow the counter (an overflow would require
+     * reading more than XMLSEC_SIZE_MAX bytes) */
     if((*dataSize) > (XMLSEC_SIZE_MAX - ctx->totalReadSize)) {
         ctx->totalReadSize = XMLSEC_SIZE_MAX;
-    } else {
-        ctx->totalReadSize += (*dataSize);
+        xmlSecOtherError(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
+            "number of bytes read from uri exceeded the XMLSEC_SIZE_MAX");
+        return(-1);
     }
+    ctx->totalReadSize += (*dataSize);
 
     /* check the limit (if it is enabled); use > so that a resource whose total
-     * size is exactly the limit is accepted, and check the counter saturated at
-     * XMLSEC_SIZE_MAX separately to keep protecting against the
-     * limit=XMLSEC_SIZE_MAX case (the saturating branch above never lets
-     * totalReadSize exceed XMLSEC_SIZE_MAX) */
-    if((transformCtx->uriReadBytesLimit != 0) &&
-       ((ctx->totalReadSize == XMLSEC_SIZE_MAX) || (ctx->totalReadSize > transformCtx->uriReadBytesLimit))) {
+     * size is exactly the limit is accepted */
+    if((transformCtx->uriReadBytesLimit != 0) && (ctx->totalReadSize > transformCtx->uriReadBytesLimit)) {
         xmlSecOtherError3(XMLSEC_ERRORS_R_IO_FAILED, xmlSecTransformGetName(transform),
             "number of bytes read from uri=" XMLSEC_SIZE_FMT " at or above limit=" XMLSEC_SIZE_FMT,
             ctx->totalReadSize, transformCtx->uriReadBytesLimit);

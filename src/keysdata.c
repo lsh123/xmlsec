@@ -43,7 +43,9 @@
  * inconsistent item count. Registration is not confined to xmlSecInit(): crypto backend
  * loading (xmlSecCryptoDLLoadLibrary()) registers klasses at run time. Applications must
  * serialize these calls and complete all registrations before starting threads that use
- * key data. */
+ * key data. The xmlSecImportPersistKey flag below is likewise unsynchronized
+ * process-wide state: set it before any key import begins and do not change it
+ * concurrently with imports (see xmlSecImportSetPersistKey()). */
 static xmlSecPtrList xmlSecAllKeyDataIds;
 static xmlSecPtrList xmlSecEnabledKeyDataIds;
 static int xmlSecImportPersistKey = 0;
@@ -100,6 +102,10 @@ xmlSecKeyDataIdsGetEnabled(void) {
  * Note: in case of failure the key data registry is left uninitialized: the
  * lists allocated up to that point are finalized, so this state is recoverable
  * by calling this function again.
+ *
+ * This function is not thread safe: it initializes the global key data lists
+ * without any synchronization and must not run concurrently with any other
+ * use of key data (see the notes for the global key data lists).
  *
  * @return 0 on success or a negative value if an error occurs.
  */

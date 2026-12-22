@@ -312,7 +312,10 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
          * parent, and an attribute is only in the tree through its owning
          * element, so the walk steps through the attribute to that element and
          * continues from there (namespace nodes are normalized to their hosting
-         * element above and never get here with an attribute parent).
+         * element above and never get here with an attribute parent). Entity
+         * reference nodes also continue the walk: their children are parented
+         * to the reference, so stopping at a reference would miss the element
+         * ancestors above it.
          * The document node is checked as a member too: a document node in the
          * list stands for the whole document (see the xmlSecNodeSetTree and
          * xmlSecNodeSetTreeWithoutComments docs in include/xmlsec/nodeset.h),
@@ -321,7 +324,7 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
          * ancestor chain only and the document node itself is never reported
          * to the walk callback (see xmlSecNodeSetWalkFast() and
          * xmlSecNodeSetWalkSlow(), which both start at the doc's children). */
-        if((parent != NULL) && ((parent->type == XML_ELEMENT_NODE) || (parent->type == XML_ATTRIBUTE_NODE))) {
+        if((parent != NULL) && ((parent->type == XML_ELEMENT_NODE) || (parent->type == XML_ATTRIBUTE_NODE) || (parent->type == XML_ENTITY_REF_NODE))) {
             node = parent;
             parent = parent->parent;
         } else if((parent != NULL) && (xmlSecNodeSetIsRoot(parent) == 1)) {

@@ -33,6 +33,11 @@
 #include "cast_helpers.h"
 
 
+/* forward declarations */
+static int                  xmlSecIsDescendant                      (xmlNodePtr node,
+                                                                     xmlNodePtr potentialAncestor);
+
+
 static const xmlChar*    g_xmlsec_xmltree_default_linefeed = xmlSecStringLF;
 
 /**
@@ -84,16 +89,18 @@ xmlSecGetNodeContentAndTrim(const xmlNodePtr cur) {
     bb = content;
     while(((*bb) != '\0') && xmlIsBlank_ch((*bb))) { ++bb; }
 
-    /* rtrim */
+    /* rtrim; use strlen() (size_t) instead of xmlStrlen(): the latter
+     * returns 0 for strings longer than INT_MAX, which would make ee
+     * point before bb and truncate the result to an empty string */
     if((*bb) != '\0') {
-        ee = bb + xmlStrlen(bb) - 1;
+        ee = bb + strlen((const char*)bb) - 1;
         while((bb <= ee) && xmlIsBlank_ch((*ee))) { --ee; }
         *(ee + 1) = '\0';
     }
 
     /* move string to the beginning */
     if(content != bb) {
-        memmove(content, bb, (size_t)xmlStrlen(bb) + 1);
+        memmove(content, bb, strlen((const char*)bb) + 1);
     }
     return(content);
 }
@@ -493,8 +500,10 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
     /* do we have a namespace in the node? */
     if(cur->ns != NULL) {
         /* an element explicitly put into no namespace (xmlns="") has a
-         * namespace node with an empty href: normalize it to NULL */
-        if((cur->ns->href == NULL) || (xmlStrlen(cur->ns->href) == 0)) {
+         * namespace node with an empty href: normalize it to NULL (check
+         * the first character, not xmlStrlen(): the latter returns 0 for
+         * hrefs longer than INT_MAX as well) */
+        if((cur->ns->href == NULL) || (cur->ns->href[0] == '\0')) {
             return(NULL);
         }
         return(cur->ns->href);
@@ -511,7 +520,7 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
     ns = xmlSearchNs(cur->doc, cur, NULL);
     if(ns != NULL) {
         /* normalize an empty default namespace to NULL (see above) */
-        if(xmlStrlen(ns->href) == 0) {
+        if((ns->href == NULL) || (ns->href[0] == '\0')) {
             return(NULL);
         }
         return(ns->href);
@@ -636,6 +645,13 @@ xmlSecAddChildNode(xmlNodePtr parent, xmlNodePtr child) {
     xmlSecAssert2(parent->type == XML_ELEMENT_NODE, NULL);
     xmlSecAssert2(child != NULL, NULL);
     xmlSecAssert2(child != parent, NULL);
+
+    /* child must not be an ancestor of parent: detaching it below would detach
+     * the whole subtree containing parent */
+    if(xmlSecIsDescendant(parent, child)) {
+        xmlSecInvalidDataError("child is an ancestor of parent", NULL);
+        return(NULL);
+    }
 
     /* libxml2 < 2.13.0: xmlAddChild() does not unlink a node that is attached
      * to a different parent, which would corrupt the old parent's children
@@ -1396,7 +1412,7 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
 
             /* skip empty values for the attributes*/
             value = xmlNodeListGetString(ctx->doc, attr->children, 1);
-            if((value == NULL) || (xmlStrlen(value) == 0)) {
+            if((value == NULL) || ((*value) == '\0')) {
                 xmlFree(value);
                 continue;
             }
@@ -1577,11 +1593,20 @@ xmlSecCreateTree(const xmlChar* rootNodeName, const xmlChar* rootNodeNs) {
         return(NULL);
     }
 
-    /* make sure to remove old root */
+    /* make sure to remove old root; a fresh document has none, so a NULL
+     * return is both the success and (on libxml2 >= 2.13, where
+     * xmlDocSetRootElement() can fail after unlinking the root) the
+     * failure case: distinguish them by whether the root was linked */
     oldRoot = xmlDocSetRootElement(doc, root);
     if(oldRoot != NULL) {
         xmlUnlinkNode(oldRoot);
         xmlFreeNode(oldRoot);
+    }
+    if(doc->children == NULL) {
+        xmlSecXmlError("xmlDocSetRootElement", NULL);
+        xmlFreeNode(root);
+        xmlFreeDoc(doc);
+        return(NULL);
     }
 
     /* and set root node namespace */
@@ -1806,20 +1831,24 @@ xmlSecGetQName(xmlNodePtr node, const xmlChar* href, const xmlChar* local) {
 
     if((ns != NULL) && (ns->prefix != NULL)) {
         xmlSecSize size;
-        int len, localLen, prefixLen;
+        xmlSecSize localSize, prefixSize;
+        int len;
 
-        localLen = xmlStrlen(local);
-        prefixLen = xmlStrlen(ns->prefix);
-        if(prefixLen > (INT_MAX - 2)) {
-            xmlSecInvalidSizeMoreThanError("prefix size", (xmlSecSize)prefixLen, (xmlSecSize)(INT_MAX - 2), NULL);
+        /* use strlen() (size_t) instead of xmlStrlen(): the latter returns
+         * 0 for strings longer than INT_MAX, which would slip past the
+         * size guards below and allocate a too-small buffer */
+        localSize = strlen((const char*)local);
+        prefixSize = strlen((const char*)ns->prefix);
+        if(prefixSize > (XMLSEC_SIZE_MAX - 2)) {
+            xmlSecInvalidSizeMoreThanError("prefix size", prefixSize, (XMLSEC_SIZE_MAX - 2), NULL);
             return(NULL);
         }
-        if(localLen > (INT_MAX - prefixLen - 2)) {
-            xmlSecInvalidSizeMoreThanError("size", (xmlSecSize)localLen, (xmlSecSize)(INT_MAX - prefixLen - 2), NULL);
+        if(localSize > (XMLSEC_SIZE_MAX - prefixSize - 2)) {
+            xmlSecInvalidSizeMoreThanError("size", localSize, (XMLSEC_SIZE_MAX - prefixSize - 2), NULL);
             return(NULL);
         }
-        len = localLen + prefixLen + 2;
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(len, size, return(NULL), NULL);
+        size = localSize + prefixSize + 2;
+        XMLSEC_SAFE_CAST_SIZE_TO_INT(size, len, return(NULL), NULL);
 
         qname = (xmlChar *)xmlMalloc(size);
         if(qname == NULL) {
@@ -1828,7 +1857,9 @@ xmlSecGetQName(xmlNodePtr node, const xmlChar* href, const xmlChar* local) {
         }
 
         ret = xmlStrPrintf(qname, len, "%s:%s", ns->prefix, local);
-        if(ret < 0) {
+        if((ret < 0) || (ret != (len - 1))) {
+            /* ret is the would-be length: anything but exactly len - 1
+             * means the buffer was too small and the result truncated */
             xmlSecXmlError("xmlStrPrintf", NULL);
             xmlFree(qname);
             return(NULL);

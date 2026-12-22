@@ -391,7 +391,12 @@ xmlSecXsltReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransfor
     /* pre-process stylesheet: xmlsec installs its own forbid-all default security
      * preferences application-wide for the lifetime of the library (from
      * xmlSecTransformXsltInitialize() to xmlSecTransformXsltShutdown()); the
-     * application's previous default is saved and restored at shutdown */
+     * application's previous default is saved and restored at shutdown.
+     * Fail closed before parsing, as xmlSecXsltApplyStylesheet() does:
+     * xsltParseStylesheetDoc() resolves xsl:import/xsl:include at parse
+     * time, so without the installed policy a fetch could happen before
+     * the (assert-only) check in the transformation step */
+    xmlSecAssert2(g_xslt_default_security_prefs != NULL, -1);
     ctx->xslt = xsltParseStylesheetDoc(doc);
     if(ctx->xslt == NULL) {
         xmlSecXsltError("xsltParseStylesheetDoc", xmlSecTransformGetName(transform));

@@ -13,6 +13,7 @@
 #include "globals.h"
 
 #include <string.h>
+#include <wchar.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
@@ -73,13 +74,15 @@ xmlSecMSCngIsAlgorithmSupported(LPCWSTR pszAlgId, DWORD dwMinLength, LPCWSTR cur
 
     /* check curve name if needed */
     if(curveName != NULL) {
-        size_t curveNameSize = (wcslen(curveName) + 1) * sizeof(WCHAR);
+        size_t curveNameLen = wcslen(curveName);
+        size_t curveNameSize;
         DWORD cbCurveName;
 
-        if(curveNameSize > (size_t)ULONG_MAX) {
+        if(curveNameLen > ((size_t)ULONG_MAX / sizeof(WCHAR)) - 1) {
             xmlSecMSCngCloseProbeAlgorithmProvider(hAlg);
             return(0);
         }
+        curveNameSize = (curveNameLen + 1) * sizeof(WCHAR);
         cbCurveName = (DWORD)curveNameSize;
         status = BCryptSetProperty(hAlg, BCRYPT_ECC_CURVE_NAME, (PUCHAR)curveName, cbCurveName, 0);
         if(status != STATUS_SUCCESS) {

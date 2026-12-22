@@ -371,8 +371,14 @@ xmlSecMSCngKeyAgreementGetPublicKey(xmlSecKeyDataPtr keyValue, NCRYPT_KEY_HANDLE
         cbBlob,
         0);
     if((status != STATUS_SUCCESS) || (hNCryptKey == 0)) {
-        xmlSecMSCngNtError("NCryptImportKey",
-            NULL, status);
+        xmlSecMSCngNtError("NCryptImportKey", NULL, status);
+        /* NCryptImportKey does not document that the out handle is left
+         * untouched on failure; free and clear it defensively so that the
+         * caller cannot use a partially imported key */
+        if(hNCryptKey != 0) {
+            NCryptFreeObject(hNCryptKey);
+            hNCryptKey = 0;
+        }
         goto done;
     }
 
@@ -774,6 +780,12 @@ xmlSecMSCngKeyAgreementGenerateSecret(xmlSecMSCngKeyAgreementCtxPtr ctx, xmlSecT
             status = BCryptSecretAgreement(hMyBCryptPrivKey, hOtherBCryptPubKey, &hBCryptSecret, 0);
             if((status != STATUS_SUCCESS) || (hBCryptSecret == NULL)) {
                 xmlSecMSCngNtError("BCryptSecretAgreement", NULL, status);
+                /* BCryptSecretAgreement does not document that the out handle
+                 * is left untouched on failure; destroy it defensively if set
+                 * (the later failure paths below do the same) */
+                if(hBCryptSecret != NULL) {
+                    BCryptDestroySecret(hBCryptSecret);
+                }
                 goto done;
             }
 

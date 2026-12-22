@@ -467,6 +467,7 @@ xmlSecMSCngPbkdf2Derive(xmlSecMSCngKdfCtxPtr ctx, xmlSecBufferPtr out) {
     xmlSecAssert2(saltData != NULL, -1);
     xmlSecAssert2(saltSize > 0, -1);
     XMLSEC_SAFE_CAST_SIZE_TO_ULONG(saltSize, saltLen, return(-1), NULL);
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(ctx->pbkdf2Params.keyLength, outLen, return(-1), NULL);
 
     /* allocate output buffer */
     ret = xmlSecBufferSetSize(out, ctx->pbkdf2Params.keyLength);
@@ -477,7 +478,6 @@ xmlSecMSCngPbkdf2Derive(xmlSecMSCngKdfCtxPtr ctx, xmlSecBufferPtr out) {
     }
     outData = xmlSecBufferGetData(out);
     xmlSecAssert2(outData != NULL, -1);
-    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(ctx->pbkdf2Params.keyLength, outLen, return(-1), NULL);
 
     ret = xmlSecMSCngPbkdf2PerformKeyDerivation(
         ctx->pszAlgId,
@@ -778,6 +778,7 @@ xmlSecMSCngHkdfDerive(xmlSecMSCngKdfCtxPtr ctx, xmlSecBufferPtr out, xmlSecSize 
         infoData = NULL;
         infoLen = 0;
     }
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(outSize, outLen, return(-1), NULL);
 
     /* allocate output buffer */
     ret = xmlSecBufferSetSize(out, outSize);
@@ -788,7 +789,6 @@ xmlSecMSCngHkdfDerive(xmlSecMSCngKdfCtxPtr ctx, xmlSecBufferPtr out, xmlSecSize 
     }
     outData = xmlSecBufferGetData(out);
     xmlSecAssert2(outData != NULL, -1);
-    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(outSize, outLen, return(-1), NULL);
 
     ret = xmlSecMSCngHkdfPerformKeyDerivation(
         ctx->pszAlgId,

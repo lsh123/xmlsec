@@ -203,7 +203,7 @@ xmlSecMSCngKeyDataCertGetDsaPubkey(PCERT_PUBLIC_KEY_INFO spki, BCRYPT_KEY_HANDLE
         memcpy(blobData + offset + (pSize - ySize), pYBlob->pbData, ySize);
     } else {
 #if XMLSEC_MSCNG_HAVE_DSA_V2
-        /* V2: BCRYPT_DSA_KEY_BLOB_V2 for keys > 1024-bit (up to 4096-bit)
+        /* V2: BCRYPT_DSA_KEY_BLOB_V2 for keys > 1024-bit (up to 3072-bit)
          * layout: header + seed[cbSeedLength] + q[cbGroupSize] + p[cbKey] + g[cbKey] + y[cbKey] */
         if(pSize > XMLSEC_MSCNG_DSA_MAX_P_SIZE) {
             xmlSecInvalidSizeMoreThanError("DSA P size", (xmlSecSize)pSize, (xmlSecSize)XMLSEC_MSCNG_DSA_MAX_P_SIZE, NULL);
@@ -339,8 +339,11 @@ xmlSecMSCngDsaBuildSubjectPublicKeyInfoDer(BCRYPT_KEY_HANDLE hKey, LPVOID* ppDer
     /* Locate P, Q, G, Y within the blob (BCrypt stores all values big-endian) */
     hdr = (BCRYPT_DSA_KEY_BLOB*)blobData;
     if(hdr->dwMagic == BCRYPT_DSA_PUBLIC_MAGIC) {
-        /* V1: header + p[cbKey] + g[cbKey] + y[cbKey], q fixed 20 bytes in header */
-        if((hdr->cbKey > XMLSEC_MSCNG_DSA_MAX_CBKEY_SIZE) || (blobLen < (sizeof(BCRYPT_DSA_KEY_BLOB) + 3 * hdr->cbKey))) {
+        /* V1: header + p[cbKey] + g[cbKey] + y[cbKey], q fixed 20 bytes in header.
+         * V1 blobs only carry keys up to 1024 bits, so reject a cbKey above
+         * XMLSEC_MSCNG_DSA_V1_MAX_P_SIZE (the check short-circuits, so the
+         * 3 * cbKey arithmetic below is only evaluated for bounded cbKey) */
+        if((hdr->cbKey > XMLSEC_MSCNG_DSA_V1_MAX_P_SIZE) || (blobLen < (sizeof(BCRYPT_DSA_KEY_BLOB) + 3 * hdr->cbKey))) {
             xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_DATA, NULL, "DSA V1 blob size mismatch: blobLen=%lu; keyLen=%lu", blobLen, hdr->cbKey);
             goto done;
         }
@@ -361,6 +364,14 @@ xmlSecMSCngDsaBuildSubjectPublicKeyInfoDer(BCRYPT_KEY_HANDLE hKey, LPVOID* ppDer
         BCRYPT_DSA_KEY_BLOB_V2* h2 = (BCRYPT_DSA_KEY_BLOB_V2*)blobData;
         if(blobLen < sizeof(BCRYPT_DSA_KEY_BLOB_V2)) {
             xmlSecInvalidSizeLessThanError("DSA V2 blob size", (xmlSecSize)blobLen, (xmlSecSize)sizeof(BCRYPT_DSA_KEY_BLOB_V2), NULL);
+            goto done;
+        }
+        /* CNG DSA V2 blobs only carry 160-bit (20-byte) or 256-bit (32-byte)
+         * group sizes; reject anything else so a provider-inconsistent blob is
+         * not re-encoded into a key value that the import paths would reject */
+        if((h2->cbGroupSize != XMLSEC_MSCNG_DSA_MAX_Q_SIZE) && (h2->cbGroupSize != XMLSEC_MSCNG_DSA_V2_Q_SIZE)) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                "Unsupported DSA group size: cbGroupSize=%lu", (unsigned long)h2->cbGroupSize);
             goto done;
         }
         size_t needed = (size_t)sizeof(BCRYPT_DSA_KEY_BLOB_V2)
@@ -555,7 +566,7 @@ done:
 
 /* Reads a DSA public key from the p, q, g, y values, builds the
  * appropriate BCrypt DSA public key blob (V1 for keys up to 1024-bit,
- * V2 for larger keys up to 4096-bit) and imports it via
+ * V2 for larger keys up to 3072-bit) and imports it via
  * BCryptImportKeyPair. Returns a new key data object adopting the
  * imported public key on success, or NULL on failure. The returned
  * key data must be destroyed by the caller. */
@@ -602,7 +613,7 @@ xmlSecMSCngKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
 
     /* turn the read data into a public key blob.
      * We support both V1 (BCRYPT_DSA_KEY_BLOB, q up to 20 bytes, keys up to 1024-bit)
-     * and V2 (BCRYPT_DSA_KEY_BLOB_V2, q up to 32 bytes, keys up to 4096-bit).
+     * and V2 (BCRYPT_DSA_KEY_BLOB_V2, q up to 32 bytes, keys up to 3072-bit).
      * Both use BCRYPT_DSA_ALGORITHM and BCRYPT_DSA_PUBLIC_BLOB; the magic field
      * distinguishes them.
      */
@@ -638,7 +649,7 @@ xmlSecMSCngKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
         blobSize = offset + pSize * 3;
     } else {
 #if XMLSEC_MSCNG_HAVE_DSA_V2
-        /* V2: BCRYPT_DSA_KEY_BLOB_V2 for larger keys (up to 4096-bit),
+        /* V2: BCRYPT_DSA_KEY_BLOB_V2 for larger keys (up to 3072-bit),
          * layout: header + seed[cbSeedLength] + q[cbGroupSize] + p[cbKey] + g[cbKey] + y[cbKey] */
         offset = sizeof(BCRYPT_DSA_KEY_BLOB_V2);
         blobSize = offset + qBlobSize + qBlobSize + pSize * 3; /* seed + q + p + g + y */
@@ -690,7 +701,7 @@ xmlSecMSCngKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
         offset += pSize; /* ySize <= pSize */
     } else {
 #if XMLSEC_MSCNG_HAVE_DSA_V2
-        /* V2: BCRYPT_DSA_KEY_BLOB_V2 for keys > 1024-bit (up to 4096-bit) */
+        /* V2: BCRYPT_DSA_KEY_BLOB_V2 for keys > 1024-bit (up to 3072-bit) */
         DWORD dwQLen;
         BCRYPT_DSA_KEY_BLOB_V2* dsakey2;
 
@@ -870,8 +881,11 @@ xmlSecMSCngKeyDataDsaPubkeyWrite(BCRYPT_KEY_HANDLE pubkey, xmlSecKeyValueDsaPtr 
     dsakey = (BCRYPT_DSA_KEY_BLOB*)bufData;
 
     if(dsakey->dwMagic == BCRYPT_DSA_PUBLIC_MAGIC) {
-        /* V1: BCRYPT_DSA_KEY_BLOB + p[cbKey] + g[cbKey] + y[cbKey], q in header */
-        if((dsakey->cbKey > XMLSEC_MSCNG_DSA_MAX_CBKEY_SIZE) || (bufLen < (sizeof(BCRYPT_DSA_KEY_BLOB) + 3 * dsakey->cbKey))) {
+        /* V1: BCRYPT_DSA_KEY_BLOB + p[cbKey] + g[cbKey] + y[cbKey], q in header.
+         * V1 blobs only carry keys up to 1024 bits, so reject a cbKey above
+         * XMLSEC_MSCNG_DSA_V1_MAX_P_SIZE (the check short-circuits, so the
+         * 3 * cbKey arithmetic below is only evaluated for bounded cbKey) */
+        if((dsakey->cbKey > XMLSEC_MSCNG_DSA_V1_MAX_P_SIZE) || (bufLen < (sizeof(BCRYPT_DSA_KEY_BLOB) + 3 * dsakey->cbKey))) {
             xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_DATA, NULL, "DSA V1 blob size mismatch: bufLen=%lu; keyLen=%lu", bufLen, dsakey->cbKey);
             goto done;
         }
@@ -926,6 +940,14 @@ xmlSecMSCngKeyDataDsaPubkeyWrite(BCRYPT_KEY_HANDLE pubkey, xmlSecKeyValueDsaPtr 
         dsakey2v = (BCRYPT_DSA_KEY_BLOB_V2*)bufData;
         if(bufLen < sizeof(BCRYPT_DSA_KEY_BLOB_V2)) {
             xmlSecInvalidSizeLessThanError("DSA V2 blob size", (xmlSecSize)bufLen, (xmlSecSize)sizeof(BCRYPT_DSA_KEY_BLOB_V2), NULL);
+            goto done;
+        }
+        /* CNG DSA V2 blobs only carry 160-bit (20-byte) or 256-bit (32-byte)
+         * group sizes; reject anything else so a provider-inconsistent blob is
+         * not stored in a key value that the import paths would reject */
+        if((dsakey2v->cbGroupSize != XMLSEC_MSCNG_DSA_MAX_Q_SIZE) && (dsakey2v->cbGroupSize != XMLSEC_MSCNG_DSA_V2_Q_SIZE)) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
+                "Unsupported DSA group size: cbGroupSize=%lu", (unsigned long)dsakey2v->cbGroupSize);
             goto done;
         }
         v2Needed = (size_t)sizeof(BCRYPT_DSA_KEY_BLOB_V2)

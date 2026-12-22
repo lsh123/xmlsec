@@ -42,6 +42,7 @@ int
 xmlSecMSCngKeyDataDuplicateBCryptDhPrivKey(BCRYPT_KEY_HANDLE src, BCRYPT_KEY_HANDLE* dst) {
     BCRYPT_ALG_HANDLE hDhAlg = NULL;
     DWORD cbPrivBlob = 0;
+    DWORD cbPrivBlobAlloc = 0;
     PUCHAR pbPrivBlob = NULL;
     NTSTATUS status;
     int res = -1;
@@ -57,11 +58,19 @@ xmlSecMSCngKeyDataDuplicateBCryptDhPrivKey(BCRYPT_KEY_HANDLE src, BCRYPT_KEY_HAN
         xmlSecMSCngNtError("BCryptExportKey(DH priv)", NULL, status);
         goto done;
     }
+    /* a DH private key blob always has a nonzero size */
+    if(cbPrivBlob == 0) {
+        xmlSecInternalError2("BCryptExportKey(DH priv size)", "xmlSecMSCngKeyDataDuplicateBCryptDhPrivKey",
+            "size=%lu", (unsigned long)cbPrivBlob);
+        goto done;
+    }
     pbPrivBlob = (PUCHAR)xmlMalloc(cbPrivBlob);
     if(pbPrivBlob == NULL) {
         xmlSecMallocError(cbPrivBlob, NULL);
         goto done;
     }
+    cbPrivBlobAlloc = cbPrivBlob;
+
     status = BCryptExportKey(src, NULL, BCRYPT_DH_PRIVATE_BLOB, pbPrivBlob, cbPrivBlob, &cbPrivBlob, 0);
     if(status != STATUS_SUCCESS) {
         xmlSecMSCngNtError("BCryptExportKey(DH priv data)", NULL, status);
@@ -85,7 +94,7 @@ xmlSecMSCngKeyDataDuplicateBCryptDhPrivKey(BCRYPT_KEY_HANDLE src, BCRYPT_KEY_HAN
 
 done:
     if (pbPrivBlob != NULL) {
-        xmlSecMemCleanse(pbPrivBlob, cbPrivBlob);
+        xmlSecMemCleanse(pbPrivBlob, cbPrivBlobAlloc);
         xmlFree(pbPrivBlob);
     }
     if (hDhAlg != NULL) {

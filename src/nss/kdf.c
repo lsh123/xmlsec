@@ -505,6 +505,16 @@ xmlSecNssConcatKdfGenerateKey(xmlSecNssKdfCtxPtr ctx, xmlSecSize outLen, xmlSecB
         }
         XMLSEC_SAFE_CAST_UINT_TO_SIZE(hashLen, hashSize, goto done, NULL);
 
+        /* A conforming PKCS#11 token returns a hash length in
+         * [1, XMLSEC_NSS_KDF_MAX_HASH_SIZE]; guard against a token
+         * reporting 0 (the loop would never advance) or a length
+         * larger than the stack buffer (memcpy would over-read it). */
+        if((hashSize == 0) || (hashSize > sizeof(hashBuf))) {
+            xmlSecInternalError2("PK11_DigestFinal", NULL,
+                "unexpected hash length=%u", hashLen);
+            goto done;
+        }
+
         toCopy = outLen - pos;
         if(toCopy > hashSize) {
             toCopy = hashSize;

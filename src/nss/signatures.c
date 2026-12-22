@@ -46,6 +46,7 @@ struct _xmlSecNssSignatureCtx {
     /* RSA-PSS */
     SECAlgorithmID      algId;
     PLArenaPool*        arena;
+    int                 pssAlgIdCreated; /* algId already built in arena */
     SECOidTag           pssHashAlgTag;
     SECOidTag           pssMaskAlgTag;
     unsigned int        pssSaltLength;
@@ -618,10 +619,15 @@ xmlSecNssSignatureCreatePssAlgId(xmlSecNssSignatureCtxPtr ctx) {
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(ctx->arena != NULL, -1);
 
-    /* note: this is re-run on every SetKey and each run allocates the PSS
-     * params and algorithm ID in the context arena, which is only freed in
-     * Finalize; SetKey is called once per transform in practice, so the
-     * accumulation is negligible */
+    /* The PSS parameters depend only on the transform configuration
+     * (hash, mask hash and salt length), not on the key, so build the
+     * algorithm ID once. Rebuilding it on every SetKey would allocate
+     * fresh params in the context arena, which is only freed in
+     * Finalize, and accumulate one copy per SetKey call. */
+    if(ctx->pssAlgIdCreated != 0) {
+        return(0);
+    }
+
     params = xmlSecNssSignatureCreatePssParams(ctx);
     if (params == NULL) {
         xmlSecInternalError("xmlSecNssSignatureCreatePssParams", NULL);
@@ -635,6 +641,7 @@ xmlSecNssSignatureCreatePssAlgId(xmlSecNssSignatureCtxPtr ctx) {
         return(-1);
     }
 
+    ctx->pssAlgIdCreated = 1;
     /* success */
     return(0);
 }
@@ -1328,14 +1335,16 @@ xmlSecNssSignatureIncrementalVerify(xmlSecNssSignatureCtxPtr ctx, xmlSecTransfor
         SECItem   signatureDer = { siBuffer, NULL, 0 };
         SECStatus statusDer;
 
+        /* A raw signature with an odd length is malformed: DSAU_EncodeDerSigWithLen
+         * reports it with PR_INVALID_ARGUMENT_ERROR. Check the length directly
+         * instead of relying on PORT_GetError() after a failure, which may
+         * still hold a stale error from an earlier call if the encode failed
+         * without setting one (e.g. on allocation failure). */
+        if((signature->len % 2) != 0) {
+            return(0);
+        }
         statusDer = DSAU_EncodeDerSigWithLen(&signatureDer, signature, signature->len);
         if(statusDer != SECSuccess) {
-            /* an invalid argument error means the raw signature value is malformed
-             * (e.g. it has an odd length); report it as a verification failure
-             * instead of a processing error */
-            if(PORT_GetError() == PR_INVALID_ARGUMENT_ERROR) {
-                return(0);
-            }
             xmlSecNssError("DSAU_EncodeDerSigWithLen", NULL);
             return(-1);
         }
@@ -1561,6 +1570,7 @@ xmlSecNssSignatureSignBuffer(xmlSecNssSignatureCtxPtr ctx, SECItem * signature) 
         CK_SIGN_ADDITIONAL_CONTEXT mldsaParam;
         SECItem mldsaParamItem;
         const SECItem* mldsaParamPtr = NULL;
+        xmlSecSize contextSize;
 
         /* an empty (0-byte) context is treated as absent, not passed
             as a zero-length context: per FIPS 204 the signed message
@@ -1570,10 +1580,11 @@ xmlSecNssSignatureSignBuffer(xmlSecNssSignatureCtxPtr ctx, SECItem * signature) 
             signatures). Omitting CK_SIGN_ADDITIONAL_CONTEXT is also
             more conservative, since the NSS behavior for ulContextLen
             == 0 is not exercised by any code path */
-        if((ctx->signatureContext != NULL) && (xmlSecBufferGetSize(ctx->signatureContext) > 0)) {
+        contextSize = (ctx->signatureContext != NULL) ? xmlSecBufferGetSize(ctx->signatureContext) : (xmlSecSize)0;
+        if(contextSize > 0) {
             mldsaParam.hedgeVariant = CKH_HEDGE_PREFERRED;
             mldsaParam.pContext = xmlSecBufferGetData(ctx->signatureContext);
-            mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->signatureContext);
+            XMLSEC_SAFE_CAST_SIZE_TO_ULONG(contextSize, mldsaParam.ulContextLen, return(-1), NULL);
             memset(&mldsaParamItem, 0, sizeof(mldsaParamItem));
             mldsaParamItem.type = siBuffer;
             mldsaParamItem.data = (unsigned char*)&mldsaParam;
@@ -1654,6 +1665,7 @@ xmlSecNssSignatureVerifyBuffer(xmlSecNssSignatureCtxPtr ctx, SECItem * signature
         SECItem mldsaParamItem;
         const SECItem* mldsaParamPtr = NULL;
         unsigned int expectedSignatureLen;
+        xmlSecSize contextSize;
 
         /* ML-DSA signatures have a fixed length per parameter set
          * (FIPS 204). A wrong-length signature would otherwise make NSS
@@ -1680,10 +1692,11 @@ xmlSecNssSignatureVerifyBuffer(xmlSecNssSignatureCtxPtr ctx, SECItem * signature
            CK_SIGN_ADDITIONAL_CONTEXT is also more conservative, since the
            NSS behavior for ulContextLen == 0 is not exercised by any code
            path */
-        if((ctx->signatureContext != NULL) && (xmlSecBufferGetSize(ctx->signatureContext) > 0)) {
+        contextSize = (ctx->signatureContext != NULL) ? xmlSecBufferGetSize(ctx->signatureContext) : (xmlSecSize)0;
+        if(contextSize > 0) {
             mldsaParam.hedgeVariant = CKH_HEDGE_PREFERRED;
             mldsaParam.pContext = xmlSecBufferGetData(ctx->signatureContext);
-            mldsaParam.ulContextLen = xmlSecBufferGetSize(ctx->signatureContext);
+            XMLSEC_SAFE_CAST_SIZE_TO_ULONG(contextSize, mldsaParam.ulContextLen, return(-1), NULL);
             memset(&mldsaParamItem, 0, sizeof(mldsaParamItem));
             mldsaParamItem.type = siBuffer;
             mldsaParamItem.data = (unsigned char*)&mldsaParam;

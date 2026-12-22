@@ -769,7 +769,10 @@ xmlSecNssKeyTransportCtxFinal(
              * (the OpenSSL backend sets OSSL_PKEY_PARAM_IMPLICIT_REJECTION so
              * that bad padding fails loudly). The OAEP path below is unaffected:
              * NSS RSA_DecryptOAEP uses explicit rejection and fails on bad
-             * padding. */
+             * padding. A successful decrypt therefore does not guarantee that
+             * the ciphertext carried valid padding; callers are expected to
+             * validate the recovered key or the decrypted output downstream
+             * (the same expectation NSS documents for RSA_DecryptBlock). */
             /* target is the mechanism of the unwrapped symmetric key, which is
              * unknown here, so pass CKM_GENERIC_SECRET_KEY_GEN */
             symKey = PK11_PubUnwrapSymKey(ctx->prikey, &oriskv, CKM_GENERIC_SECRET_KEY_GEN, CKA_UNWRAP, 0);
@@ -813,6 +816,15 @@ xmlSecNssKeyTransportCtxFinal(
         keyItem = PK11_GetKeyData(symKey);
         if(keyItem == NULL) {
             xmlSecNssError("PK11_GetKeyData", NULL);
+            goto done;
+        }
+
+        if((keyItem->len == 0) || (keyItem->data == NULL)) {
+            /* empty key material is never a valid key to unwrap; this mirrors
+             * the encrypt-side check above. A ciphertext with valid padding
+             * can encode zero-length plaintext (possible for both PKCS#1 v1.5
+             * and OAEP), so reject it explicitly here. */
+            xmlSecInvalidZeroKeyDataSizeError(NULL);
             goto done;
         }
 

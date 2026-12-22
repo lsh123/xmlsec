@@ -101,9 +101,11 @@ struct _xmlSecNssX509CrlNode {
     CERTSignedCrl           *crl;
 };
 
-xmlSecNssX509CrlNodePtr xmlSecNssX509CrlListDuplicate  (xmlSecNssX509CrlNodePtr head);
+xmlSecNssX509CrlNodePtr xmlSecNssX509CrlListDuplicate  (xmlSecNssX509CrlNodePtr head,
+                                                        xmlSecNssX509CrlNodePtr * tail);
 void       xmlSecNssX509CrlListDestroy                 (xmlSecNssX509CrlNodePtr head);
 int        xmlSecNssX509CrlListAdoptCrl                (xmlSecNssX509CrlNodePtr * head,
+                                                        xmlSecNssX509CrlNodePtr * tail,
                                                         CERTSignedCrl* crl);
 
 CERTCertificate* xmlSecNssX509CertDerRead               (CERTCertDBHandle *handle,

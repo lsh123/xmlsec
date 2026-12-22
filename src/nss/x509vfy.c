@@ -60,6 +60,7 @@ struct _xmlSecNssX509StoreCtx {
      */
     CERTCertList* certsList;
     xmlSecNssX509CrlNodePtr crlsList;
+    xmlSecNssX509CrlNodePtr crlsTail; /* last node of crlsList, for O(1) appends */
     CERTCertDBHandle *certDb;
 };
 
@@ -899,7 +900,7 @@ xmlSecNssX509StoreAdoptCrl(xmlSecKeyDataStorePtr store, CERTSignedCrl * crl) {
     ctx = xmlSecNssX509StoreGetCtx(store);
     xmlSecAssert2(ctx != NULL, -1);
 
-    ret = xmlSecNssX509CrlListAdoptCrl(&(ctx->crlsList), crl);
+    ret = xmlSecNssX509CrlListAdoptCrl(&(ctx->crlsList), &(ctx->crlsTail), crl);
     if(ret < 0) {
         xmlSecInternalError("xmlSecNssX509CrlListAdoptCrl", xmlSecKeyDataStoreGetName(store));
         return(-1);

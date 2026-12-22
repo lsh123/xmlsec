@@ -577,6 +577,7 @@ xmlSecNssAppReadSECItem(SECItem *contents, const char *fn) {
     PRInt32 numBytes;
     PRStatus prStatus;
     unsigned int ulen;
+    unsigned int offset;
     int ret = -1;
 
     xmlSecAssert2(contents != NULL, -1);
@@ -584,33 +585,70 @@ xmlSecNssAppReadSECItem(SECItem *contents, const char *fn) {
 
     file = PR_Open(fn, PR_RDONLY, 00660);
     if (file == NULL) {
-        xmlSecNssError2("PR_Open", NULL,
-                        "filename=%s", xmlSecErrorsSafeString(fn));
+        xmlSecNssError2("PR_Open", NULL, "filename=%s", xmlSecErrorsSafeString(fn));
         goto done;
     }
 
     prStatus = PR_GetOpenFileInfo(file, &info);
     if (prStatus != PR_SUCCESS) {
-        xmlSecNssError2("PR_GetOpenFileInfo", NULL,
-                        "filename=%s", xmlSecErrorsSafeString(fn));
+        xmlSecNssError2("PR_GetOpenFileInfo", NULL, "filename=%s", xmlSecErrorsSafeString(fn));
         goto done;
     }
     /*
-     * info.size is PROffset32 (int) in this NSPR; check that it fits into
-     * unsigned int (the limit for a single PR_Read call and for the
-     * SECItem.len field).
+     * info.size is PROffset32 (PRInt32) in this NSPR; check that it fits
+     * into unsigned int (the type of SECItem.len) and, explicitly, into
+     * PRInt32, the type of the count argument of PR_Read: the cast in
+     * the read loop below is only valid if ulen <= PR_INT32_MAX.
      */
     XMLSEC_SAFE_CAST_INT_TO_UINT(info.size, ulen, goto done, NULL);
+    if(ulen > (unsigned int)PR_INT32_MAX) {
+        xmlSecInternalError3("xmlSecNssAppReadSECItem", NULL,
+            "filename=%s; file size=%u exceeds PRInt32 range",
+            xmlSecErrorsSafeString(fn), ulen);
+        goto done;
+    }
 
     contents->data = 0;
     if (!SECITEM_AllocItem(NULL, contents, ulen)) {
         xmlSecNssError("SECITEM_AllocItem", NULL);
         goto done;
     }
+    if((ulen > 0) && (contents->data == NULL)) {
+        xmlSecInternalError3("xmlSecNssAppReadSECItem", NULL,
+            "filename=%s; SECITEM_AllocItem returned NULL data for size=%u",
+            xmlSecErrorsSafeString(fn), ulen);
+        SECITEM_FreeItem(contents, PR_FALSE);
+        goto done;
+    }
 
-    numBytes = PR_Read(file, contents->data, (PRInt32)ulen);
-    if (numBytes != (PRInt32)ulen) {
-        xmlSecNssError2("PR_Read", NULL, "filename=%s", xmlSecErrorsSafeString(fn));
+    /* PR_Read may return fewer bytes than requested (e.g. on signal
+     * interruption), so loop until the whole file is read or an error
+     * or end of file is encountered. */
+    offset = 0;
+    while(offset < ulen) {
+        unsigned int remaining = ulen - offset;
+
+        /* remaining fits into PRInt32 because ulen <= PR_INT32_MAX and
+         * offset <= ulen, so the cast below cannot wrap; also reject
+         * a return value larger than requested, which would otherwise
+         * advance offset past the end of the allocated buffer. */
+        numBytes = PR_Read(file, contents->data + offset, (PRInt32)remaining);
+        if((numBytes <= 0) || (numBytes > (PRInt32)remaining)) {
+            xmlSecNssError2("PR_Read", NULL, "filename=%s", xmlSecErrorsSafeString(fn));
+            SECITEM_FreeItem(contents, PR_FALSE);
+            goto done;
+        }
+        offset += (unsigned int)numBytes;
+    }
+
+    /* Re-check the file size: if the file grew or shrank while it was
+     * being read, the contents read above do not describe the file
+     * any more, so fail instead of silently using a stale prefix. */
+    prStatus = PR_GetOpenFileInfo(file, &info);
+    if((prStatus != PR_SUCCESS) || (info.size < 0) || ((unsigned int)info.size != ulen)) {
+        xmlSecInternalError2("xmlSecNssAppReadSECItem", NULL,
+            "filename=%s; file size changed while reading",
+            xmlSecErrorsSafeString(fn));
         SECITEM_FreeItem(contents, PR_FALSE);
         goto done;
     }
@@ -632,20 +670,49 @@ xmlSecNssAppAscii2UCS2Conv(
     unsigned char *outBuf,
     unsigned int   maxOutBufLen,
     unsigned int  *outBufLen,
-    PRBool         swapBytes XMLSEC_ATTRIBUTE_UNUSED
+    PRBool         swapBytes
 ) {
     PRBool ret;
+    unsigned char *inCopy = NULL;
 
     xmlSecAssert2(inBuf != NULL, PR_FALSE);
     xmlSecAssert2(outBuf != NULL, PR_FALSE);
     xmlSecAssert2(outBufLen != NULL, PR_FALSE);
-    XMLSEC_UNREFERENCED(swapBytes);
 
-    if (toUnicode == PR_FALSE) {
-        return (PR_FALSE);
+    /* The UCS2<->UTF-8 conversion expects big-endian UCS2 input, so when
+     * converting UCS2 to ASCII/UTF-8 on a little-endian host (swapBytes)
+     * the input bytes must be swapped first. The input buffer belongs
+     * to the caller, so swap a copy instead of modifying it in place.
+     * This mirrors p12u_ucs2_ascii_conversion_function() in NSS's
+     * pk12util. */
+    if((toUnicode == PR_FALSE) && (swapBytes != PR_FALSE)) {
+        unsigned int ii;
+
+        /* UCS2 input is made of 16-bit units, so its length must be even;
+         * ASCII input (toUnicode == PR_TRUE) has no such constraint */
+        if((inBufLen % 2) != 0) {
+            xmlSecInvalidDataError("input buffer length is not even", NULL);
+            return(PR_FALSE);
+        }
+
+        inCopy = (unsigned char*)PORT_Alloc(inBufLen ? inBufLen : 1);
+        if(inCopy == NULL) {
+            xmlSecNssError("PORT_Alloc", NULL);
+            return(PR_FALSE);
+        }
+        memcpy(inCopy, inBuf, inBufLen);
+        for(ii = 0; ii + 1 < inBufLen; ii += 2) {
+            unsigned char tmp = inCopy[ii];
+            inCopy[ii] = inCopy[ii + 1];
+            inCopy[ii + 1] = tmp;
+        }
+        inBuf = inCopy;
     }
 
     ret = PORT_UCS2_UTF8Conversion(toUnicode, inBuf, inBufLen, outBuf, maxOutBufLen, outBufLen);
+    if(inCopy != NULL) {
+        PORT_Free(inCopy);
+    }
     if(ret == PR_FALSE) {
         xmlSecNssError("PORT_UCS2_UTF8Conversion", NULL);
         return(PR_FALSE);
@@ -1348,9 +1415,12 @@ xmlSecNssAppPkcs12LoadMemory(const xmlSecByte* data, xmlSecSize dataSize, const 
  * @return pointer to the key or NULL if an error occurs.
  */
 xmlSecKeyPtr
-xmlSecNssAppPkcs12LoadSECItem(SECItem* secItem, const char *pwd,
-                       void *pwdCallback,
-                       void* pwdCallbackCtx) {
+xmlSecNssAppPkcs12LoadSECItem(
+    SECItem* secItem,
+    const char *pwd,
+    void *pwdCallback,
+    void* pwdCallbackCtx
+) {
     xmlSecKeyPtr key = NULL;
     xmlSecKeyDataPtr keyValueData = NULL;
     xmlSecKeyDataPtr x509Data = NULL;
@@ -1411,6 +1481,24 @@ xmlSecNssAppPkcs12LoadSECItem(SECItem* secItem, const char *pwd,
         xmlSecNssError("SEC_PKCS12DecoderStart", NULL);
         goto done;
     }
+
+#if (NSS_VMAJOR > 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR >= 130))
+    /* Bound the decoder allocations by the size of the input that has
+     * already been loaded into memory: no single element or the total
+     * input can legitimately exceed the file size. Without these limits
+     * the decoder performs no size checks at all. The setters were
+     * added (and exported) in NSS 3.130. */
+    rv = SEC_PKCS12DecoderSetMaxInputSize(p12ctx, (unsigned long)secItem->len);
+    if (rv != SECSuccess) {
+        xmlSecNssError("SEC_PKCS12DecoderSetMaxInputSize", NULL);
+        goto done;
+    }
+    rv = SEC_PKCS12DecoderSetMaxElementLen(p12ctx, (unsigned long)secItem->len);
+    if (rv != SECSuccess) {
+        xmlSecNssError("SEC_PKCS12DecoderSetMaxElementLen", NULL);
+        goto done;
+    }
+#endif /* NSS >= 3.130 */
 
     rv = SEC_PKCS12DecoderUpdate(p12ctx, secItem->data, secItem->len);
     if (rv != SECSuccess) {

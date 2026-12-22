@@ -78,6 +78,7 @@ typedef struct _xmlSecNssX509DataCtx {
     unsigned int     numCerts;
 
     xmlSecNssX509CrlNodePtr crlsList;
+    xmlSecNssX509CrlNodePtr crlsTail; /* last node of crlsList, for O(1) appends */
     unsigned int     numCrls;
 } xmlSecNssX509DataCtx, *xmlSecNssX509DataCtxPtr;
 
@@ -112,6 +113,11 @@ typedef struct _xmlSecNssDataX509Context {
     xmlSecSize crtSize;
     xmlSecSize crlPos;
     xmlSecSize crlSize;
+    /* Iterators over the lists, advanced as items are written in order,
+     * so writing all items is O(n) instead of rescanning from the head
+     * for every position. */
+    CERTCertListNode* curCert;
+    xmlSecNssX509CrlNodePtr curCrl;
 } xmlSecNssDataX509Context;
 
 static int              xmlSecNssKeyDataX509Read        (xmlSecKeyDataPtr data,
@@ -299,8 +305,12 @@ xmlSecNssKeyDataX509FindCertInternal(xmlSecNssX509DataCtxPtr ctx, CERTCertificat
     if(ctx->certsList == NULL) {
         return(NULL);
     }
+    /* only the exact same cert object is matched here: content-equal certs with
+     * distinct pointers are NOT deduplicated (matching the OpenSSL and GnuTLS
+     * backends, which only remove the exact pointer); comparing the full DER
+     * of every list element would make adopting n certs O(n^2) */
     for(cur = CERT_LIST_HEAD(ctx->certsList); !CERT_LIST_END(cur, ctx->certsList); cur = CERT_LIST_NEXT(cur)) {
-        if((cur->cert == cert) || (CERT_CompareCerts(cert, cur->cert) == PR_TRUE)) {
+        if(cur->cert == cert) {
             return(cur);
         }
     }
@@ -323,7 +333,15 @@ xmlSecNssKeyDataX509AddCertInternal(xmlSecNssX509DataCtxPtr ctx, CERTCertificate
         }
     }
 
-    /* we don't want duplicates */
+    /* we don't want the exact same cert object twice: if this cert is already
+     * in the list, remove it so it can be re-inserted below (e.g. when a cert
+     * previously adopted as a chain cert becomes the key cert); see
+     * xmlSecNssKeyDataX509FindCertInternal for the matching rules.
+     * NOTE: CERT_RemoveCertListNode() drops the list's reference to the
+     * certificate (via CERT_DestroyCertificate()), so when the incoming cert
+     * pointer is the one being removed, the caller must own an additional
+     * reference (the internal callers obtain one via CERT_DupCertificate())
+     * so the certificate stays alive for re-insertion below. */
     existingCertNode = xmlSecNssKeyDataX509FindCertInternal(ctx, cert);
     if(existingCertNode != NULL) {
         CERT_RemoveCertListNode(existingCertNode);
@@ -478,7 +496,7 @@ xmlSecNssKeyDataX509AdoptCrl(xmlSecKeyDataPtr data, CERTSignedCrl* crl) {
     ctx = xmlSecNssX509DataGetCtx(data);
     xmlSecAssert2(ctx != NULL, -1);
 
-    ret = xmlSecNssX509CrlListAdoptCrl(&(ctx->crlsList), crl);
+    ret = xmlSecNssX509CrlListAdoptCrl(&(ctx->crlsList), &(ctx->crlsTail), crl);
     if(ret < 0) {
         xmlSecInternalError("xmlSecNssX509CrlListAdoptCrl", xmlSecKeyDataGetName(data));
         return(-1);
@@ -588,6 +606,7 @@ xmlSecNssKeyDataX509Duplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
     xmlSecAssert2(ctxDst->keyCert == NULL, -1);
     xmlSecAssert2(ctxDst->certsList == NULL, -1);
     xmlSecAssert2(ctxDst->crlsList == NULL, -1);
+    xmlSecAssert2(ctxDst->crlsTail == NULL, -1);
 
     /* certs */
     if(ctxSrc->certsList != NULL) {
@@ -624,11 +643,14 @@ xmlSecNssKeyDataX509Duplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
 
     /* crls */
     if(ctxSrc->crlsList != NULL) {
-        ctxDst->crlsList = xmlSecNssX509CrlListDuplicate(ctxSrc->crlsList);
+        xmlSecNssX509CrlNodePtr crlsTail = NULL;
+
+        ctxDst->crlsList = xmlSecNssX509CrlListDuplicate(ctxSrc->crlsList, &crlsTail);
         if(ctxDst->crlsList == NULL) {
             xmlSecInternalError("xmlSecNssX509CrlListDuplicate", NULL);
             return(-1);
         }
+        ctxDst->crlsTail = crlsTail;
         ctxDst->numCrls = ctxSrc->numCrls;
     }
 
@@ -691,6 +713,7 @@ xmlSecNssKeyDataX509XmlWrite(
 ) {
     xmlSecKeyDataPtr data;
     xmlSecNssDataX509Context context;
+    xmlSecNssX509DataCtxPtr x509Ctx;
     int ret;
 
     xmlSecAssert2(id == xmlSecNssKeyDataX509Id, -1);
@@ -704,11 +727,22 @@ xmlSecNssKeyDataX509XmlWrite(
         /* no x509 data in the key */
         return(0);
     }
+    x509Ctx = xmlSecNssX509DataGetCtx(data);
+    xmlSecAssert2(x509Ctx != NULL, -1);
 
     /* setup context */
     context.crtPos = context.crlPos = 0;
     context.crtSize = xmlSecNssKeyDataX509GetCertsSize(data);
     context.crlSize = xmlSecNssKeyDataX509GetCrlsSize(data);
+    context.curCert = NULL;
+    context.curCrl = NULL;
+
+    /* CERT_LIST_HEAD() returns the list sentinel, not NULL, for an empty
+     * list, so only start iterating when the list is non-empty */
+    if((x509Ctx->certsList != NULL) && (!CERT_LIST_EMPTY(x509Ctx->certsList))) {
+        context.curCert = CERT_LIST_HEAD(x509Ctx->certsList);
+    }
+    context.curCrl = x509Ctx->crlsList;
 
     ret = xmlSecKeyDataX509XmlWrite(data, node, keyInfoCtx,
         xmlSecBase64GetDefaultLineSize(), 1, /* add line breaks */
@@ -728,7 +762,8 @@ xmlSecNssKeyDataX509XmlWrite(
 static void
 xmlSecNssKeyDataX509DebugDump(xmlSecKeyDataPtr data, FILE* output) {
     CERTCertificate* cert;
-    xmlSecSize size, pos;
+    xmlSecNssX509DataCtxPtr ctx;
+    CERTCertListNode* cur;
 
     xmlSecAssert(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataX509Id));
     xmlSecAssert(output != NULL);
@@ -740,17 +775,19 @@ xmlSecNssKeyDataX509DebugDump(xmlSecKeyDataPtr data, FILE* output) {
         xmlSecNssX509CertDebugDump(cert, output);
     }
 
-    size = xmlSecNssKeyDataX509GetCertsSize(data);
-    for(pos = 0; pos < size; ++pos) {
-        cert = xmlSecNssKeyDataX509GetCert(data, pos);
-        if(cert == NULL) {
-            xmlSecInternalError2("xmlSecNssKeyDataX509GetCert",
-                                 xmlSecKeyDataGetName(data),
-                                 "pos=" XMLSEC_SIZE_FMT, pos);
-            return;
+    /* walk the list directly instead of indexed access, which
+     * rescans from the head for every position */
+    ctx = xmlSecNssX509DataGetCtx(data);
+    xmlSecAssert(ctx != NULL);
+    if(ctx->certsList != NULL) {
+        for(cur = CERT_LIST_HEAD(ctx->certsList); !CERT_LIST_END(cur, ctx->certsList); cur = CERT_LIST_NEXT(cur)) {
+            if(cur->cert == NULL) {
+                xmlSecInternalError("xmlSecNssX509CertDebugDump", xmlSecKeyDataGetName(data));
+                return;
+            }
+            fprintf(output, "==== Certificate:\n");
+            xmlSecNssX509CertDebugDump(cur->cert, output);
         }
-        fprintf(output, "==== Certificate:\n");
-        xmlSecNssX509CertDebugDump(cert, output);
     }
 
     /* we don't print out crls */
@@ -759,7 +796,8 @@ xmlSecNssKeyDataX509DebugDump(xmlSecKeyDataPtr data, FILE* output) {
 static void
 xmlSecNssKeyDataX509DebugXmlDump(xmlSecKeyDataPtr data, FILE* output) {
     CERTCertificate* cert;
-    xmlSecSize size, pos;
+    xmlSecNssX509DataCtxPtr ctx;
+    CERTCertListNode* cur;
 
     xmlSecAssert(xmlSecKeyDataCheckId(data, xmlSecNssKeyDataX509Id));
     xmlSecAssert(output != NULL);
@@ -772,18 +810,19 @@ xmlSecNssKeyDataX509DebugXmlDump(xmlSecKeyDataPtr data, FILE* output) {
         fprintf(output, "</KeyCertificate>\n");
     }
 
-    size = xmlSecNssKeyDataX509GetCertsSize(data);
-    for(pos = 0; pos < size; ++pos) {
-        cert = xmlSecNssKeyDataX509GetCert(data, pos);
-        if(cert == NULL) {
-            xmlSecInternalError2("xmlSecNssKeyDataX509GetCert",
-                                 xmlSecKeyDataGetName(data),
-                                 "pos=" XMLSEC_SIZE_FMT, pos);
-            return;
+    /* walk the list directly, as in xmlSecNssKeyDataX509DebugDump */
+    ctx = xmlSecNssX509DataGetCtx(data);
+    xmlSecAssert(ctx != NULL);
+    if(ctx->certsList != NULL) {
+        for(cur = CERT_LIST_HEAD(ctx->certsList); !CERT_LIST_END(cur, ctx->certsList); cur = CERT_LIST_NEXT(cur)) {
+            if(cur->cert == NULL) {
+                xmlSecInternalError("xmlSecNssX509CertDebugXmlDump", xmlSecKeyDataGetName(data));
+                return;
+            }
+            fprintf(output, "<Certificate>\n");
+            xmlSecNssX509CertDebugXmlDump(cur->cert, output);
+            fprintf(output, "</Certificate>\n");
         }
-        fprintf(output, "<Certificate>\n");
-        xmlSecNssX509CertDebugXmlDump(cert, output);
-        fprintf(output, "</Certificate>\n");
     }
 
     /* we don't print out crls */
@@ -893,8 +932,12 @@ done:
  * or a negative value if an error occurs.
  */
 static int
-xmlSecNssKeyDataX509Write(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x509Value,
-                          int content, void* context) {
+xmlSecNssKeyDataX509Write(
+    xmlSecKeyDataPtr data,
+    xmlSecKeyX509DataValuePtr x509Value,
+    int content,
+    void* context
+) {
     xmlSecNssDataX509Context* ctx;
     int ret;
 
@@ -906,8 +949,9 @@ xmlSecNssKeyDataX509Write(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x509V
     ctx = (xmlSecNssDataX509Context*)context;
 
     if(ctx->crtPos < ctx->crtSize) {
-        /* write cert */
-        CERTCertificate* cert = xmlSecNssKeyDataX509GetCert(data, ctx->crtPos);
+        /* write cert: items are written in order, so use the iterator
+         * instead of rescanning the list from the head each time */
+        CERTCertificate* cert = (ctx->curCert != NULL) ? ctx->curCert->cert : NULL;
         if(cert == NULL) {
             xmlSecInternalError2("xmlSecNssKeyDataX509GetCert",
                 xmlSecKeyDataGetName(data),
@@ -983,9 +1027,12 @@ xmlSecNssKeyDataX509Write(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x509V
             }
         }
         ++ctx->crtPos;
+        if(ctx->curCert != NULL) {
+            ctx->curCert = CERT_LIST_NEXT(ctx->curCert);
+        }
     } else if(ctx->crlPos < ctx->crlSize) {
-        /* write crl */
-        CERTSignedCrl* crl = xmlSecNssKeyDataX509GetCrl(data, ctx->crlPos);
+        /* write crl, in order: use the iterator, as for certs above */
+        CERTSignedCrl* crl = (ctx->curCrl != NULL) ? ctx->curCrl->crl : NULL;
         if(crl == NULL) {
             xmlSecInternalError2("xmlSecNssKeyDataX509GetCrl",
                 xmlSecKeyDataGetName(data),
@@ -1003,6 +1050,9 @@ xmlSecNssKeyDataX509Write(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x509V
             }
         }
         ++ctx->crlPos;
+        if(ctx->curCrl != NULL) {
+            ctx->curCrl = ctx->curCrl->next;
+        }
     } else {
         /* no more certs or crls */
         return(0);
@@ -1177,8 +1227,14 @@ xmlSecNssX509CertGetTime(PRTime* t, time_t* res) {
     xmlSecAssert2(t != NULL, -1);
     xmlSecAssert2(res != NULL, -1);
 
-    /* PRTime is the number of microseconds since the epoch, convert to seconds */
+    /* PRTime is the number of microseconds since the epoch, convert to
+     * seconds, rounding toward negative infinity: C division truncates
+     * toward zero, which would report pre-epoch times up to one second
+     * too late. */
     (*res) = (time_t)(*t / PR_USEC_PER_SEC);
+    if((*t < 0) && ((*t % PR_USEC_PER_SEC) != 0)) {
+        --(*res);
+    }
     return(0);
 }
 
@@ -1225,7 +1281,13 @@ xmlSecNssX509SECItemWrite(SECItem* secItem, xmlSecBufferPtr buf) {
     xmlSecAssert2(secItem != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
 
-    if((secItem->data != NULL) && (secItem->len > 0)) {
+    if((secItem->data == NULL) && (secItem->len > 0)) {
+        /* an inconsistent item: a length without data */
+        xmlSecInvalidDataError("inconsistent SECItem", NULL);
+        return(-1);
+    }
+
+    if(secItem->len > 0) {
         int ret;
 
         ret = xmlSecBufferSetData(buf, secItem->data, secItem->len);
@@ -1467,6 +1529,10 @@ xmlSecNssX509CertDebugDump(CERTCertificate* cert, FILE* output) {
     fprintf(output, "==== Subject Name: %s\n", (cert->subjectName != NULL) ? cert->subjectName : "");
     fprintf(output, "==== Issuer Name: %s\n", (cert->issuerName != NULL) ? cert->issuerName : "");
     sn = &(cert->serialNumber);
+    if((sn->len > 0) && (sn->data == NULL)) {
+        xmlSecInternalError("xmlSecNssX509CertDebugDump", NULL);
+        return;
+    }
 
     for (i = 0; i < sn->len; i++) {
         if (i != sn->len - 1) {
@@ -1495,8 +1561,12 @@ xmlSecNssX509CertDebugXmlDump(CERTCertificate* cert, FILE* output) {
     xmlSecPrintXmlString(output, BAD_CAST cert->issuerName);
     fprintf(output, "</IssuerName>\n");
 
-    fprintf(output, "<SerialNumber>");
     sn = &(cert->serialNumber);
+    if((sn->len > 0) && (sn->data == NULL)) {
+        xmlSecInternalError("xmlSecNssX509CertDebugXmlDump", NULL);
+        return;
+    }
+    fprintf(output, "<SerialNumber>");
     for (i = 0; i < sn->len; i++) {
         if (i != sn->len - 1) {
             fprintf(output, "%02x:", sn->data[i]);
@@ -1510,16 +1580,23 @@ xmlSecNssX509CertDebugXmlDump(CERTCertificate* cert, FILE* output) {
 /**
  * @brief Duplicates the list of CRLs.
  * @param head the pointer to the head of the list.
+ * @param tail on success, set to the last node of the duplicated list.
  * @return the duplicated list or NULL if an error occurs.
  */
 xmlSecNssX509CrlNodePtr
-xmlSecNssX509CrlListDuplicate(xmlSecNssX509CrlNodePtr head) {
+xmlSecNssX509CrlListDuplicate(
+    xmlSecNssX509CrlNodePtr head,
+    xmlSecNssX509CrlNodePtr * tail
+) {
     xmlSecNssX509CrlNodePtr newHead = NULL;
+    xmlSecNssX509CrlNodePtr newTail = NULL;
     xmlSecNssX509CrlNodePtr cur;
     CERTSignedCrl* crl;
     int ret;
 
     xmlSecAssert2(head != NULL, NULL);
+    xmlSecAssert2(tail != NULL, NULL);
+    (*tail) = NULL;
 
     for(cur = head; cur != NULL; cur = cur->next) {
         xmlSecAssert2(cur->crl != NULL, NULL);
@@ -1531,7 +1608,7 @@ xmlSecNssX509CrlListDuplicate(xmlSecNssX509CrlNodePtr head) {
             return(NULL);
         }
 
-        ret = xmlSecNssX509CrlListAdoptCrl(&newHead, crl);
+        ret = xmlSecNssX509CrlListAdoptCrl(&newHead, &newTail, crl);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNssX509CrlListAdoptCrl", NULL);
             SEC_DestroyCrl(crl);
@@ -1540,6 +1617,7 @@ xmlSecNssX509CrlListDuplicate(xmlSecNssX509CrlNodePtr head) {
         }
         /* crl is owned by newHead now */
     }
+    (*tail) = newTail;
 
     /* done */
     return(newHead);
@@ -1564,15 +1642,23 @@ xmlSecNssX509CrlListDestroy(xmlSecNssX509CrlNodePtr head) {
 /**
  * @brief Appends a CRL to the list.
  * @param head the pointer to the head of the list.
+ * @param tail the pointer to the last node of the list, updated to the
+ * new node on success; must be NULL when @p *head is NULL.
  * @param crl the pointer to the CRL to append.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecNssX509CrlListAdoptCrl(xmlSecNssX509CrlNodePtr * head, CERTSignedCrl* crl) {
+xmlSecNssX509CrlListAdoptCrl(
+    xmlSecNssX509CrlNodePtr * head,
+    xmlSecNssX509CrlNodePtr * tail,
+    CERTSignedCrl* crl
+) {
     xmlSecNssX509CrlNodePtr crlnode;
 
     xmlSecAssert2(head != NULL, -1);
+    xmlSecAssert2(tail != NULL, -1);
     xmlSecAssert2(crl != NULL, -1);
+    xmlSecAssert2((*head == NULL) == (*tail == NULL), -1);
 
     crlnode = (xmlSecNssX509CrlNodePtr)PR_Malloc(sizeof(xmlSecNssX509CrlNode));
     if(crlnode == NULL) {
@@ -1583,16 +1669,14 @@ xmlSecNssX509CrlListAdoptCrl(xmlSecNssX509CrlNodePtr * head, CERTSignedCrl* crl)
     memset(crlnode, 0, sizeof(xmlSecNssX509CrlNode));
     crlnode->crl = crl;
 
-    /* append to the tail to preserve the order in which the CRLs are read */
+    /* append at the tail (preserving the order in which the CRLs are
+     * read) using the tracked tail instead of scanning the list */
     if((*head) == NULL) {
         (*head) = crlnode;
     } else {
-        xmlSecNssX509CrlNodePtr cur = (*head);
-        while(cur->next != NULL) {
-            cur = cur->next;
-        }
-        cur->next = crlnode;
+        (*tail)->next = crlnode;
     }
+    (*tail) = crlnode;
     return(0);
 }
 

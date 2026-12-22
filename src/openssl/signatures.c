@@ -1621,6 +1621,10 @@ xmlSecOpenSSLEvpSignatureSign(xmlSecTransformPtr transform, xmlSecTransformCtxPt
         xmlSecNotImplementedError("ECDSA signatures support is disabled during compilation");
         goto done;
 #endif /* XMLSEC_NO_EC */
+    default:
+        /* make compiler happy */
+        xmlSecNotImplementedError("Signature format is not implemented");
+        goto done;
     }
 
     /* success */
@@ -2086,6 +2090,25 @@ xmlSecOpenSSLTransformRsaPssSha3_512GetKlass(void) {
  * and 32 bytes for q of 256 bits.
  *****************************************************************************/
 
+#if !defined(XMLSEC_NO_DSA) || !defined(XMLSEC_NO_EC)
+
+/* return the number of significant bytes in the @data buffer of @len bytes:
+ * leading zero bytes do not contribute to the integer value */
+static int
+xmlSecOpenSSLEvpSignatureSignificantBytes(const xmlSecByte* data, int len) {
+    int ii = 0;
+
+    xmlSecAssert2(data != NULL, 0);
+    xmlSecAssert2(len >= 0, 0);
+
+    while((ii < len) && (data[ii] == 0)) {
+        ii++;
+    }
+    return(len - ii);
+}
+
+#endif /* !defined(XMLSEC_NO_DSA) || !defined(XMLSEC_NO_EC) */
+
 #ifndef XMLSEC_NO_DSA
 
 
@@ -2199,27 +2222,32 @@ xmlSecOpenSSLEvpSignatureDsa_XmlDSig2OpenSSL(xmlSecTransformCtxPtr transformCtx,
         goto done;
     }
 
-    /* create/read signature */
-    rr = BN_bin2bn(data, signHalfLen, NULL);
+    /* malleability guard: r and s must fit within the half length derived from the
+     * DSA order q size (RFC 6931: I2OSP with xLen equal to the order size). This rejects
+     * padded/shifted encodings whose extra bytes are not pure zero padding,
+     * while keeping the documented lenient leading-zero encodings above.
+     * The check is performed on the raw data before BN_bin2bn() so that
+     * oversized signatures are rejected without allocating memory
+     * proportional to the supplied signature length */
+    rLen = xmlSecOpenSSLEvpSignatureSignificantBytes(data, signHalfLen);
+    sLen = xmlSecOpenSSLEvpSignatureSignificantBytes(data + signHalfLen, signHalfLen);
+    if((rLen <= 0) || (rLen > keyHalfLen) || (sLen <= 0) || (sLen > keyHalfLen)) {
+        xmlSecInvalidIntegerDataError2("Signature r length", rLen, "Signature s length", sLen,
+            "greater than 0 and less than or equal to the key half length", NULL);
+        goto done;
+    }
+
+    /* create/read signature: leading zeros are skipped because they do not
+     * affect the r/s values; passing only the significant bytes keeps the
+     * BN_bin2bn() allocations bounded by the key half length */
+    rr = BN_bin2bn(data + (signHalfLen - rLen), rLen, NULL);
     if(rr == NULL) {
         xmlSecOpenSSLError("BN_bin2bn(rr)", NULL);
         goto done;
     }
-    ss = BN_bin2bn(data + signHalfLen, signHalfLen, NULL);
+    ss = BN_bin2bn(data + signHalfLen + (signHalfLen - sLen), sLen, NULL);
     if(ss == NULL) {
         xmlSecOpenSSLError("BN_bin2bn(ss)", NULL);
-        goto done;
-    }
-
-    /* malleability guard: r and s must fit within the half length derived from the
-     * DSA order q size (RFC 6931: I2OSP with xLen equal to the order size). This rejects
-     * padded/shifted encodings whose extra bytes are not pure zero padding,
-     * while keeping the documented lenient leading-zero encodings above. */
-    rLen = BN_num_bytes(rr);
-    sLen = BN_num_bytes(ss);
-    if((rLen <= 0) || (rLen > keyHalfLen) || (sLen <= 0) || (sLen > keyHalfLen)) {
-        xmlSecInvalidIntegerDataError2("Signature r length", rLen, "Signature s length", sLen,
-            "greater than 0 and less than or equal to the key half length", NULL);
         goto done;
     }
 
@@ -2532,27 +2560,32 @@ xmlSecOpenSSLEvpSignatureEcdsa_XmlDSig2OpenSSL(
         goto done;
     }
 
-    /* create/read signature */
-    rr = BN_bin2bn(data, signHalfLen, NULL);
+    /* malleability guard: r and s must fit within the half length derived from the
+     * key size (RFC 6931: I2OSP with xLen equal to the key size). This rejects
+     * padded/shifted encodings whose extra bytes are not pure zero padding,
+     * while keeping the documented lenient leading-zero encodings above.
+     * The check is performed on the raw data before BN_bin2bn() so that
+     * oversized signatures are rejected without allocating memory
+     * proportional to the supplied signature length */
+    rLen = xmlSecOpenSSLEvpSignatureSignificantBytes(data, signHalfLen);
+    sLen = xmlSecOpenSSLEvpSignatureSignificantBytes(data + signHalfLen, signHalfLen);
+    if((rLen <= 0) || (rLen > keyHalfLen) || (sLen <= 0) || (sLen > keyHalfLen)) {
+        xmlSecInvalidIntegerDataError2("Signature r length", rLen, "Signature s length", sLen,
+            "greater than 0 and less than or equal to the key half length", NULL);
+        goto done;
+    }
+
+    /* create/read signature: leading zeros are skipped because they do not
+     * affect the r/s values; passing only the significant bytes keeps the
+     * BN_bin2bn() allocations bounded by the key half length */
+    rr = BN_bin2bn(data + (signHalfLen - rLen), rLen, NULL);
     if(rr == NULL) {
         xmlSecOpenSSLError("BN_bin2bn(rr)", NULL);
         goto done;
     }
-    ss = BN_bin2bn(data + signHalfLen, signHalfLen, NULL);
+    ss = BN_bin2bn(data + signHalfLen + (signHalfLen - sLen), sLen, NULL);
     if(ss == NULL) {
         xmlSecOpenSSLError("BN_bin2bn(ss)", NULL);
-        goto done;
-    }
-
-    /* malleability guard: r and s must fit within the half length derived from the
-     * key size (RFC 6931: I2OSP with xLen equal to the key size). This rejects
-     * padded/shifted encodings whose extra bytes are not pure zero padding,
-     * while keeping the documented lenient leading-zero encodings above. */
-    rLen = BN_num_bytes(rr);
-    sLen = BN_num_bytes(ss);
-    if((rLen <= 0) || (rLen > keyHalfLen) || (sLen <= 0) || (sLen > keyHalfLen)) {
-        xmlSecInvalidIntegerDataError2("Signature r length", rLen, "Signature s length", sLen,
-            "greater than 0 and less than or equal to the key half length", NULL);
         goto done;
     }
 

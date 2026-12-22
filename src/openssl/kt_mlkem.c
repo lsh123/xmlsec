@@ -47,6 +47,7 @@
 #ifndef XMLSEC_NO_MLKEM
 
 #include <openssl/ml_kem.h>
+#include <openssl/core_names.h>
 
 
 /******************************************************************************
@@ -234,6 +235,8 @@ static int
 xmlSecOpenSSLMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     xmlSecOpenSSLMLKEMCtxPtr ctx;
     EVP_PKEY* pKey;
+    OSSL_PARAM* params = NULL;
+    int selection;
     int expectedKL;
 
     xmlSecAssert2(xmlSecOpenSSLMLKEMCheckId(transform), -1);
@@ -251,7 +254,7 @@ xmlSecOpenSSLMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     pKey = xmlSecOpenSSLKeyDataMLKEMGetEvp(xmlSecKeyGetValue(key));
     if(pKey == NULL) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataMLKEMGetEvp",
-                            xmlSecTransformGetName(transform));
+            xmlSecTransformGetName(transform));
         return(-1);
     }
 
@@ -268,14 +271,43 @@ xmlSecOpenSSLMLKEMSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     }
     if(xmlSecOpenSSLKeyDataMLKEMGetKL(xmlSecKeyGetValue(key)) != expectedKL) {
         xmlSecInvalidTypeError("ML-KEM key parameter set mismatch",
-                               xmlSecTransformGetName(transform));
+            xmlSecTransformGetName(transform));
         return(-1);
     }
+
+    /* verify that the key contains the component required by the operation:
+     * encapsulation requires the public key and decapsulation requires the
+     * private key; OpenSSL rejects such keys later anyway, but fail here
+     * with a clearer error */
+    selection = (transform->operation == xmlSecTransformOperationEncrypt) ?
+        EVP_PKEY_PUBLIC_KEY : EVP_PKEY_PRIVATE_KEY;
+    if(EVP_PKEY_todata(pKey, selection, &(params)) <= 0) {
+        xmlSecOpenSSLError("EVP_PKEY_todata", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+    /*
+     * EVP_PKEY_todata() can succeed while exporting an empty parameter list
+     * when the key lacks the requested component, so check that the key
+     * material required by the operation was actually exported.
+     */
+    if((selection == EVP_PKEY_PRIVATE_KEY) && (OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_PRIV_KEY) == NULL)) {
+        xmlSecInvalidTypeError("ML-KEM key does not contain the private component required for decapsulation",
+            xmlSecTransformGetName(transform));
+        OSSL_PARAM_free(params);
+        return(-1);
+    }
+    if((selection == EVP_PKEY_PUBLIC_KEY) && (OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_PUB_KEY) == NULL)) {
+        xmlSecInvalidTypeError("ML-KEM key does not contain the public component required for encapsulation",
+            xmlSecTransformGetName(transform));
+        OSSL_PARAM_free(params);
+        return(-1);
+    }
+    OSSL_PARAM_free(params);
 
     ctx->pKey = xmlSecOpenSSLEvpKeyDup(pKey);
     if(ctx->pKey == NULL) {
         xmlSecInternalError("xmlSecOpenSSLEvpKeyDup",
-                            xmlSecTransformGetName(transform));
+            xmlSecTransformGetName(transform));
         return(-1);
     }
 

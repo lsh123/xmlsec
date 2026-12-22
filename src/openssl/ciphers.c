@@ -201,8 +201,6 @@ xmlSecOpenSSLEvpBlockCipherCtxInit(
         }
     }
 
-    ctx->ctxInitialized = 1;
-
     /*
      * The padding used in XML Enc does not follow RFC 1423
      * and is not supported by OpenSSL. However, it is possible
@@ -217,6 +215,10 @@ xmlSecOpenSSLEvpBlockCipherCtxInit(
             return(-1);
         }
     }
+
+    /* all initialization steps succeeded; mark the context as initialized
+     * so that a failed initialization can be retried on the next call */
+    ctx->ctxInitialized = 1;
 
     return(0);
 }

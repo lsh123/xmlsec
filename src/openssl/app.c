@@ -699,6 +699,9 @@ xmlSecOpenSSLAppEngineKeyLoad(
         /* try both */
         pKey = ENGINE_load_private_key(engine, engineKeyId, ui_method, pwdCbCtx);
         if(pKey == NULL) {
+            /* clear the private key load errors so a successful public key
+             * retry does not leave stale entries in the thread error queue */
+            ERR_clear_error();
             pKey = ENGINE_load_public_key(engine, engineKeyId, ui_method, pwdCbCtx);
             if(pKey == NULL) {
                 xmlSecOpenSSLError("ENGINE_load_private_key and ENGINE_load_public_key", NULL);
@@ -1115,6 +1118,7 @@ xmlSecOpenSSLAppStoreKeyLoad(
         pKey = pPrivKey;
         pPrivKey = NULL;
     } else {
+        /* private key can be used to get public key later */
         if(pPrivKey != NULL) {
             pKey = pPrivKey;
             pPrivKey = NULL;
@@ -2568,10 +2572,12 @@ xmlSecOpenSSLDefaultPasswordCallback(char *buf, int buflen, int rwflag, void *us
         }
         if(ret < 0) {
             xmlSecXmlError("xmlStrPrintf", NULL);
+            OPENSSL_cleanse(buf, bufsize);
             return(-1);
         } else if((xmlSecSize)ret >= sizeof(prompt)) {
             /* xmlStrPrintf() truncates silently and returns the would-be length */
             xmlSecInvalidDataError("the key filename is too long for the password prompt", NULL);
+            OPENSSL_cleanse(buf, bufsize);
             return(-1);
         }
 
@@ -2639,7 +2645,7 @@ xmlSecOpenSSLDummyPasswordCallback(
 
     passwordSize = strlen(password);
     XMLSEC_SAFE_CAST_SIZE_T_TO_INT(passwordSize, passwordLen, return(-1), NULL);
-    if(passwordLen + 1 > buflen) {
+    if(passwordLen > buflen - 1) {
         return(-1);
     }
 

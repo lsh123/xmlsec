@@ -1435,7 +1435,7 @@ xmlSecOpenSSLKeyDataDsaAdoptDsa(xmlSecKeyDataPtr data, DSA* dsa) {
     ret = xmlSecOpenSSLKeyDataDsaAdoptEvp(data, pKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataDsaAdoptEvp", xmlSecKeyDataGetName(data));
-        DSA_up_ref(dsa); /* give dsa back to the caller (ignore return value) */
+        (void)DSA_up_ref(dsa); /* give dsa back to the caller (ignore return value) */
         EVP_PKEY_free(pKey);
         return(-1);
     }
@@ -1790,7 +1790,12 @@ typedef struct _xmlSecOpenSSLKeyValueDh {
     BIGNUM* generator;
     BIGNUM* pub;
     BIGNUM* priv;
-    BIGNUM* seed;
+    /*
+     * The FFC seed is an octet string, not an integer; keep the raw bytes
+     * so that leading zero bytes survive round-trips (a BIGNUM would
+     * silently drop them).
+     */
+    xmlSecBuffer seed;
     BIGNUM* pgenCounter;
     int notOwner;
 } xmlSecOpenSSLKeyValueDh, *xmlSecOpenSSLKeyValueDhPtr;
@@ -1808,8 +1813,21 @@ typedef struct _xmlSecOpenSSLKeyValueDh {
 
 static int
 xmlSecOpenSSLKeyValueDhInitialize(xmlSecOpenSSLKeyValueDhPtr dhKeyValue) {
+    int ret;
+
     xmlSecAssert2(dhKeyValue != NULL, -1);
     memset(dhKeyValue, 0, sizeof(*dhKeyValue));
+
+    /* the FFC seed is public domain parameter data (it is serialized to
+     * XML with the key), not secret material: the buffer does not need
+     * to be marked as secure */
+    ret = xmlSecBufferInitialize(&(dhKeyValue->seed), 0);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecBufferInitialize(seed)", NULL);
+        return(-1);
+    }
+
+    /* done */
     return(0);
 }
 
@@ -1832,13 +1850,10 @@ xmlSecOpenSSLKeyValueDhFinalize(xmlSecOpenSSLKeyValueDhPtr dhKeyValue) {
     if((dhKeyValue->notOwner == 0) && (dhKeyValue->priv != NULL)) {
         BN_clear_free(dhKeyValue->priv);
     }
-    if((dhKeyValue->notOwner == 0) && (dhKeyValue->seed != NULL)) {
-        BN_clear_free(dhKeyValue->seed);
-    }
     if((dhKeyValue->notOwner == 0) && (dhKeyValue->pgenCounter != NULL)) {
         BN_clear_free(dhKeyValue->pgenCounter);
     }
-    OPENSSL_cleanse(dhKeyValue, sizeof(*dhKeyValue));
+    xmlSecBufferFinalize(&(dhKeyValue->seed));
 }
 
 
@@ -1970,34 +1985,24 @@ xmlSecOpenSSLKeyDataDhGetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
     /* seed and pgenCounter are optional; they are only present for DH keys
      * whose domain parameters were generated from a seed (PKCS#3/X9.42) */
 
-    /* OpenSSL exports the FFC seed as an octet string; fetch it in two steps */
+    /* OpenSSL exports the FFC seed as an octet string; fetch it in two steps
+     * and keep the raw bytes as-is (a BIGNUM would drop leading zero bytes) */
     ret = EVP_PKEY_get_octet_string_param(pKey, OSSL_PKEY_PARAM_FFC_SEED, NULL, 0, &(seedLen));
     if((ret == 1) && (seedLen > 0)) {
-        unsigned char* seedBuf = NULL;
-        int seedLenInt = 0;
-
-        seedBuf = (unsigned char*)xmlMalloc(seedLen);
-        if(seedBuf == NULL) {
-            xmlSecMallocError(seedLen, xmlSecKeyDataGetName(data));
+        ret = xmlSecBufferSetSize(&(dhKeyValue->seed), seedLen);
+        if(ret < 0) {
+            xmlSecInternalError2("xmlSecBufferSetSize(seed)", xmlSecKeyDataGetName(data),
+                "size=" XMLSEC_SIZE_FMT, seedLen);
             return(-1);
         }
-        ret = EVP_PKEY_get_octet_string_param(pKey, OSSL_PKEY_PARAM_FFC_SEED, seedBuf, seedLen, &(seedLen));
+        ret = EVP_PKEY_get_octet_string_param(pKey, OSSL_PKEY_PARAM_FFC_SEED,
+            xmlSecBufferGetData(&(dhKeyValue->seed)), seedLen, &(seedLen));
         if(ret != 1) {
             xmlSecOpenSSLError("EVP_PKEY_get_octet_string_param(seed)", xmlSecKeyDataGetName(data));
-            xmlFree(seedBuf);
-            return(-1);
-        }
-        XMLSEC_SAFE_CAST_SIZE_T_TO_INT(seedLen, seedLenInt, xmlFree(seedBuf); return(-1), xmlSecKeyDataGetName(data));
-        dhKeyValue->seed = BN_bin2bn(seedBuf, seedLenInt, NULL);
-        xmlFree(seedBuf);
-        if(dhKeyValue->seed == NULL) {
-            xmlSecOpenSSLError("BN_bin2bn(seed)", xmlSecKeyDataGetName(data));
             return(-1);
         }
     }
-    if(dhKeyValue->seed == NULL) {
-        /* ignore the error since seed is optional for DH keys */
-    }
+    /* if the seed is absent, the buffer stays empty (seed is optional) */
     ret = EVP_PKEY_get_bn_param(pKey, OSSL_PKEY_PARAM_FFC_PCOUNTER, &(dhKeyValue->pgenCounter));
     if((ret != 1) || (dhKeyValue->pgenCounter == NULL)) {
         /* ignore the error since pgenCounter is optional for DH keys */
@@ -2013,8 +2018,6 @@ xmlSecOpenSSLKeyDataDhSetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
     EVP_PKEY_CTX* ctx = NULL;
     OSSL_PARAM_BLD* param_bld = NULL;
     OSSL_PARAM* params = NULL;
-    unsigned char* seedBuf = NULL;
-    int seedLen;
     int ret;
     int res = -1;
 
@@ -2061,25 +2064,11 @@ xmlSecOpenSSLKeyDataDhSetValue(xmlSecKeyDataPtr data, xmlSecOpenSSLKeyValueDhPtr
             goto done;
         }
     }
-    if(dhKeyValue->seed != NULL) {
-        /* OpenSSL 3.x requires the FFC seed to be an octet string */
-        seedLen = BN_num_bytes(dhKeyValue->seed);
-        if(seedLen <= 0) {
-            xmlSecInternalError("invalid DH seed (the seed length must be positive)",
-                xmlSecKeyDataGetName(data));
-            goto done;
-        }
-        seedBuf = (unsigned char*)xmlMalloc((size_t)seedLen);
-        if(seedBuf == NULL) {
-            xmlSecMallocError(seedLen, xmlSecKeyDataGetName(data));
-            goto done;
-        }
-        if(BN_bn2bin(dhKeyValue->seed, seedBuf) != seedLen) {
-            xmlSecOpenSSLError("BN_bn2bin(seed)",
-                xmlSecKeyDataGetName(data));
-            goto done;
-        }
-        ret = OSSL_PARAM_BLD_push_octet_string(param_bld, OSSL_PKEY_PARAM_FFC_SEED, seedBuf, (size_t)seedLen);
+    if(xmlSecBufferGetSize(&(dhKeyValue->seed)) > 0) {
+        /* OpenSSL 3.x requires the FFC seed to be an octet string; pass the
+         * raw bytes as-is to preserve leading zero bytes */
+        ret = OSSL_PARAM_BLD_push_octet_string(param_bld, OSSL_PKEY_PARAM_FFC_SEED,
+            xmlSecBufferGetData(&(dhKeyValue->seed)), xmlSecBufferGetSize(&(dhKeyValue->seed)));
         if(ret != 1) {
             xmlSecOpenSSLError("OSSL_PARAM_BLD_push_octet_string(seed)",
                 xmlSecKeyDataGetName(data));
@@ -2156,9 +2145,6 @@ done:
     }
     if(param_bld != NULL) {
         OSSL_PARAM_BLD_free(param_bld);
-    }
-    if(seedBuf != NULL) {
-        xmlFree(seedBuf);
     }
     return(res);
 }
@@ -2302,7 +2288,7 @@ xmlSecOpenSSLKeyDataDhAdoptDh(xmlSecKeyDataPtr data, DH* dh) {
     ret = xmlSecOpenSSLKeyDataDhAdoptEvp(data, pKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataDhAdoptEvp", xmlSecKeyDataGetName(data));
-        DH_up_ref(dh); /* give dh back to the caller (ignore return value) */
+        (void)DH_up_ref(dh); /* give dh back to the caller (ignore return value) */
         EVP_PKEY_free(pKey);
         return(-1);
     }
@@ -2430,6 +2416,11 @@ xmlSecOpenSSLKeyDataDhGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlSe
     int res = -1;
 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataDhId), -1);
+    /*
+     * Note: sizeBits is intentionally not capped here; the caller is
+     * responsible for passing a sane value (prime / parameter generation
+     * work grows with it).
+     */
     xmlSecAssert2(sizeBits > 0, -1);
     XMLSEC_UNREFERENCED(type);
 
@@ -2538,11 +2529,11 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
             xmlSecKeyDataKlassGetName(id));
         goto done;
     }
-    /* seed: optional */
-    if (xmlSecBufferGetSize(&(dhValue->seed)) > 0) {
-        ret = xmlSecOpenSSLGetBNValue(&(dhValue->seed), &(dhKeyValue.seed));
+    /* seed: optional (keep the raw octets as-is to preserve leading zeros) */
+    if(xmlSecBufferIsEmpty(&(dhValue->seed)) != 1) {
+        ret = xmlSecBufferAppend(&(dhKeyValue.seed), xmlSecBufferGetData(&(dhValue->seed)), xmlSecBufferGetSize(&(dhValue->seed)));
         if(ret < 0) {
-            xmlSecInternalError("xmlSecOpenSSLGetBNValue(seed)",
+            xmlSecInternalError("xmlSecBufferAppend(seed)",
                 xmlSecKeyDataKlassGetName(id));
             goto done;
         }
@@ -2650,11 +2641,11 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         goto done;
     }
 
-    /* seed: optional */
-    if(dhKeyValue.seed != NULL) {
-        ret = xmlSecOpenSSLSetBNValue(dhKeyValue.seed, &(dhValue->seed));
+    /* seed: optional (write the raw octets as-is) */
+    if(xmlSecBufferIsEmpty(&(dhKeyValue.seed)) != 1) {
+        ret = xmlSecBufferAppend(&(dhValue->seed), xmlSecBufferGetData(&(dhKeyValue.seed)), xmlSecBufferGetSize(&(dhKeyValue.seed)));
         if(ret < 0) {
-            xmlSecInternalError("xmlSecOpenSSLSetBNValue(seed)",
+            xmlSecInternalError("xmlSecBufferAppend(seed)",
                 xmlSecKeyDataKlassGetName(id));
             goto done;
         }
@@ -3463,6 +3454,11 @@ xmlSecOpenSSLKeyDataRsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlS
     int ret;
 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataRsaId), -1);
+    /*
+     * Note: sizeBits is intentionally not capped here; the caller is
+     * responsible for passing a sane value (prime / parameter generation
+     * work grows with it).
+     */
     xmlSecAssert2(sizeBits > 0, -1);
     XMLSEC_UNREFERENCED(type);
 
@@ -3717,7 +3713,7 @@ xmlSecOpenSSLKeyDataRsaAdoptRsa(xmlSecKeyDataPtr data, RSA* rsa) {
     ret = xmlSecOpenSSLKeyDataRsaAdoptEvp(data, pKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataRsaAdoptEvp", xmlSecKeyDataGetName(data));
-        RSA_up_ref(rsa); /* give rsa back to the caller (ignore return value) */
+        (void)RSA_up_ref(rsa); /* give rsa back to the caller (ignore return value) */
         EVP_PKEY_free(pKey);
         return(-1);
     }
@@ -3750,6 +3746,11 @@ xmlSecOpenSSLKeyDataRsaGenerate(xmlSecKeyDataPtr data, xmlSecSize sizeBits, xmlS
     int ret;
 
     xmlSecAssert2(xmlSecKeyDataCheckId(data, xmlSecOpenSSLKeyDataRsaId), -1);
+    /*
+     * Note: sizeBits is intentionally not capped here; the caller is
+     * responsible for passing a sane value (prime / parameter generation
+     * work grows with it).
+     */
     xmlSecAssert2(sizeBits > 0, -1);
     XMLSEC_UNREFERENCED(type);
 

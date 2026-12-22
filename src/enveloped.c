@@ -100,6 +100,15 @@ xmlSecTransformEnvelopedExecute(xmlSecTransformPtr transform, int last, xmlSecTr
     xmlSecAssert2(last != 0, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
+    /* a detached subtree has a NULL doc everywhere, so the pointer-equality
+     * document checks below would both pass (NULL == NULL) and the node set
+     * would be built from a NULL document */
+    if(transform->hereNode->doc == NULL) {
+        xmlSecOtherError(XMLSEC_ERRORS_R_TRANSFORM_SAME_DOCUMENT_REQUIRED, xmlSecTransformGetName(transform),
+            "enveloped transform node is not attached to a document");
+        return(-1);
+    }
+
     if((transform->inNodes != NULL) && (transform->inNodes->doc != transform->hereNode->doc)) {
         xmlSecOtherError(XMLSEC_ERRORS_R_TRANSFORM_SAME_DOCUMENT_REQUIRED, xmlSecTransformGetName(transform),
             "enveloped transform input must be from the same document");

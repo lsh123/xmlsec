@@ -978,6 +978,15 @@ xmlSecEncCtxEncDataNodeWrite(xmlSecEncCtxPtr encCtx) {
         }
     }
 
+    /* update <enc:KeyInfo/> node */
+    if(encCtx->keyInfoNode != NULL) {
+        ret = xmlSecKeyInfoNodeWrite(encCtx->keyInfoNode, encCtx->encKey, &(encCtx->keyInfoWriteCtx));
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecKeyInfoNodeWrite", NULL);
+            return(-1);
+        }
+    }
+
     /* write encrypted data to xml (if requested) */
     if(encCtx->cipherValueNode != NULL) {
         static const xmlSecByte empty[] = {0};
@@ -1002,16 +1011,7 @@ xmlSecEncCtxEncDataNodeWrite(xmlSecEncCtxPtr encCtx) {
         }
         encCtx->resultReplaced = 1;
     }
-
-    /* update <enc:KeyInfo/> node */
-    if(encCtx->keyInfoNode != NULL) {
-        ret = xmlSecKeyInfoNodeWrite(encCtx->keyInfoNode, encCtx->encKey, &(encCtx->keyInfoWriteCtx));
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyInfoNodeWrite", NULL);
-            return(-1);
-        }
-    }
-
+    /* done */
     return(0);
 }
 
@@ -1149,15 +1149,19 @@ xmlSecEncCtxDebugDump(xmlSecEncCtxPtr encCtx, FILE* output) {
         case xmlSecEncCtxModeEncryptedData:
             if(encCtx->operation == xmlSecTransformOperationEncrypt) {
                 fprintf(output, "= DATA ENCRYPTION CONTEXT\n");
-            } else {
+            } else if(encCtx->operation == xmlSecTransformOperationDecrypt) {
                 fprintf(output, "= DATA DECRYPTION CONTEXT\n");
+            } else {
+                fprintf(output, "= DATA UNKNOWN CONTEXT\n");
             }
             break;
         case xmlSecEncCtxModeEncryptedKey:
             if(encCtx->operation == xmlSecTransformOperationEncrypt) {
                 fprintf(output, "= KEY ENCRYPTION CONTEXT\n");
-            } else {
+            } else if(encCtx->operation == xmlSecTransformOperationDecrypt) {
                 fprintf(output, "= KEY DECRYPTION CONTEXT\n");
+            } else {
+                fprintf(output, "= KEY UNKNOWN CONTEXT\n");
             }
             break;
         default:
@@ -1247,15 +1251,19 @@ xmlSecEncCtxDebugXmlDump(xmlSecEncCtxPtr encCtx, FILE* output) {
         case xmlSecEncCtxModeEncryptedData:
             if(encCtx->operation == xmlSecTransformOperationEncrypt) {
                 fprintf(output, "<DataEncryptionContext");
-            } else {
+            } else if(encCtx->operation == xmlSecTransformOperationDecrypt) {
                 fprintf(output, "<DataDecryptionContext");
+            } else {
+                fprintf(output, "<DataUnknownContext");
             }
             break;
         case xmlSecEncCtxModeEncryptedKey:
             if(encCtx->operation == xmlSecTransformOperationEncrypt) {
                 fprintf(output, "<KeyEncryptionContext");
-            } else {
+            } else if(encCtx->operation == xmlSecTransformOperationDecrypt) {
                 fprintf(output, "<KeyDecryptionContext");
+            } else {
+                fprintf(output, "<KeyUnknownContext");
             }
             break;
         default:
@@ -1341,15 +1349,19 @@ xmlSecEncCtxDebugXmlDump(xmlSecEncCtxPtr encCtx, FILE* output) {
         case xmlSecEncCtxModeEncryptedData:
             if(encCtx->operation == xmlSecTransformOperationEncrypt) {
                 fprintf(output, "</DataEncryptionContext>\n");
-            } else {
+            } else if(encCtx->operation == xmlSecTransformOperationDecrypt) {
                 fprintf(output, "</DataDecryptionContext>\n");
+            } else {
+                fprintf(output, "</DataUnknownContext>\n");
             }
             break;
         case xmlSecEncCtxModeEncryptedKey:
             if(encCtx->operation == xmlSecTransformOperationEncrypt) {
                 fprintf(output, "</KeyEncryptionContext>\n");
-            } else {
+            } else if(encCtx->operation == xmlSecTransformOperationDecrypt) {
                 fprintf(output, "</KeyDecryptionContext>\n");
+            } else {
+                fprintf(output, "</KeyUnknownContext>\n");
             }
             break;
         default:
@@ -1825,7 +1837,12 @@ xmlSecEncCtxEncryptedKeyAppendKemDataIfPresentToTransformCtx(xmlSecKeyPtr key, x
  * @param node the pointer to the EncryptedKey XML node.
  * @param key the pointer to the key to store the decrypted value.
  * @param keyInfoCtx the pointer to key info context.
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. Note: when
+ * XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION is not set, a
+ * failed or empty decryption also returns 0 with @p key->value left
+ * unset, so that the caller can try the next (multi-recipient)
+ * EncryptedKey element; callers must therefore check @p key->value, not
+ * only the return value.
  */
 int
 xmlSecEncCtxEncryptedKeyXmlRead(
@@ -1841,6 +1858,17 @@ xmlSecEncCtxEncryptedKeyXmlRead(
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(key->value == NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    /* initialize the operation from the key info context, as the
+     * sibling entry points do: without this a fresh (or reset) context
+     * keeps operation == xmlSecTransformOperationNone and
+     * xmlSecEncCtxEncDataNodeRead() fails, or a stale operation from a
+     * previous use encrypts instead of decrypting */
+    encCtx->operation = xmlSecEncCtxMapOperation(keyInfoCtx->operation);
+    if(encCtx->operation == xmlSecTransformOperationNone) {
+        xmlSecInternalError2("invalid operation", NULL, "operation=" XMLSEC_ENUM_FMT, XMLSEC_ENUM_CAST(keyInfoCtx->operation));
+        return(-1);
+    }
 
     /* encrypt or decrypt */
     result = xmlSecEncCtxEncryptOrDecryptToBuffer(encCtx, node);

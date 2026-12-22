@@ -996,7 +996,7 @@ xmlSecKeyValueEcAddOidPrefix(const xmlChar * curve) {
 
     oidPrefixLen = xmlStrlen(XMLSEC_KEYVALUE_EC_OID_PREFIX);
     curveLen = xmlStrlen(curve);
-    if(curveLen > (INT_MAX - oidPrefixLen - 1)) {
+    if((curveLen <= 0) || (curveLen > (INT_MAX - oidPrefixLen - 1))) {
         xmlSecInternalError("xmlSecKeyValueEcAddOidPrefix", NULL);
         return(NULL);
     }

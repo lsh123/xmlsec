@@ -1915,7 +1915,7 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
         xmlSecXmlError("xmlNodeListGetString", xmlSecNodeGetName(node));
         return(NULL);
     }
-    if(xmlStrlen(href) == 0) {
+    if((*href) == '\0') {
         xmlSecInvalidNodeAttributeError(node, xmlSecAttrAlgorithm, NULL, "empty");
         xmlFree(href);
         return(NULL);
@@ -2528,8 +2528,11 @@ xmlSecTransformDebugXmlDump(xmlSecTransformPtr transform, FILE* output) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
-                       xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformConnect(
+    xmlSecTransformPtr left,
+    xmlSecTransformPtr right,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlSecTransformDataType leftType;
     xmlSecTransformDataType rightType;
     xmlSecTransformId middleId;
@@ -2552,6 +2555,23 @@ xmlSecTransformConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
             "transform already has a neighbor, left=\"%s\"",
             xmlSecErrorsSafeString(xmlSecTransformGetName(left)));
         return(-1);
+    }
+    /* @p left and @p right must not already belong to the same chain:
+     * connecting the tail of a chain to its head would close a cycle
+     * that teardown and traversal loops cannot walk out of. Walk the
+     * chain starting at @p right (its ->next links are intact, as
+     * @p left->next == NULL was checked above) and reject if @p left
+     * is found. */
+    if((left->prev != NULL) && (right->next != NULL)) {
+        xmlSecTransformPtr cur;
+
+        for(cur = right; cur != NULL; cur = cur->next) {
+            if(cur == left) {
+                xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, xmlSecTransformGetName(left),
+                    "transforms already belong to the same chain");
+                return(-1);
+            }
+        }
     }
 
     leftType = xmlSecTransformGetDataType(left, xmlSecTransformModePop, transformCtx);

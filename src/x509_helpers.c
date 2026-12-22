@@ -669,7 +669,7 @@ xmlSecKeyX509DataValueXmlReadString(xmlChar **str, xmlNodePtr node, xmlSecKeyInf
         xmlSecInternalError("xmlSecGetNodeContentAndTrim", NULL);
         goto done;
     }
-    if(xmlStrlen(content) == 0) {
+    if((*content) == '\0') {
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE) != 0) {
             xmlSecInvalidNodeContentError(node, NULL, "empty");
             goto done;
@@ -1747,13 +1747,19 @@ done:
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecX509SerialNumberRead(const xmlChar *str, xmlSecByte *res, xmlSecSize resSize, xmlSecSize *written) {
+xmlSecX509SerialNumberRead(
+    const xmlChar *str,
+    xmlSecByte *res,
+    xmlSecSize resSize,
+    xmlSecSize *written
+) {
     unsigned char buf[XMLSEC_X509_MAX_SERIAL_NUMBER_BYTES + 1];
     size_t start;
-    size_t len;
+    size_t size;
     size_t idx;
     unsigned int digit;
     unsigned int carry;
+    int len;
 
     xmlSecAssert2(str != NULL, -1);
     xmlSecAssert2(res != NULL, -1);
@@ -1775,7 +1781,9 @@ xmlSecX509SerialNumberRead(const xmlChar *str, xmlSecByte *res, xmlSecSize resSi
      * XMLSEC_X509_MAX_SERIAL_NUMBER_CHARS - 1 decimal digits (the macro value
      * includes room for the NUL terminator); reject anything longer to avoid
      * unnecessary CPU work on untrusted input */
-    if(xmlStrlen(str) >= XMLSEC_X509_MAX_SERIAL_NUMBER_CHARS) {
+    len = xmlStrlen(str);
+    if((len <= 0) || (len >= XMLSEC_X509_MAX_SERIAL_NUMBER_CHARS)) {
+        /* xmlStrlen can overflow */
         xmlSecInvalidSizeOtherError("integer string is too long", NULL);
         return(-1);
     }
@@ -1795,11 +1803,11 @@ xmlSecX509SerialNumberRead(const xmlChar *str, xmlSecByte *res, xmlSecSize resSi
         carry = digit;
 
         /* Multiply the current value by 10 and add the next decimal digit. */
-        for(len = sizeof(buf); len > start; --len) {
+        for(size = sizeof(buf); size > start; --size) {
             unsigned int value;
 
-            value = ((unsigned int)buf[len - 1]) * 10U + carry;
-            buf[len - 1] = (unsigned char)(value & 0xFFU);
+            value = ((unsigned int)buf[size - 1]) * 10U + carry;
+            buf[size - 1] = (unsigned char)(value & 0xFFU);
             carry = value >> 8;
         }
 
@@ -1832,12 +1840,12 @@ xmlSecX509SerialNumberRead(const xmlChar *str, xmlSecByte *res, xmlSecSize resSi
 
     /* start is always in [0, sizeof(buf)-1] at this point */
     xmlSecAssert2(start < sizeof(buf), -1);
-    len = sizeof(buf) - start;
-    xmlSecAssert2(len > 0, -1);
-    xmlSecAssert2(len <= resSize, -1);
+    size = sizeof(buf) - start;
+    xmlSecAssert2(size > 0, -1);
+    xmlSecAssert2(size <= resSize, -1);
 
-    memcpy(res, buf + start, len);
-    (*written) = (xmlSecSize)len;
+    memcpy(res, buf + start, size);
+    (*written) = (xmlSecSize)size;
     return(0);
 }
 

@@ -511,6 +511,7 @@ xmlSecMSCngKeyDataImportNcryptPrivkey(BCRYPT_KEY_HANDLE hKey, NCRYPT_KEY_HANDLE*
     NCRYPT_PROV_HANDLE hProv = 0;
     PUCHAR pbBlob = NULL;
     DWORD cbBlob = 0;
+    DWORD cbBlobAlloc = 0;
     NTSTATUS status;
     int res = -1;
 
@@ -530,6 +531,7 @@ xmlSecMSCngKeyDataImportNcryptPrivkey(BCRYPT_KEY_HANDLE hKey, NCRYPT_KEY_HANDLE*
         xmlSecMallocError(cbBlob, NULL);
         goto done;
     }
+    cbBlobAlloc = cbBlob;
 
     status = BCryptExportKey(hKey, NULL, BCRYPT_PRIVATE_KEY_BLOB, pbBlob, cbBlob, &cbBlob, 0);
     if(status != STATUS_SUCCESS) {
@@ -546,6 +548,13 @@ xmlSecMSCngKeyDataImportNcryptPrivkey(BCRYPT_KEY_HANDLE hKey, NCRYPT_KEY_HANDLE*
     status = NCryptImportKey(hProv, 0, BCRYPT_PRIVATE_KEY_BLOB, NULL, hNcryptKey, pbBlob, cbBlob, 0);
     if((status != STATUS_SUCCESS) || (*hNcryptKey == 0)) {
         xmlSecMSCngNtError("NCryptImportKey", NULL, status);
+        /* NCryptImportKey does not document that the out handle is left
+         * untouched on failure; free and clear it defensively so that the
+         * caller cannot use a partially imported key */
+        if(*hNcryptKey != 0) {
+            NCryptFreeObject(*hNcryptKey);
+            *hNcryptKey = 0;
+        }
         goto done;
     }
 
@@ -554,8 +563,7 @@ xmlSecMSCngKeyDataImportNcryptPrivkey(BCRYPT_KEY_HANDLE hKey, NCRYPT_KEY_HANDLE*
 
 done:
     if(pbBlob != NULL) {
-        /* the blob contains the private key material */
-        xmlSecMemCleanse(pbBlob, cbBlob);
+        xmlSecMemCleanse(pbBlob, cbBlobAlloc);
         xmlFree(pbBlob);
     }
     if(hProv != 0) {
@@ -1214,13 +1222,26 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     }
 
     /* BCRYPT_RSAKEY_BLOB.BitLength is a DWORD, so reject modulus values whose
-     * bit count (mSize * 8) does not fit in that field. Note that this alone
-     * does not prevent the blob size arithmetic below from wrapping on 32-bit
-     * builds: peSize (the public exponent length) also participates in that
-     * arithmetic and is bounded only indirectly by allocation failure (a
-     * multi-gigabyte exponent is impractical to decode), and
-     * XMLSEC_SAFE_CAST_SIZE_TO_ULONG degenerates to an unchecked cast there. */
+     * bit count (mSize * 8) does not fit in that field. */
     if(mSize > (ULONG_MAX / 8)) {
+        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
+            "size=" XMLSEC_SIZE_FMT, mSize);
+        goto done;
+    }
+
+    /* the blob size arithmetic below must not wrap on 32-bit builds (size_t is
+     * 32-bit there): peSize (the public exponent length) is bounded only
+     * indirectly by allocation failure, so reject sizes whose sum with the
+     * blob header would overflow (XMLSEC_SAFE_CAST_SIZE_TO_ULONG degenerates
+     * to an unchecked cast on 32-bit builds) */
+    if(peSize > (XMLSEC_SIZE_MAX - sizeof(BCRYPT_RSAKEY_BLOB))) {
+        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
+            "size=" XMLSEC_SIZE_FMT, peSize);
+        goto done;
+    }
+    /* the check below relies on the one above: sizeof(header) + peSize is
+     * known to fit in size_t there, so the subtraction does not underflow */
+    if(mSize > (XMLSEC_SIZE_MAX - sizeof(BCRYPT_RSAKEY_BLOB) - peSize)) {
         xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
             "size=" XMLSEC_SIZE_FMT, mSize);
         goto done;
@@ -1642,6 +1663,15 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     }
     pubkeyData += 1;
     pubkeySize -= 1;
+
+    /* the blob size arithmetic below must not wrap on 32-bit builds (size_t is
+     * 32-bit there): reject a pubkey size whose sum with the blob header would
+     * overflow before allocating and copying the full size */
+    if(pubkeySize > (XMLSEC_SIZE_MAX - sizeof(BCRYPT_ECCKEY_BLOB))) {
+        xmlSecInternalError2("xmlSecMSCngKeyDataEcRead", xmlSecKeyDataKlassGetName(id),
+            "size=" XMLSEC_SIZE_FMT, pubkeySize);
+        goto done;
+    }
 
     /* turn the read data into a public key blob, as documented at
      * https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_ecckey_blob

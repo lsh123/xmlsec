@@ -819,6 +819,13 @@ xmlSecMSCngSignatureFixBrokenJava(xmlSecMSCngSignatureCtxPtr ctx,
         return(0);
     }
 
+    /* limitation: the total length difference alone cannot tell how many
+     * leading zeros were cut (or added) by r and s individually, so both
+     * fixes below assume that the difference is split evenly between the
+     * two halves. If the halves were trimmed or extended by different
+     * amounts, the reconstructed r/s values are wrong and the signature is
+     * rejected later by CNG (fail-closed: no verification bypass, only a
+     * possible false rejection) */
     if ((dataSize < 2 * halfSize) && (dataSize % 2 == 0)) {
         /* however some implementations (e.g. Java) cut leading zeros:
          * https://github.com/lsh123/xmlsec/issues/228 */
@@ -1472,9 +1479,12 @@ xmlSecMSCngSignatureSign(
     }
 
     /* for DSA signatures the CNG signature size is 2 * qSize, which may differ
-     * from the xmlsec size of 2 * halfSize (e.g. DSA-SHA256 with a 160-bit q
-     * key); in that case sign into a temporary buffer and convert each r/s
-     * half to the xmlsec size by zero-padding on the left */
+     * from the xmlsec size of 2 * halfSize; however xmlSecMSCngSignatureSetKey
+     * rejects keys whose q size differs from halfSize, so qSize == halfSize
+     * here and the condition below never holds in the normal flow. The
+     * conversion (sign into a temporary buffer and zero-pad each r/s half on
+     * the left to the xmlsec size) implements the general case and is kept as
+     * defensive handling */
 #ifndef XMLSEC_NO_DSA
     if((ctx->keyId == xmlSecMSCngKeyDataDsaId) && (cbSignature != (DWORD)(2 * ctx->signatureHalfSize))) {
         xmlSecByte* cngSignature;

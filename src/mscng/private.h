@@ -177,7 +177,7 @@ int                xmlSecMSCngKeyDataCertGetDhPubkey                (PCERT_PUBLI
 #endif /* defined(BCRYPT_DSA_PUBLIC_MAGIC_V2) */
 
 
-#define XMLSEC_MSCNG_DSA_MAX_CBKEY_SIZE (512U)                      /*  4096 bits, which is 512 bytes */
+#define XMLSEC_MSCNG_DSA_MAX_CBKEY_SIZE (384U)                      /*  3072 bits, which is 384 bytes: the maximum DSA key size supported by BCrypt */
 #define XMLSEC_MSCNG_DSA_MAX_P_SIZE     XMLSEC_MSCNG_DSA_MAX_CBKEY_SIZE /* same quantity as MAX_CBKEY_SIZE: keep the two in sync by aliasing */
 #define XMLSEC_MSCNG_DSA_MAX_Q_SIZE     (20U)                       /*  160 bits, which is 20 bytes */
 #define XMLSEC_MSCNG_DSA_V2_Q_SIZE      (32U)                       /*  256 bits, which is 32 bytes */

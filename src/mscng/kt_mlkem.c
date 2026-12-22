@@ -403,6 +403,7 @@ xmlSecMSCngMLKEMEncapsulate(xmlSecMSCngMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTe
         goto done;
     }
     xmlSecBufferMakeSecure(&ssBuf);
+
     ssBufData = xmlSecBufferGetData(&ssBuf);
     if(ssBufData == NULL) {
         xmlSecInternalError("xmlSecBufferGetData(ss)", NULL);
@@ -487,6 +488,7 @@ xmlSecMSCngMLKEMDecapsulate(xmlSecMSCngMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTe
         goto done;
     }
     xmlSecBufferMakeSecure(&ssBuf);
+
     ssBufData = xmlSecBufferGetData(&ssBuf);
     if(ssBufData == NULL) {
         xmlSecInternalError("xmlSecBufferGetData(ss)", NULL);

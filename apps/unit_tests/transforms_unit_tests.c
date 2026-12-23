@@ -2261,7 +2261,7 @@ testRelationshipTransformDoc(xmlSecSize count) {
     len += strlen(head);
     for(ii = 0; ii < count; ++ii) {
         int written = snprintf(xml + len, cap - len,
-            "<mdssi:RelationshipReference SourceId=\"rId%zu\"/>", (size_t)ii);
+            "<mdssi:RelationshipReference SourceId=\"" XMLSEC_SIZE_FMT "\"/>", ii);
         if((written < 0) || ((size_t)written >= cap - len)) {
             free(xml);
             return(NULL);
@@ -2311,8 +2311,8 @@ testRelationshipReadNodeCase(xmlSecSize count, int expectSuccess) {
     if(((expectSuccess != 0) && (ret >= 0)) || ((expectSuccess == 0) && (ret < 0))) {
         ok = 1;
     } else {
-        testLog("Error: readNode with %zu distinct SourceId values returned %d, "
-                "expected %s\n", (size_t)count, ret,
+        testLog("Error: readNode with " XMLSEC_SIZE_FMT " distinct SourceId values returned %d, "
+                "expected %s\n", count, ret,
                 (expectSuccess != 0) ? "success" : "failure");
     }
 

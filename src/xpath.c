@@ -11,7 +11,6 @@
  */
 #include "globals.h"
 
-#include <stdint.h>
 #include <string.h>
 
 #include <libxml/tree.h>
@@ -27,6 +26,7 @@
 #include <xmlsec/errors.h>
 
 #include "cast_helpers.h"
+#include "hash_set.h"
 
 /**
  * @brief Implements the XPath here() function.
@@ -386,121 +386,9 @@ xmlSecXPathDataListGetKlass(void) {
 typedef struct {
     xmlNodeSetPtr nodes;
     xmlSecSize maxNodes; /* maximum number of nodes to collect; 0 = unlimited */
-    xmlNodePtr* seenNodes; /* open-addressing hash set of collected node pointers */
-    xmlSecSize seenNodesSize; /* number of slots in seenNodes (a power of two, or 0) */
-    xmlSecSize seenNodesCount; /* number of occupied slots in seenNodes */
+    xmlSecPtrHashSet seenNodes; /* deduplication set of collected node pointers */
     int failed;
 } xmlSecXPathNodeSetCollectCtx;
-
-/* hashes a node pointer for the collect-callback deduplication set */
-static xmlSecSize
-xmlSecXPathNodeSetSeenNodeHash(xmlNodePtr node) {
-    uintptr_t value;
-
-    xmlSecAssert2(node != NULL, 0);
-
-    value = (uintptr_t)node;
-
-    /* mix the pointer bits: node pointers are aligned, so the low bits alone
-     * do not distinguish entries well */
-    value ^= value >> 16;
-    value *= (uintptr_t)0x7feb352dU;
-    value ^= value >> 15;
-    return((xmlSecSize)value);
-}
-
-/* grows the collect-callback seen-nodes hash set to at least one more entry */
-static int
-xmlSecXPathNodeSetSeenNodesGrow(xmlSecXPathNodeSetCollectCtx* ctx) {
-    xmlNodePtr* oldNodes;
-    xmlSecSize oldSize;
-    xmlNodePtr* newNodes;
-    xmlSecSize newSize;
-    xmlSecSize ii;
-
-    xmlSecAssert2(ctx != NULL, -1);
-
-    if(ctx->seenNodesSize == 0) {
-        newSize = 32;
-    } else {
-        if(ctx->seenNodesSize > (XMLSEC_SIZE_MAX / 2)) {
-            xmlSecInvalidSizeMoreThanError("seen nodes hash size", ctx->seenNodesSize,
-                XMLSEC_SIZE_MAX / 2, NULL);
-            return(-1);
-        }
-        newSize = ctx->seenNodesSize * 2;
-    }
-    if(newSize > (XMLSEC_SIZE_MAX / sizeof(xmlNodePtr))) {
-        xmlSecInvalidSizeMoreThanError("seen nodes hash size", newSize,
-            XMLSEC_SIZE_MAX / sizeof(xmlNodePtr), NULL);
-        return(-1);
-    }
-
-    newNodes = (xmlNodePtr*)xmlMalloc(newSize * sizeof(xmlNodePtr));
-    if(newNodes == NULL) {
-        xmlSecMallocError(newSize * sizeof(xmlNodePtr), NULL);
-        return(-1);
-    }
-    memset(newNodes, 0, newSize * sizeof(xmlNodePtr));
-
-    oldNodes = ctx->seenNodes;
-    oldSize = ctx->seenNodesSize;
-    ctx->seenNodes = newNodes;
-    ctx->seenNodesSize = newSize;
-    ctx->seenNodesCount = 0;
-
-    /* reinsert the old entries into the new table */
-    for(ii = 0; ii < oldSize; ++ii) {
-        if(oldNodes[ii] != NULL) {
-            xmlSecSize mask = newSize - 1;
-            xmlSecSize pos = xmlSecXPathNodeSetSeenNodeHash(oldNodes[ii]) & mask;
-
-            while(ctx->seenNodes[pos] != NULL) {
-                pos = (pos + 1) & mask;
-            }
-            ctx->seenNodes[pos] = oldNodes[ii];
-            ++ctx->seenNodesCount;
-        }
-    }
-    if(oldNodes != NULL) {
-        xmlFree(oldNodes);
-    }
-
-    /* done */
-    return(0);
-}
-
-/* adds @p node to the collect-callback seen-nodes hash set; returns 1 if the
- * node was added, 0 if it was already present, or -1 on error */
-static int
-xmlSecXPathNodeSetAddSeenNode(xmlSecXPathNodeSetCollectCtx* ctx, xmlNodePtr node) {
-    xmlSecSize mask;
-    xmlSecSize pos;
-
-    xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(node != NULL, -1);
-
-    /* keep the load factor at or below 50% */
-    if((ctx->seenNodesSize == 0) || (ctx->seenNodesCount >= (ctx->seenNodesSize / 2))) {
-        if(xmlSecXPathNodeSetSeenNodesGrow(ctx) < 0) {
-            return(-1);
-        }
-    }
-
-    mask = ctx->seenNodesSize - 1;
-    pos = xmlSecXPathNodeSetSeenNodeHash(node) & mask;
-    while(ctx->seenNodes[pos] != NULL) {
-        if(ctx->seenNodes[pos] == node) {
-            return(0);
-        }
-        pos = (pos + 1) & mask;
-    }
-    ctx->seenNodes[pos] = node;
-    ++ctx->seenNodesCount;
-
-    /* success */
-    return(1);
-}
 
 /* the walk callback appends every visited node to the list in @p data; returns
  * a negative value to stop the walk on an out of memory error */
@@ -526,13 +414,14 @@ xmlSecXPathNodeSetCollectCb(
      * node pointers (for namespace nodes, the declarations returned by
      * xmlGetNsList(), not XPath copies), so pointer identity is a valid
      * key for the hash set. */
-    ret = xmlSecXPathNodeSetAddSeenNode(ctx, cur);
+    ret = xmlSecPtrHashSetAdd(&ctx->seenNodes, (xmlSecPtr)cur);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecXPathNodeSetAddSeenNode", NULL);
+        xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
         ctx->failed = 1;
         return(-1);
     }
     if(ret == 0) {
+        /* duplicate found */
         return(0);
     }
     if(xmlXPathNodeSetAddUnique(ctx->nodes, cur) < 0) {
@@ -570,15 +459,15 @@ xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset, xmlSecTransformCtxPtr transform
         return(NULL);
     }
     ctx.maxNodes = transformCtx->xpathOpsLimit;
-    ctx.seenNodes = NULL;
-    ctx.seenNodesSize = 0;
-    ctx.seenNodesCount = 0;
+    if(xmlSecPtrHashSetInitialize(&ctx.seenNodes) < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetInitialize", NULL);
+        xmlXPathFreeNodeSet(ctx.nodes);
+        return(NULL);
+    }
     ctx.failed = 0;
 
     ret = xmlSecNodeSetWalk(nset, xmlSecXPathNodeSetCollectCb, &ctx);
-    if(ctx.seenNodes != NULL) {
-        xmlFree(ctx.seenNodes);
-    }
+    xmlSecPtrHashSetFinalize(&ctx.seenNodes);
     if((ret < 0) || (ctx.failed != 0)) {
         xmlXPathFreeNodeSet(ctx.nodes);
         return(NULL);

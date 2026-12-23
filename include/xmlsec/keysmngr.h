@@ -245,6 +245,8 @@ struct _xmlSecKeyStoreKlass {
 /**
  * @brief Adds @p key to the @p store.
  * @details Adds @p key to the @p store. On success, the @p store owns the @p key.
+ * Adopting a key with a name that is already present in the @p store fails
+ * with an error; keys without a name are not indexed by name.
  * @param store the pointer to key store.
  * @param key the pointer to key.
  * @return 0 on success or a negative value if an error occurs.

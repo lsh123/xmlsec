@@ -15,6 +15,11 @@ see the Copyright file in the distribution for details.
 
 ## News
 
+- **TBD**
+  The [XML Security Library 1.4.0](download.md) release includes the following changes:
+  - TODO
+  - Many other small fixes (see [commit log](https://github.com/lsh123/xmlsec/commits/xmlsec_1_4_0) for more details).
+
 - **December 29, 2026**
   The [XML Security Library 1.3.14](download.md) release includes the following changes:
   - (xmlsec-core, **not backward compatible**) ML-KEM, ML-DSA, and SLH-DSA are now enabled

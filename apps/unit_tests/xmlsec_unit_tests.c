@@ -210,6 +210,9 @@ int main(int argc, const char **argv) {
     if (test_keysdata() != 1) {
         success = 0;
     }
+    if (test_keysmngr() != 1) {
+        success = 0;
+    }
 
     /* a filter that matches no group is a user error (e.g. a typo), not a pass */
     if((g_testGroupFilter != NULL) && (g_testGroupsMatched == 0)) {

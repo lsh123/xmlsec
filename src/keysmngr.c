@@ -17,6 +17,7 @@
 #include <libxml/chvalid.h>
 #include <libxml/tree.h>
 #include <libxml/parser.h>
+#include <libxml/hash.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
@@ -28,6 +29,10 @@
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"
+
+#ifndef XMLSEC_SIMPLE_KEYS_STORE_DEFAULT_HASH_SIZE
+#define XMLSEC_SIMPLE_KEYS_STORE_DEFAULT_HASH_SIZE 32
+#endif /* XMLSEC_SIMPLE_KEYS_STORE_DEFAULT_HASH_SIZE */
 
 /******************************************************************************
  *
@@ -316,11 +321,9 @@ xmlSecKeyStoreDestroy(xmlSecKeyStorePtr store) {
  * @brief Looks up a key in the store by name.
  * @details Looks up key in the store. The caller is responsible for destroying
  * the returned key using #xmlSecKeyDestroy method.
- * If several keys match, the first match in adoption order is returned (keys
- * with duplicate names are accepted by #xmlSecSimpleKeysStoreAdoptKey, so
- * later keys with the same name are shadowed). A NULL @p name makes the
- * lookup degenerate to the context key requirements match, so a permissive
- * requirements object can return the first key in the store.
+ * A NULL @p name makes the lookup degenerate to the context key requirements
+ * match, so a permissive requirements object can return the first key in
+ * the store.
  * @param store the pointer to keys store.
  * @param name the desired key name.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; node processing context.
@@ -373,14 +376,27 @@ xmlSecKeyStoreFindKeyFromX509Data(xmlSecKeyStorePtr store, xmlSecKeyX509DataValu
  *
  * Simple Keys Store
  *
- * xmlSecKeyStore + xmlSecPtrList (keys list)
+ * xmlSecKeyStore + xmlSecPtrList (keys list, in adoption order) and an
+ * xmlHashTable indexing the named keys by their key name. The list remains
+ * the authoritative collection of the keys owned by the store (it is used
+ * by #xmlSecSimpleKeysStoreSave and #xmlSecSimpleKeysStoreGetKeys); the
+ * hash is only a lookup index into the same key objects, so its payloads
+ * are not freed separately.
  *
  *****************************************************************************/
-XMLSEC_KEY_STORE_DECLARE(SimpleKeysStore, xmlSecPtrList)
+typedef struct _xmlSecSimpleKeysStoreCtx {
+    xmlSecPtrList    keys;       /**< the keys owned by the store, in adoption order. */
+    xmlHashTablePtr  keysByName; /**< named keys indexed by key name; NULL until initialized. */
+} xmlSecSimpleKeysStoreCtx;
+
+XMLSEC_KEY_STORE_DECLARE(SimpleKeysStore, xmlSecSimpleKeysStoreCtx)
 #define xmlSecSimpleKeysStoreSize XMLSEC_KEY_STORE_SIZE(SimpleKeysStore)
 
 static int                      xmlSecSimpleKeysStoreInitialize (xmlSecKeyStorePtr store);
 static void                     xmlSecSimpleKeysStoreFinalize   (xmlSecKeyStorePtr store);
+static int                      xmlSecSimpleKeysStoreIndexKey   (xmlHashTablePtr keysByName,
+                                                                 const xmlChar* name,
+                                                                 xmlSecKeyPtr key);
 static xmlSecKeyPtr             xmlSecSimpleKeysStoreFindKey    (xmlSecKeyStorePtr store,
                                                                  const xmlChar* name,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
@@ -412,6 +428,42 @@ xmlSecSimpleKeysStoreGetKlass(void) {
     return(&xmlSecSimpleKeysStoreKlass);
 }
 
+/* Indexes @p key in @p keysByName under @p name (which must be non-NULL).
+ * Returns 1 on success, 0 if a key with the same name is already indexed
+ * (the existing entry is left untouched) and a negative value on error. */
+static int
+xmlSecSimpleKeysStoreIndexKey(xmlHashTablePtr keysByName, const xmlChar* name, xmlSecKeyPtr key) {
+    int ret;
+
+    xmlSecAssert2(keysByName != NULL, -1);
+    xmlSecAssert2(name != NULL, -1);
+    xmlSecAssert2(key != NULL, -1);
+
+#if LIBXML_VERSION >= 21300
+    /* xmlHashAdd() (new in libxml2 2.13.0) returns 1 on success, 0 if an
+     * entry with the same name already exists and -1 in case of error. */
+    ret = xmlHashAdd(keysByName, name, key);
+    if(ret < 0){
+        xmlSecXmlError("xmlHashAdd", NULL);
+        return(-1);
+    }
+    return((ret == 1) ? 1 : 0);
+#else /* LIBXML_VERSION >= 21300 */
+    /* xmlHashAddEntry() returns -1 both for a duplicate name and for an
+     * allocation failure, so check for a duplicate first to tell them apart. */
+    if(xmlHashLookup(keysByName, name) != NULL) {
+        return(0);
+    }
+    ret = xmlHashAddEntry(keysByName, name, key);
+    if(ret < 0){
+        xmlSecXmlError("xmlHashAddEntry", NULL);
+        return(-1);
+    }
+    /* key added successfully */
+    return(1);
+#endif /* LIBXML_VERSION >= 21300 */
+}
+
 /**
  * @brief Adds @p key to the @p store.
  * @details The function adopts the given key into the simple keys store.
@@ -420,6 +472,13 @@ xmlSecSimpleKeysStoreGetKlass(void) {
  * and the caller must destroy it. Do not add to the store the same key twice
  * since the store will take ownership of the key and destroy it on finalize.
  *
+ * A key with a name is indexed by that name, so adopting a second key with
+ * a name that is already present in the store fails with an error and does
+ * not change the store. Keys without a name (see #xmlSecKeyGetName) are not
+ * indexed and any number of them may be adopted. The key name must not be
+ * changed after adoption (e.g. with #xmlSecKeySetName), as the index is
+ * built from the name at adoption time.
+ *
  * @param store the pointer to simple keys store.
  * @param key the pointer to key.
  *
@@ -427,23 +486,57 @@ xmlSecSimpleKeysStoreGetKlass(void) {
  */
 int
 xmlSecSimpleKeysStoreAdoptKey(xmlSecKeyStorePtr store, xmlSecKeyPtr key) {
+    xmlSecSimpleKeysStoreCtx* ctx;
     xmlSecPtrListPtr list;
+    const xmlChar* name;
     int ret;
 
     xmlSecAssert2(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId), -1);
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(xmlSecKeyIsValid(key), -1);
 
-    list = xmlSecSimpleKeysStoreGetCtx(store);
+    ctx = xmlSecSimpleKeysStoreGetCtx(store);
+    xmlSecAssert2(ctx != NULL, -1);
+    list = &(ctx->keys);
     xmlSecAssert2(xmlSecPtrListCheckId(list, xmlSecKeyPtrListId), -1);
+    xmlSecAssert2(ctx->keysByName != NULL, -1);
 
+    /* add to the list */
     ret = xmlSecPtrListAdd(list, key);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd",
-                            xmlSecKeyStoreGetName(store));
+        xmlSecInternalError("xmlSecPtrListAdd", xmlSecKeyStoreGetName(store));
         return(-1);
     }
 
+    /* try to add to the index by name */
+    name = xmlSecKeyGetName(key);
+    if(name != NULL) {
+        ret = xmlSecSimpleKeysStoreIndexKey(ctx->keysByName, name, key);
+        if(ret == 0) {
+            xmlSecKeyPtr tmp;
+
+            xmlSecInvalidDataError("a key with the same name already exists in the keys store",
+                xmlSecKeyStoreGetName(store));
+
+            /* remove from the list */
+            tmp = xmlSecPtrListPopLast(list);
+            xmlSecAssert2(tmp == key, -1);
+
+            return(-1);
+        }
+        if(ret < 0) {
+            xmlSecKeyPtr tmp;
+
+            xmlSecInternalError("xmlSecSimpleKeysStoreIndexKey", xmlSecKeyStoreGetName(store));
+            /* remove from the list */
+            tmp = xmlSecPtrListPopLast(list);
+            xmlSecAssert2(tmp == key, -1);
+
+            return(-1);
+        }
+    }
+
+    /* done */
     return(0);
 }
 
@@ -692,7 +785,7 @@ xmlSecSimpleKeysStoreNameIsBlank(const xmlChar* name) {
 int
 xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecKeyDataType type) {
     xmlSecKeyInfoCtx keyInfoCtx;
-    xmlSecPtrListPtr list;
+    xmlSecSimpleKeysStoreCtx* ctx;
     xmlSecKeyPtr key;
     const xmlChar* name;
     xmlSecSize ii, keysSize;
@@ -708,8 +801,9 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
     xmlSecAssert2(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId), -1);
     xmlSecAssert2(filename != NULL, -1);
 
-    list = xmlSecSimpleKeysStoreGetCtx(store);
-    xmlSecAssert2(xmlSecPtrListCheckId(list, xmlSecKeyPtrListId), -1);
+    ctx = xmlSecSimpleKeysStoreGetCtx(store);
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(xmlSecPtrListCheckId(&(ctx->keys), xmlSecKeyPtrListId), -1);
 
     idsList = xmlSecKeyDataIdsGet();
     xmlSecAssert2(idsList != NULL, -1);
@@ -721,10 +815,10 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
         return(-1);
     }
 
-    keysSize = xmlSecPtrListGetSize(list);
+    keysSize = xmlSecPtrListGetSize(&(ctx->keys));
     idsSize = xmlSecPtrListGetSize(idsList);
     for(ii = 0; ii < keysSize; ++ii) {
-        key = (xmlSecKeyPtr)xmlSecPtrListGetItem(list, ii);
+        key = (xmlSecKeyPtr)xmlSecPtrListGetItem(&(ctx->keys), ii);
         if(key == NULL) {
             xmlSecInvalidDataError("NULL key in the keys store", xmlSecKeyStoreGetName(store));
             xmlFreeDoc(doc);
@@ -872,30 +966,38 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
  */
 xmlSecPtrListPtr
 xmlSecSimpleKeysStoreGetKeys(xmlSecKeyStorePtr store) {
-    xmlSecPtrListPtr list;
+    xmlSecSimpleKeysStoreCtx* ctx;
 
     xmlSecAssert2(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId), NULL);
 
-    list = xmlSecSimpleKeysStoreGetCtx(store);
-    xmlSecAssert2(xmlSecPtrListCheckId(list, xmlSecKeyPtrListId), NULL);
+    ctx = xmlSecSimpleKeysStoreGetCtx(store);
+    xmlSecAssert2(ctx != NULL, NULL);
+    xmlSecAssert2(xmlSecPtrListCheckId(&(ctx->keys), xmlSecKeyPtrListId), NULL);
 
-    return(list);
+    return(&(ctx->keys));
 }
 
 static int
 xmlSecSimpleKeysStoreInitialize(xmlSecKeyStorePtr store) {
-    xmlSecPtrListPtr list;
+    xmlSecSimpleKeysStoreCtx* ctx;
     int ret;
 
     xmlSecAssert2(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId), -1);
 
-    list = xmlSecSimpleKeysStoreGetCtx(store);
-    xmlSecAssert2(list != NULL, -1);
+    ctx = xmlSecSimpleKeysStoreGetCtx(store);
+    xmlSecAssert2(ctx != NULL, -1);
 
-    ret = xmlSecPtrListInitialize(list, xmlSecKeyPtrListId);
+    ret = xmlSecPtrListInitialize(&(ctx->keys), xmlSecKeyPtrListId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize(xmlSecKeyPtrListId)",
-                            xmlSecKeyStoreGetName(store));
+        xmlSecInternalError("xmlSecPtrListInitialize(xmlSecKeyPtrListId)", xmlSecKeyStoreGetName(store));
+        return(-1);
+    }
+
+    /* the hash table grows as keys are adopted; the payloads are the keys
+     * owned by the list, so no deallocator is needed when it is freed */
+    ctx->keysByName = xmlHashCreate(XMLSEC_SIMPLE_KEYS_STORE_DEFAULT_HASH_SIZE);
+    if(ctx->keysByName == NULL) {
+        xmlSecInternalError("xmlHashCreate", xmlSecKeyStoreGetName(store));
         return(-1);
     }
 
@@ -904,50 +1006,117 @@ xmlSecSimpleKeysStoreInitialize(xmlSecKeyStorePtr store) {
 
 static void
 xmlSecSimpleKeysStoreFinalize(xmlSecKeyStorePtr store) {
-    xmlSecPtrListPtr list;
+    xmlSecSimpleKeysStoreCtx* ctx;
 
     xmlSecAssert(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId));
 
-    list = xmlSecSimpleKeysStoreGetCtx(store);
-    xmlSecAssert(list != NULL);
+    ctx = xmlSecSimpleKeysStoreGetCtx(store);
+    xmlSecAssert(ctx != NULL);
 
-    xmlSecPtrListFinalize(list);
+    /* free the index first, before the keys it points to are destroyed;
+     * a NULL deallocator keeps the payloads (the keys) owned by the list */
+    if(ctx->keysByName != NULL) {
+        xmlHashFree(ctx->keysByName, NULL);
+        ctx->keysByName = NULL;
+    }
+
+    xmlSecPtrListFinalize(&(ctx->keys));
+}
+
+/* Checks the key for match and duplicates it if it matches.
+ * Returns 1 if a duplicate was stored in @p result, 0 if @p key does not match and
+ * a negative value on error */
+static int
+xmlSecSimpleKeysStoreCheckKeyAndDuplicateKey(
+    xmlSecKeyPtr key,
+    const xmlChar* name,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    xmlSecKeyPtr* result
+) {
+    int match;
+
+    xmlSecAssert2(key != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(result != NULL, -1);
+
+    match = xmlSecKeyMatch(key, name, &(keyInfoCtx->keyReq));
+    if(match < 0) {
+        xmlSecInternalError("xmlSecKeyMatch", NULL);
+        return(-1);
+    }
+    if(match != 1) {
+        return(0);
+    }
+
+    (*result) = xmlSecKeyDuplicate(key);
+    if((*result) == NULL) {
+        xmlSecInternalError("xmlSecKeyDuplicate", NULL);
+        return(-1);
+    }
+
+    /* done */
+    return(1);
 }
 
 static xmlSecKeyPtr
 xmlSecSimpleKeysStoreFindKey(xmlSecKeyStorePtr store, const xmlChar* name, xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecPtrListPtr list;
+    xmlSecSimpleKeysStoreCtx* ctx;
     xmlSecKeyPtr key;
+    xmlSecKeyPtr found = NULL;
     xmlSecSize pos, size;
-    int match;
+    int ret;
 
     xmlSecAssert2(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId), NULL);
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
 
-    list = xmlSecSimpleKeysStoreGetCtx(store);
-    xmlSecAssert2(xmlSecPtrListCheckId(list, xmlSecKeyPtrListId), NULL);
+    ctx = xmlSecSimpleKeysStoreGetCtx(store);
+    xmlSecAssert2(ctx != NULL, NULL);
+    xmlSecAssert2(xmlSecPtrListCheckId(&(ctx->keys), xmlSecKeyPtrListId), NULL);
+    xmlSecAssert2(ctx->keysByName != NULL, NULL);
 
-    size = xmlSecPtrListGetSize(list);
+    /* if name is specified, look it up in the index */
+    if(name != NULL) {
+        /* at most one key can be indexed under a given name, so a hash
+         * lookup finds the only candidate; unnamed keys are not indexed */
+        key = (xmlSecKeyPtr)xmlHashLookup(ctx->keysByName, name);
+        if(key == NULL) {
+            return(NULL);
+        }
+        ret = xmlSecSimpleKeysStoreCheckKeyAndDuplicateKey(key, name, keyInfoCtx, &found);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecSimpleKeysStoreCheckKeyAndDuplicateKey", xmlSecKeyStoreGetName(store));
+            return(NULL);
+        }
+        if(ret != 1) {
+            xmlSecAssert2(found == NULL, NULL);
+            return(NULL);
+        }
+        /* success */
+        return(found);
+    }
+
+    /* a NULL name matches on key requirements only, so scan the keys in
+     * adoption order (as before the name index was added) */
+    size = xmlSecPtrListGetSize(&(ctx->keys));
     for(pos = 0; pos < size; ++pos) {
-        key = (xmlSecKeyPtr)xmlSecPtrListGetItem(list, pos);
+        key = (xmlSecKeyPtr)xmlSecPtrListGetItem(&(ctx->keys), pos);
         if(key == NULL) {
             continue;
         }
-        match = xmlSecKeyMatch(key, name, &(keyInfoCtx->keyReq));
-        if(match < 0) {
-            xmlSecInternalError("xmlSecKeyMatch", xmlSecKeyStoreGetName(store));
+
+        ret = xmlSecSimpleKeysStoreCheckKeyAndDuplicateKey(key, NULL, keyInfoCtx, &found);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecSimpleKeysStoreCheckKeyAndDuplicateKey", xmlSecKeyStoreGetName(store));
             return(NULL);
         }
-        if(match == 1) {
-            xmlSecKeyPtr res;
-
-            res = xmlSecKeyDuplicate(key);
-            if(res == NULL) {
-                xmlSecInternalError("xmlSecKeyDuplicate", xmlSecKeyStoreGetName(store));
-                return(NULL);
-            }
-            return(res);
+        if(ret != 1) {
+            xmlSecAssert2(found == NULL, NULL);
+            continue;
         }
+        /* success */
+        return(found);
     }
+
+    /* no luck */
     return(NULL);
 }

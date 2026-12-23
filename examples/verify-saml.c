@@ -329,11 +329,11 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file) {
     }
 
     /* in addition, limit possible key data to valid X.509 certificates and key names */
-    if(xmlSecPtrListAdd(&(dsigCtx->keyInfoReadCtx.enabledKeyData), BAD_CAST xmlSecKeyDataX509Id) < 0) {
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(&(dsigCtx->keyInfoReadCtx), xmlSecKeyDataX509Id) < 0) {
         fprintf(stderr, "Error: failed to limit allowed key data\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&(dsigCtx->keyInfoReadCtx.enabledKeyData), BAD_CAST xmlSecKeyDataNameId) < 0) {
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(&(dsigCtx->keyInfoReadCtx), xmlSecKeyDataNameId) < 0) {
         fprintf(stderr, "Error: failed to limit allowed key data\n");
         goto done;
     }

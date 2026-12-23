@@ -156,7 +156,7 @@ struct _xmlSecDSigCtx {
     xmlSecKeyInfoCtx            keyInfoWriteCtx;  /**< the writing key context (not used for signature verification). */
     xmlSecTransformCtx          transformCtx;  /**< the &lt;dsig:SignedInfo/&gt; node processing context. */
     xmlSecTransformUriType      enabledReferenceUris;  /**< the URI types allowed for &lt;dsig:Reference/&gt; node. */
-    xmlSecPtrListPtr            enabledReferenceTransforms;  /**< the list of transforms allowed in &lt;dsig:Reference/&gt; node. */
+    xmlSecPtrHashSetPtr         enabledReferenceTransforms;  /**< the set of transforms allowed in &lt;dsig:Reference/&gt; node; NULL until the first transform is enabled. */
     xmlSecTransformCtxPreExecuteCallback referencePreExecuteCallback;  /**< the callback for &lt;dsig:Reference/&gt; node processing. */
     xmlSecTransformId           defSignMethodId;  /**< the default signing method klass. */
     xmlSecTransformId           defC14NMethodId;  /**< the default c14n method klass. */

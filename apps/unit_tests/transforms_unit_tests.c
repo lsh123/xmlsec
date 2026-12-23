@@ -23,6 +23,7 @@
 
 #include "xmlsec_unit_tests.h"
 #include <xmlsec/io.h>
+#include <xmlsec/private.h>
 #include <xmlsec/transforms.h>
 
 /******************************************************************************
@@ -579,7 +580,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled(void) {
     }
     ctx->enabledUris = xmlSecTransformUriTypeAny;
     /* a non-empty enabled transforms list that does not contain the XPointer transform */
-    if(xmlSecPtrListAdd(&(ctx->enabledTransforms), (void*)xmlSecTransformBase64Id) < 0) {
+    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -637,7 +638,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_enabled(void) {
     }
     ctx->enabledUris = xmlSecTransformUriTypeAny;
     /* a non-empty enabled transforms list that contains the XPointer transform */
-    if(xmlSecPtrListAdd(&(ctx->enabledTransforms), (void*)xmlSecTransformXPointerId) < 0) {
+    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformXPointerId) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -963,7 +964,7 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled(void) {
     }
     ctx->flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
     /* a non-empty enabled transforms list that does not contain the Visa3DHack transform */
-    if(xmlSecPtrListAdd(&(ctx->enabledTransforms), (void*)xmlSecTransformBase64Id) < 0) {
+    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -1961,6 +1962,386 @@ done:
 }
 #endif /* XMLSEC_NO_XSLT */
 
+/******************************************************************************
+ *
+ * src/transforms.c: xmlSecTransformIdsFindByHref() uses the hash index
+ * built by xmlSecTransformIdsRegister() over the global list
+ *
+ *****************************************************************************/
+/* Test-only transform klasses: the indexed lookup only inspects name,
+ * href and usage, so all method pointers can be NULL. */
+#define XMLSEC_TEST_TRANSFORM_KLASS(var, name, href, usage) \
+    static xmlSecTransformKlass var = { \
+        sizeof(xmlSecTransformKlass), \
+        sizeof(xmlSecTransform), \
+        name,                                   /* const xmlChar* name; */ \
+        href,                                   /* const xmlChar* href; */ \
+        usage,                                  /* xmlSecTransformUsage usage; */ \
+        NULL,                                   /* xmlSecTransformInitializeMethod initialize; */ \
+        NULL,                                   /* xmlSecTransformFinalizeMethod finalize; */ \
+        NULL,                                   /* xmlSecTransformNodeReadMethod readNode; */ \
+        NULL,                                   /* xmlSecTransformNodeWriteMethod writeNode; */ \
+        NULL,                                   /* xmlSecTransformSetKeyRequirementsMethod setKeyReq; */ \
+        NULL,                                   /* xmlSecTransformSetKeyMethod setKey; */ \
+        NULL,                                   /* xmlSecTransformVerifyMethod verify; */ \
+        NULL,                                   /* xmlSecTransformGetDataTypeMethod getDataType; */ \
+        NULL,                                   /* xmlSecTransformPushBinMethod pushBin; */ \
+        NULL,                                   /* xmlSecTransformPopBinMethod popBin; */ \
+        NULL,                                   /* xmlSecTransformPushXmlMethod pushXml; */ \
+        NULL,                                   /* xmlSecTransformPopXmlMethod popXml; */ \
+        NULL,                                   /* xmlSecTransformExecuteMethod execute; */ \
+        NULL,                                   /* void* reserved0; */ \
+        NULL,                                   /* void* reserved1; */ \
+    };
+
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformKlass,
+    BAD_CAST "test-transform", BAD_CAST "urn:xmlsec:test:transform",
+    xmlSecTransformUsageDSigTransform)
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformSameHrefKlass,
+    BAD_CAST "test-transform-same-href", BAD_CAST "urn:xmlsec:test:transform",
+    xmlSecTransformUsageDigestMethod)
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformNoHrefKlass,
+    BAD_CAST "test-transform-no-href", NULL,
+    xmlSecTransformUsageDSigTransform)
+
+static void
+test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
+    testStart("xmlSecTransformIdsFindByHref: indexed href lookup");
+
+    /* before xmlSecTransformIdsInit() there is no index yet */
+    if(xmlSecTransformIdsFindByHref(xmlSecHrefBase64, xmlSecTransformUsageDSigTransform)
+            != xmlSecTransformIdUnknown) {
+        testLog("Error: a lookup before initialization should return xmlSecTransformIdUnknown\n");
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecTransformIdsInit() < 0) {
+        testLog("Error: xmlSecTransformIdsInit failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+#define TEST_TRANSFORM_CHECK(cond, msg) do { \
+        if(!(cond)) { \
+            xmlSecTransformIdsShutdown(); \
+            testLog("Error: %s\n", msg); \
+            testFinishedFailure(); \
+            return; \
+        } \
+    } while(0)
+
+    /* built-in klasses registered by xmlSecTransformIdsInit() */
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(xmlSecHrefBase64,
+            xmlSecTransformUsageDSigTransform) == xmlSecTransformBase64Id,
+        "Base64 should be found by href");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(xmlSecHrefBase64,
+            xmlSecTransformUsageDigestMethod) == xmlSecTransformIdUnknown,
+        "Base64 should not be found for an unsupported usage");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(xmlSecHrefC14N,
+            xmlSecTransformUsageC14NMethod) == xmlSecTransformInclC14NId,
+        "inclusive C14N should be found for C14N usage");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(xmlSecHrefC14N,
+            xmlSecTransformUsageDSigTransform) == xmlSecTransformInclC14NId,
+        "inclusive C14N should be found for dsig:Transform usage");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(xmlSecHrefC14N,
+            xmlSecTransformUsageDigestMethod) == xmlSecTransformIdUnknown,
+        "inclusive C14N should not be found for DigestMethod usage");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:unknown",
+            xmlSecTransformUsageDSigTransform) == xmlSecTransformIdUnknown,
+        "unknown href should not be found");
+
+    /* custom klasses: registering the same klass twice is a no-op, and the
+     * first klass registered for a href keeps the index entry */
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformKlass) == 0,
+        "failed to register the custom transform klass");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformKlass) == 0,
+        "re-registering the same klass should be a no-op");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformSameHrefKlass) == 0,
+        "failed to register the custom transform klass with the same href");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) == 0,
+        "failed to register the custom transform klass without an href");
+
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform",
+            xmlSecTransformUsageDSigTransform) == (xmlSecTransformId)&xmlSecTestTransformKlass,
+        "custom transform should be found by href");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform",
+            xmlSecTransformUsageDigestMethod) == xmlSecTransformIdUnknown,
+        "the first klass for a href should keep the entry, so the second one is not found");
+    /* the no-href klass is still in the global list */
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdListFind(xmlSecTransformIdsGet(),
+            (xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) == 1,
+        "no-href klass should be in the global list");
+
+#undef TEST_TRANSFORM_CHECK
+
+    xmlSecTransformIdsShutdown();
+
+    /* after shutdown the index is gone again */
+    if(xmlSecTransformIdsFindByHref(xmlSecHrefBase64, xmlSecTransformUsageDSigTransform)
+            != xmlSecTransformIdUnknown) {
+        testLog("Error: a lookup after shutdown should return xmlSecTransformIdUnknown\n");
+        testFinishedFailure();
+        return;
+    }
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ *
+ * xmlSecTransformCtxAddEnabledTransform() /
+ * xmlSecTransformCtxIsEnabledTransform()
+ *
+ *****************************************************************************/
+static void
+test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformCtxPtr copy;
+
+    testStart("xmlSecTransformCtxAddEnabledTransform/IsEnabledTransform: hash set enabled transforms");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* the enabled set is created lazily: a fresh context has none yet */
+    if(ctx->enabledTransforms != NULL) {
+        testLog("Error: a new context should not have an enabled transforms set yet\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* an empty enabled set means all transforms are enabled */
+    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformBase64Id) != 1) {
+        testLog("Error: a transform should be enabled when the enabled set is empty\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformXPointerId) != 1) {
+        testLog("Error: another transform should be enabled when the enabled set is empty\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
+        testLog("Error: failed to add a transform to the enabled set\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(ctx->enabledTransforms == NULL) {
+        testLog("Error: adding a transform should create the enabled set\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    /* adding the same transform again is a no-op */
+    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
+        testLog("Error: re-adding the same transform should succeed\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecPtrHashSetGetSize(ctx->enabledTransforms) != 1) {
+        testLog("Error: the enabled set should hold the transform only once\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformBase64Id) != 1) {
+        testLog("Error: the added transform should be enabled\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformXPointerId) != 0) {
+        testLog("Error: a transform not in a non-empty enabled set should be disabled\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformIdUnknown) >= 0) {
+        testLog("Error: an unknown transform id should be rejected\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* copying user preferences copies the enabled set */
+    copy = transformsTestCreateCtx();
+    if(copy == NULL) {
+        testLog("Error: failed to create a copy context\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxCopyUserPref(copy, ctx) < 0) {
+        testLog("Error: xmlSecTransformCtxCopyUserPref failed\n");
+        transformsTestCleanup(NULL, copy);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if((xmlSecTransformCtxIsEnabledTransform(copy, xmlSecTransformBase64Id) != 1) ||
+       (xmlSecTransformCtxIsEnabledTransform(copy, xmlSecTransformXPointerId) != 0) ||
+       (xmlSecPtrHashSetGetSize(copy->enabledTransforms) != 1)) {
+        testLog("Error: the copied enabled set should match the source\n");
+        transformsTestCleanup(NULL, copy);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestCleanup(NULL, copy);
+
+    /* copying from a context without an enabled set leaves the destination
+     * without one too */
+    copy = transformsTestCreateCtx();
+    if(copy == NULL) {
+        testLog("Error: failed to create a second copy context\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxCopyUserPref(ctx, copy) < 0) {
+        testLog("Error: xmlSecTransformCtxCopyUserPref from an empty context failed\n");
+        transformsTestCleanup(NULL, copy);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if((ctx->enabledTransforms != NULL) ||
+       (xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformBase64Id) != 1)) {
+        testLog("Error: copying from an empty context should clear the enabled set\n");
+        transformsTestCleanup(NULL, copy);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestCleanup(NULL, copy);
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ * Relationship transform: the number of distinct SourceId values is capped
+ * at XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS
+ *
+ * readNode() collects the SourceId values from the RelationshipReference
+ * children into a hash table; only distinct SourceId values count against
+ * the cap enforced by xmlSecRelationshipCtxAddSourceId(). Exactly the cap
+ * must be accepted and one more distinct value must be rejected.
+ *****************************************************************************/
+static xmlDocPtr
+testRelationshipTransformDoc(xmlSecSize count) {
+    static const char head[] =
+        "<Transform xmlns:mdssi=\"http://schemas.openxmlformats.org/package/2006/digital-signature\" "
+        "Algorithm=\"http://schemas.openxmlformats.org/package/2006/RelationshipTransform\">";
+    static const char tail[] = "</Transform>";
+    char* xml;
+    size_t cap;
+    size_t len;
+    xmlSecSize ii;
+    xmlDocPtr doc;
+
+    cap = sizeof(head) + sizeof(tail) + count * 128 + 1;
+    xml = (char*)malloc(cap);
+    if(xml == NULL) {
+        testLog("Error: failed to allocate the transform XML\n");
+        return(NULL);
+    }
+    len = 0;
+    if(snprintf(xml + len, cap - len, "%s", head) < 0) {
+        free(xml);
+        return(NULL);
+    }
+    len += strlen(head);
+    for(ii = 0; ii < count; ++ii) {
+        int written = snprintf(xml + len, cap - len,
+            "<mdssi:RelationshipReference SourceId=\"rId%zu\"/>", (size_t)ii);
+        if((written < 0) || ((size_t)written >= cap - len)) {
+            free(xml);
+            return(NULL);
+        }
+        len += (size_t)written;
+    }
+    if(snprintf(xml + len, cap - len, "%s", tail) < 0) {
+        free(xml);
+        return(NULL);
+    }
+
+    doc = xmlReadMemory(xml, (int)(len + strlen(tail)), "relationship-transform.xml", NULL,
+        XML_PARSE_NONET | XML_PARSE_NOBLANKS);
+    free(xml);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the relationship transform XML\n");
+    }
+    return(doc);
+}
+
+static int
+testRelationshipReadNodeCase(xmlSecSize count, int expectSuccess) {
+    xmlDocPtr doc;
+    xmlSecTransformPtr transform;
+    xmlSecTransformCtxPtr transformCtx;
+    int ret;
+    int ok = 0;
+
+    doc = testRelationshipTransformDoc(count);
+    if(doc == NULL) {
+        return(-1);
+    }
+    transformCtx = transformsTestCreateCtx();
+    if(transformCtx == NULL) {
+        xmlFreeDoc(doc);
+        return(-1);
+    }
+    transform = xmlSecTransformCreate(xmlSecTransformRelationshipGetKlass());
+    if(transform == NULL) {
+        testLog("Error: failed to create the relationship transform\n");
+        xmlSecTransformCtxDestroy(transformCtx);
+        xmlFreeDoc(doc);
+        return(-1);
+    }
+
+    ret = (transform->id->readNode)(transform, xmlDocGetRootElement(doc), transformCtx);
+    if(((expectSuccess != 0) && (ret >= 0)) || ((expectSuccess == 0) && (ret < 0))) {
+        ok = 1;
+    } else {
+        testLog("Error: readNode with %zu distinct SourceId values returned %d, "
+                "expected %s\n", (size_t)count, ret,
+                (expectSuccess != 0) ? "success" : "failure");
+    }
+
+    xmlSecTransformDestroy(transform);
+    xmlSecTransformCtxDestroy(transformCtx);
+    xmlFreeDoc(doc);
+    return(ok);
+}
+
+static void
+test_xmlSecTransformRelationship_sourceIdLimit(void) {
+    int ok = 1;
+
+    testStart("Relationship: SourceId limit");
+
+    if(testRelationshipReadNodeCase(XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS, 1) != 1) {
+        ok = 0;
+    }
+    if(testRelationshipReadNodeCase(XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS + 1, 0) != 1) {
+        ok = 0;
+    }
+
+    if(ok == 1) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
 int
 test_transforms(void) {
     int success = 1;
@@ -2021,6 +2402,18 @@ test_transforms(void) {
 
     testGroupStart("xmlSecTransformXPath2");
     test_xmlSecTransformXPath2_subtractNullInputUsesFullDocument();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformCtxEnabledTransforms");
+    test_xmlSecTransformCtxEnabledTransforms_helpers();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformIdsFindByHref");
+    test_xmlSecTransformIdsFindByHref_indexed_lookup();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformRelationshipSourceIds");
+    test_xmlSecTransformRelationship_sourceIdLimit();
     if(testGroupFinished() != 1) { success = 0; }
 
 #ifndef XMLSEC_NO_XSLT

@@ -14,7 +14,7 @@
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
-#include "../../src/hash_set.h"
+#include <xmlsec/hash_set.h>
 
 static void test_ptr_hash_set_initialize_finalize(void);
 static void test_ptr_hash_set_initial_size_power_of_two(void);
@@ -27,6 +27,8 @@ static void test_ptr_hash_set_null_arguments(void);
 static void test_ptr_hash_set_finalize_then_add_without_initialize(void);
 static void test_ptr_hash_set_growth(void);
 static void test_ptr_hash_set_finalize_resets(void);
+static void test_ptr_hash_set_is_empty(void);
+static void test_ptr_hash_set_duplicate(void);
 
 static void
 test_ptr_hash_set_initialize_finalize(void) {
@@ -551,6 +553,135 @@ done:
     testFinishedFailure();
 }
 
+static void
+test_ptr_hash_set_is_empty(void) {
+    xmlSecPtrHashSet set;
+    int value = 42;
+
+    memset(&set, 0, sizeof(set));
+
+    testStart("xmlSecPtrHashSetIsEmpty");
+
+    if(xmlSecPtrHashSetIsEmpty(NULL) != 1) {
+        testLog("Error: a NULL hash set should be considered empty\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecPtrHashSetIsEmpty(&set) != 1) {
+        testLog("Error: a zeroed hash set should be empty\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecPtrHashSetInitialize(&set) < 0) {
+        testLog("Error: xmlSecPtrHashSetInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecPtrHashSetIsEmpty(&set) != 1) {
+        testLog("Error: a newly initialized hash set should be empty\n");
+        xmlSecPtrHashSetFinalize(&set);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&value) < 0) {
+        testLog("Error: xmlSecPtrHashSetAdd failed\n");
+        xmlSecPtrHashSetFinalize(&set);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecPtrHashSetIsEmpty(&set) != 0) {
+        testLog("Error: a hash set holding a pointer should not be empty\n");
+        xmlSecPtrHashSetFinalize(&set);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecPtrHashSetFinalize(&set);
+    if(xmlSecPtrHashSetIsEmpty(&set) != 1) {
+        testLog("Error: a finalized hash set should be empty\n");
+        testFinishedFailure();
+        return;
+    }
+    testFinishedSuccess();
+}
+
+static void
+test_ptr_hash_set_duplicate(void) {
+    xmlSecPtrHashSetPtr set = NULL;
+    xmlSecPtrHashSetPtr copy = NULL;
+    int values[3] = { 1, 2, 3 };
+    int absent = 4;
+
+    testStart("xmlSecPtrHashSetDuplicate");
+
+    if(xmlSecPtrHashSetDuplicate(NULL) != NULL) {
+        testLog("Error: duplicating a NULL hash set should return NULL\n");
+        testFinishedFailure();
+        return;
+    }
+
+    set = xmlSecPtrHashSetCreate();
+    if(set == NULL) {
+        testLog("Error: xmlSecPtrHashSetCreate failed\n");
+        testFinishedFailure();
+        return;
+    }
+    copy = xmlSecPtrHashSetDuplicate(set);
+    if(copy == NULL) {
+        testLog("Error: duplicating an empty hash set should return a new empty hash set\n");
+        xmlSecPtrHashSetDestroy(set);
+        testFinishedFailure();
+        return;
+    }
+    if((xmlSecPtrHashSetIsEmpty(copy) != 1) || (xmlSecPtrHashSetGetSize(copy) != 0)) {
+        testLog("Error: the duplicate of an empty hash set should be empty\n");
+        xmlSecPtrHashSetDestroy(copy);
+        xmlSecPtrHashSetDestroy(set);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecPtrHashSetDestroy(copy);
+    copy = NULL;
+
+    if((xmlSecPtrHashSetAdd(set, (xmlSecPtr)&values[0]) != 1) ||
+       (xmlSecPtrHashSetAdd(set, (xmlSecPtr)&values[1]) != 1) ||
+       (xmlSecPtrHashSetAdd(set, (xmlSecPtr)&values[2]) != 1)) {
+        testLog("Error: failed to add pointers to the hash set\n");
+        xmlSecPtrHashSetDestroy(set);
+        testFinishedFailure();
+        return;
+    }
+    copy = xmlSecPtrHashSetDuplicate(set);
+    if(copy == NULL) {
+        testLog("Error: xmlSecPtrHashSetDuplicate failed\n");
+        xmlSecPtrHashSetDestroy(set);
+        testFinishedFailure();
+        return;
+    }
+    if((xmlSecPtrHashSetGetSize(copy) != 3) ||
+       (xmlSecPtrHashSetContains(copy, (xmlSecPtr)&values[0]) != 1) ||
+       (xmlSecPtrHashSetContains(copy, (xmlSecPtr)&values[1]) != 1) ||
+       (xmlSecPtrHashSetContains(copy, (xmlSecPtr)&values[2]) != 1) ||
+       (xmlSecPtrHashSetContains(copy, (xmlSecPtr)&absent) != 0)) {
+        testLog("Error: the duplicate should hold exactly the source pointers\n");
+        xmlSecPtrHashSetDestroy(copy);
+        xmlSecPtrHashSetDestroy(set);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the duplicate is independent: destroying the source keeps the copy */
+    xmlSecPtrHashSetDestroy(set);
+    if((xmlSecPtrHashSetGetSize(copy) != 3) ||
+       (xmlSecPtrHashSetContains(copy, (xmlSecPtr)&values[1]) != 1)) {
+        testLog("Error: the duplicate should survive destroying the source\n");
+        xmlSecPtrHashSetDestroy(copy);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecPtrHashSetDestroy(copy);
+    testFinishedSuccess();
+}
+
 int
 test_hash_set(void) {
     testGroupStart("hash set");
@@ -566,6 +697,8 @@ test_hash_set(void) {
     test_ptr_hash_set_finalize_then_add_without_initialize();
     test_ptr_hash_set_growth();
     test_ptr_hash_set_finalize_resets();
+    test_ptr_hash_set_is_empty();
+    test_ptr_hash_set_duplicate();
 
     return(testGroupFinished());
 }

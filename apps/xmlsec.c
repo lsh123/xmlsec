@@ -2463,7 +2463,7 @@ xmlSecAppListKeyData(void) {
 
 static int
 xmlSecAppCheckKeyData(const char * name) {
-    if(xmlSecKeyDataIdListFindByName(xmlSecKeyDataIdsGet(), BAD_CAST name, xmlSecKeyDataUsageAny) == xmlSecKeyDataIdUnknown) {
+    if(xmlSecKeyDataIdsFindByName(BAD_CAST name, xmlSecKeyDataUsageAny) == xmlSecKeyDataIdUnknown) {
         return -1;
     }
     return 0;
@@ -2570,12 +2570,12 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
         }
 
         for(p = value->strListValue; (p != NULL) && ((*p) != '\0'); p += strlen(p) + 1) {
-            dataId = xmlSecKeyDataIdListFindByName(xmlSecKeyDataIdsGet(), BAD_CAST p, xmlSecKeyDataUsageAny);
+            dataId = xmlSecKeyDataIdsFindByName(BAD_CAST p, xmlSecKeyDataUsageAny);
             if(dataId == xmlSecKeyDataIdUnknown) {
                 fprintf(stderr, "Error: key data \"%s\" is unknown.\n", p);
                 return(-1);
             }
-            ret = xmlSecPtrListAdd(&(keyInfoCtx->enabledKeyData), (const xmlSecPtr)dataId);
+            ret = xmlSecKeyInfoCtxAddEnabledKeyData(keyInfoCtx, dataId);
             if(ret < 0) {
                 fprintf(stderr, "Error: failed to enable key data \"%s\".\n", p);
                 return(-1);

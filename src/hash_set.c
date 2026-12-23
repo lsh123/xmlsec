@@ -15,8 +15,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
-
-#include "hash_set.h"
+#include <xmlsec/hash_set.h>
 
 
 /**
@@ -233,6 +232,41 @@ xmlSecPtrHashSetDestroy(xmlSecPtrHashSetPtr set) {
 }
 
 /**
+ * @brief Creates a new copy of @p set.
+ * @details Creates a new hash set holding the same pointers as @p set
+ * (the pointers themselves are shared, not duplicated). An empty @p set
+ * produces a new empty hash set.
+ * @param set the pointer to the hash set to duplicate.
+ * @return pointer to the newly allocated hash set or NULL if an error occurs.
+ */
+xmlSecPtrHashSetPtr
+xmlSecPtrHashSetDuplicate(xmlSecPtrHashSetPtr set) {
+    xmlSecPtrHashSetPtr newSet;
+    xmlSecSize ii;
+    int ret;
+
+    xmlSecAssert2(set != NULL, NULL);
+
+    newSet = xmlSecPtrHashSetCreate();
+    if(newSet == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        return(NULL);
+    }
+    for(ii = 0; ii < set->size; ++ii) {
+        if(set->data[ii] == NULL) {
+            continue;
+        }
+        ret = xmlSecPtrHashSetAdd(newSet, set->data[ii]);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
+            xmlSecPtrHashSetDestroy(newSet);
+            return(NULL);
+        }
+    }
+    return(newSet);
+}
+
+/**
  * @brief Adds @p ptr to the hash set.
  * @details Adds @p ptr to @p set if it is not already present. The hash set
  * does not take ownership of @p ptr.
@@ -336,4 +370,14 @@ xmlSecPtrHashSetGetSize(xmlSecPtrHashSetPtr set) {
     xmlSecAssert2(set != NULL, 0);
 
     return(set->count);
+}
+
+/**
+ * @brief Checks whether a hash set is empty.
+ * @param set the pointer to the hash set (might be NULL).
+ * @return 1 if @p set holds no pointers (or is NULL), 0 otherwise.
+ */
+int
+xmlSecPtrHashSetIsEmpty(xmlSecPtrHashSetPtr set) {
+    return(((set == NULL) || (set->count == 0)) ? 1 : 0);
 }

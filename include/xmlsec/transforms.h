@@ -24,6 +24,7 @@
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
+#include <xmlsec/hash_set.h>
 #include <xmlsec/list.h>
 #include <xmlsec/nodeset.h>
 #include <xmlsec/keys.h>
@@ -301,7 +302,7 @@ struct _xmlSecTransformCtx {
     xmlSecSize                                  xpathOpsLimit;  /**< the limit on the number of XPath operations per XPath expression performed by XPath, XPath2 and XPointer transforms; also bounds the size of the node set materialized by the XPath2 union clip (if 0 then the limits are disabled). */
     xmlSecSize                                  maxTransforms;  /**< the limit on the number of <dsig:Transforms /> child elements (ie <dsig:Transform /> elements) processed when reading (if 0 then the limit check is disabled). */
     xmlSecTransformUriType                      enabledUris;  /**< the allowed transform data source uri types. By default only the Empty and SameDocument URI types are enabled; dereferencing local or remote URIs requires explicit opt-in. */
-    xmlSecPtrList                               enabledTransforms;  /**< the list of enabled transforms; if the list is empty (default) then all registered transforms are enabled. */
+    xmlSecPtrHashSetPtr                         enabledTransforms;  /**< the set of enabled transforms; NULL until the first transform is enabled (see #xmlSecTransformCtxAddEnabledTransform); if NULL or empty (default) then all registered transforms are enabled. */
     xmlSecTransformCtxPreExecuteCallback        preExecCallback;  /**< the callback called after preparing the transform chain and right before actual data processing; application can use this callback to change transforms parameters, insert additional transforms in the chain or do additional validation (and abort transform execution if needed). */
 
     /* used by Key Agreement transforms */
@@ -327,6 +328,12 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxFinalize      (xmlSecT
 XMLSEC_EXPORT void                      xmlSecTransformCtxReset         (xmlSecTransformCtxPtr ctx);
 XMLSEC_EXPORT int                       xmlSecTransformCtxCopyUserPref  (xmlSecTransformCtxPtr dst,
                                                                          xmlSecTransformCtxPtr src);
+XMLSEC_EXPORT int                       xmlSecTransformCtxAddEnabledTransform
+                                                                        (xmlSecTransformCtxPtr ctx,
+                                                                         xmlSecTransformId transformId);
+XMLSEC_EXPORT int                       xmlSecTransformCtxIsEnabledTransform
+                                                                        (xmlSecTransformCtxPtr ctx,
+                                                                         xmlSecTransformId transformId);
 XMLSEC_EXPORT int                       xmlSecTransformCtxSetUri        (xmlSecTransformCtxPtr ctx,
                                                                          const xmlChar* uri,
                                                                          xmlNodePtr hereNode);
@@ -334,9 +341,11 @@ XMLSEC_EXPORT int                       xmlSecTransformCtxAppend        (xmlSecT
                                                                          xmlSecTransformPtr transform);
 XMLSEC_EXPORT int                       xmlSecTransformCtxPrepend       (xmlSecTransformCtxPtr ctx,
                                                                          xmlSecTransformPtr transform);
-XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxCreateAndAppend(xmlSecTransformCtxPtr ctx,
+XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxCreateAndAppend
+                                                                        (xmlSecTransformCtxPtr ctx,
                                                                          xmlSecTransformId id);
-XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxCreateAndPrepend(xmlSecTransformCtxPtr ctx,
+XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxCreateAndPrepend
+                                                                        (xmlSecTransformCtxPtr ctx,
                                                                          xmlSecTransformId id);
 XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxNodeRead      (xmlSecTransformCtxPtr ctx,
                                                                          xmlNodePtr node,
@@ -801,6 +810,11 @@ XMLSEC_EXPORT int               xmlSecTransformIdListFind       (xmlSecPtrListPt
 XMLSEC_EXPORT xmlSecTransformId xmlSecTransformIdListFindByHref (xmlSecPtrListPtr list,
                                                                  const xmlChar* href,
                                                                  xmlSecTransformUsage usage);
+/* Global-list version of xmlSecTransformIdListFindByHref(), using the href
+ * hash index built by xmlSecTransformIdsRegister() over
+ * xmlSecTransformIdsGet() instead of scanning the list. */
+XMLSEC_EXPORT xmlSecTransformId xmlSecTransformIdsFindByHref    (const xmlChar* href,
+                                                                  xmlSecTransformUsage usage);
 XMLSEC_EXPORT xmlSecTransformId xmlSecTransformIdListFindByName (xmlSecPtrListPtr list,
                                                                  const xmlChar* name,
                                                                  xmlSecTransformUsage usage);

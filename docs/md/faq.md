@@ -155,8 +155,11 @@ There might be multiple reasons for the "key cannot be found" error:
   `DEREncodedKeyValue` nodes are disabled by default. Yet, in some use cases the use of these nodes in XML file
   can be appropriate. If you verify that these nodes do not present security concerns for your application, then you can
   re-enable `KeyValue` and `DEREncodedKeyValue` nodes using the `--enabled-key-data` option
-  for the [xmlsec command line utility](xmlsec-man.md), or by setting the `keyInfoCtx->enabledKeyData`
-  parameter in your application.
+  for the [xmlsec command line utility](xmlsec-man.md), or by adding the relevant key data
+  klasses (for example, `xmlSecKeyDataValueId` for `<dsig:KeyValue/>`) to a KeyInfo context
+  with `xmlSecKeyInfoCtxAddEnabledKeyData()` in your application. Note that a non-empty local
+  list of enabled key data replaces the global enabled list, so add every key data klass that
+  should be accepted.
   For example, `--enabled-key-data rsa,key-value,x509` will populate an `<RSAKeyValue>` element (and keep
   `<X509Data>` enabled) when the template contains matching `<KeyValue/>` and `<X509Data/>` placeholders.
   **THIS OPTION IS NOT SECURE AND IT IS NOT RECOMMENDED FOR PRODUCTION USE CASES.**

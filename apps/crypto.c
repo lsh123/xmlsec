@@ -407,9 +407,9 @@ xmlSecAppCryptoSimpleKeysMngrBinaryKeyLoad(xmlSecKeysMngrPtr mngr, const char* k
     xmlSecAssert2(filename != NULL, -1);
 
     /* find requested data */
-    dataId = xmlSecKeyDataIdListFindByName(xmlSecKeyDataIdsGet(), BAD_CAST keyKlass, xmlSecKeyDataUsageReadFromFile);
+    dataId = xmlSecKeyDataIdsFindByName(BAD_CAST keyKlass, xmlSecKeyDataUsageReadFromFile);
     if(dataId == xmlSecKeyDataIdUnknown) {
-        fprintf(stderr, "Error: xmlSecKeyDataIdListFindByName failed: keyKlass=%s\n",
+        fprintf(stderr, "Error: xmlSecKeyDataIdsFindByName failed: keyKlass=%s\n",
                 xmlSecErrorsSafeString(keyKlass));
         return(-1);
     }

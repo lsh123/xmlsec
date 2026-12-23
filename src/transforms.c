@@ -44,11 +44,13 @@
 #include <stddef.h>
 
 #include <libxml/tree.h>
+#include <libxml/hash.h>
 #include <libxml/xpath.h>
 #include <libxml/xpointer.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
+#include <xmlsec/hash_set.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
@@ -79,6 +81,20 @@
  * unloaded these pointers become dangling. */
 static xmlSecPtrList xmlSecAllTransformIds;
 
+#ifndef XMLSEC_TRANSFORM_IDS_HASH_SIZE
+#define XMLSEC_TRANSFORM_IDS_HASH_SIZE 32
+#endif /* XMLSEC_TRANSFORM_IDS_HASH_SIZE */
+
+/* Lookup index into xmlSecAllTransformIds (see the note above): the list
+ * remains the authoritative collection of the registered klasses, the hash
+ * only maps a href to the klass in the list, so its payloads are borrowed
+ * pointers owned by the klasses themselves and are not freed separately.
+ * A href is unique among the registered klasses (see
+ * xmlSecTransformIdsRegister()), so each hash entry holds a single klass;
+ * the first klass registered for a href keeps the entry. Klasses with no
+ * href are not present in the index. */
+static xmlHashTablePtr xmlSecTransformIdsByHref;
+
 
 /**
  * @brief Gets global registered transform klasses list.
@@ -108,9 +124,22 @@ xmlSecTransformIdsInit(void) {
         return(-1);
     }
 
+    xmlSecTransformIdsByHref = xmlHashCreate(XMLSEC_TRANSFORM_IDS_HASH_SIZE);
+    if(xmlSecTransformIdsByHref == NULL) {
+        xmlSecInternalError("xmlHashCreate(&xmlSecTransformIdsByHref)", NULL);
+        xmlSecPtrListFinalize(xmlSecTransformIdsGet());
+        return(-1);
+    }
+
     ret = xmlSecTransformIdsRegisterDefault();
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformIdsRegisterDefault", NULL);
+
+        /* undo the list and index initialization so that a failed
+         * initialization can be retried */
+        xmlHashFree(xmlSecTransformIdsByHref, NULL);
+        xmlSecTransformIdsByHref = NULL;
+        xmlSecPtrListFinalize(xmlSecTransformIdsGet());
         return(-1);
     }
 
@@ -136,18 +165,52 @@ xmlSecTransformIdsShutdown(void) {
     xmlSecTransformXsltShutdown();
 #endif /* XMLSEC_NO_XSLT */
 
+    /* free the index first, before the list it points into is torn down;
+     * a NULL deallocator keeps the payloads (the klasses) owned by the
+     * klasses themselves */
+    if(xmlSecTransformIdsByHref != NULL) {
+        xmlHashFree(xmlSecTransformIdsByHref, NULL);
+        xmlSecTransformIdsByHref = NULL;
+    }
     xmlSecPtrListFinalize(xmlSecTransformIdsGet());
+}
+
+/* Indexes @p id in xmlSecTransformIdsByHref under its href. The href is
+ * unique among the registered klasses, so an existing entry (from a klass
+ * registered earlier for the same href) is left untouched: the first
+ * registered klass keeps the entry, matching the first-match order of a
+ * linear scan of the list. Returns 0 on success and a negative value
+ * on error. */
+static int
+xmlSecTransformIdsIndexByHref(xmlSecTransformId id) {
+    int ret;
+
+    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    xmlSecAssert2(id->href != NULL, -1);
+    xmlSecAssert2(xmlSecTransformIdsByHref != NULL, -1);
+
+    if(xmlHashLookup(xmlSecTransformIdsByHref, id->href) != NULL) {
+        return(0);
+    }
+
+    ret = xmlHashAddEntry(xmlSecTransformIdsByHref, id->href, (void*)id);
+    if(ret < 0) {
+        xmlSecXmlError("xmlHashAddEntry", xmlSecTransformKlassGetName(id));
+        return(-1);
+    }
+    return(0);
 }
 
 /**
  * @brief Registers a transform klass in the global list.
- * @details Registers @p id in the global list of transform klasses. Registering the
- * same klass more than once is a no-op: the list is shared by the whole process and
- * is never trimmed (there is no unregistration API), so an application that registers
+ * @details Registers @p id in the global list of transform klasses and indexes
+ * it by href for #xmlSecTransformIdsFindByHref(). Registering the same klass
+ * more than once is a no-op: the list is shared by the whole process and is
+ * never trimmed (there is no unregistration API), so an application that registers
  * its custom klasses every time it sets up a keys manager must not grow the list
- * forever. Lookups scan the list linearly and the first klass matching the requested
- * href/name wins, so registering two different klasses for the same href and usage is
- * not supported: the second one would never be used.
+ * forever. The first klass matching the requested href/name wins, so registering
+ * two different klasses for the same href and usage is not supported: the
+ * second one would never be used.
  *
  * Note: this function is not thread safe: it modifies a process-wide list and must
  * not be called while another thread is using the library (register the custom
@@ -182,7 +245,53 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
         return(-1);
     }
 
+    if(id->href != NULL) {
+        ret = xmlSecTransformIdsIndexByHref(id);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecTransformIdsIndexByHref",
+                                xmlSecTransformKlassGetName(id));
+
+            /* roll back the add to the list: the klass was just appended,
+             * so it is the last item in the list */
+            if(xmlSecPtrListPopLast(xmlSecTransformIdsGet()) == NULL) {
+                xmlSecInternalError("xmlSecPtrListPopLast",
+                                    xmlSecTransformKlassGetName(id));
+            }
+            return(-1);
+        }
+    }
+
     return(0);
+}
+
+/**
+ * @brief Looks up a global transform klass by href and usage.
+ * @details Looks up a klass in the global list (see
+ * #xmlSecTransformIdsGet()) with the given @p href and @p usage, using
+ * the href hash index built by #xmlSecTransformIdsRegister() instead of
+ * scanning the list.
+ *
+ * @param href the desired transform klass href.
+ * @param usage the desired transform usage.
+ *
+ * @return the transform klass if found or xmlSecTransformIdUnknown otherwise.
+ */
+xmlSecTransformId
+xmlSecTransformIdsFindByHref(const xmlChar* href, xmlSecTransformUsage usage) {
+    xmlSecTransformId transformId;
+
+    xmlSecAssert2(href != NULL, xmlSecTransformIdUnknown);
+    xmlSecAssert2(xmlSecTransformIdsByHref != NULL, xmlSecTransformIdUnknown);
+
+    transformId = (xmlSecTransformId)xmlHashLookup(xmlSecTransformIdsByHref, href);
+    if(transformId == xmlSecTransformIdUnknown) {
+        return(xmlSecTransformIdUnknown);
+    }
+
+    if((usage & transformId->usage) == 0) {
+        return(xmlSecTransformIdUnknown);
+    }
+    return(transformId);
 }
 
 /**
@@ -317,8 +426,6 @@ static xmlSecSize g_xmlSecTransformCtxDefaultXpathOpsLimit = XMLSEC_TRANSFORM_CT
 static xmlSecSize g_xmlSecTransformCtxDefaultMaxTransformsChildren = XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_TRANSFORMS_CHILDREN; /* 0 means unlimited */
 
 
-static int      xmlSecTransformCtxCheckIfEnabled        (xmlSecTransformCtxPtr transformCtx,
-                                                         xmlSecTransformId id);
 static int      xmlSecTransformCtxCheckFinished         (xmlSecTransformCtxPtr ctx);
 static int      xmlSecTransformCheckFinished            (xmlSecTransformPtr transform);
 
@@ -646,17 +753,10 @@ xmlSecTransformCtxDestroy(xmlSecTransformCtxPtr ctx) {
  */
 int
 xmlSecTransformCtxInitialize(xmlSecTransformCtxPtr ctx) {
-    int ret;
-
     xmlSecAssert2(ctx != NULL, -1);
 
     memset(ctx, 0, sizeof(xmlSecTransformCtx));
 
-    ret = xmlSecPtrListInitialize(&(ctx->enabledTransforms), xmlSecTransformIdListId);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize(xmlSecTransformIdListId)", NULL);
-        return(-1);
-    }
 
     /* Allow only empty and same-document URIs. Applications needing remote/local dereference
     can explicitly opt in. */
@@ -681,8 +781,76 @@ xmlSecTransformCtxFinalize(xmlSecTransformCtxPtr ctx) {
     xmlSecAssert(ctx != NULL);
 
     xmlSecTransformCtxReset(ctx);
-    xmlSecPtrListFinalize(&(ctx->enabledTransforms));
+    if(ctx->enabledTransforms != NULL) {
+        xmlSecPtrHashSetDestroy(ctx->enabledTransforms);
+        ctx->enabledTransforms = NULL;
+    }
     memset(ctx, 0, sizeof(xmlSecTransformCtx));
+}
+
+/**
+ * @brief Adds a transform to the enabled transforms of a transforms context.
+ * @details Adds @p transformId to @p ctx->enabledTransforms. Adding the same
+ * transform twice is a no-op.
+ *
+ * @param ctx the pointer to transforms chain processing context.
+ * @param transformId the transform klass to enable.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxAddEnabledTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+    int ret;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
+
+    if(ctx->enabledTransforms == NULL) {
+        ctx->enabledTransforms = xmlSecPtrHashSetCreate();
+        if(ctx->enabledTransforms == NULL) {
+            xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+            return(-1);
+        }
+    }
+
+    ret = xmlSecPtrHashSetAdd(ctx->enabledTransforms, (xmlSecPtr)transformId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetAdd", xmlSecTransformKlassGetName(transformId));
+        return(-1);
+    }
+    return(0);
+}
+
+/**
+ * @brief Checks whether a transform is enabled in a transforms context.
+ * @details Returns 1 if @p transformId is enabled in @p ctx: when no
+ * transforms are enabled (the default) all registered transforms are
+ * considered enabled, otherwise only the transforms added with
+ * #xmlSecTransformCtxAddEnabledTransform().
+ *
+ * @param ctx the pointer to transforms chain processing context.
+ * @param transformId the transform klass to check.
+ *
+ * @return 1 if the transform is enabled, 0 if it is disabled, or a negative
+ * value if an error occurs.
+ */
+int
+xmlSecTransformCtxIsEnabledTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+    int ret;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
+
+    /* no enabled transforms have been added yet: all are enabled */
+    if(xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
+        return(1);
+    }
+    ret = xmlSecPtrHashSetContains(ctx->enabledTransforms, (xmlSecPtr)transformId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetContains", xmlSecTransformKlassGetName(transformId));
+        return(-1);
+    }
+    return(ret);
 }
 
 /**
@@ -736,31 +904,39 @@ xmlSecTransformCtxReset(xmlSecTransformCtxPtr ctx) {
  */
 int
 xmlSecTransformCtxCopyUserPref(xmlSecTransformCtxPtr dst, xmlSecTransformCtxPtr src) {
-    int ret;
-
+    xmlSecPtrHashSetPtr enabledTransforms = NULL;
     xmlSecAssert2(dst != NULL, -1);
     xmlSecAssert2(src != NULL, -1);
 
+    /* create copies first (these can fail) */
+    if(src->enabledTransforms != NULL) {
+        enabledTransforms = xmlSecPtrHashSetDuplicate(src->enabledTransforms);
+        if(enabledTransforms == NULL) {
+            xmlSecInternalError("xmlSecPtrHashSetDuplicate(enabledTransforms)", NULL);
+            return(-1);
+        }
+    }
+
+    /* destroy dst data (these can not fail) */
+    if(dst->enabledTransforms != NULL) {
+        xmlSecPtrHashSetDestroy(dst->enabledTransforms);
+        dst->enabledTransforms = NULL;
+    }
+
+    /* copy user data (these can not fail) */
     dst->userData               = src->userData;
     dst->flags                  = src->flags;
     dst->maxDepth               = src->maxDepth;
     dst->binaryChunkSize        = src->binaryChunkSize;
     dst->uriReadBytesLimit      = src->uriReadBytesLimit;
     dst->xpathOpsLimit          = src->xpathOpsLimit;
-    dst->maxTransforms  = src->maxTransforms;
+    dst->maxTransforms          = src->maxTransforms;
     dst->enabledUris            = src->enabledUris;
     dst->preExecCallback        = src->preExecCallback;
-
-    xmlSecPtrListEmpty(&(dst->enabledTransforms));
-    ret = xmlSecPtrListCopy(&(dst->enabledTransforms), &(src->enabledTransforms));
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopy(enabledTransforms)", NULL);
-        return(-1);
-    }
+    dst->enabledTransforms       = enabledTransforms;
 
     return(0);
 }
-
 /**
  * @brief Checks that @p transform can be added to the transforms chain in @p ctx.
  * @details A transform can be a part of one transforms chain only: connecting a
@@ -1225,12 +1401,14 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         xmlSecTransformPtr transform;
 
         /* check with enabled transforms list */
-        ret = xmlSecTransformCtxCheckIfEnabled(ctx, xmlSecTransformXPointerId);
+        ret = xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformXPointerId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled", xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
+            xmlSecInternalError("xmlSecTransformCtxIsEnabledTransform",
+                xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
             goto done;
         } else if(ret == 0) {
-            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED, xmlSecTransformKlassGetName(xmlSecTransformXPointerId),
+            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
+                xmlSecTransformKlassGetName(xmlSecTransformXPointerId),
                 "uri=%s", xmlSecErrorsSafeString(uri));
             goto done;
         }
@@ -1238,7 +1416,8 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         /* we need to create XPointer transform to execute expr */
         transform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformXPointerId);
         if(!xmlSecTransformIsValid(transform)) {
-            xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend(xmlSecTransformXPointerId)", NULL);
+            xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend",
+                xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
             goto done;
         }
 
@@ -1257,25 +1436,29 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         xmlSecTransformPtr transform;
 
         /* check with enabled transforms list */
-        ret = xmlSecTransformCtxCheckIfEnabled(ctx, xmlSecTransformVisa3DHackId);
+        ret = xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformVisa3DHackId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled", xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
+            xmlSecInternalError("xmlSecTransformCtxIsEnabledTransform",
+                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
             goto done;
         } else if(ret == 0) {
-            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED, xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId),
+            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
+                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId),
                 "uri=%s", xmlSecErrorsSafeString(uri));
             goto done;
         }
 
         transform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformVisa3DHackId);
         if(!xmlSecTransformIsValid(transform)) {
-            xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend(xmlSecTransformVisa3DHackId)", NULL);
+            xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend",
+                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
             goto done;
         }
 
         ret = xmlSecTransformVisa3DHackSetID(transform, xptr);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformVisa3DHackSetID", xmlSecTransformGetName(transform));
+            xmlSecInternalError("xmlSecTransformVisa3DHackSetID",
+                xmlSecTransformGetName(transform));
             goto done;
         }
     }
@@ -1670,25 +1853,46 @@ xmlSecTransformCtxCheckFinished(xmlSecTransformCtxPtr ctx) {
     return(0);
 }
 
-/* returns 1 if the transform is enabled, 0 if disabled, -1 on error
- * (the only error path is the NULL transformCtx assert) */
-static int
-xmlSecTransformCtxCheckIfEnabled(xmlSecTransformCtxPtr transformCtx, xmlSecTransformId id) {
-    xmlSecAssert2(transformCtx != NULL, -1);
+/* Prints the enabled transforms in @p set (in hash-table slot order, which
+ * is not insertion order). The caller prints the prefix and the trailing
+ * newline. */
+static void
+xmlSecTransformCtxDebugDumpEnabledTransforms(xmlSecPtrHashSetPtr set, FILE* output) {
+    xmlSecSize ii;
+    int first = 1;
 
-    /* if no enabled transforms are specified, all are considered enabled */
-    if(xmlSecPtrListGetSize(&(transformCtx->enabledTransforms)) == 0) {
-        return(1);
-    }
-    /* otherwise, check if the transform is in the enabled list */
-    if(xmlSecTransformIdListFind(&(transformCtx->enabledTransforms), id) == 1) {
-        return(1);
-    }
+    xmlSecAssert(set != NULL);
+    xmlSecAssert(output != NULL);
 
-    /* no luck: the transform is not in the enabled list */
-    return(0);
+    for(ii = 0; ii < set->size; ++ii) {
+        if(set->data[ii] == NULL) {
+            continue;
+        }
+        if(!first) {
+            fputs(",", output);
+        }
+        fprintf(output, "\"%s\"", (const char*)xmlSecTransformKlassGetName((xmlSecTransformId)set->data[ii]));
+        first = 0;
+    }
+    fputc('\n', output);
 }
 
+static void
+xmlSecTransformCtxDebugXmlDumpEnabledTransforms(xmlSecPtrHashSetPtr set, FILE* output) {
+    xmlSecSize ii;
+
+    xmlSecAssert(set != NULL);
+    xmlSecAssert(output != NULL);
+
+    for(ii = 0; ii < set->size; ++ii) {
+        if(set->data[ii] == NULL) {
+            continue;
+        }
+        fprintf(output, "<TransformId name=\"");
+        xmlSecPrintXmlString(output, xmlSecTransformKlassGetName((xmlSecTransformId)set->data[ii]));
+        fprintf(output, "\" />\n");
+    }
+}
 
 /**
  * @brief Prints transforms context debug information to @p output.
@@ -1712,9 +1916,9 @@ xmlSecTransformCtxDebugDump(xmlSecTransformCtxPtr ctx, FILE* output) {
     fprintf(output, "== uriReadBytesLimit: " XMLSEC_SIZE_FMT "\n", ctx->uriReadBytesLimit);
     fprintf(output, "== xpathOpsLimit: " XMLSEC_SIZE_FMT "\n", ctx->xpathOpsLimit);
     fprintf(output, "== enabled uris: 0x%08x\n", (unsigned int)ctx->enabledUris);
-    if(xmlSecPtrListGetSize(&(ctx->enabledTransforms)) > 0) {
+    if(!xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
         fprintf(output, "== enabled transforms: ");
-        xmlSecTransformIdListDebugDump(&(ctx->enabledTransforms), output);
+        xmlSecTransformCtxDebugDumpEnabledTransforms(ctx->enabledTransforms, output);
     } else {
         fprintf(output, "== enabled transforms: all\n");
     }
@@ -1750,9 +1954,9 @@ xmlSecTransformCtxDebugXmlDump(xmlSecTransformCtxPtr ctx, FILE* output) {
     fprintf(output, "<UriReadBytesLimit>" XMLSEC_SIZE_FMT "</UriReadBytesLimit>\n", ctx->uriReadBytesLimit);
     fprintf(output, "<XPathOpsLimit>" XMLSEC_SIZE_FMT "</XPathOpsLimit>\n", ctx->xpathOpsLimit);
     fprintf(output, "<EnabledUris>0x%08x</EnabledUris>\n", (unsigned int)ctx->enabledUris);
-    if(xmlSecPtrListGetSize(&(ctx->enabledTransforms)) > 0) {
+    if(!xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
         fprintf(output, "<EnabledTransforms>\n");
-        xmlSecTransformIdListDebugXmlDump(&(ctx->enabledTransforms), output);
+        xmlSecTransformCtxDebugXmlDumpEnabledTransforms(ctx->enabledTransforms, output);
         fprintf(output, "</EnabledTransforms>\n");
     } else {
         fprintf(output, "<EnabledTransforms>all</EnabledTransforms>\n");
@@ -1921,18 +2125,18 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
         return(NULL);
     }
 
-    id = xmlSecTransformIdListFindByHref(xmlSecTransformIdsGet(), href, usage);
+    id = xmlSecTransformIdsFindByHref(href, usage);
     if(id == xmlSecTransformIdUnknown) {
-        xmlSecInternalError2("xmlSecTransformIdListFindByHref", NULL,
+        xmlSecInternalError2("xmlSecTransformIdsFindByHref", NULL,
                              "href=%s", xmlSecErrorsSafeString(href));
         xmlFree(href);
         return(NULL);
     }
 
     /* check with enabled transforms list */
-    ret = xmlSecTransformCtxCheckIfEnabled(transformCtx, id);
+    ret = xmlSecTransformCtxIsEnabledTransform(transformCtx, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxCheckIfEnabled", xmlSecTransformKlassGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxIsEnabledTransform", xmlSecTransformKlassGetName(id));
         xmlFree(href);
         return(NULL);
     } else if(ret == 0) {
@@ -2578,10 +2782,10 @@ xmlSecTransformConnect(
     rightType = xmlSecTransformGetDataType(right, xmlSecTransformModePush, transformCtx);
 
     /* happy case first: nothing needs to be done */
-    if((((leftType & xmlSecTransformDataTypeBin) != 0) &&
-        ((rightType & xmlSecTransformDataTypeBin) != 0)) ||
-       (((leftType & xmlSecTransformDataTypeXml) != 0) &&
-        ((rightType & xmlSecTransformDataTypeXml) != 0))) {
+    if(
+        (((leftType & xmlSecTransformDataTypeBin) != 0) && ((rightType & xmlSecTransformDataTypeBin) != 0)) ||
+        (((leftType & xmlSecTransformDataTypeXml) != 0) && ((rightType & xmlSecTransformDataTypeXml) != 0))
+    ) {
 
         left->next = right;
         right->prev = left;
@@ -2604,8 +2808,8 @@ xmlSecTransformConnect(
         }
     } else {
         xmlSecInvalidTransformError2(left,
-                    "transforms types do not match, right transform=\"%s\"",
-                    xmlSecErrorsSafeString(xmlSecTransformGetName(right)));
+            "transforms types do not match, right transform=\"%s\"",
+            xmlSecErrorsSafeString(xmlSecTransformGetName(right)));
         return(-1);
     }
 
@@ -2616,8 +2820,7 @@ xmlSecTransformConnect(
      * allow-list checks. */
     middle = xmlSecTransformCreate(middleId);
     if(middle == NULL) {
-        xmlSecInternalError("xmlSecTransformCreate",
-                            xmlSecTransformKlassGetName(middleId));
+        xmlSecInternalError("xmlSecTransformCreate", xmlSecTransformKlassGetName(middleId));
         return(-1);
     }
     left->next = middle;

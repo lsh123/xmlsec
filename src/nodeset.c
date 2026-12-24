@@ -775,7 +775,7 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
  * @brief Pre-computes hash sets for the Normal, Invert and Tree types in @p nset.
  * @details For each member of the node set list whose node list is
  * non-NULL, builds a pointer hash set stored in the member's
- * #xmlSecNodeSet.materializedNodes field:
+ * xmlSecNodeSet.materializedNodes field:
  *   - #xmlSecNodeSetNormal and #xmlSecNodeSetInvert: exactly the nodes
  *     in the list, with no subtree expansion.
  *   - #xmlSecNodeSetTree, #xmlSecNodeSetTreeWithoutComments,

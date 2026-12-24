@@ -24,11 +24,31 @@ static void test_ptr_hash_set_empty_contains(void);
 static void test_ptr_hash_set_add_duplicates(void);
 static void test_ptr_hash_set_add_duplicate_at_load_threshold(void);
 static void test_ptr_hash_set_null_arguments(void);
-static void test_ptr_hash_set_finalize_then_add_without_initialize(void);
+static void test_ptr_hash_set_finalize_then_reinitialize(void);
 static void test_ptr_hash_set_growth(void);
+static void test_ptr_hash_set_grow_1_5_x(void);
 static void test_ptr_hash_set_finalize_resets(void);
 static void test_ptr_hash_set_is_empty(void);
 static void test_ptr_hash_set_duplicate(void);
+static void test_ptr_hash_set_custom_callbacks(void);
+static void test_ptr_hash_set_callbacks_saved(void);
+
+/* hash/equal callbacks keying a set by the int value pointed to, so two
+ * distinct pointers holding the same value are the same member */
+static xmlSecSize
+test_ptr_hash_set_value_hash(xmlSecPtr ptr) {
+    return((xmlSecSize)*(int*)ptr);
+}
+static int
+test_ptr_hash_set_value_equal(xmlSecPtr ptr1, xmlSecPtr ptr2) {
+    return((*(int*)ptr1 == *(int*)ptr2) ? 1 : 0);
+}
+/* a hash that maps every pointer to the same bucket, to exercise probing */
+static xmlSecSize
+test_ptr_hash_set_constant_hash(xmlSecPtr ptr) {
+    (void)ptr;
+    return(0);
+}
 
 static void
 test_ptr_hash_set_initialize_finalize(void) {
@@ -56,6 +76,13 @@ test_ptr_hash_set_initialize_finalize(void) {
         testLog("Error: a newly initialized hash set is not empty\n");
         goto done;
     }
+    /* the default initialization installs the default pointer hash /
+     * identity check and the default flags */
+    if((set.hashFunc == NULL) || (set.equalFunc == NULL) ||
+       (set.flags != XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT)) {
+        testLog("Error: default initialization did not install the defaults\n");
+        goto done;
+    }
     if(xmlSecPtrHashSetGetSize(&set) != 0) {
         testLog("Error: a newly initialized hash set has a non-zero size\n");
         goto done;
@@ -66,7 +93,8 @@ test_ptr_hash_set_initialize_finalize(void) {
     }
 
     xmlSecPtrHashSetFinalize(&set);
-    if((set.data != NULL) || (set.size != 0) || (set.count != 0)) {
+    if((set.data != NULL) || (set.size != 0) || (set.count != 0) ||
+       (set.hashFunc != NULL) || (set.equalFunc != NULL)) {
         testLog("Error: xmlSecPtrHashSetFinalize did not reset the hash set\n");
         testFinishedFailure();
         return;
@@ -297,7 +325,7 @@ test_ptr_hash_set_add_duplicate_at_load_threshold(void) {
     }
 
     /* re-adding existing pointers at the threshold must report duplicates
-     * without doubling the table */
+     * without growing the table */
     for(ii = 0; ii < 16; ++ii) {
         if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[ii]) != 0) {
             testLog("Error: xmlSecPtrHashSetAdd did not report a duplicate pointer\n");
@@ -315,8 +343,8 @@ test_ptr_hash_set_add_duplicate_at_load_threshold(void) {
         testLog("Error: xmlSecPtrHashSetAdd did not report a new pointer at the threshold\n");
         goto done;
     }
-    if((set.size != (XMLSEC_PTR_HASH_SET_INITIAL_SIZE * 2)) || (set.count != 17)) {
-        testLog("Error: adding a new pointer at the load threshold did not double the table, "
+    if((set.size != (XMLSEC_PTR_HASH_SET_INITIAL_SIZE + (XMLSEC_PTR_HASH_SET_INITIAL_SIZE / 2))) || (set.count != 17)) {
+        testLog("Error: adding a new pointer at the load threshold did not grow the table by 1.5x, "
             "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set.size, set.count);
         goto done;
     }
@@ -389,39 +417,53 @@ done:
 }
 
 static void
-test_ptr_hash_set_finalize_then_add_without_initialize(void) {
+test_ptr_hash_set_finalize_then_reinitialize(void) {
     xmlSecPtrHashSet set;
     int value = 42;
 
     memset(&set, 0, sizeof(set));
 
-    testStart("xmlSecPtrHashSetAdd on a zeroed/finalized set without re-initializing");
+    testStart("xmlSecPtrHashSetAdd on a finalized set after re-initializing");
 
-    /* a zeroed (never initialized) set accepts Add directly */
+    /* a set must be initialized before Add: Initialize(NULL, NULL)
+     * installs the default pointer hash / identity check */
+    if(xmlSecPtrHashSetInitialize(&set) < 0) {
+        testLog("Error: xmlSecPtrHashSetInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
     if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&value) != 1) {
-        testLog("Error: xmlSecPtrHashSetAdd failed on a zeroed hash set\n");
+        testLog("Error: xmlSecPtrHashSetAdd failed on an initialized hash set\n");
         goto done;
     }
     if(xmlSecPtrHashSetContains(&set, (xmlSecPtr)&value) != 1) {
-        testLog("Error: xmlSecPtrHashSetContains missed a pointer added to a zeroed set\n");
+        testLog("Error: xmlSecPtrHashSetContains missed a pointer added to an initialized set\n");
         goto done;
     }
 
     xmlSecPtrHashSetFinalize(&set);
-    if((xmlSecPtrHashSetContains(&set, (xmlSecPtr)&value) != 0) ||
-       (xmlSecPtrHashSetGetSize(&set) != 0)) {
-        testLog("Error: a finalized hash set still reports members\n");
+    /* Finalize zeroes the whole struct, including the callbacks, so Add
+     * and Contains (which require non-NULL callbacks) must not be called
+     * until the set is re-initialized; GetSize only reads count */
+    if((xmlSecPtrHashSetGetSize(&set) != 0) ||
+       (set.hashFunc != NULL) || (set.equalFunc != NULL) ||
+       (set.data != NULL) || (set.size != 0) || (set.count != 0)) {
+        testLog("Error: a finalized hash set still reports members or callbacks\n");
         testFinishedFailure();
         return;
     }
 
-    /* a finalized set likewise accepts Add without re-initializing */
+    /* a finalized set must be re-initialized before it can be used again */
+    if(xmlSecPtrHashSetInitialize(&set) < 0) {
+        testLog("Error: re-initializing a finalized hash set failed\n");
+        goto done;
+    }
     if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&value) != 1) {
-        testLog("Error: xmlSecPtrHashSetAdd failed on a finalized hash set\n");
+        testLog("Error: xmlSecPtrHashSetAdd failed on a re-initialized hash set\n");
         goto done;
     }
     if(xmlSecPtrHashSetContains(&set, (xmlSecPtr)&value) != 1) {
-        testLog("Error: xmlSecPtrHashSetContains missed a pointer added after Finalize\n");
+        testLog("Error: xmlSecPtrHashSetContains missed a pointer added after re-initializing\n");
         goto done;
     }
 
@@ -454,7 +496,7 @@ test_ptr_hash_set_growth(void) {
     }
 
     /* inserting more pointers than the initial table can hold at the 50%
-     * load factor forces several doublings and rehashes */
+     * load factor forces several growths and rehashes */
     for(ii = 0; ii < 1024; ++ii) {
         if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[ii]) != 1) {
             testLog("Error: xmlSecPtrHashSetAdd failed while growing the hash set\n");
@@ -466,10 +508,9 @@ test_ptr_hash_set_growth(void) {
             " expected=1024\n", xmlSecPtrHashSetGetSize(&set));
         goto done;
     }
-    /* the table capacity must stay a power of two and keep the load
-     * factor at or below 50%, i.e. at least twice the entry count */
-    if((set.size == 0) || ((set.size & (set.size - 1)) != 0) ||
-       (set.size < (set.count * 2))) {
+    /* the table capacity must keep the load factor at or below 50%,
+     * i.e. at least twice the entry count */
+    if((set.size == 0) || (set.size < (set.count * 2))) {
         testLog("Error: unexpected hash table capacity after growth, size=" XMLSEC_SIZE_FMT
             " count=" XMLSEC_SIZE_FMT "\n", set.size, set.count);
         goto done;
@@ -682,6 +723,243 @@ test_ptr_hash_set_duplicate(void) {
     testFinishedSuccess();
 }
 
+static void
+test_ptr_hash_set_custom_callbacks(void) {
+    xmlSecPtrHashSet set;
+    int values[16];
+    int ii;
+
+    memset(&set, 0, sizeof(set));
+    for(ii = 0; ii < 16; ++ii) {
+        values[ii] = ii;
+    }
+
+    testStart("xmlSecPtrHashSet custom hash/equal callbacks (by value, constant hash)");
+
+    if(xmlSecPtrHashSetInitializeEx(&set, test_ptr_hash_set_constant_hash,
+                                  test_ptr_hash_set_value_equal, XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT) < 0) {
+        testLog("Error: xmlSecPtrHashSetInitialize with custom callbacks failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if((set.hashFunc != test_ptr_hash_set_constant_hash) ||
+       (set.equalFunc != test_ptr_hash_set_value_equal)) {
+        testLog("Error: xmlSecPtrHashSetInitialize did not save the custom callbacks\n");
+        goto done;
+    }
+    /* all entries share one bucket: probing must still find them, and
+     * equality is by value, not by pointer identity */
+    for(ii = 0; ii < 16; ++ii) {
+        if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: custom-callback Add did not report a new member\n");
+            goto done;
+        }
+    }
+    if(xmlSecPtrHashSetGetSize(&set) != 16) {
+        testLog("Error: unexpected custom-callback hash set size, got=" XMLSEC_SIZE_FMT
+            " expected=16\n", xmlSecPtrHashSetGetSize(&set));
+        goto done;
+    }
+    for(ii = 0; ii < 16; ++ii) {
+        if(xmlSecPtrHashSetContains(&set, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: custom-callback Contains missed an added value\n");
+            goto done;
+        }
+    }
+    /* a distinct pointer holding an already added value is a duplicate */
+    {
+        int duplicate = 7;
+        int absent = 100;
+        if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&duplicate) != 0) {
+            testLog("Error: custom-callback Add did not report a duplicate value\n");
+            goto done;
+        }
+        if((xmlSecPtrHashSetGetSize(&set) != 16) ||
+           (xmlSecPtrHashSetContains(&set, (xmlSecPtr)&duplicate) != 1) ||
+           (xmlSecPtrHashSetContains(&set, (xmlSecPtr)&absent) != 0)) {
+            testLog("Error: custom-callback set did not match by value\n");
+            goto done;
+        }
+    }
+
+    xmlSecPtrHashSetFinalize(&set);
+    testFinishedSuccess();
+    return;
+
+done:
+    xmlSecPtrHashSetFinalize(&set);
+    testFinishedFailure();
+}
+
+static void
+test_ptr_hash_set_callbacks_saved(void) {
+    xmlSecPtrHashSet set;
+    xmlSecPtrHashSetPtr created = NULL;
+    xmlSecPtrHashSetPtr copy = NULL;
+    int value = 42;
+
+    memset(&set, 0, sizeof(set));
+
+    testStart("xmlSecPtrHashSet Create/Initialize/Duplicate save hash/equal callbacks");
+
+    /* NULL callbacks select the defaults and are stored as the
+     * default pointer hash / identity check, not as NULL */
+    if(xmlSecPtrHashSetInitialize(&set) < 0) {
+        testLog("Error: xmlSecPtrHashSetInitialize(NULL, NULL) failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if((set.hashFunc == NULL) || (set.equalFunc == NULL)) {
+        testLog("Error: NULL callbacks were not replaced by the defaults\n");
+        goto done;
+    }
+    if((xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&value) != 1) ||
+       (xmlSecPtrHashSetContains(&set, (xmlSecPtr)&value) != 1)) {
+        testLog("Error: a NULL-callback (default) set did not record the added pointer\n");
+        goto done;
+    }
+
+    created = xmlSecPtrHashSetCreateEx(test_ptr_hash_set_value_hash,
+                                     test_ptr_hash_set_value_equal, XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT);
+    if(created == NULL) {
+        testLog("Error: xmlSecPtrHashSetCreate with custom callbacks failed\n");
+        goto done;
+    }
+    if((created->hashFunc != test_ptr_hash_set_value_hash) ||
+       (created->equalFunc != test_ptr_hash_set_value_equal)) {
+        testLog("Error: xmlSecPtrHashSetCreate did not save the custom callbacks\n");
+        goto done;
+    }
+    if(xmlSecPtrHashSetAdd(created, (xmlSecPtr)&value) != 1) {
+        testLog("Error: failed to add a pointer to the created custom-callback set\n");
+        goto done;
+    }
+    copy = xmlSecPtrHashSetDuplicate(created);
+    if(copy == NULL) {
+        testLog("Error: xmlSecPtrHashSetDuplicate of a custom-callback set failed\n");
+        goto done;
+    }
+    if((copy->hashFunc != test_ptr_hash_set_value_hash) ||
+       (copy->equalFunc != test_ptr_hash_set_value_equal) ||
+       (xmlSecPtrHashSetContains(copy, (xmlSecPtr)&value) != 1)) {
+        testLog("Error: the duplicate did not preserve callbacks or members\n");
+        goto done;
+    }
+    xmlSecPtrHashSetDestroy(copy);
+    xmlSecPtrHashSetDestroy(created);
+    xmlSecPtrHashSetFinalize(&set);
+    testFinishedSuccess();
+    return;
+
+done:
+    if(copy != NULL) {
+        xmlSecPtrHashSetDestroy(copy);
+    }
+    if(created != NULL) {
+        xmlSecPtrHashSetDestroy(created);
+    }
+    xmlSecPtrHashSetFinalize(&set);
+    testFinishedFailure();
+}
+
+
+static void
+test_ptr_hash_set_grow_1_5_x(void) {
+    xmlSecPtrHashSet set;
+    int values[25];
+    int ii;
+
+    memset(&set, 0, sizeof(set));
+    for(ii = 0; ii < 25; ++ii) {
+        values[ii] = ii;
+    }
+
+    testStart("xmlSecPtrHashSet GROW_1_5_X flag grows the table by 1.5x");
+
+    if(xmlSecPtrHashSetInitializeEx(&set, NULL, NULL, XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X) < 0) {
+        testLog("Error: xmlSecPtrHashSetInitializeEx with GROW_1_5_X failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if(set.flags != XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X) {
+        testLog("Error: xmlSecPtrHashSetInitializeEx did not save the GROW_1_5_X flag\n");
+        goto done;
+    }
+
+    /* fill the initial table to the 50% load threshold */
+    for(ii = 0; ii < 16; ++ii) {
+        if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashSetAdd failed\n");
+            goto done;
+        }
+    }
+    if(set.size != XMLSEC_PTR_HASH_SET_INITIAL_SIZE) {
+        testLog("Error: unexpected table size before growth, size=" XMLSEC_SIZE_FMT "\n", set.size);
+        goto done;
+    }
+    /* the next pointer grows the table by 1.5x, not 2x */
+    if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[16]) != 1) {
+        testLog("Error: xmlSecPtrHashSetAdd failed at the load threshold\n");
+        goto done;
+    }
+    if(set.size != (XMLSEC_PTR_HASH_SET_INITIAL_SIZE + (XMLSEC_PTR_HASH_SET_INITIAL_SIZE / 2))) {
+        testLog("Error: expected a 1.5x growth to size=" XMLSEC_SIZE_FMT ", got size=" XMLSEC_SIZE_FMT "\n",
+            XMLSEC_PTR_HASH_SET_INITIAL_SIZE + (XMLSEC_PTR_HASH_SET_INITIAL_SIZE / 2), set.size);
+        goto done;
+    }
+    for(ii = 0; ii < 17; ++ii) {
+        if(xmlSecPtrHashSetContains(&set, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashSetContains missed a pointer after 1.5x growth\n");
+            goto done;
+        }
+    }
+    /* 48 slots hold up to 24 pointers at the 50% load threshold */
+    for(ii = 17; ii < 24; ++ii) {
+        if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashSetAdd failed below the load threshold\n");
+            goto done;
+        }
+    }
+    if((set.size != 48) || (set.count != 24)) {
+        testLog("Error: unexpected table after filling the 1.5x table, "
+            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set.size, set.count);
+        goto done;
+    }
+    /* a duplicate at the threshold must not grow the table */
+    if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[0]) != 0) {
+        testLog("Error: a duplicate pointer at the 1.5x load threshold should return 0\n");
+        goto done;
+    }
+    if(set.size != 48) {
+        testLog("Error: a duplicate pointer grew the 1.5x table\n");
+        goto done;
+    }
+    /* the next pointer grows 48 -> 72 (1.5x) */
+    if(xmlSecPtrHashSetAdd(&set, (xmlSecPtr)&values[24]) != 1) {
+        testLog("Error: xmlSecPtrHashSetAdd failed at the second load threshold\n");
+        goto done;
+    }
+    if((set.size != 72) || (set.count != 25)) {
+        testLog("Error: expected the second growth to size=72, got size=" XMLSEC_SIZE_FMT
+            " count=" XMLSEC_SIZE_FMT "\n", set.size, set.count);
+        goto done;
+    }
+    for(ii = 0; ii < 25; ++ii) {
+        if(xmlSecPtrHashSetContains(&set, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashSetContains missed a pointer after second 1.5x growth\n");
+            goto done;
+        }
+    }
+
+    xmlSecPtrHashSetFinalize(&set);
+    testFinishedSuccess();
+    return;
+
+done:
+    xmlSecPtrHashSetFinalize(&set);
+    testFinishedFailure();
+}
+
 int
 test_hash_set(void) {
     testGroupStart("hash set");
@@ -694,11 +972,14 @@ test_hash_set(void) {
     test_ptr_hash_set_add_duplicates();
     test_ptr_hash_set_add_duplicate_at_load_threshold();
     test_ptr_hash_set_null_arguments();
-    test_ptr_hash_set_finalize_then_add_without_initialize();
+    test_ptr_hash_set_finalize_then_reinitialize();
     test_ptr_hash_set_growth();
+    test_ptr_hash_set_grow_1_5_x();
     test_ptr_hash_set_finalize_resets();
     test_ptr_hash_set_is_empty();
     test_ptr_hash_set_duplicate();
+    test_ptr_hash_set_custom_callbacks();
+    test_ptr_hash_set_callbacks_saved();
 
     return(testGroupFinished());
 }

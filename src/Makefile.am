@@ -40,6 +40,7 @@ libxmlsec1_la_SOURCES = \
 	dl.c \
 	enveloped.c \
 	errors.c \
+	hash_map.c \
 	hash_set.c \
 	io.c \
 	keyinfo.c \

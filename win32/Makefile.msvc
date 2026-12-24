@@ -212,6 +212,7 @@ XMLSEC_UNIT_TESTS_OBJS = \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\bn_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\buffer_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\cast_helpers_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR)\unit_tests\hash_map_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\hash_set_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\keys_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\keysmngr_unit_tests.obj \
@@ -228,6 +229,7 @@ XMLSEC_UNIT_TESTS_OBJS_A = \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\bn_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\buffer_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\cast_helpers_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR_A)\unit_tests\hash_map_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\hash_set_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\keys_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\keysmngr_unit_tests.obj \
@@ -305,6 +307,7 @@ XMLSEC_OBJS = \
 	$(XMLSEC_INTDIR)\dl.obj \
 	$(XMLSEC_INTDIR)\enveloped.obj \
 	$(XMLSEC_INTDIR)\errors.obj \
+	$(XMLSEC_INTDIR)\hash_map.obj \
 	$(XMLSEC_INTDIR)\hash_set.obj \
 	$(XMLSEC_INTDIR)\io.obj \
 	$(XMLSEC_INTDIR)\keyinfo.obj \
@@ -338,6 +341,7 @@ XMLSEC_OBJS_A = \
 	$(XMLSEC_INTDIR_A)\dl.obj \
 	$(XMLSEC_INTDIR_A)\enveloped.obj \
 	$(XMLSEC_INTDIR_A)\errors.obj \
+	$(XMLSEC_INTDIR_A)\hash_map.obj \
 	$(XMLSEC_INTDIR_A)\hash_set.obj \
 	$(XMLSEC_INTDIR_A)\io.obj \
 	$(XMLSEC_INTDIR_A)\keyinfo.obj \

@@ -20,6 +20,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/nodeset.h>
+#include <xmlsec/list.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
@@ -95,6 +96,10 @@ xmlSecNodeSetDestroy(xmlSecNodeSetPtr nset) {
             nset = NULL;
         }
 
+        if(tmp->materializedNodes != NULL) {
+            xmlSecPtrHashSetDestroy(tmp->materializedNodes);
+            tmp->materializedNodes = NULL;
+        }
         if((tmp->nodes != NULL) && (tmp->destroyNodes != 0)) {
             xmlXPathFreeNodeSet(tmp->nodes);
         }
@@ -185,89 +190,278 @@ xmlSecNodeSetDuplicate(xmlSecNodeSetPtr nset) {
     return(res);
 }
 
-/* checks node against LibXML2 nodeset */
-static int
-xmlSecNodeSetCheckNode(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) {
+/* returns 1 if @p node is a node type that exists in the XPath 1.0 data
+ * model used by XML Signature transforms, or 0 otherwise. DTD and entity
+ * declaration nodes, entity reference nodes and schema/DTD declarations are
+ * present in the libxml2 parse tree but are not XPath nodes, so they must not
+ * participate in node sets or node-set walks (XML Signature 1.1 section
+ * 4.4.3.2/4.4.3.3, Canonical XML 1.1 section 2.1, XPath 1.0 section 5).
+ * Document fragments are a libxml2 extension and are not XPath nodes either. */
+static inline int
+xmlSecNodeSetIsXPathNode(xmlNodePtr node) {
     xmlSecAssert2(node != NULL, 0);
+    switch(node->type) {
+    case XML_ELEMENT_NODE:
+    case XML_ATTRIBUTE_NODE:
+    case XML_TEXT_NODE:
+    case XML_CDATA_SECTION_NODE:
+    case XML_PI_NODE:
+    case XML_COMMENT_NODE:
+    case XML_DOCUMENT_NODE:
+    case XML_HTML_DOCUMENT_NODE:
+    case XML_NAMESPACE_DECL:
+        return(1);
+    default:
+        return(0);
+    }
+}
 
-    /* assume whole tree is included if nodes is NULL */
-    if(nodes == NULL) {
+static inline int
+xmlSecNodeSetIsTreeType(xmlSecNodeSetPtr nset) {
+    xmlSecAssert2(nset != NULL, 0);
+    switch(nset->type) {
+    case xmlSecNodeSetTree:
+    case xmlSecNodeSetTreeWithoutComments:
+    case xmlSecNodeSetTreeInvert:
+    case xmlSecNodeSetTreeWithoutCommentsInvert:
+        return(1);
+    default:
+        return(0);
+    }
+}
+
+/* If the input is an XPath node-set, then the node-set must explicitly
+ * contain every node to be rendered to the canonical form.
+ *
+ * libxml2 stores namespace nodes in XPath node sets as copies whose
+ * ->next field points at the hosting element. For non-namespace nodes
+ * xmlXPathNodeSetContains() compares nodes by pointer only; for
+ * namespace nodes it matches by pointer identity, or when both
+ * entries have an equal non-NULL ->next and an equal prefix, without
+ * comparing the namespace URI (xpath.c, all supported libxml2
+ * versions). A real namespace node's ->next points at the next
+ * namespace declaration on its element (or is NULL), never at the
+ * hosting element, so the fast path below does not match a real
+ * namespace node against a libxml2 copy; it matches the node itself
+ * by pointer identity (e.g. a set built via the public API). The
+ * manual match below is the primary mechanism for matching real
+ * namespace nodes against the libxml2 copies: it compares the
+ * hosting element (->next), the prefix and the namespace URI.
+ *
+ * On a single element the prefix uniquely identifies the namespace
+ * declaration (XML well-formedness forbids duplicate namespace
+ * prefixes on the same element, and libxml2 enforces this both in
+ * the parser and in xmlNewNs()), so comparing the namespace URI
+ * cannot change the outcome for the namespace nodes libxml2 itself
+ * produces: a copy is only ever built for an element the namespace
+ * is in scope on, and for a given host element only the innermost
+ * (effective) binding of a prefix is enumerated (xmlGetNsList()
+ * skips prefixes shadowed on ancestors). The URI comparison is kept
+ * as belt-and-braces to make the manual match a same-prefix
+ * same-URI one for hand-crafted node sets.
+ */
+static inline int
+xmlSecNodeSetCheckForNamespaceNode(
+    xmlNodeSetPtr nodes,
+    xmlNsPtr nsToCheck,
+    xmlNodePtr hostingNode
+) {
+    xmlNsPtr ns;
+    int ii;
+
+    xmlSecAssert2(nodes != NULL, 0);
+    xmlSecAssert2(nsToCheck != NULL, 0);
+    xmlSecAssert2(hostingNode != NULL, 0);
+
+    for(ii = 0; ii < nodes->nodeNr; ii++) {
+        if(nodes->nodeTab[ii]->type != XML_NAMESPACE_DECL) {
+            continue;
+        }
+        ns = (xmlNsPtr)nodes->nodeTab[ii];
+        if(((xmlNodePtr)ns->next) != hostingNode) {
+            continue;
+        }
+        if(xmlStrEqual(ns->prefix, nsToCheck->prefix) ==  0) {
+            continue;
+        }
+        if(xmlStrEqual(ns->href, nsToCheck->href) == 0) {
+            continue;
+        }
+        /* found! */
+        return(1);
+    }
+    /* no luck */
+    return(0);
+}
+
+/* Checks @p node against the pre-computed hash set in nset->materializedNodes.
+ * @details For Tree types the set contains every seed and every descendant
+ * child node, so a child node is in the set if and only if it is in the hash
+ * set. Attribute and namespace seeds are stored verbatim in the set; the
+ * expanded tree does not contain the attributes, attribute value children or
+ * namespace nodes of non-seed elements (they are not expanded from their
+ * owning/hosting element), so for those the owning/hosting element is
+ * checked as well: an attribute, attribute value child or namespace node is
+ * in the set if it is in the hash set or if its owning/hosting element is in
+ * the hash set. For
+ * #xmlSecNodeSetNormal and #xmlSecNodeSetInvert the hash set contains
+ * exactly the seed nodes (including attributes, namespace nodes and a
+ * document node), so only the node itself is checked: no descendant and
+ * no owning/hosting element is implied. Callers must ensure
+ * nset->materializedNodes is not NULL. Returns 1 if the node is in the
+ * hash set, 0 otherwise (including on a hash set error). */
+static int
+xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
+    int ret;
+
+    xmlSecAssert2(nset != NULL, 0);
+    xmlSecAssert2(node != NULL, 0);
+    xmlSecAssert2(nset->materializedNodes != NULL, 0);
+
+    if(xmlSecNodeSetIsXPathNode(node) == 0) {
+        return(0);
+    }
+
+    /* check the node itself */
+    ret = xmlSecPtrHashSetContains(nset->materializedNodes, node);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
+        return(0);
+    }
+    if(ret == 1) {
         return(1);
     }
 
-    if(node->type != XML_NAMESPACE_DECL) {
-        return(xmlXPathNodeSetContains(nodes, node));
-    } else {
-        xmlNsPtr ns;
-        xmlNodePtr hostingNode;
-        int ii;
+    /* For "tree" type node sets, attributes, attribute value children and
+     * namespace nodes are handled through their owning/hosting element
+     * (normalized from an attribute parent for namespace nodes and attribute
+     * value children) */
+    if(xmlSecNodeSetIsTreeType(nset)) {
+        xmlNodePtr hostingElement;
 
-        /* the "hosting" element the namespace is in scope on (this is a libxml2 hack! check xpath.c for details) */
+        /* climb attribute node to the parent element node (but check attribute node)
+         * first */
+        if((parent != NULL) && (parent->type == XML_ATTRIBUTE_NODE)) {
+            ret = xmlSecPtrHashSetContains(nset->materializedNodes, parent);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
+                return(0);
+            }
+            if(ret == 1) {
+                return(1);
+            }
+            hostingElement = parent->parent;
+        } else {
+            hostingElement = parent;
+        }
+
+        /* check the hosting element against the set when it is an element:
+         * a namespace node, an attribute or an attribute value child is in
+         * the set through its hosting element. A NULL or non-element
+         * hosting node is skipped (xmlSecPtrHashSetContains() rejects a
+         * NULL pointer) */
+        if((hostingElement != NULL) && (hostingElement->type == XML_ELEMENT_NODE)) {
+            ret = xmlSecPtrHashSetContains(nset->materializedNodes, hostingElement);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
+                return(0);
+            }
+            if(ret == 1) {
+                return(1);
+            }
+        }
+    }
+
+    /* finally special handling for namespace nodes that could have been copied by libxml2
+     * for XPath result (also see xmlSecNodeSetCheckNode) */
+    if((nset->materializedNodesHaveSeedNs != 0) && (node->type == XML_NAMESPACE_DECL)) {
+        xmlNodePtr hostingNode;
+
+        /* the "hosting" element the namespace is in scope on (this is a libxml2 hack!
+         * check xpath.c for details) */
         if((parent != NULL) && (parent->type == XML_ATTRIBUTE_NODE)) {
             hostingNode = parent->parent;
         } else {
             hostingNode = parent;
         }
+
         if(hostingNode == NULL) {
             /* No hosting element: the caller passed no parent for a namespace
-             * node (the xmlSecNodeSetContains() docs require the hosting
-             * element or its attribute). The copy-matching loop below
-             * identifies libxml2's namespace copies through the hosting
-             * element, so it cannot run without one; fall back to
-             * xmlXPathNodeSetContains() alone, which matches the node by
-             * pointer identity (and by copies sharing its ->next) exactly as
-             * libxml2 does, instead of failing closed. All internal callers
-             * pass the hosting element, so this only affects external
-             * callers passing NULL. */
-            return(xmlXPathNodeSetContains(nodes, node));
+             * node or it's invalid. libxml2 stores namespace nodes in XPath node
+             * sets as copies whose ->next field points at the hosting element.
+             * Use xmlXPathNodeSetContains to check for a match comparing node->next
+             * and prefix since the linear scan check against hosting element is impossible. */
+            return(xmlXPathNodeSetContains(nset->nodes, node));
+        } else {
+            /* libxml2 stores namespace node copy in the xmlNodeSetPtr since namespace declaration
+             * can apply to many nodes. execute linear scan to check for (prefix, href, hostingNode)
+             * combination */
+            return(xmlSecNodeSetCheckForNamespaceNode(nset->nodes, (xmlNsPtr)node, hostingNode));
         }
+    }
 
-        /* If the input is an XPath node-set, then the node-set must explicitly
-         * contain every node to be rendered to the canonical form.
-         */
-        /*
-         * libxml2 stores namespace nodes in XPath node sets as copies whose
-         * ->next field points at the hosting element. For non-namespace nodes
-         * xmlXPathNodeSetContains() compares nodes by pointer only; for
-         * namespace nodes it matches by pointer identity, or when both
-         * entries have an equal non-NULL ->next and an equal prefix, without
-         * comparing the namespace URI (xpath.c, all supported libxml2
-         * versions). A real namespace node's ->next points at the next
-         * namespace declaration on its element (or is NULL), never at the
-         * hosting element, so the fast path below does not match a real
-         * namespace node against a libxml2 copy; it matches the node itself
-         * by pointer identity (e.g. a set built via the public API). The
-         * manual match below is the primary mechanism for matching real
-         * namespace nodes against the libxml2 copies: it compares the
-         * hosting element (->next), the prefix and the namespace URI.
-         *
-         * On a single element the prefix uniquely identifies the namespace
-         * declaration (XML well-formedness forbids duplicate namespace
-         * prefixes on the same element, and libxml2 enforces this both in
-         * the parser and in xmlNewNs()), so comparing the namespace URI
-         * cannot change the outcome for the namespace nodes libxml2 itself
-         * produces: a copy is only ever built for an element the namespace
-         * is in scope on, and for a given host element only the innermost
-         * (effective) binding of a prefix is enumerated (xmlGetNsList()
-         * skips prefixes shadowed on ancestors). The URI comparison is kept
-         * as belt-and-braces to make the manual match a same-prefix
-         * same-URI one for hand-crafted node sets.
-         */
-        if(xmlXPathNodeSetContains(nodes, node)) {
+    /* done */
+    return(0);
+}
+
+/* checks node against LibXML2 nodeset */
+static int
+xmlSecNodeSetCheckNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
+    int ret;
+
+    xmlSecAssert2(nset != NULL, 0);
+    xmlSecAssert2(node != NULL, 0);
+
+    if(xmlSecNodeSetIsXPathNode(node) == 0) {
+        return(0);
+    }
+
+    /* assume whole tree is included if nodes is NULL */
+    if(nset->nodes == NULL) {
+        return(1);
+    }
+
+    /* optimized path */
+    if(nset->materializedNodes != NULL) {
+        ret = xmlSecNodeSetCheckNodeOptimized(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNodeOptimized", NULL);
+            return(0);
+        }
+        return(ret == 1 ? 1 : 0);
+    }
+
+    if(node->type != XML_NAMESPACE_DECL) {
+        return(xmlXPathNodeSetContains(nset->nodes, node));
+    } else {
+        xmlNodePtr hostingNode;
+
+        /* check element itself */
+        ret = xmlXPathNodeSetContains(nset->nodes, node);
+        if(ret == 1) {
             return(1);
         }
-        for(ii = 0; ii < nodes->nodeNr; ii++) {
-            if(nodes->nodeTab[ii]->type != XML_NAMESPACE_DECL) {
-                continue;
-            }
-            ns = (xmlNsPtr)nodes->nodeTab[ii];
-            if((ns->next == (xmlNsPtr)hostingNode) &&
-               (xmlStrEqual(ns->prefix, ((xmlNsPtr)node)->prefix)) &&
-               (xmlStrEqual(ns->href, ((xmlNsPtr)node)->href))) {
-                return(1);
-            }
+
+        /* the "hosting" element the namespace is in scope on (this is a libxml2 hack!
+         * check xpath.c for details) */
+        if((parent != NULL) && (parent->type == XML_ATTRIBUTE_NODE)) {
+            hostingNode = parent->parent;
+        } else {
+            hostingNode = parent;
         }
-        return(0);
+        if(hostingNode != NULL) {
+            /* libxml2 stores namespace node copy in the xmlNodeSetPtr since namespace declaration
+            * can apply to many nodes. execute linear scan to check for (prefix, href, hostingNode)
+            * combination */
+            return(xmlSecNodeSetCheckForNamespaceNode(nset->nodes, (xmlNsPtr)node, hostingNode));
+        } else {
+            /* No hosting element: the caller passed no parent for a namespace
+                * node or it's invalid. The linear scan check against hosting element is
+                * impossible and we checked for node->next and prefix already.
+                */
+            return(0);
+        }
+
     }
 }
 
@@ -278,16 +472,38 @@ xmlSecNodeSetIsRoot(xmlNodePtr node) {
     return(((node->type == XML_DOCUMENT_NODE) || (node->type == XML_HTML_DOCUMENT_NODE)) ? 1 : 0);
 }
 
+
 /* checks node or parents against LibXML2 nodeset; the ancestors to check are
  * the caller-supplied @p parent and its parents, not @p node's own parent
  * pointers (see xmlSecNodeSetContains for why the parent is passed in) */
 static int
-xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr parent) {
+xmlSecNodeSetCheckNodeOrParent(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
+    int ret;
+
+    xmlSecAssert2(nset != NULL, 0);
+    xmlSecAssert2(xmlSecNodeSetIsTreeType(nset), 0);
     xmlSecAssert2(node != NULL, 0);
 
+
     /* assume whole tree is included if nodes is NULL */
-    if(nodes == NULL) {
+    if(nset->nodes == NULL) {
         return(1);
+    }
+
+    /* With a pre-computed tree there is no need to walk up the ancestor
+     * chain. Namespace nodes are the exception: libxml2 stores them in node
+     * lists as copies that are matched by hosting element, prefix and URI
+     * rather than by pointer identity, so the pre-computed set alone can not
+     * answer for them; they keep going through the walk below, which uses
+     * the pre-computed set for the fast membership checks and falls back to
+     * the linear namespace-copy scan in xmlSecNodeSetCheckNode(). */
+    if((nset->materializedNodes != NULL) && (node->type != XML_NAMESPACE_DECL)) {
+        ret = xmlSecNodeSetCheckNodeOptimized(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNodeOptimized", NULL);
+            return(0);
+        }
+        return(ret == 1 ? 1 : 0);
     }
 
     /* A namespace node is hosted on the element the namespace is in scope on
@@ -303,7 +519,7 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
     }
 
     do {
-        if(xmlSecNodeSetCheckNode(nodes, node, parent)) {
+        if(xmlSecNodeSetCheckNode(nset, node, parent)) {
             return(1);
         }
 
@@ -313,18 +529,20 @@ xmlSecNodeSetCheckNodeOrParent(xmlNodeSetPtr nodes, xmlNodePtr node, xmlNodePtr 
          * element, so the walk steps through the attribute to that element and
          * continues from there (namespace nodes are normalized to their hosting
          * element above and never get here with an attribute parent). Entity
-         * reference nodes also continue the walk: their children are parented
-         * to the reference, so stopping at a reference would miss the element
-         * ancestors above it.
+         * reference and declaration nodes are not XPath nodes and do not
+         * continue the walk: an unexpanded entity reference in the libxml2
+         * parse tree is not part of the XPath data model, so a node below one
+         * must not become a member through an ancestor element.
          * The document node is checked as a member too: a document node in the
          * list stands for the whole document (see the xmlSecNodeSetTree and
          * xmlSecNodeSetTreeWithoutComments docs in include/xmlsec/nodeset.h),
-         * so when it is in the list every node of the document is a member.
+         * so when it is in the list every XPath node of the document is a
+         * member.
          * This does not report any node twice: a node is reached through one
          * ancestor chain only and the document node itself is never reported
          * to the walk callback (see xmlSecNodeSetWalkFast() and
          * xmlSecNodeSetWalkSlow(), which both start at the doc's children). */
-        if((parent != NULL) && ((parent->type == XML_ELEMENT_NODE) || (parent->type == XML_ATTRIBUTE_NODE) || (parent->type == XML_ENTITY_REF_NODE))) {
+        if((parent != NULL) && ((parent->type == XML_ELEMENT_NODE) || (parent->type == XML_ATTRIBUTE_NODE))) {
             node = parent;
             parent = parent->parent;
         } else if((parent != NULL) && (xmlSecNodeSetIsRoot(parent) == 1)) {
@@ -350,37 +568,281 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
     xmlSecAssert2(nset != NULL, 0);
     xmlSecAssert2(node != NULL, 0);
 
+    if(xmlSecNodeSetIsXPathNode(node) == 0) {
+        return(0);
+    }
+
     switch(nset->type) {
     case xmlSecNodeSetNormal:
         /* simple case */
-        return(xmlSecNodeSetCheckNode(nset->nodes, node, parent));
+        return(xmlSecNodeSetCheckNode(nset, node, parent));
     case xmlSecNodeSetInvert:
         /* simple case: return inverted result */
-        return(!xmlSecNodeSetCheckNode(nset->nodes, node, parent));
+        return(!xmlSecNodeSetCheckNode(nset, node, parent));
     case xmlSecNodeSetTree:
         /* just traverse up the tree to see if any parents are in the nodeset */
-        return(xmlSecNodeSetCheckNodeOrParent(nset->nodes, node, parent));
+        return(xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
     case xmlSecNodeSetTreeWithoutComments:
         /* drop comments */
         if(node->type == XML_COMMENT_NODE) {
             return(0);
         }
         /* just traverse up the tree to see if any parents are in the nodeset */
-        return(xmlSecNodeSetCheckNodeOrParent(nset->nodes, node, parent));
+        return(xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
     case xmlSecNodeSetTreeInvert:
         /* just traverse up the tree to see if any parents are in the nodeset and invert result */
-        return(!xmlSecNodeSetCheckNodeOrParent(nset->nodes, node, parent));
+        return(!xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
     case xmlSecNodeSetTreeWithoutCommentsInvert:
         /* drop comments */
         if(node->type == XML_COMMENT_NODE) {
             return(0);
         }
         /* just traverse up the tree to see if any parents are in the nodeset and invert result */
-        return(!xmlSecNodeSetCheckNodeOrParent(nset->nodes, node, parent));
+        return(!xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
     default:
         xmlSecUnsupportedEnumValueError("node set type", nset->type, NULL);
         return(0);
     }
+}
+
+/* Adds @p cur to the hash set in @p data. Returns
+ * XMLSEC_TREE_WALK_CONTINUE to continue the walk (including the children of
+ * @p cur), XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN to continue the walk without
+ * visiting the children of @p cur (non-XPath nodes, attributes, namespace
+ * declarations and nodes already in the set), or XMLSEC_TREE_WALK_ERROR on
+ * an error. */
+static int
+xmlSecNodeSetMaterializeSubtreesCallback(xmlNodePtr cur, void* data) {
+    xmlSecPtrHashSetPtr materializedNodes = (xmlSecPtrHashSetPtr)data;
+    int ret;
+
+    xmlSecAssert2(cur != NULL, XMLSEC_TREE_WALK_ERROR);
+    xmlSecAssert2(materializedNodes != NULL, XMLSEC_TREE_WALK_ERROR);
+
+    /* DTD/entity/schema declaration nodes are not part of the XPath data
+     * model, and entity references are not XPath nodes either; do not add
+     * them and do not traverse into their children (libxml2 links an entity
+     * reference to the shared declaration in the DTD, which is not a subtree
+     * of the referencing element) */
+    if(xmlSecNodeSetIsXPathNode(cur) == 0) {
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
+    }
+
+    /* attributes and namespaces have special handling */
+    if((cur->type == XML_ATTRIBUTE_NODE) || (cur->type == XML_NAMESPACE_DECL)) {
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
+    }
+
+    ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
+        return(XMLSEC_TREE_WALK_ERROR);
+    }
+    if(ret == 0) {
+        /* the node was already in the set, continue the walk but skip
+         * children since we already visited those nodes */
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
+    }
+
+    /* the node was added to the set, continue the walk */
+    return(XMLSEC_TREE_WALK_CONTINUE);
+}
+
+/* Builds the pre-computed expanded tree for @p nset: every node in
+ * nset->nodes and all of its descendant child nodes. The walk is the
+ * non-recursive xmlSecDepthFirstTreeWalk(), so deep trees do not use C
+ * stack. Attributes and namespace declarations of non-seed elements are
+ * not added: they are resolved through their owning/hosting element by
+ * xmlSecNodeSetCheckNodeOptimized(). */
+static int
+xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
+    xmlSecPtrHashSetPtr materializedNodes;
+    int materializedNodesHaveSeedNs = 0;
+    int ii, ret;
+
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(nset->nodes != NULL, -1);
+    xmlSecAssert2(nset->materializedNodes == NULL, -1);
+
+    materializedNodes = xmlSecPtrHashSetCreate();
+    if(materializedNodes == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        return(-1);
+    }
+
+    for(ii = 0; ii < nset->nodes->nodeNr; ++ii) {
+        xmlNodePtr cur = nset->nodes->nodeTab[ii];
+        if(cur == NULL) {
+            continue;
+        }
+
+        /* skip nodes that are not part of the XPath data model */
+        if(xmlSecNodeSetIsXPathNode(cur) == 0) {
+            continue;
+        }
+
+        /* attributes and namespace declarations have special handling;
+         * but we need to add "seed" nodes directly */
+        if(cur->type == XML_ATTRIBUTE_NODE) {
+            ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
+            if(ret < 0) {
+                xmlSecPtrHashSetDestroy(materializedNodes);
+                return(-1);
+            }
+        } else if(cur->type == XML_NAMESPACE_DECL) {
+            ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
+            if(ret < 0) {
+                xmlSecPtrHashSetDestroy(materializedNodes);
+                return(-1);
+            }
+            materializedNodesHaveSeedNs = 1;
+        } else {
+            ret = xmlSecDepthFirstTreeWalk(
+                cur,
+                xmlSecNodeSetMaterializeSubtreesCallback,
+                materializedNodes
+            );
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
+                xmlSecPtrHashSetDestroy(materializedNodes);
+                return(-1);
+            }
+        }
+    }
+    nset->materializedNodes = materializedNodes;
+    nset->materializedNodesHaveSeedNs = materializedNodesHaveSeedNs;
+    return(0);
+}
+
+/* Builds the pre-computed hash set for a #xmlSecNodeSetNormal or
+ * #xmlSecNodeSetInvert member of @p nset: exactly the seed nodes in
+ * nset->nodes, with no subtree expansion. Unlike the Tree types, every
+ * kind of seed is stored verbatim: an attribute or namespace seed matches
+ * only itself, and a document node seed matches only the document node
+ * (it does not stand for the whole document, as it does for Tree types).
+ * xmlSecNodeSetCheckNode() then answers with a hash lookup instead of
+ * the linear xmlXPathNodeSetContains() scan; the remaining linear
+ * namespace-copy scan in that function is kept because a libxml2
+ * namespace copy is matched by hosting element, prefix and URI rather
+ * than by pointer identity. */
+static int
+xmlSecNodeSetMaterializeNodes(xmlSecNodeSetPtr nset) {
+    xmlSecPtrHashSetPtr materializedNodes;
+    int materializedNodesHaveSeedNs = 0;
+    int ii, ret;
+
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(nset->nodes != NULL, -1);
+    xmlSecAssert2(nset->materializedNodes == NULL, -1);
+
+    materializedNodes = xmlSecPtrHashSetCreate();
+    if(materializedNodes == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        return(-1);
+    }
+
+    for(ii = 0; ii < nset->nodes->nodeNr; ++ii) {
+        xmlNodePtr cur = nset->nodes->nodeTab[ii];
+        if(cur == NULL) {
+            continue;
+        }
+
+        /* skip nodes that are not part of the XPath data model */
+        if(xmlSecNodeSetIsXPathNode(cur) == 0) {
+            continue;
+        }
+
+        ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
+            xmlSecPtrHashSetDestroy(materializedNodes);
+            return(-1);
+        }
+
+        if(cur->type == XML_NAMESPACE_DECL) {
+            materializedNodesHaveSeedNs = 1;
+        }
+    }
+    nset->materializedNodes = materializedNodes;
+    nset->materializedNodesHaveSeedNs = materializedNodesHaveSeedNs;
+    return(0);
+}
+
+/**
+ * @brief Pre-computes hash sets for the Normal, Invert and Tree types in @p nset.
+ * @details For each member of the node set list whose node list is
+ * non-NULL, builds a pointer hash set stored in the member's
+ * #xmlSecNodeSet.materializedNodes field:
+ *   - #xmlSecNodeSetNormal and #xmlSecNodeSetInvert: exactly the nodes
+ *     in the list, with no subtree expansion.
+ *   - #xmlSecNodeSetTree, #xmlSecNodeSetTreeWithoutComments,
+ *     #xmlSecNodeSetTreeInvert and #xmlSecNodeSetTreeWithoutCommentsInvert:
+ *     every XPath node in the list together with all of its descendant
+ *     XPath child nodes (an attribute seed is matched together with its
+ *     value text children, a namespace seed is added as-is). DTD/entity
+ *     declaration nodes and unexpanded entity reference nodes are not
+ *     XPath nodes and are skipped (including their children). Attribute
+ *     and namespace nodes of non-seed elements are not added to the hash
+ *     set: they are resolved through their owning/hosting element by the
+ *     existing code in #xmlSecNodeSetCheckNode().
+ * #xmlSecNodeSetContains() then tests membership against the hash set
+ * instead of scanning the node list (and, for Tree types, instead of
+ * scanning the node list for every ancestor). Members with a NULL node
+ * list (the whole document) and members whose hash set was already
+ * built are left unchanged.
+ * The document tree must not be modified between this call and the
+ * subsequent #xmlSecNodeSetContains() calls using the pre-computed hash
+ * sets. The function is not all-or-nothing: processing stops at the
+ * first failing member, members already processed keep their hash
+ * sets, and the failing member and any unprocessed members keep
+ * materializedNodes == NULL. #xmlSecNodeSetContains() falls back to
+ * the existing linear scans (and ancestor walk for Tree types) for
+ * members without a hash set, so a later call retries only the
+ * members that are still unmaterialized.
+ * @param nset the pointer to node set.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecNodeSetContainsOptimize(xmlSecNodeSetPtr nset) {
+    xmlSecNodeSetPtr cur;
+    int ret;
+
+    xmlSecAssert2(nset != NULL, -1);
+
+    cur = nset;
+    do {
+        switch(cur->type) {
+        case xmlSecNodeSetNormal:
+        case xmlSecNodeSetInvert:
+            if((cur->nodes != NULL) && (cur->materializedNodes == NULL)) {
+                ret = xmlSecNodeSetMaterializeNodes(cur);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecNodeSetMaterializeNodes", NULL);
+                    return(-1);
+                }
+            }
+            break;
+        case xmlSecNodeSetTree:
+        case xmlSecNodeSetTreeWithoutComments:
+        case xmlSecNodeSetTreeInvert:
+        case xmlSecNodeSetTreeWithoutCommentsInvert:
+            if((cur->nodes != NULL) && (cur->materializedNodes == NULL)) {
+                ret = xmlSecNodeSetMaterializeSubtrees(cur);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecNodeSetMaterializeSubtrees", NULL);
+                    return(-1);
+                }
+            }
+            break;
+        default:
+            break;
+        }
+        cur = cur->next;
+        xmlSecAssert2(cur != NULL, -1);
+    } while(cur != nset);
+
+    /* done */
+    return(0);
 }
 
 /**
@@ -388,17 +850,23 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
  * @details Checks whether the @p node is in the nodes set or not. The function returns
  * 0 (not visible) in case of an error to match the LibXML2 C14N IsVisibleCallback expectations.
  *
- * Performance: the membership tests below delegate to libxml2's
- * xmlXPathNodeSetContains() (and to the manual namespace scan in
- * xmlSecNodeSetCheckNode()), which scan the node list linearly, so one check
- * costs O(m) for a set of m nodes and checking every node of a document walk
- * costs O(n*m). This quadratic fallback is acceptable because the common case
- * avoids it: xmlSecNodeSetWalk() uses the fast path
+ * Performance: without pre-computation, the membership tests below delegate
+ * to libxml2's xmlXPathNodeSetContains() (and to the manual namespace scan
+ * in xmlSecNodeSetCheckNode()), which scan the node list linearly, so one
+ * check costs O(m) for a set of m nodes and checking every node of a
+ * document walk costs O(n*m). This quadratic fallback is acceptable because
+ * the common case avoids it: xmlSecNodeSetWalk() uses the fast path
  * (xmlSecNodeSetGetFastPathNodes()/xmlSecNodeSetWalkFast()) and walks only
  * the subtrees known to contain the set, so the checks run on a small subset
- * of nodes instead of the whole document. A possible future optimization is
- * to visit the set members once and mark them (e.g. in a hash set keyed by
- * node pointer), turning each membership test into an O(1) lookup.
+ * of nodes instead of the whole document. xmlSecNodeSetContainsOptimize()
+ * pre-computes a hash set for Normal, Invert and Tree types (the seed
+ * nodes only for Normal and Invert, the expanded tree for Tree types),
+ * turning each membership test into an O(1) lookup; only the
+ * namespace-copy matching in xmlSecNodeSetCheckNode() still scans the
+ * node list linearly, because a libxml2 namespace copy is matched by
+ * hosting element, prefix and URI rather than by pointer identity (for
+ * Tree types, namespace nodes keep going through the ancestor walk,
+ * whose per-node membership checks use the hash set).
  * @param nset the pointer to node set.
  * @param node the pointer to XML node to check.
  * @param parent the pointer to @p node parent node: for a namespace node pass
@@ -407,8 +875,12 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
  * element: the namespace of an attribute's prefix is the binding in scope on
  * that element, which may be declared on one of its ancestors; both forms
  * give identical results).
- * @return 1 if the @p node is in the nodes set @p nset or if @p nset is NULL,
- * 0 if the @p node is not in the set, if @p node is NULL, or if an error occurs.
+ * @return 1 if the @p node is in the nodes set @p nset, or if @p nset is NULL
+ * and the @p node is part of the XPath 1.0 data model, 0 if the @p node is
+ * not in the set (including nodes that are not part of the XPath 1.0 data
+ * model, such as DTD/entity declaration nodes and unexpanded entity reference
+ * nodes, which are never members even when @p nset is NULL), if @p node is
+ * NULL, or if an error occurs.
  */
 int
 xmlSecNodeSetContains(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
@@ -417,6 +889,11 @@ xmlSecNodeSetContains(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent)
     xmlSecNodeSetPtr curNset;
 
     xmlSecAssert2(node != NULL, 0);
+
+    /* nodes outside the XPath data model are never members of a node set */
+    if(xmlSecNodeSetIsXPathNode(node) == 0) {
+        return(0);
+    }
 
     /* special cases: */
     if(nset == NULL) {
@@ -567,7 +1044,8 @@ xmlSecNodeSetContainsNamespaceNode(xmlNodeSetPtr nodes) {
  *   - a combined set whose operations are all intersections: the nodes of the
  *     first member that has a non-NULL node list and is a
  *     Normal/Tree/TreeWithoutComments set. The intersection is a subset
- *     of every member, so it is fully covered by that member's subtrees.
+ *     of every member, so it is fully covered by the subtrees rooted at
+ *     that member's nodes (the walk roots returned by this function).
  *     Members with a NULL node list (the whole document, e.g. the Normal input
  *     set of a "#fragment" reference) or with a different node set type are skipped.
  *
@@ -739,6 +1217,9 @@ xmlSecNodeSetWalkSlow(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc,
  * implicit "xml" namespace, so implicit "xml"-namespace entries present in the
  * set (e.g. the copies created by the XPath engine for namespace::* results)
  * are never reported.
+ * Nodes that are not part of the XPath 1.0 data model (DTD/entity/schema
+ * declaration nodes and unexpanded entity reference nodes) are never reported
+ * and their subtrees are not walked.
  * If the @p walkFunc returns a negative value, then the walk procedure
  * is interrupted; an interrupted walk is not an error.
  * @param nset the pointer to node set.
@@ -865,13 +1346,23 @@ xmlSecNodeSetNamespacesWalk(xmlNodePtr cur, xmlSecNodeSetWalkCtx* ctx) {
 static int
 xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
     xmlSecNodeSetWalkCtx* ctx = (xmlSecNodeSetWalkCtx*)data;
-    xmlNodePtr parent = cur->parent;
+    xmlNodePtr parent;
     int ret;
 
-    xmlSecAssert2(cur != NULL, -1);
-    xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(ctx->nset != NULL, -1);
-    xmlSecAssert2(ctx->walkFunc != NULL, -1);
+    xmlSecAssert2(cur != NULL, XMLSEC_TREE_WALK_ERROR);
+    xmlSecAssert2(ctx != NULL, XMLSEC_TREE_WALK_ERROR);
+    xmlSecAssert2(ctx->nset != NULL, XMLSEC_TREE_WALK_ERROR);
+    xmlSecAssert2(ctx->walkFunc != NULL, XMLSEC_TREE_WALK_ERROR);
+
+    /* nodes outside the XPath data model (DTD/entity/schema declarations and
+     * unexpanded entity references) are not part of a node-set and their
+     * children (e.g. the shared entity declaration linked from an entity
+     * reference) must not be walked */
+    if(xmlSecNodeSetIsXPathNode(cur) == 0) {
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
+    }
+
+    parent = cur->parent;
 
     /* The node itself */
     if(xmlSecNodeSetContains(ctx->nset, cur, parent) == 1) {
@@ -880,14 +1371,14 @@ xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
             /* a negative value from the callback interrupts the walk;
              * stop the tree walk cleanly, without reporting an error */
             ctx->interrupted = 1;
-            return(0);
+            return(XMLSEC_TREE_WALK_STOP);
         }
     }
 
     /* defensive check: if the callback interrupted the walk during the node
      * itself, stop the tree walk cleanly */
     if(ctx->interrupted) {
-        return(0);
+        return(XMLSEC_TREE_WALK_STOP);
     }
 
     /* Element nodes have attributes and namespaces */
@@ -896,27 +1387,27 @@ xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
         ret = xmlSecNodeSetAttributesWalk(cur, ctx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetAttributesWalk", NULL);
-            return(-1);
+            return(XMLSEC_TREE_WALK_ERROR);
         }
         /* if the callback interrupted the walk during the attributes walk, stop the tree walk cleanly */
         if(ctx->interrupted) {
-            return(0);
+            return(XMLSEC_TREE_WALK_STOP);
         }
 
         /* Walk all in-scope namespaces of the current element */
         ret = xmlSecNodeSetNamespacesWalk(cur, ctx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetNamespacesWalk", NULL);
-            return(-1);
+            return(XMLSEC_TREE_WALK_ERROR);
         }
         /* if the callback interrupted the walk during the namespaces walk, stop the tree walk cleanly */
         if(ctx->interrupted) {
-            return(0);
+            return(XMLSEC_TREE_WALK_STOP);
         }
     }
 
     /* done, continue the walk */
-    return(1);
+    return(XMLSEC_TREE_WALK_CONTINUE);
 }
 
 /* walks the subtree rooted at startNode; returns 0 on completion,
@@ -941,7 +1432,11 @@ xmlSecNodeSetWalkRecursive(
     ctx.data = data;
     ctx.interrupted = 0;
 
-    ret = xmlSecDepthFirstTreeWalk(startNode, xmlSecNodeSetWalkRecursiveCallback, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(
+        startNode,
+        xmlSecNodeSetWalkRecursiveCallback,
+        &ctx
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
         return(-1);
@@ -954,14 +1449,16 @@ xmlSecNodeSetWalkRecursive(
  * @brief Creates a nodes set from parent subtree children.
  * @details Creates a new nodes set that contains:
  *  - if @p withComments is not 0 and @p invert is 0:
- *    all nodes in the @p parent subtree;
+ *    all XPath nodes in the @p parent subtree;
  *  - if @p withComments is 0 and @p invert is 0:
- *    all nodes in the @p parent subtree except comment nodes;
+ *    all XPath nodes in the @p parent subtree except comment nodes;
  *  - if @p withComments is not 0 and @p invert is not 0:
- *    all nodes in the @p doc except nodes in the @p parent subtree;
+ *    all XPath nodes in the @p doc except nodes in the @p parent subtree;
  *  - if @p withComments is 0 and @p invert is not 0:
- *    all nodes in the @p doc except nodes in the @p parent subtree
+ *    all XPath nodes in the @p doc except nodes in the @p parent subtree
  *    and comment nodes.
+ * DTD, entity and schema declaration nodes present in the libxml2 parse tree
+ * are not XPath nodes and are never included.
  * @param doc the pointer to an XML document.
  * @param parent the pointer to parent XML node or NULL if we want to include all document
  * nodes; a document node is treated the same as a NULL parent, since its subtree is the
@@ -1009,7 +1506,10 @@ xmlSecNodeSetGetChildren(xmlDocPtr doc, const xmlNodePtr parent, int withComment
     if(curParent == NULL) {
         xmlNodePtr cur;
         for(cur = doc->children; cur != NULL; cur = cur->next) {
-            if(withComments || (cur->type != XML_COMMENT_NODE)) {
+            /* DTD and other declaration nodes are not XPath nodes and are not
+             * part of a node-set (see xmlSecNodeSetIsXPathNode) */
+            if((xmlSecNodeSetIsXPathNode(cur) != 0) &&
+               (withComments || (cur->type != XML_COMMENT_NODE))) {
                 int ret;
 
                 ret = xmlXPathNodeSetAdd(nodes, cur);
@@ -1111,6 +1611,8 @@ typedef struct {
     int error;
 } xmlSecNodeSetDumpTextNodesCtx;
 
+/* @return a non-negative value to continue the walk, or a negative value
+ * if the walk procedure should be interrupted. */
 static int
 xmlSecNodeSetDumpTextNodesWalkCallback(
     xmlSecNodeSetPtr nset,

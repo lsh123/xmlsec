@@ -589,9 +589,9 @@ xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             return(-1);
         }
 
-        ret = xmlSecPtrListAdd(&(keyInfoCtx->enabledKeyData), (const xmlSecPtr)dataId);
+        ret = xmlSecKeyInfoCtxAddEnabledKeyData(keyInfoCtx, dataId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecPtrListAdd", NULL);
+            xmlSecInternalError("xmlSecKeyInfoCtxAddEnabledKeyData", NULL);
             return(-1);
         }
     }

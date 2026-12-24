@@ -20,13 +20,13 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/private.h>
+#include <xmlsec/hash_set.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/list.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
 
 #include "cast_helpers.h"
-#include "hash_set.h"
 
 /**
  * @brief Implements the XPath here() function.

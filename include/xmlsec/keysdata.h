@@ -18,6 +18,7 @@
 #include <stdio.h>
 
 #include <libxml/tree.h>
+#include <libxml/hash.h>
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
@@ -221,16 +222,66 @@ typedef enum {
 
 /******************************************************************************
  *
+ * xmlSecEnabledKeyDataList
+ *
+ *****************************************************************************/
+/**
+ * @brief The enabled key data list with href and node lookup indexes.
+ * @details Combines the list of enabled #xmlSecKeyDataId klasses (in
+ * addition order) with two #xmlHashTable indexes into the same klasses:
+ * one by href and one by the (dataNodeName, dataNodeNs) pair. The list is
+ * authoritative; the indexes only speed up lookups and must be kept in
+ * sync with it, so entries should be added, removed, emptied and copied
+ * through the #xmlSecEnabledKeyDataList* functions below instead of
+ * touching the list directly.
+ */
+typedef struct _xmlSecEnabledKeyDataList       xmlSecEnabledKeyDataList;
+typedef struct _xmlSecEnabledKeyDataList       *xmlSecEnabledKeyDataListPtr;
+
+struct _xmlSecEnabledKeyDataList {
+    xmlSecPtrList          list;  /**< the enabled key data klasses, in addition order. */
+    xmlHashTablePtr        byHref;  /**< klasses indexed by href; NULL until initialized. */
+    xmlHashTablePtr        byNode;  /**< klasses indexed by (dataNodeName, dataNodeNs); NULL until initialized. */
+};
+
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataListInitialize(xmlSecEnabledKeyDataListPtr list);
+XMLSEC_EXPORT void              xmlSecEnabledKeyDataListFinalize  (xmlSecEnabledKeyDataListPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataListAdd       (xmlSecEnabledKeyDataListPtr list,
+                                                                    xmlSecKeyDataId dataId);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataListEmpty     (xmlSecEnabledKeyDataListPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataListCopy      (xmlSecEnabledKeyDataListPtr dst,
+                                                                    xmlSecEnabledKeyDataListPtr src);
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecEnabledKeyDataListGetList   (xmlSecEnabledKeyDataListPtr list);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataListFindByNode(xmlSecEnabledKeyDataListPtr list,
+                                                                    const xmlChar* nodeName,
+                                                                    const xmlChar* nodeNs,
+                                                                    xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataListFindByHref(xmlSecEnabledKeyDataListPtr list,
+                                                                    const xmlChar* href,
+                                                                    xmlSecKeyDataUsage usage);
+
+/******************************************************************************
+ *
  * Global xmlSecKeyDataIds methods
  *
  *****************************************************************************/
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecKeyDataIdsGet             (void);
-XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecKeyDataIdsGetEnabled      (void);
+XMLSEC_EXPORT xmlSecEnabledKeyDataListPtr
+                                xmlSecKeyDataIdsGetEnabled      (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsInit            (void);
 XMLSEC_EXPORT void              xmlSecKeyDataIdsShutdown        (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDefault (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegister        (xmlSecKeyDataId id);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByNode
+                                                                (const xmlChar* nodeName,
+                                                                 const xmlChar* nodeNs,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByHref
+                                                                (const xmlChar* href,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* name,
+                                                                 xmlSecKeyDataUsage usage);
 
 /******************************************************************************
  *
@@ -543,14 +594,17 @@ XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataListGetKlass       (void);
 XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataIdListGetKlass     (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdListFind         (xmlSecPtrListPtr list,
                                                                  xmlSecKeyDataId dataId);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdListFindByNode   (xmlSecPtrListPtr list,
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId xmlSecKeyDataIdListFindByNode
+                                                                (xmlSecPtrListPtr list,
                                                                  const xmlChar* nodeName,
                                                                  const xmlChar* nodeNs,
                                                                  xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdListFindByHref   (xmlSecPtrListPtr list,
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId   xmlSecKeyDataIdListFindByHref
+                                                                (xmlSecPtrListPtr list,
                                                                  const xmlChar* href,
                                                                  xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdListFindByName   (xmlSecPtrListPtr list,
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId   xmlSecKeyDataIdListFindByName
+                                                                (xmlSecPtrListPtr list,
                                                                  const xmlChar* name,
                                                                  xmlSecKeyDataUsage usage);
 XMLSEC_EXPORT void              xmlSecKeyDataIdListDebugDump    (xmlSecPtrListPtr list,

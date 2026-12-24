@@ -5,15 +5,15 @@
  *
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-/**
- * @brief Internal pointer hash set.
- */
 #ifndef XMLSEC_HASH_SET_H
 #define XMLSEC_HASH_SET_H
 
-#ifndef XMLSEC_PRIVATE
-#error "hash_set.h file contains private xmlsec definitions and should not be used outside xmlsec or xmlsec-crypto libraries"
-#endif /* XMLSEC_PRIVATE */
+/**
+ * @defgroup xmlsec_core_hash_set Pointer Hash Set
+ * @ingroup xmlsec_core
+ * @brief Pointer hash set.
+ * @{
+ */
 
 #include <xmlsec/xmlsec.h>
 
@@ -49,14 +49,18 @@ XMLSEC_EXPORT int                   xmlSecPtrHashSetInitialize        (xmlSecPtr
 XMLSEC_EXPORT void                  xmlSecPtrHashSetFinalize          (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetCreate            (void);
 XMLSEC_EXPORT void                  xmlSecPtrHashSetDestroy           (xmlSecPtrHashSetPtr set);
+XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetDuplicate         (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT int                   xmlSecPtrHashSetAdd               (xmlSecPtrHashSetPtr set,
                                                                        xmlSecPtr ptr);
 XMLSEC_EXPORT int                   xmlSecPtrHashSetContains          (xmlSecPtrHashSetPtr set,
                                                                        xmlSecPtr ptr);
 XMLSEC_EXPORT xmlSecSize            xmlSecPtrHashSetGetSize           (xmlSecPtrHashSetPtr set);
+XMLSEC_EXPORT int                   xmlSecPtrHashSetIsEmpty           (xmlSecPtrHashSetPtr set);
 
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
+
+/** @} */ /* xmlsec_core_hash_set */
 
 #endif /* XMLSEC_HASH_SET_H */

@@ -217,6 +217,7 @@ struct _xmlSecKeyInfoCtx {
 #ifndef XMLSEC_NO_XMLENC
     /* EncryptedKey, DerivedKey or AgreementMethod */
     xmlSecEncCtxPtr                     encCtx;  /**< the encryption context for <enc:EncryptedKey />, <enc11:DerivedKey /> or <enc:AgreementMethod /> element processing. */
+    unsigned int                        encCtxTransformCtxFlags;  /**< the flags to apply to #encCtx's transform context when the (lazily created) encryption context is set up by xmlSecKeyInfoCtxCreateEncCtx(); 0 by default. */
     int                                 maxEncryptedKeyLevel;  /**< the max recursion level when processing &lt;enc:EncryptedKey/&gt;, &lt;enc11:DerivedKey/&gt; or &lt;enc:AgreementMethod/&gt; elements; default level is 1 (see also #curEncryptedKeyLevel). */
 #endif /* XMLSEC_NO_XMLENC */
 

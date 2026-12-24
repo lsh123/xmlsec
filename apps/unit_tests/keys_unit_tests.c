@@ -18,6 +18,7 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/xmlenc.h>
 #include <xmlsec/app.h>
 
 /******************************************************************************
@@ -701,11 +702,75 @@ test_xmlSecEnabledKeyDataList_indexed_lookups(void) {
     testFinishedSuccess();
 }
 
+#ifndef XMLSEC_NO_XMLENC
+static void
+test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
+    xmlSecKeyInfoCtxPtr ctx;
+    xmlSecKeyInfoCtxPtr ctxCopy;
+
+    testStart("xmlSecKeyInfoCtx: encCtxTransformCtxFlags is copied and applied to encCtx");
+
+    ctx = xmlSecKeyInfoCtxCreate(NULL);
+    ctxCopy = xmlSecKeyInfoCtxCreate(NULL);
+    if((ctx == NULL) || (ctxCopy == NULL)) {
+        testLog("Error: xmlSecKeyInfoCtxCreate failed\n");
+        if(ctx != NULL) { xmlSecKeyInfoCtxDestroy(ctx); }
+        if(ctxCopy != NULL) { xmlSecKeyInfoCtxDestroy(ctxCopy); }
+        testFinishedFailure();
+        return;
+    }
+    if(ctx->encCtxTransformCtxFlags != 0) {
+        testLog("Error: a new context should have encCtxTransformCtxFlags 0\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    ctx->encCtxTransformCtxFlags = XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+    if(xmlSecKeyInfoCtxCopyUserPref(ctxCopy, ctx) < 0 ||
+       (ctxCopy->encCtxTransformCtxFlags != XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY)) {
+        testLog("Error: CopyUserPref did not copy encCtxTransformCtxFlags\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 || (ctxCopy->encCtx == NULL) ||
+       ((ctxCopy->encCtx->transformCtx.flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
+        testLog("Error: CreateEncCtx did not apply encCtxTransformCtxFlags\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* clearing the stored flags and re-creating applies the new value */
+    ctxCopy->encCtxTransformCtxFlags = 0;
+    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
+       (ctxCopy->encCtx->transformCtx.flags != 0)) {
+        testLog("Error: CreateEncCtx did not clear encCtx transform flags\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecKeyInfoCtxDestroy(ctxCopy);
+    xmlSecKeyInfoCtxDestroy(ctx);
+    testFinishedSuccess();
+}
+#endif /* XMLSEC_NO_XMLENC */
+
 int
 test_keys(void) {
     int success = 1;
 
     testGroupStart("keys");
+#ifndef XMLSEC_NO_XMLENC
+    test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags();
+#endif /* XMLSEC_NO_XMLENC */
     test_xmlSecKeyCreate_usageIsAny();
     test_xmlSecKeyEmpty_resetsUsageToAny();
     test_xmlSecKeyAdoptData_ownValueNotAddedToDataList();

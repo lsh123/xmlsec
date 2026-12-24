@@ -232,6 +232,21 @@ static xmlSecAppCmdLineParam transformMaxDepthParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam optimizeForMemoryParam = {
+    xmlSecAppCmdLineTopicCryptoConfig,
+    "--optimize-for-memory",
+    NULL,
+    "--optimize-for-memory"
+    "\n\toptimize for memory instead of speed when processing transforms node-sets"
+    "\n\t(off by default); by default node-set hash tables are pre-computed to"
+    "\n\tmake membership tests faster at the expense of additional memory, while"
+    "\n\tthis option disables the pre-computation to reduce memory usage at the"
+    "\n\texpense of slower canonicalization and node-set processing",
+    xmlSecAppCmdLineParamTypeFlag,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 static xmlSecAppCmdLineParam uriReadBytesLimitParam = {
     xmlSecAppCmdLineTopicCryptoConfig,
     "--uri-read-bytes-limit",
@@ -1381,6 +1396,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &base64LineSizeParam,
     &transformBinChunkSizeParam,
     &transformMaxDepthParam,
+    &optimizeForMemoryParam,
     &uriReadBytesLimitParam,
     &xpathOpsLimitParam,
     &maxTransformsChildrenParam,
@@ -2143,6 +2159,10 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     }
 
     /* set dsig params */
+    if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
+        /* skip pre-computing node-set hash tables in C14N and other transforms to save memory */
+        dsigCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+    }
     if(xmlSecAppCmdLineParamIsSet(&ignoreManifestsParam)) {
         dsigCtx->flags |= XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS;
     }
@@ -2425,6 +2445,11 @@ xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
         }
     }
 
+    if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
+        /* skip pre-computing node-set hash tables in transforms to save memory */
+        encCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+    }
+
     if(xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam) != NULL) {
         encCtx->transformCtx.enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
@@ -2528,6 +2553,15 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
         keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_DONT_VERIFY_CERTS;
     }
 #endif /* XMLSEC_NO_X509 */
+
+    if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
+        /* skip pre-computing node-set hash tables in KeyInfo transforms to save memory */
+        keyInfoCtx->retrievalMethodCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        keyInfoCtx->keyInfoReferenceCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+#ifndef XMLSEC_NO_XMLENC
+        keyInfoCtx->encCtxTransformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+#endif /* XMLSEC_NO_XMLENC */
+    }
 
     if(xmlSecAppCmdLineParamIsSet(&laxKeySearchParam)) {
         keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_LAX_KEY_SEARCH;

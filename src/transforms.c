@@ -757,7 +757,6 @@ xmlSecTransformCtxInitialize(xmlSecTransformCtxPtr ctx) {
 
     memset(ctx, 0, sizeof(xmlSecTransformCtx));
 
-
     /* Allow only empty and same-document URIs. Applications needing remote/local dereference
     can explicitly opt in. */
     ctx->enabledUris = xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
@@ -766,6 +765,7 @@ xmlSecTransformCtxInitialize(xmlSecTransformCtxPtr ctx) {
     ctx->uriReadBytesLimit = xmlSecTransformCtxGetDefaultUriReadBytesLimit();
     ctx->xpathOpsLimit = xmlSecTransformCtxGetDefaultXpathOpsLimit();
     ctx->maxTransforms = xmlSecTransformCtxGetDefaultMaxTransforms();
+    ctx->flags = XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT;
 
     /* done */
     return(0);

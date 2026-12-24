@@ -390,8 +390,9 @@ typedef struct {
     int failed;
 } xmlSecXPathNodeSetCollectCtx;
 
-/* the walk callback appends every visited node to the list in @p data; returns
- * a negative value to stop the walk on an out of memory error */
+/* the walk callback appends every visited node to the list in @p data;
+ * @return a non-negative value to continue the walk, or a negative value
+ * if the walk procedure should be interrupted. */
 static int
 xmlSecXPathNodeSetCollectCb(
     xmlSecNodeSetPtr nset,

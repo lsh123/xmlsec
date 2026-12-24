@@ -128,11 +128,20 @@ XMLSEC_EXPORT XMLSEC_DEPRECATED xmlChar*          xmlSecGetQName          (xmlNo
                                                          const xmlChar* href,
                                                          const xmlChar* local);
 
+
+/* return values for xmlSecTreeWalkCallback */
+#define XMLSEC_TREE_WALK_ERROR                     -1
+#define XMLSEC_TREE_WALK_STOP                       0
+#define XMLSEC_TREE_WALK_CONTINUE                   1
+#define XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN       2
+
 /**
  * @brief Callback invoked for XML tree walk.
  * @param cur the current XML node.
  * @param data the user data passed to the callback.
- * @return 1 to continue the walk, 0 to stop the walk, or a negative value to stop the walk with an error.
+ * @return 1 (XMLSEC_TREE_WALK_CONTINUE) to continue the walk, 2 (XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN)
+ * to continue the walk without visiting the children of @p cur, 0 (XMLSEC_TREE_WALK_STOP) to stop the walk,
+ * or a negative value to stop the walk with an error.
  */
 typedef int (*xmlSecTreeWalkCallback)                   (xmlNodePtr cur,
                                                          void* data);

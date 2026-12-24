@@ -300,10 +300,21 @@ xmlSecTransformC14NPopBin(xmlSecTransformPtr transform, xmlSecByte* data,
     return(-1);
 }
 
+/* Returns 1 if the node should be included */
 static int
-xmlSecTransformC14NExecute(xmlSecTransformId id, xmlSecNodeSetPtr nodes, xmlSecPtrListPtr nsList,
-                            xmlOutputBufferPtr buf) {
-    const char* failedFunc;
+xmlSecTransformC14NIsVisible(void *user_data, xmlNode *node, xmlNode *parent) {
+    xmlSecNodeSetPtr nodes = (xmlSecNodeSetPtr)user_data;
+    xmlSecAssert2(nodes != NULL, 0);
+    return(xmlSecNodeSetContains(nodes, node, parent));
+}
+
+static int
+xmlSecTransformC14NExecute(
+    xmlSecTransformId id,
+    xmlSecNodeSetPtr nodes,
+    xmlSecPtrListPtr nsList,
+    xmlOutputBufferPtr buf
+) {
     int ret;
 
     xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
@@ -313,25 +324,37 @@ xmlSecTransformC14NExecute(xmlSecTransformId id, xmlSecNodeSetPtr nodes, xmlSecP
     xmlSecAssert2(xmlSecPtrListCheckId(nsList, xmlSecStringListId), -1);
     xmlSecAssert2(buf != NULL, -1);
 
-    failedFunc = "xmlC14NExecute";
+    /* special case: not a LibXML2 C14N */
+    if(id == xmlSecTransformRemoveXmlTagsC14NId) {
+        ret = xmlSecNodeSetDumpTextNodes(nodes, buf);
+        if(ret < 0) {
+            xmlSecXmlError("xmlSecNodeSetDumpTextNodes", xmlSecTransformKlassGetName(id));
+            return(-1);
+        }
+        return(0);
+    }
+
+    /* pre-compute hash sets so that the visibility callback does not scan the node lists
+     * linearly or, for Tree types, for every ancestor */
+    ret = xmlSecNodeSetContainsOptimize(nodes);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecNodeSetContainsOptimize", xmlSecTransformKlassGetName(id));
+        return(-1);
+    }
 
     /* execute c14n transform */
     if(id == xmlSecTransformInclC14NId) {
-        ret = xmlC14NExecute(nodes->doc,
-                        (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_1_0, NULL, 0, buf);
+        ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible, nodes,
+            XML_C14N_1_0, NULL, 0, buf);
     } else if(id == xmlSecTransformInclC14NWithCommentsId) {
-        ret = xmlC14NExecute(nodes->doc,
-                        (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_1_0, NULL, 1, buf);
+        ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible, nodes,
+            XML_C14N_1_0, NULL, 1, buf);
     } else if(id == xmlSecTransformInclC14N11Id) {
-        ret = xmlC14NExecute(nodes->doc,
-                        (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_1_1, NULL, 0, buf);
+        ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible, nodes,
+            XML_C14N_1_1, NULL, 0, buf);
     } else if(id == xmlSecTransformInclC14N11WithCommentsId) {
-        ret = xmlC14NExecute(nodes->doc,
-                        (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_1_1, NULL, 1, buf);
+        ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible,nodes,
+            XML_C14N_1_1, NULL, 1, buf);
     } else if((id == xmlSecTransformExclC14NId) || (id == xmlSecTransformExclC14NWithCommentsId)) {
         xmlChar** nsListData;
         xmlSecSize nsListSize;
@@ -353,21 +376,16 @@ xmlSecTransformC14NExecute(xmlSecTransformId id, xmlSecNodeSetPtr nodes, xmlSecP
          * in a contiguous array */
         nsListData = (xmlChar**)nsList->data;
         withComments = (id == xmlSecTransformExclC14NWithCommentsId);
-        ret = xmlC14NExecute(nodes->doc,
-                        (xmlC14NIsVisibleCallback)xmlSecNodeSetContains,
-                        nodes, XML_C14N_EXCLUSIVE_1_0, nsListData, withComments, buf);
-    } else if(id == xmlSecTransformRemoveXmlTagsC14NId) {
-        failedFunc = "xmlSecNodeSetDumpTextNodes";
-        ret = xmlSecNodeSetDumpTextNodes(nodes, buf);
+        ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible, nodes,
+            XML_C14N_EXCLUSIVE_1_0, nsListData, withComments, buf);
     } else {
         /* this should not be reachable */
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_TRANSFORM,
-                         xmlSecTransformKlassGetName(id), NULL);
+            xmlSecTransformKlassGetName(id), NULL);
         return(-1);
     }
-
     if(ret < 0) {
-        xmlSecXmlError(failedFunc, xmlSecTransformKlassGetName(id));
+        xmlSecXmlError("xmlC14NExecute", xmlSecTransformKlassGetName(id));
         return(-1);
     }
 

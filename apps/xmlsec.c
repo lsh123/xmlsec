@@ -4125,23 +4125,27 @@ xmlSecAppAddIDAttrCallback(xmlNodePtr cur, void* data) {
     xmlAttrPtr attr, tmpAttr;
     xmlChar* id;
 
-    xmlSecAssert2(cur != NULL, -1);
-    xmlSecAssert2(data != NULL, -1);
+    xmlSecAssert2(cur != NULL, XMLSEC_TREE_WALK_ERROR);
+    xmlSecAssert2(data != NULL, XMLSEC_TREE_WALK_ERROR);
 
+    /* we only care about element nodes which can only be children of the doc or another element nodes */
+    if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
+        return(XMLSEC_TREE_WALK_CONTINUE);
+    }
     if(cur->type != XML_ELEMENT_NODE) {
-        return(1);
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
     }
 
     ctx = data;
 
     /* node name must match */
     if(!xmlStrEqual(cur->name, ctx->nodeName)) {
-        return(1);
+        return(XMLSEC_TREE_WALK_CONTINUE);
     }
 
     /* if nsHref is set then the node must have exactly that namespace */
     if((ctx->nsHref != NULL) && ((cur->ns == NULL) || (!xmlStrEqual(ctx->nsHref, cur->ns->href)))) {
-        return(1);
+        return(XMLSEC_TREE_WALK_CONTINUE);
     }
 
     /* the attribute with name equal to attrName should exist */
@@ -4151,13 +4155,13 @@ xmlSecAppAddIDAttrCallback(xmlNodePtr cur, void* data) {
         }
     }
     if(attr == NULL) {
-        return(1);
+        return(XMLSEC_TREE_WALK_CONTINUE);
     }
 
     /* and this attr should have a value */
     id = xmlNodeListGetString(cur->doc, attr->children, 1);
     if(id == NULL) {
-        return(1);
+        return(XMLSEC_TREE_WALK_CONTINUE);
     }
 
     /* check that we don't have same ID already */
@@ -4166,16 +4170,17 @@ xmlSecAppAddIDAttrCallback(xmlNodePtr cur, void* data) {
         if(xmlAddID(NULL, cur->doc, id, attr) == NULL) {
             fprintf(stderr, "Error: failed to register ID attribute \"%s\"\n", id);
             xmlFree(id);
-            return(-1);
+            return(XMLSEC_TREE_WALK_ERROR);
         }
     } else if(tmpAttr != attr) {
         fprintf(stderr, "Error: duplicate ID attribute \"%s\"\n", id);
         xmlFree(id);
-        return(-1);
+        return(XMLSEC_TREE_WALK_ERROR);
     }
-    xmlFree(id);
 
-    return(1);
+    /* done */
+    xmlFree(id);
+    return(XMLSEC_TREE_WALK_CONTINUE);
 }
 
 static int

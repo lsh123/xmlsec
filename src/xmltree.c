@@ -429,13 +429,21 @@ typedef struct {
 static int
 xmlSecFindNodeCallback(xmlNodePtr cur, void* data) {
     xmlSecFindNodeCtx* ctx = (xmlSecFindNodeCtx*)data;
-    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx != NULL, XMLSEC_TREE_WALK_ERROR);
 
-    if((cur->type == XML_ELEMENT_NODE) && xmlSecCheckNodeName(cur, ctx->name, ctx->ns)) {
-        ctx->result = cur;
-        return(0); /* stop the walk */
+    /* we only care about element nodes which can only be children of the doc or another element nodes */
+    if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
+        return(XMLSEC_TREE_WALK_CONTINUE);
     }
-    return(1); /* continue */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
+    }
+
+    if(xmlSecCheckNodeName(cur, ctx->name, ctx->ns)) {
+        ctx->result = cur;
+        return(XMLSEC_TREE_WALK_STOP); /* found it: stop the walk */
+    }
+    return(XMLSEC_TREE_WALK_CONTINUE); /* continue */
 }
 
 /**
@@ -1383,10 +1391,14 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
     xmlChar* value;
     int ii;
 
-    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx != NULL, XMLSEC_TREE_WALK_ERROR);
 
+    /* we only care about element nodes which can only be children of the doc or another element nodes */
+    if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
+        return(XMLSEC_TREE_WALK_CONTINUE);
+    }
     if(cur->type != XML_ELEMENT_NODE) {
-        return(1); /* continue walk */
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
     }
 
     for(attr = cur->properties; attr != NULL; attr = attr->next) {
@@ -1432,7 +1444,7 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
             if(xmlAddID(NULL, ctx->doc, value, attr) == NULL) {
                 xmlSecXmlError("xmlAddID", NULL);
                 xmlFree(value);
-                return(-1);
+                return(XMLSEC_TREE_WALK_ERROR);
             }
 
             /* done */
@@ -1440,7 +1452,7 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
         }
     }
 
-    return(1); /* continue walk */
+    return(XMLSEC_TREE_WALK_CONTINUE); /* continue walk */
 }
 
 /**
@@ -1685,13 +1697,40 @@ static xmlSecPtrListKlass xmlSecXmlNodePtrListKlass = {
     NULL,   /* debugXmlDumpItem */
 };
 
+/* Returns 1 if @p node can have child nodes (i.e. its ->children member
+ * is meaningful and may be traversed), or 0 otherwise. Namespace
+ * declarations (xmlNs) have no ->children member, and text, CDATA,
+ * comment, processing instruction and notation nodes never have
+ * children, so they are not pushed. Attributes are included: their
+ * ->children are the attribute value nodes. */
+static int
+xmlSecNodeCanHaveChildren(xmlNodePtr node) {
+    switch(node->type) {
+    case XML_ELEMENT_NODE:
+    case XML_ATTRIBUTE_NODE:
+    case XML_ENTITY_REF_NODE:
+    case XML_ENTITY_NODE:
+    case XML_DOCUMENT_NODE:
+    case XML_DOCUMENT_TYPE_NODE:
+    case XML_DOCUMENT_FRAG_NODE:
+    case XML_HTML_DOCUMENT_NODE:
+    case XML_DTD_NODE:
+        return(1);
+    default:
+        return(0);
+    }
+}
+
 /**
  * @brief Walks through the XML tree and calls a callback for each node.
  * @details Walks through the XML tree starting from @p node and calls @p callback for each node.
  * The traversal is pre-order depth-first (the nodes to visit are kept on a LIFO stack).
+ * After a callback returns 1, the children of the node are pushed onto the
+ * stack if the node can have children (see xmlSecNodeCanHaveChildren()).
  * The @p callback is called with the current node and @p data as parameters
- * and should return 1 to continue the walk, 0 to stop the walk, or a negative
- * value to stop the walk with an error.
+ * and should return 1 to continue the walk (including the node's children),
+ * 2 to continue the walk without visiting the node's children, 0 to stop
+ * the walk, or a negative value to stop the walk with an error.
  * @param node the pointer to an XML node to start the walk from.
  * @param callback the callback function to call for each node.
  * @param data the pointer to data to pass to the callback function.
@@ -1728,34 +1767,34 @@ xmlSecDepthFirstTreeWalk(xmlNodePtr node, xmlSecTreeWalkCallback callback, void*
         /* call the callback */
         ret = callback(cur, data);
         if(ret < 0) {
+            /* stop with an error */
             xmlSecInternalError("callback", NULL);
             xmlSecPtrListFinalize(&stack);
             return(-1);
-        } else if(ret == 0) {
+        } else if(ret == XMLSEC_TREE_WALK_STOP) {
             /* stop the walk */
             break;
-        }
+        } else if(ret == XMLSEC_TREE_WALK_CONTINUE) {
+            /* push children onto the stack in reverse order for correct
+             * pre-order traversal, if the node can have children */
+            if(xmlSecNodeCanHaveChildren(cur) != 0) {
+                xmlNodePtr child;
 
-        /* element and document nodes have children, push children onto the stack
-         * in reverse order for correct pre-order traversal; HTML nodes are
-         * handled explicitly so that a walk started at an HTML document node
-         * visits the whole tree instead of silently stopping at the document
-         * (the HTML parser creates regular element/text nodes underneath) */
-        if(
-            (cur->type == XML_ELEMENT_NODE) ||
-            (cur->type == XML_DOCUMENT_NODE) ||
-            (cur->type == XML_HTML_DOCUMENT_NODE)
-        ) {
-            xmlNodePtr child;
-
-            for(child = cur->last; child != NULL; child = child->prev) {
-                ret = xmlSecPtrListAdd(&stack, (xmlSecPtr)child);
-                if(ret < 0) {
-                    xmlSecInternalError("xmlSecPtrListAdd", NULL);
-                    xmlSecPtrListFinalize(&stack);
-                    return(-1);
+                for(child = cur->last; child != NULL; child = child->prev) {
+                    ret = xmlSecPtrListAdd(&stack, (xmlSecPtr)child);
+                    if(ret < 0) {
+                        xmlSecInternalError("xmlSecPtrListAdd", NULL);
+                        xmlSecPtrListFinalize(&stack);
+                        return(-1);
+                    }
                 }
             }
+        } else if(ret == XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN) {
+            /* continue the walk but skip children */
+        } else {
+            xmlSecInvalidDataError("callback returned invalid value", NULL);
+            xmlSecPtrListFinalize(&stack);
+            return(-1);
         }
     }
 

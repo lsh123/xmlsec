@@ -1793,11 +1793,18 @@ xmlSecTransformCtxExecute(xmlSecTransformCtxPtr ctx, xmlDocPtr doc) {
             }
 
         } else {
-            /* we do not want to have comments for empty URI see https://www.w3.org/TR/xmldsig-core1/#sec-ReferenceProcessingModel
-             * URI="" Identifies the node-set (minus any comment nodes) of the XML resource containing the signature */
-            nodes = xmlSecNodeSetGetChildren(doc, NULL, 0, 0);
+            /* we do not want to have comments for empty URI see
+             * https://www.w3.org/TR/xmldsig-core1/#sec-ReferenceProcessingModel
+             * URI="" Identifies the node-set (minus any comment nodes) of the XML
+             * resource containing the signature.
+             * Use a NULL node list (the whole document) with the
+             * TreeWithoutComments type, like the XmlParser transform does
+             * for external URIs: xmlSecNodeSetContainsNode() drops comment nodes
+             * for this type and xmlSecNodeSetCheckNodeOrParent() returns
+             * 1 immediately for a NULL node list, so no ancestor walk is needed. */
+            nodes = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments);
             if(nodes == NULL) {
-                xmlSecInternalError("xmlSecNodeSetGetChildren", NULL);
+                xmlSecInternalError("xmlSecNodeSetCreate", NULL);
                 return(-1);
             }
         }

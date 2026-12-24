@@ -11,6 +11,7 @@
  */
 #include "globals.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -99,6 +100,10 @@ xmlSecNodeSetDestroy(xmlSecNodeSetPtr nset) {
         if(tmp->materializedNodes != NULL) {
             xmlSecPtrHashSetDestroy(tmp->materializedNodes);
             tmp->materializedNodes = NULL;
+        }
+        if(tmp->materializedSeedNsNodes != NULL) {
+            xmlSecPtrHashMapDestroy(tmp->materializedSeedNsNodes);
+            tmp->materializedSeedNsNodes = NULL;
         }
         if((tmp->nodes != NULL) && (tmp->destroyNodes != 0)) {
             xmlXPathFreeNodeSet(tmp->nodes);
@@ -294,6 +299,187 @@ xmlSecNodeSetCheckForNamespaceNode(
     return(0);
 }
 
+/* Computes the hash key for a namespace: a mix of the hosting element
+ * pointer and the prefix string. The key is used by the
+ * nset->materializedSeedNsNodes hash map (see
+ * xmlSecNodeSetMaterializedSeedNsAdd()) to look up the seed namespace
+ * nodes by hosting element and prefix without scanning the seed list.
+ * @return a positive hash value or 0 if an error occurs. */
+static uintptr_t
+xmlSecNodeSetNsKeyHash(xmlNodePtr parent, const xmlChar* prefix) {
+    uintptr_t hash;
+    const xmlChar* cur;
+
+    xmlSecAssert2(parent != NULL, 0);
+
+    /* mix the parent pointer bits: pointers are aligned, so the low bits
+     * alone do not distinguish entries well */
+    hash = (uintptr_t)parent;
+    hash ^= hash >> 16;
+    hash *= (uintptr_t)0x7feb352dU;
+    hash ^= hash >> 15;
+
+    /* mix the prefix string into the hash */
+    if(prefix != NULL) {
+        for(cur = prefix; *cur != 0; ++cur) {
+            hash ^= (uintptr_t)*cur;
+            hash *= (uintptr_t)0x27220a95U;
+            hash ^= hash >> 4;
+        }
+    }
+
+    /* a zero hash would become a NULL key, which the hash map rejects */
+    if(hash == 0) {
+        hash = 1;
+    }
+
+    /* done */
+    return(hash);
+}
+
+/* Creates seed ns nodes hash map */
+static inline xmlSecPtrHashMapPtr
+xmlSecNodeSetMaterializedSeedNsCreate(void) {
+    xmlSecPtrHashMapPtr map;
+
+    map = xmlSecPtrHashMapCreateEx(NULL, NULL,
+        XMLSEC_PTR_HASH_MAP_FLAGS_MULTI | XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT);
+    if(map == NULL) {
+        xmlSecInternalError("xmlSecPtrHashMapCreateEx", NULL);
+        return(NULL);
+    }
+    return(map);
+}
+
+/* Adds the seed namespace node @p node to the @p map multi-value hash map.
+ * The map key is the hash of the namespace hosting element and prefix
+ * (see xmlSecNodeSetNsKeyHash()) and the value is @p node itself.
+ *
+ * libxml2 stores namespace node copies in XPath node sets with the ->next
+ * field pointing at the hosting element (this is a libxml2 hack! check
+ * xpath.c for details), while a real namespace node's ->next points at the
+ * next namespace declaration on its element or NULL, so the map is keyed by
+ * (ns->next, ns->prefix). A seed with a NULL ->next can never match a
+ * membership check (the checks always look the seeds up by a non-NULL
+ * hosting element), so such seeds are skipped.
+ *
+ * @return 0 on success or a negative value if an error occurs. */
+static int
+xmlSecNodeSetMaterializedSeedNsAdd(xmlSecPtrHashMapPtr map, xmlNodePtr node) {
+    xmlNsPtr ns = (xmlNsPtr)node;
+    xmlSecPtr key;
+    int ret;
+
+    xmlSecAssert2(map != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
+
+    if(ns->next == NULL) {
+        return(0);
+    }
+
+    key = (xmlSecPtr)xmlSecNodeSetNsKeyHash((xmlNodePtr)ns->next, ns->prefix);
+    if(key == NULL) {
+        xmlSecInternalError("xmlSecNodeSetNsKeyHash", NULL);
+        return(-1);
+    }
+    ret = xmlSecPtrHashMapSet(map, key, (xmlSecPtr)ns);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashMapSet", NULL);
+        return(-1);
+    }
+
+    /* done */
+    return(0);
+}
+
+/* The context for the xmlSecPtrHashMapGetAll() callback that looks for a
+ * seed namespace node matching the namespace node being checked. */
+typedef struct {
+    xmlNsPtr      nsToCheck;  /**< the namespace node being checked. */
+    xmlNodePtr    hostingNode; /**< the element the namespace is looked up on (the seed namespace node must be hosted on it). */
+    int           found;  /**< set to 1 when a matching seed namespace node is found. */
+} xmlSecNodeSetSeedNsCheckCtx;
+
+/* The xmlSecPtrHashMapGetAll() callback that checks a seed namespace node
+ * from the nset->materializedSeedNsNodes hash map against the namespace
+ * node being checked: the seed must be hosted on the same element and have
+ * the same prefix and namespace URI (the same check as
+ * xmlSecNodeSetCheckForNamespaceNode(), restricted to the seed namespace
+ * nodes stored for the hosting element and prefix). The hosting element
+ * and prefix are re-checked because the hash map key is a hash: distinct
+ * (hosting element, prefix) combinations can collide on it. */
+static int
+xmlSecNodeSetSeedNsCheckCallback(xmlSecPtr value, void* callbackCtx) {
+    xmlSecNodeSetSeedNsCheckCtx* ctx = (xmlSecNodeSetSeedNsCheckCtx*)callbackCtx;
+    xmlNsPtr ns;
+
+    xmlSecAssert2(value != NULL, -1);
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ns = (xmlNsPtr)value;
+
+    /* the seed must be hosted on the element the namespace is looked up on
+     * (libxml2 stores namespace node copies whose ->next field points at
+     * the hosting element; this is a libxml2 hack! check xpath.c for
+     * details) */
+    if((xmlNodePtr)ns->next != ctx->hostingNode) {
+        return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+    }
+    if(xmlStrEqual(ns->prefix, ctx->nsToCheck->prefix) == 0) {
+        return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+    }
+    if(xmlStrEqual(ns->href, ctx->nsToCheck->href) == 0) {
+        return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+    }
+
+    /* found! */
+    ctx->found = 1;
+    return(XMLSEC_PTR_HASH_MAP_GET_ALL_STOP);
+}
+
+/* Checks @p node (a namespace node) against the seed namespace nodes in the
+ * nset->materializedSeedNsNodes hash map: looks up the seed namespace nodes
+ * stored for the (@p hostingNode, @p node->prefix) combination and checks
+ * them for a match (the same check as xmlSecNodeSetCheckForNamespaceNode(),
+ * restricted to the seed namespace nodes). @p hostingNode is the element the
+ * namespace is looked up on: either the hosting element normalized from the
+ * caller-supplied parent, or the element recorded in @p node->next when the
+ * caller passed no parent.
+ *
+ * @return 1 if a matching seed namespace node is found, 0 otherwise,
+ * or a negative value if an error occurs. */
+static int
+xmlSecNodeSetCheckSeedNsNodes(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr hostingNode) {
+    xmlSecNodeSetSeedNsCheckCtx ctx;
+    xmlSecPtr key;
+    int ret;
+
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(nset->materializedSeedNsNodes != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
+    xmlSecAssert2(hostingNode != NULL, -1);
+
+    ctx.nsToCheck = (xmlNsPtr)node;
+    ctx.hostingNode = hostingNode;
+    ctx.found = 0;
+
+    key = (xmlSecPtr)xmlSecNodeSetNsKeyHash(hostingNode, ((xmlNsPtr)node)->prefix);
+    if(key == NULL) {
+        xmlSecInternalError("xmlSecNodeSetNsKeyHash", NULL);
+        return(-1);
+    }
+
+    ret = xmlSecPtrHashMapGetAll(nset->materializedSeedNsNodes, key,
+        xmlSecNodeSetSeedNsCheckCallback, &ctx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashMapGetAll", NULL);
+        return(-1);
+    }
+
+    /* found? */
+    return((ctx.found == 1) ? 1 : 0);
+}
+
 /* Checks @p node against the pre-computed hash set in nset->materializedNodes.
  * @details For Tree types the set contains every seed and every descendant
  * child node, so a child node is in the set if and only if it is in the hash
@@ -307,16 +493,29 @@ xmlSecNodeSetCheckForNamespaceNode(
  * #xmlSecNodeSetNormal and #xmlSecNodeSetInvert the hash set contains
  * exactly the seed nodes (including attributes, namespace nodes and a
  * document node), so only the node itself is checked: no descendant and
- * no owning/hosting element is implied. Callers must ensure
- * nset->materializedNodes is not NULL. Returns 1 if the node is in the
- * hash set, 0 otherwise (including on a hash set error). */
+ * no owning/hosting element is implied. A namespace node that is not in
+ * the hash set is additionally checked against the seed namespace nodes
+ * stored in nset->materializedSeedNsNodes, when that map is non-empty
+ * (keyed by the hash of the hosting element and prefix): libxml2 stores
+ * namespace nodes in XPath node sets as copies matched by hosting element,
+ * prefix and URI rather than by pointer identity, so the hash set alone
+ * cannot match them. Callers must ensure nset->materializedNodes is not
+ * NULL.
+ *
+ * @return 1 if the node is in the hash set, 0 otherwise, or a negative value
+ * if an error occurs. */
 static int
-xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
+xmlSecNodeSetCheckNodeOptimized(
+    xmlSecNodeSetPtr nset,
+    xmlNodePtr node,
+    xmlNodePtr parent
+) {
     int ret;
 
-    xmlSecAssert2(nset != NULL, 0);
-    xmlSecAssert2(node != NULL, 0);
-    xmlSecAssert2(nset->materializedNodes != NULL, 0);
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
+    xmlSecAssert2(nset->materializedNodes != NULL, -1);
+    xmlSecAssert2(nset->materializedSeedNsNodes != NULL, -1);
 
     if(xmlSecNodeSetIsXPathNode(node) == 0) {
         return(0);
@@ -326,7 +525,7 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
     ret = xmlSecPtrHashSetContains(nset->materializedNodes, node);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
-        return(0);
+        return(-1);
     }
     if(ret == 1) {
         return(1);
@@ -348,7 +547,7 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
                 ret = xmlSecPtrHashSetContains(nset->materializedNodes, parent);
                 if(ret < 0) {
                     xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
-                    return(0);
+                    return(-1);
                 }
                 if(ret == 1) {
                     return(1);
@@ -368,7 +567,7 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
             ret = xmlSecPtrHashSetContains(nset->materializedNodes, hostingElement);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
-                return(0);
+                return(-1);
             }
             if(ret == 1) {
                 return(1);
@@ -377,8 +576,9 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
     }
 
     /* finally special handling for namespace nodes that could have been copied by libxml2
-     * for XPath result (also see xmlSecNodeSetCheckNode) */
-    if((nset->materializedNodesHaveSeedNs != 0) && (node->type == XML_NAMESPACE_DECL)) {
+     * for XPath result (also see xmlSecNodeSetCheckNode); only needed when the
+     * seed namespace nodes map is non-empty */
+    if((!xmlSecPtrHashMapIsEmpty(nset->materializedSeedNsNodes)) && (node->type == XML_NAMESPACE_DECL)) {
         xmlNodePtr hostingNode;
 
         /* the "hosting" element the namespace is in scope on (this is a libxml2 hack!
@@ -391,16 +591,22 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
 
         if(hostingNode == NULL) {
             /* No hosting element: the caller passed no parent for a namespace
-             * node or it's invalid. libxml2 stores namespace nodes in XPath node
-             * sets as copies whose ->next field points at the hosting element.
-             * Use xmlXPathNodeSetContains to check for a match comparing node->next
-             * and prefix since the linear scan check against hosting element is impossible. */
-            return(xmlXPathNodeSetContains(nset->nodes, node));
-        } else {
-            /* libxml2 stores namespace node copy in the xmlNodeSetPtr since namespace declaration
-             * can apply to many nodes. execute linear scan to check for (prefix, href, hostingNode)
-             * combination */
-            return(xmlSecNodeSetCheckForNamespaceNode(nset->nodes, (xmlNsPtr)node, hostingNode));
+             * node or it's invalid. libxml2 stores namespace nodes in XPath
+             * node sets as copies whose ->next field points at the hosting
+             * element; use it as the hosting element for the lookup. */
+            hostingNode = (xmlNodePtr)((xmlNsPtr)node)->next;
+        }
+        if(hostingNode != NULL) {
+            /* look up the seed namespace nodes stored for this (hosting element,
+             * prefix) combination and check them for a match */
+            ret = xmlSecNodeSetCheckSeedNsNodes(nset, node, hostingNode);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecNodeSetCheckSeedNsNodes", NULL);
+                return(-1);
+            }
+            if(ret == 1) {
+                return(1);
+            }
         }
     }
 
@@ -408,14 +614,16 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
     return(0);
 }
 
-/* checks node against LibXML2 nodeset */
+/* Checks if tje @p node belongs to a single nodeset @p nset.
+ * @return 1 if node is in the nodeset, 0 otherwise, or a negative value if an error occurs */
 static int
 xmlSecNodeSetCheckNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
     int ret;
 
-    xmlSecAssert2(nset != NULL, 0);
-    xmlSecAssert2(node != NULL, 0);
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
 
+    /* non-XPath nodes cannot be in the nodeset */
     if(xmlSecNodeSetIsXPathNode(node) == 0) {
         return(0);
     }
@@ -430,7 +638,7 @@ xmlSecNodeSetCheckNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent
         ret = xmlSecNodeSetCheckNodeOptimized(nset, node, parent);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetCheckNodeOptimized", NULL);
-            return(0);
+            return(-1);
         }
         return(ret == 1 ? 1 : 0);
     }
@@ -457,7 +665,12 @@ xmlSecNodeSetCheckNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent
             /* libxml2 stores namespace node copy in the xmlNodeSetPtr since namespace declaration
             * can apply to many nodes. execute linear scan to check for (prefix, href, hostingNode)
             * combination */
-            return(xmlSecNodeSetCheckForNamespaceNode(nset->nodes, (xmlNsPtr)node, hostingNode));
+            ret = xmlSecNodeSetCheckForNamespaceNode(nset->nodes, (xmlNsPtr)node, hostingNode);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecNodeSetCheckForNamespaceNode", NULL);
+                return(-1);
+            }
+            return(ret == 1 ? 1 : 0);
         } else {
             /* No hosting element: the caller passed no parent for a namespace
                 * node or it's invalid. The linear scan check against hosting element is
@@ -477,16 +690,24 @@ xmlSecNodeSetIsRoot(xmlNodePtr node) {
 }
 
 
-/* checks node or parents against LibXML2 nodeset; the ancestors to check are
+/* Checks node or parents against a single nodeset @p nset; the ancestors to check are
  * the caller-supplied @p parent and its parents, not @p node's own parent
- * pointers (see xmlSecNodeSetContains for why the parent is passed in) */
+ * pointers (see xmlSecNodeSetContains for why the parent is passed in)
+ * @return 1 if node is in the nodeset, 0 otherwise, or a negative value if an error occurs */
 static int
-xmlSecNodeSetCheckNodeOrParent(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
+xmlSecNodeSetCheckNodeOrParent(
+    xmlSecNodeSetPtr nset,
+    xmlNodePtr node, xmlNodePtr parent) {
     int ret;
 
-    xmlSecAssert2(nset != NULL, 0);
-    xmlSecAssert2(xmlSecNodeSetIsTreeType(nset), 0);
-    xmlSecAssert2(node != NULL, 0);
+    xmlSecAssert2(nset != NULL, -1);
+    xmlSecAssert2(xmlSecNodeSetIsTreeType(nset), -1);
+    xmlSecAssert2(node != NULL, -1);
+
+    /* non-XPath nodes cannot be in the nodeset */
+    if(xmlSecNodeSetIsXPathNode(node) == 0) {
+        return(0);
+    }
 
     /* assume whole tree is included if nodes is NULL */
     if(nset->nodes == NULL) {
@@ -498,13 +719,13 @@ xmlSecNodeSetCheckNodeOrParent(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePt
      * hash set, checking the node itself and its hosting element. For
      * namespace nodes, which libxml2 stores in node lists as copies matched
      * by hosting element, prefix and URI rather than by pointer identity,
-     * it additionally falls back to the linear namespace-copy scan when the
-     * set has namespace seed nodes. */
+     * it additionally checks the seed namespace nodes stored in
+     * nset->materializedSeedNsNodes when the set has namespace seed nodes. */
     if(nset->materializedNodes != NULL) {
         ret = xmlSecNodeSetCheckNodeOptimized(nset, node, parent);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetCheckNodeOptimized", NULL);
-            return(0);
+            return(-1);
         }
         return(ret == 1 ? 1 : 0);
     }
@@ -522,7 +743,12 @@ xmlSecNodeSetCheckNodeOrParent(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePt
     }
 
     do {
-        if(xmlSecNodeSetCheckNode(nset, node, parent)) {
+        ret = xmlSecNodeSetCheckNode(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNode", NULL);
+            return(-1);
+        }
+        if(ret == 1) {
             return(1);
         }
 
@@ -561,13 +787,15 @@ xmlSecNodeSetCheckNodeOrParent(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePt
         }
     } while(node != NULL);
 
-    /* done */
+    /* no luck */
     return(0);
 }
 
 /* checks node against THIS nodeset only: returns 1 if the node is in the set, 0 otherwise or if an error occurs */
 static int
 xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr parent) {
+    int ret;
+
     xmlSecAssert2(nset != NULL, 0);
     xmlSecAssert2(node != NULL, 0);
 
@@ -578,30 +806,60 @@ xmlSecNodeSetContainsNode(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr par
     switch(nset->type) {
     case xmlSecNodeSetNormal:
         /* simple case */
-        return(xmlSecNodeSetCheckNode(nset, node, parent));
+        ret = xmlSecNodeSetCheckNode(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNode", NULL);
+            return(0);
+        }
+        return((ret == 1) ? 1 : 0);
     case xmlSecNodeSetInvert:
         /* simple case: return inverted result */
-        return(!xmlSecNodeSetCheckNode(nset, node, parent));
+        ret = xmlSecNodeSetCheckNode(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNode", NULL);
+            return(0);
+        }
+        return((ret == 1) ? 0 : 1);
     case xmlSecNodeSetTree:
         /* just traverse up the tree to see if any parents are in the nodeset */
-        return(xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
+        ret = xmlSecNodeSetCheckNodeOrParent(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNodeOrParent", NULL);
+            return(0);
+        }
+        return((ret == 1) ? 1 : 0);
     case xmlSecNodeSetTreeWithoutComments:
         /* drop comments */
         if(node->type == XML_COMMENT_NODE) {
             return(0);
         }
         /* just traverse up the tree to see if any parents are in the nodeset */
-        return(xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
+        ret = xmlSecNodeSetCheckNodeOrParent(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNodeOrParent", NULL);
+            return(0);
+        }
+        return((ret == 1) ? 1 : 0);
     case xmlSecNodeSetTreeInvert:
         /* just traverse up the tree to see if any parents are in the nodeset and invert result */
-        return(!xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
+        ret = xmlSecNodeSetCheckNodeOrParent(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNodeOrParent", NULL);
+            return(0);
+        }
+        return((ret == 1) ? 0 : 1);
     case xmlSecNodeSetTreeWithoutCommentsInvert:
         /* drop comments */
         if(node->type == XML_COMMENT_NODE) {
             return(0);
         }
         /* just traverse up the tree to see if any parents are in the nodeset and invert result */
-        return(!xmlSecNodeSetCheckNodeOrParent(nset, node, parent));
+        ret = xmlSecNodeSetCheckNodeOrParent(nset, node, parent);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetCheckNodeOrParent", NULL);
+            return(0);
+        }
+        return((ret == 1) ? 0 : 1);
     default:
         xmlSecUnsupportedEnumValueError("node set type", nset->type, NULL);
         return(0);
@@ -660,7 +918,7 @@ xmlSecNodeSetMaterializeSubtreesCallback(xmlNodePtr cur, void* data) {
 static int
 xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
     xmlSecPtrHashSetPtr materializedNodes;
-    int materializedNodesHaveSeedNs = 0;
+    xmlSecPtrHashMapPtr materializedSeedNsNodes;
     int ii, ret;
 
     xmlSecAssert2(nset != NULL, -1);
@@ -670,6 +928,12 @@ xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
     materializedNodes = xmlSecPtrHashSetCreate();
     if(materializedNodes == NULL) {
         xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        return(-1);
+    }
+    materializedSeedNsNodes = xmlSecNodeSetMaterializedSeedNsCreate();
+    if(materializedSeedNsNodes == NULL) {
+        xmlSecInternalError("xmlSecNodeSetMaterializedSeedNsCreate", NULL);
+        xmlSecPtrHashSetDestroy(materializedNodes);
         return(-1);
     }
 
@@ -685,20 +949,32 @@ xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
         }
 
         /* attributes and namespace declarations have special handling;
-         * but we need to add "seed" nodes directly */
+         * but we need to add "seed" nodes directly. On any failure reset
+         * the pre-computed seed namespace nodes hash map as well so that
+         * the member is left fully unmaterialized */
         if(cur->type == XML_ATTRIBUTE_NODE) {
             ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
             if(ret < 0) {
                 xmlSecPtrHashSetDestroy(materializedNodes);
+                xmlSecPtrHashMapDestroy(materializedSeedNsNodes);
                 return(-1);
             }
         } else if(cur->type == XML_NAMESPACE_DECL) {
             ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
             if(ret < 0) {
                 xmlSecPtrHashSetDestroy(materializedNodes);
+                xmlSecPtrHashMapDestroy(materializedSeedNsNodes);
                 return(-1);
             }
-            materializedNodesHaveSeedNs = 1;
+            /* record the seed namespace node in the pre-computed hash map
+             * so that the membership checks can look it up by hosting
+             * element and prefix */
+            ret = xmlSecNodeSetMaterializedSeedNsAdd(materializedSeedNsNodes, cur);
+            if(ret < 0) {
+                xmlSecPtrHashSetDestroy(materializedNodes);
+                xmlSecPtrHashMapDestroy(materializedSeedNsNodes);
+                return(-1);
+            }
         } else {
             ret = xmlSecDepthFirstTreeWalk(
                 cur,
@@ -708,12 +984,13 @@ xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
             if(ret < 0) {
                 xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
                 xmlSecPtrHashSetDestroy(materializedNodes);
+                xmlSecPtrHashMapDestroy(materializedSeedNsNodes);
                 return(-1);
             }
         }
     }
     nset->materializedNodes = materializedNodes;
-    nset->materializedNodesHaveSeedNs = materializedNodesHaveSeedNs;
+    nset->materializedSeedNsNodes = materializedSeedNsNodes;
     return(0);
 }
 
@@ -724,14 +1001,16 @@ xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
  * only itself, and a document node seed matches only the document node
  * (it does not stand for the whole document, as it does for Tree types).
  * xmlSecNodeSetCheckNode() then answers with a hash lookup instead of
- * the linear xmlXPathNodeSetContains() scan; the remaining linear
- * namespace-copy scan in that function is kept because a libxml2
- * namespace copy is matched by hosting element, prefix and URI rather
- * than by pointer identity. */
+ * the linear xmlXPathNodeSetContains() scan; the namespace seed nodes
+ * are additionally recorded in the nset->materializedSeedNsNodes hash
+ * map (keyed by the hash of the hosting element and prefix) so that
+ * libxml2 namespace copies, which are matched by hosting element, prefix
+ * and URI rather than by pointer identity, are found without a linear
+ * scan of the seed list. */
 static int
 xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
     xmlSecPtrHashSetPtr materializedNodes;
-    int materializedNodesHaveSeedNs = 0;
+    xmlSecPtrHashMapPtr materializedSeedNsNodes;
     int ii, ret;
 
     xmlSecAssert2(nset != NULL, -1);
@@ -741,6 +1020,12 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
     materializedNodes = xmlSecPtrHashSetCreate();
     if(materializedNodes == NULL) {
         xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        return(-1);
+    }
+    materializedSeedNsNodes = xmlSecNodeSetMaterializedSeedNsCreate();
+    if(materializedSeedNsNodes == NULL) {
+        xmlSecInternalError("xmlSecNodeSetMaterializedSeedNsCreate", NULL);
+        xmlSecPtrHashSetDestroy(materializedNodes);
         return(-1);
     }
 
@@ -755,19 +1040,30 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
             continue;
         }
 
+        /* on any failure reset the pre-computed seed namespace nodes hash
+         * map as well so that the member is left fully unmaterialized */
         ret = xmlSecPtrHashSetAdd(materializedNodes, cur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
             xmlSecPtrHashSetDestroy(materializedNodes);
+            xmlSecPtrHashMapDestroy(materializedSeedNsNodes);
             return(-1);
         }
 
         if(cur->type == XML_NAMESPACE_DECL) {
-            materializedNodesHaveSeedNs = 1;
+            /* record the seed namespace node in the pre-computed hash map
+             * so that the membership checks can look it up by hosting
+             * element and prefix */
+            ret = xmlSecNodeSetMaterializedSeedNsAdd(materializedSeedNsNodes, cur);
+            if(ret < 0) {
+                xmlSecPtrHashSetDestroy(materializedNodes);
+                xmlSecPtrHashMapDestroy(materializedSeedNsNodes);
+                return(-1);
+            }
         }
     }
     nset->materializedNodes = materializedNodes;
-    nset->materializedNodesHaveSeedNs = materializedNodesHaveSeedNs;
+    nset->materializedSeedNsNodes = materializedSeedNsNodes;
     return(0);
 }
 
@@ -788,6 +1084,16 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
  *     and namespace nodes of non-seed elements are not added to the hash
  *     set: they are resolved through their owning/hosting element by the
  *     existing code in #xmlSecNodeSetCheckNode().
+ * Namespace seed nodes are additionally recorded in a multi-value pointer
+ * hash map stored in the member's xmlSecNodeSet.materializedSeedNsNodes
+ * field, keyed by the hash of the namespace hosting element and prefix with
+ * the seed node as the value (a seed node with no hosting element recorded
+ * is skipped, since it can never be matched): #xmlSecNodeSetContains() then
+ * finds libxml2 namespace copies, which are matched by hosting element,
+ * prefix and URI rather than by pointer identity, with a hash lookup
+ * instead of a linear scan of the node list. The map is built for every
+ * materialized member and is empty when the member has no lookupable
+ * namespace seed nodes.
  * #xmlSecNodeSetContains() then tests membership against the hash set
  * instead of scanning the node list (and, for Tree types, instead of
  * scanning the node list for every ancestor). The hash sets trade memory for
@@ -803,8 +1109,9 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
  * subsequent #xmlSecNodeSetContains() calls using the pre-computed hash
  * sets. The function is not all-or-nothing: processing stops at the
  * first failing member, members already processed keep their hash
- * sets, and the failing member and any unprocessed members keep
- * materializedNodes == NULL. #xmlSecNodeSetContains() falls back to
+ * sets and namespace maps, and the failing member and any unprocessed
+ * members keep materializedNodes == NULL and materializedSeedNsNodes ==
+ * NULL. #xmlSecNodeSetContains() falls back to
  * the existing linear scans (and ancestor walk for Tree types) for
  * members without a hash set, so a later call retries only the
  * members that are still unmaterialized.
@@ -870,11 +1177,12 @@ xmlSecNodeSetMaterializeNodes(xmlSecNodeSetPtr nset) {
  * of nodes instead of the whole document. xmlSecNodeSetMaterializeNodes()
  * pre-computes a hash set for Normal, Invert and Tree types (the seed
  * nodes only for Normal and Invert, the expanded tree for Tree types),
- * turning each membership test into an O(1) lookup; only the
- * namespace-copy matching in xmlSecNodeSetCheckNodeOptimized() still
- * scans the node list linearly, because a libxml2 namespace copy is
- * matched by hosting element, prefix and URI rather than by pointer
- * identity. The pre-computed
+ * turning each membership test into an O(1) lookup; the namespace-copy
+ * matching in xmlSecNodeSetCheckNodeOptimized() uses the pre-computed
+ * seed namespace nodes hash map (keyed by the hash of the hosting element
+ * and prefix) instead of scanning the node list, because a libxml2
+ * namespace copy is matched by hosting element, prefix and URI rather
+ * than by pointer identity. The pre-computed
  * hash sets trade memory for speed; callers that set
  * #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY skip
  * xmlSecNodeSetMaterializeNodes() and use the linear fallback to save

@@ -746,11 +746,25 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
         return;
     }
 
-    /* clearing the stored flags and re-creating applies the new value */
+    /* only creation applies the stored flags: clearing the stored flags
+     * and re-creating an existing encCtx must not clear the flags already
+     * applied to it, since the user could have changed them directly */
     ctxCopy->encCtxTransformCtxFlags = 0;
     if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
-       (ctxCopy->encCtx->transformCtx.flags != 0)) {
-        testLog("Error: CreateEncCtx did not clear encCtx transform flags\n");
+       ((ctxCopy->encCtx->transformCtx.flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
+        testLog("Error: CreateEncCtx overwrote encCtx transform flags on re-creation\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a direct change to encCtx->transformCtx.flags is likewise kept on
+     * re-creation instead of being replaced by the stored flags */
+    ctxCopy->encCtx->transformCtx.flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
+    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
+       (ctxCopy->encCtx->transformCtx.flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT)) {
+        testLog("Error: CreateEncCtx did not keep the directly changed encCtx transform flags\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
         testFinishedFailure();

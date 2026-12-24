@@ -228,11 +228,11 @@ typedef enum {
 /**
  * @brief The enabled key data list with href and node lookup indexes.
  * @details Combines the list of enabled #xmlSecKeyDataId klasses (in
- * addition order) with two #xmlHashTable indexes into the same klasses:
+ * addition order) with two xmlHashTable indexes into the same klasses:
  * one by href and one by the (dataNodeName, dataNodeNs) pair. The list is
  * authoritative; the indexes only speed up lookups and must be kept in
  * sync with it, so entries should be added, removed, emptied and copied
- * through the #xmlSecEnabledKeyDataList* functions below instead of
+ * through the xmlSecEnabledKeyDataList* functions below instead of
  * touching the list directly.
  */
 typedef struct _xmlSecEnabledKeyDataList       xmlSecEnabledKeyDataList;

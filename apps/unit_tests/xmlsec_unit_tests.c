@@ -50,6 +50,19 @@ static const char * g_testGroupFilter;
 static int g_testGroupSkip;
 static int g_testGroupsMatched;
 
+static void testPrintFailedTests(void);
+static void testFreeFailedTests(void);
+
+/* failed tests, in the order they failed, printed at the end of the run */
+typedef struct _testFailedEntry {
+    char * groupName; /**< a copy of the test group (section) name */
+    char * name;      /**< a copy of the test name */
+} testFailedEntry;
+
+static testFailedEntry * g_failedTests;
+static size_t g_failedTestsCount;
+static size_t g_failedTestsCap;
+
 #ifndef XMLSEC_NO_XSLT
 static xsltSecurityPrefsPtr xsltSecPrefs = NULL;
 #endif /* XMLSEC_NO_XSLT */
@@ -172,6 +185,9 @@ int main(int argc, const char **argv) {
     if (test_hash_set() != 1) {
         success = 0;
     }
+    if (test_hash_map() != 1) {
+        success = 0;
+    }
     if (test_transform_helpers() != 1) {
         success = 0;
     }
@@ -223,6 +239,11 @@ int main(int argc, const char **argv) {
         success = 0;
     }
 
+    if(g_failedTestsCount > 0) {
+        success = 0;
+    }
+    testPrintFailedTests();
+
     if(success == 1) {
         /* success! */
         fprintf(stdout, "=================== Checking xmlsec-core: SUCCESS ========================\n");
@@ -236,6 +257,7 @@ done:
     xmlSecErrorsSetCallback(xmlSecErrorsDefaultCallback);
     free(g_testLogBuffer);
     g_testLogBuffer = NULL;
+    testFreeFailedTests();
     g_testGroupFilter = NULL;
 
     /* shutdown LibXSLT / LibXML2 */
@@ -353,6 +375,87 @@ static int testsStarted = 0;
 static int testsFinishedSuccess = 0;
 static int testsFinishedFailed = 0;
 
+static char *
+testDuplicateString(const char * str) {
+    size_t len;
+    char * copy;
+
+    if(str == NULL) {
+        return(NULL);
+    }
+    len = strlen(str);
+    copy = (char *)malloc(len + 1);
+    if(copy == NULL) {
+        return(NULL);
+    }
+    memcpy(copy, str, len + 1);
+    return(copy);
+}
+
+/* Records a failed test (its group and name) for the end-of-run summary.
+ * The strings are copied, so callers may reuse or free their own names. */
+static void
+testRecordFailedTest(const char * groupName, const char * name) {
+    testFailedEntry * newFailedTests;
+    size_t newCap;
+
+    if((groupName == NULL) || (name == NULL)) {
+        return;
+    }
+    if(g_failedTestsCount == g_failedTestsCap) {
+        newCap = (g_failedTestsCap == 0) ? 16 : (g_failedTestsCap * 2);
+        newFailedTests = (testFailedEntry *)realloc(g_failedTests, newCap * sizeof(testFailedEntry));
+        if(newFailedTests == NULL) {
+            fprintf(stderr, "Warning: failed to record failed test '%s: %s' in the end-of-run summary\n",
+                groupName, name);
+            return;
+        }
+        g_failedTests = newFailedTests;
+        g_failedTestsCap = newCap;
+    }
+    g_failedTests[g_failedTestsCount].groupName = testDuplicateString(groupName);
+    g_failedTests[g_failedTestsCount].name = testDuplicateString(name);
+    if((g_failedTests[g_failedTestsCount].groupName == NULL) ||
+       (g_failedTests[g_failedTestsCount].name == NULL)) {
+        fprintf(stderr, "Warning: failed to record failed test '%s: %s' in the end-of-run summary\n",
+            groupName, name);
+        free(g_failedTests[g_failedTestsCount].groupName);
+        free(g_failedTests[g_failedTestsCount].name);
+        return;
+    }
+    g_failedTestsCount += 1;
+}
+
+/* Prints the collected failed tests, if there are any. */
+static void
+testPrintFailedTests(void) {
+    size_t ii;
+
+    if(g_failedTestsCount == 0) {
+        return;
+    }
+    fprintf(stdout, "=== FAILED TESTS: " XMLSEC_SIZE_FMT " ===\n",
+        (xmlSecSize)g_failedTestsCount);
+    for(ii = 0; ii < g_failedTestsCount; ++ii) {
+        fprintf(stdout, "    %s: %s\n",
+            g_failedTests[ii].groupName, g_failedTests[ii].name);
+    }
+}
+
+static void
+testFreeFailedTests(void) {
+    size_t ii;
+
+    for(ii = 0; ii < g_failedTestsCount; ++ii) {
+        free(g_failedTests[ii].groupName);
+        free(g_failedTests[ii].name);
+    }
+    free(g_failedTests);
+    g_failedTests = NULL;
+    g_failedTestsCount = 0;
+    g_failedTestsCap = 0;
+}
+
 void testGroupStart(const char * name) {
     xmlSecAssert(name != NULL);
 
@@ -376,6 +479,12 @@ int testGroupFinished(void) {
         testsGroupName = NULL;
         return 1;
     }
+    /* a test still in progress was never finished: count it as failed in
+     * the end-of-run summary as well */
+    if(testsName != NULL) {
+        testRecordFailedTest(testsGroupName, testsName);
+        testsName = NULL;
+    }
     fprintf(stdout, "=== FINISHED TESTS FOR '%s': TOTAL=%d, SUCCESS=%d, FAILURE=%d, NOT FINISHED=%d\n",
         testsGroupName,
         testsStarted,
@@ -391,6 +500,11 @@ void testStart(const char * name) {
     xmlSecAssert(name != NULL);
 
     if(g_testGroupSkip) { return; }
+    /* a test still in progress was never finished: count it as failed in
+     * the end-of-run summary as well */
+    if(testsName != NULL) {
+        testRecordFailedTest(testsGroupName, testsName);
+    }
     testsName = name;
     testsStarted += 1;
     testLogReset();
@@ -417,6 +531,7 @@ void testFinishedFailure(void) {
     }
     fprintf(stdout, "    %s     FAILED\n", testsName);
     testLogFlush();
+    testRecordFailedTest(testsGroupName, testsName);
     testsFinishedFailed += 1;
     testsName = NULL;
 }

@@ -129,10 +129,32 @@ XMLSEC_EXPORT XMLSEC_DEPRECATED xmlChar*          xmlSecGetQName          (xmlNo
                                                          const xmlChar* local);
 
 
-/* return values for xmlSecTreeWalkCallback */
+/**
+ * @brief Stop the tree walk with an error.
+ * @details Return value for #xmlSecTreeWalkCallback: stop the walk with
+ * an error.
+ */
 #define XMLSEC_TREE_WALK_ERROR                     -1
+
+/**
+ * @brief Stop the tree walk.
+ * @details Return value for #xmlSecTreeWalkCallback: stop the walk
+ * successfully.
+ */
 #define XMLSEC_TREE_WALK_STOP                       0
+
+/**
+ * @brief Continue the tree walk.
+ * @details Return value for #xmlSecTreeWalkCallback: continue the walk,
+ * visiting the children of the current node.
+ */
 #define XMLSEC_TREE_WALK_CONTINUE                   1
+
+/**
+ * @brief Continue the tree walk without visiting children.
+ * @details Return value for #xmlSecTreeWalkCallback: continue the walk
+ * without visiting the children of the current node.
+ */
 #define XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN       2
 
 /**

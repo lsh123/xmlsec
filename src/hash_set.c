@@ -23,7 +23,7 @@
  * @param ptr the pointer to hash.
  * @return the hash value for @p ptr.
  */
-static inline xmlSecSize
+static xmlSecSize
 xmlSecPtrHashSetHash(xmlSecPtr ptr) {
     uintptr_t value;
 
@@ -40,19 +40,38 @@ xmlSecPtrHashSetHash(xmlSecPtr ptr) {
 }
 
 /**
- * @brief Probes @p set for @p ptr.
- * @details Requires a non-empty table (@p set->size > 0). On return, @p *pos
- * holds the slot of @p ptr if present, or the first empty slot on the probe
- * chain if absent.
+ * @brief The default hash set equality check: pointer identity.
+ * @param ptr1 the first pointer to compare.
+ * @param ptr2 the second pointer to compare.
+ * @return 1 if @p ptr1 and @p ptr2 are the same pointer, 0 otherwise.
+ */
+static int
+xmlSecPtrHashSetEqual(xmlSecPtr ptr1, xmlSecPtr ptr2) {
+    return((ptr1 == ptr2) ? 1 : 0);
+}
+
+/**
+ * @brief Probes @p data for @p ptr.
+ * @details Requires a non-empty table (@p size > 0). On return, @p *pos
+ * holds the slot of @p ptr if present, or the first empty slot on the
+ * probe chain if absent.
  * @param data the pointer to the hash set data.
  * @param size the number of slots in @p data.
  * @param ptr the pointer to probe for.
  * @param pos the pointer to the output slot index.
+ * @param hashFunc the hash callback to use.
+ * @param equalFunc the equality callback to use.
  * @return 1 if @p ptr is present, 0 if it is absent.
  */
 static inline int
-xmlSecPtrHashSetProbe(xmlSecPtr* data, xmlSecSize size, xmlSecPtr ptr, xmlSecSize* pos) {
-    xmlSecSize mask;
+xmlSecPtrHashSetProbe(
+    xmlSecPtr* data,
+    xmlSecSize size,
+    xmlSecPtr ptr,
+    xmlSecSize* pos,
+    xmlSecPtrHashSetHashFunc hashFunc,
+    xmlSecPtrHashSetEqualFunc equalFunc
+) {
     xmlSecSize hash;
     xmlSecSize cur, start;
 
@@ -60,16 +79,20 @@ xmlSecPtrHashSetProbe(xmlSecPtr* data, xmlSecSize size, xmlSecPtr ptr, xmlSecSiz
     xmlSecAssert2(ptr != NULL, 0);
     xmlSecAssert2(pos != NULL, 0);
     xmlSecAssert2(size > 0, 0);
+    xmlSecAssert2(hashFunc != NULL, 0);
+    xmlSecAssert2(equalFunc != NULL, 0);
 
-    hash = xmlSecPtrHashSetHash(ptr);
-    mask = size - 1;
-    cur = start = hash & mask;
+    hash = hashFunc(ptr);
+    cur = start = hash % size;
     while(data[cur] != NULL) {
-        if(data[cur] == ptr) {
+        if(equalFunc(data[cur], ptr) != 0) {
             (*pos) = cur;
             return(1);
         }
-        cur = (cur + 1) & mask;
+        ++cur;
+        if(cur >= size) {
+            cur %= size;
+        }
         if(cur == start) {
             xmlSecInternalError("pointer hash set probe looped around", NULL);
             return(-1);
@@ -80,11 +103,15 @@ xmlSecPtrHashSetProbe(xmlSecPtr* data, xmlSecSize size, xmlSecPtr ptr, xmlSecSiz
     (*pos) = cur;
     return(0);
 }
+
 /**
  * @brief Grows the hash set to at least one more entry.
- * @details Doubles the table (starting from
- * #XMLSEC_PTR_HASH_SET_INITIAL_SIZE for an empty hash set) and reinserts
- * the existing entries. On failure the hash set is left unchanged.
+ * @details Grows the table by the factor selected by the set flags
+ * (#XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X, the default, or
+ * #XMLSEC_PTR_HASH_SET_FLAGS_GROW_2_X), starting from
+ * #XMLSEC_PTR_HASH_SET_INITIAL_SIZE for an empty hash set, and
+ * reinserts the existing entries. On failure the hash set is left
+ * unchanged.
  * @param set the pointer to the hash set.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -103,12 +130,24 @@ xmlSecPtrHashSetGrow(xmlSecPtrHashSetPtr set) {
     oldSize = set->size;
     if(set->size == 0) {
         newSize = XMLSEC_PTR_HASH_SET_INITIAL_SIZE;
-    } else {
+    } else if((set->flags & XMLSEC_PTR_HASH_SET_FLAGS_GROW_2_X) != 0) {
+        /* grow by 2x */
         if(oldSize > (XMLSEC_SIZE_MAX / 2)) {
             xmlSecInvalidSizeMoreThanError("pointer hash set size", oldSize, XMLSEC_SIZE_MAX / 2, NULL);
             return(-1);
         }
         newSize = oldSize * 2;
+    } else {
+        /* grow by 1.5x (the default) */
+        if((oldSize / 2) > (XMLSEC_SIZE_MAX - oldSize)) {
+            xmlSecInvalidSizeMoreThanError("pointer hash set size", oldSize,
+                XMLSEC_SIZE_MAX - (oldSize / 2), NULL);
+            return(-1);
+        }
+        newSize = oldSize + (oldSize / 2);
+        if(newSize == oldSize) {
+            newSize = oldSize + 1;
+        }
     }
     if(newSize > (XMLSEC_SIZE_MAX / sizeof(xmlSecPtr))) {
         xmlSecInvalidSizeMoreThanError("pointer hash set size", newSize,
@@ -130,7 +169,7 @@ xmlSecPtrHashSetGrow(xmlSecPtrHashSetPtr set) {
             continue;
         }
 
-        ret = xmlSecPtrHashSetProbe(newData, newSize, oldPtr, &newPos);
+        ret = xmlSecPtrHashSetProbe(newData, newSize, oldPtr, &newPos, set->hashFunc, set->equalFunc);
         if(ret < 0) {
             xmlSecInternalError("xmlSecPtrHashSetProbe", NULL);
             xmlFree(newData);
@@ -157,27 +196,55 @@ xmlSecPtrHashSetGrow(xmlSecPtrHashSetPtr set) {
 }
 
 /**
- * @brief Initializes a hash set object.
- * @details Initializes the hash set embedded in @p set. The caller is
- * responsible for cleaning up by calling #xmlSecPtrHashSetFinalize.
+ * @brief Initializes a hash set object with the default callbacks and flags.
+ * @details Initializes the hash set embedded in @p set with the
+ * default pointer hash, pointer identity check, and
+ * #XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT flags. The caller is responsible
+ * for cleaning up by calling #xmlSecPtrHashSetFinalize. Use
+ * #xmlSecPtrHashSetInitializeEx to select custom callbacks or flags.
  * @param set the pointer to the hash set to initialize.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecPtrHashSetInitialize(xmlSecPtrHashSetPtr set) {
+    return(xmlSecPtrHashSetInitializeEx(set, NULL, NULL, XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT));
+}
+
+/**
+ * @brief Initializes a hash set object with custom callbacks and flags.
+ * @details Initializes the hash set embedded in @p set. The caller is
+ * responsible for cleaning up by calling #xmlSecPtrHashSetFinalize.
+ * The callbacks and @p flags are saved in @p set and used by all
+ * subsequent operations on it; a NULL @p hashFunc or @p equalFunc
+ * selects the default pointer hash / pointer identity check.
+ * @param set the pointer to the hash set to initialize.
+ * @param hashFunc the hash callback to save, or NULL for the default.
+ * @param equalFunc the equality callback to save, or NULL for the default.
+ * @param flags the hash set flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecPtrHashSetInitializeEx(
+    xmlSecPtrHashSetPtr set,
+    xmlSecPtrHashSetHashFunc hashFunc,
+    xmlSecPtrHashSetEqualFunc equalFunc,
+    unsigned int flags
+) {
     xmlSecAssert2(set != NULL, -1);
 
     memset(set, 0, sizeof(xmlSecPtrHashSet));
-
+    set->hashFunc  = (hashFunc != NULL) ? hashFunc : xmlSecPtrHashSetHash;
+    set->equalFunc = (equalFunc != NULL) ? equalFunc : xmlSecPtrHashSetEqual;
+    set->flags     = flags;
     return(0);
 }
 
 /**
  * @brief Cleans up a hash set object.
  * @details Cleans up the hash set initialized with
- * #xmlSecPtrHashSetInitialize. Calling this function on a zeroed (never
- * initialized or already finalized) hash set is a no-op. The stored
- * pointers are not freed.
+ * #xmlSecPtrHashSetInitialize. Calling this function on a zeroed
+ * (never initialized or already finalized) hash set is a no-op. The
+ * stored pointers are not freed.
  * @param set the pointer to the hash set.
  */
 void
@@ -191,13 +258,38 @@ xmlSecPtrHashSetFinalize(xmlSecPtrHashSetPtr set) {
 }
 
 /**
- * @brief Creates a new hash set object.
- * @details Creates a new hash set object. The caller is responsible for
- * freeing the returned hash set by calling #xmlSecPtrHashSetDestroy.
+ * @brief Creates a new hash set object with the default callbacks and flags.
+ * @details Creates a new hash set object with the default pointer
+ * hash, pointer identity check, and
+ * #XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT flags. The caller is responsible
+ * for freeing the returned hash set by calling #xmlSecPtrHashSetDestroy.
+ * Use #xmlSecPtrHashSetCreateEx to select custom callbacks or flags.
  * @return pointer to the newly allocated hash set or NULL if an error occurs.
  */
 xmlSecPtrHashSetPtr
 xmlSecPtrHashSetCreate(void) {
+    return(xmlSecPtrHashSetCreateEx(NULL, NULL, XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT));
+}
+
+/**
+ * @brief Creates a new hash set object with custom callbacks and flags.
+ * @details Creates a new hash set object. The caller is responsible for
+ * freeing the returned hash set by calling #xmlSecPtrHashSetDestroy.
+ * The callbacks and @p flags are saved in the returned hash set and
+ * used by all subsequent operations on it; a NULL @p hashFunc or
+ * @p equalFunc selects the default pointer hash / pointer identity
+ * check.
+ * @param hashFunc the hash callback to save, or NULL for the default.
+ * @param equalFunc the equality callback to save, or NULL for the default.
+ * @param flags the hash set flags.
+ * @return pointer to the newly allocated hash set or NULL if an error occurs.
+ */
+xmlSecPtrHashSetPtr
+xmlSecPtrHashSetCreateEx(
+    xmlSecPtrHashSetHashFunc hashFunc,
+    xmlSecPtrHashSetEqualFunc equalFunc,
+    unsigned int flags
+) {
     xmlSecPtrHashSetPtr set;
     int ret;
 
@@ -207,9 +299,9 @@ xmlSecPtrHashSetCreate(void) {
         return(NULL);
     }
 
-    ret = xmlSecPtrHashSetInitialize(set);
+    ret = xmlSecPtrHashSetInitializeEx(set, hashFunc, equalFunc, flags);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrHashSetInitialize", NULL);
+        xmlSecInternalError("xmlSecPtrHashSetInitializeEx", NULL);
         xmlFree(set);
         return(NULL);
     }
@@ -234,8 +326,8 @@ xmlSecPtrHashSetDestroy(xmlSecPtrHashSetPtr set) {
 /**
  * @brief Creates a new copy of @p set.
  * @details Creates a new hash set holding the same pointers as @p set
- * (the pointers themselves are shared, not duplicated). An empty @p set
- * produces a new empty hash set.
+ * (the pointers themselves are shared, not duplicated), with the same
+ * callbacks and flags. An empty @p set produces a new empty hash set.
  * @param set the pointer to the hash set to duplicate.
  * @return pointer to the newly allocated hash set or NULL if an error occurs.
  */
@@ -247,9 +339,10 @@ xmlSecPtrHashSetDuplicate(xmlSecPtrHashSetPtr set) {
 
     xmlSecAssert2(set != NULL, NULL);
 
-    newSet = xmlSecPtrHashSetCreate();
+    /* preserve the source callbacks and flags (NULL means the default, as stored) */
+    newSet = xmlSecPtrHashSetCreateEx(set->hashFunc, set->equalFunc, set->flags);
     if(newSet == NULL) {
-        xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        xmlSecInternalError("xmlSecPtrHashSetCreateEx", NULL);
         return(NULL);
     }
     for(ii = 0; ii < set->size; ++ii) {
@@ -281,50 +374,40 @@ xmlSecPtrHashSetAdd(xmlSecPtrHashSetPtr set, xmlSecPtr ptr) {
     int ret;
 
     xmlSecAssert2(set != NULL, -1);
+    xmlSecAssert2(set->hashFunc != NULL, -1);
+    xmlSecAssert2(set->equalFunc != NULL, -1);
     xmlSecAssert2(ptr != NULL, -1);
 
     if(set->size == 0) {
         if(xmlSecPtrHashSetGrow(set) < 0) {
             return(-1);
         }
-        /* empty table: probe for the first free slot */
-        ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos);
+    }
+
+    ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos, set->hashFunc, set->equalFunc);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetProbe", NULL);
+        return(-1);
+    }
+    if(ret == 1) {
+        /* found duplicate */
+        return(0);
+    }
+    /* keep the load factor at or below 50% */
+    if(set->count >= (set->size / 2)) {
+        if(xmlSecPtrHashSetGrow(set) < 0) {
+            return(-1);
+        }
+        /* the table was replaced; re-probe for the free slot */
+        ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos, set->hashFunc, set->equalFunc);
         if(ret < 0) {
             xmlSecInternalError("xmlSecPtrHashSetProbe", NULL);
             return(-1);
         }
         if(ret == 1) {
-            /* found duplicate */
-            return(0);
-        }
-    } else {
-        /* check for a duplicate before growing, so re-adding an existing
-         * pointer at the load threshold does not double the table */
-        ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecPtrHashSetProbe", NULL);
+            /* found duplicate (defensive check, should not happen) */
+            xmlSecInternalError("xmlSecPtrHashSetProbe found duplicate after checking already", NULL);
             return(-1);
-        }
-        if(ret == 1) {
-            /* found duplicate */
-            return(0);
-        }
-        /* keep the load factor at or below 50% */
-        if(set->count >= (set->size / 2)) {
-            if(xmlSecPtrHashSetGrow(set) < 0) {
-                return(-1);
-            }
-            /* the table was replaced; re-probe for the free slot */
-            ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecPtrHashSetProbe", NULL);
-                return(-1);
-            }
-            if(ret == 1) {
-                /* found duplicate (defensive check, should not happen) */
-                xmlSecInternalError("xmlSecPtrHashSetProbe found duplicate after checking already", NULL);
-                return(-1);
-            }
         }
     }
 
@@ -347,12 +430,14 @@ xmlSecPtrHashSetContains(xmlSecPtrHashSetPtr set, xmlSecPtr ptr) {
     int ret;
 
     xmlSecAssert2(set != NULL, 0);
+    xmlSecAssert2(set->hashFunc != NULL, 0);
+    xmlSecAssert2(set->equalFunc != NULL, 0);
     xmlSecAssert2(ptr != NULL, 0);
 
     if(set->size == 0) {
         return(0);
     }
-    ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos);
+    ret = xmlSecPtrHashSetProbe(set->data, set->size, ptr, &pos, set->hashFunc, set->equalFunc);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrHashSetProbe", NULL);
         return(-1);

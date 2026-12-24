@@ -247,14 +247,14 @@ typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecT
  * without using XPointers. This allows one to sign/verify Visa3D
  * documents that don't follow XML, XPointer and XML DSig specifications.
  */
-#define XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK               0x00000001
+#define XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK                       0x00000001
 
 /**
  * @brief Support ASN1 encoded DSA/ECDSA signature values.
  * @details If this flag is set then ASN1 encoded DSA/ECDSA signature values will be
  * used (see https://github.com/lsh123/xmlsec/issues/995).
  */
-#define XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES 0x00000002
+#define XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES         0x00000002
 
 /**
  * @brief Use the legacy (pre-spec-conformance) Relationship transform behaviour.
@@ -268,7 +268,7 @@ typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecT
  * This flag exists purely for backward compatibility with documents signed by older xmlsec
  * versions and is off by default.
  */
-#define XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY           0x00000004
+#define XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY                   0x00000004
 
 /**
  * @brief Allow empty (0-length) input for digest and signature transforms.
@@ -277,7 +277,7 @@ typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecT
  * digests of the empty string and signatures over the empty string are produced
  * or verified as usual.
  */
-#define XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT             0x00000008
+#define XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT                     0x00000008
 
 /**
  * @brief Accept RSA PKCS#1 v1.5 signatures with absent DigestInfo parameters.
@@ -286,8 +286,24 @@ typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecT
  * If this flag is set then signatures where the parameters are absent are also
  * accepted. Currently only the OpenSSL backend supports this flag.
  */
-#define XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS 0x00000010
+#define XMLSEC_TRANSFORMCTX_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS  0x00000010
 
+/**
+ * @brief Optimize for memory instead of speed when processing node sets.
+ * @details By default canonicalization pre-computes hash sets for node-set
+ * membership tests. This uses additional memory (proportional to the number
+ * of nodes in the node set) but turns the linear node-list scans (and, for
+ * tree node sets, the per-node ancestor walks) into O(1) hash lookups.
+ * If this flag is set then the pre-computation is skipped to reduce memory
+ * usage at the expense of slower node-set membership tests (the original
+ * linear scans are used instead). This flag is off by default.
+ */
+#define XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY                   0x00000020
+
+/**
+ * @brief Default flags for the transform context.
+ */
+#define XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT                               0x00000000
 
 /**
  * @brief The transform execution context.

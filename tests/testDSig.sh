@@ -518,6 +518,17 @@ execDSigTest $res_success \
     "rsa" \
     "--enabled-key-data key-value,rsa"
 
+# Verify-only re-check of the same document with --optimize-for-memory, so
+# the unoptimized (linear) C14N node-set path must produce the same result
+# as the default pre-computed hash-set path above.
+extra_message="Rerun without nodeset performance optimizations"
+execDSigTest $res_success \
+    "xmldsig11-interop-2012" \
+    "signature-enveloping-rsa-sha256" \
+    "c14n sha1 rsa-sha256" \
+    "rsa" \
+    "--enabled-key-data key-value,rsa --optimize-for-memory"
+
 execDSigTest $res_success \
     "xmldsig11-interop-2012" \
     "signature-enveloping-rsa_sha384" \
@@ -3022,6 +3033,17 @@ execDSigTest $res_success \
     "--enabled-key-data key-value,key-name,dsa $priv_key_option:TestKeyName-dsa-1024 $topfolder/keys/dsa/dsa-1024-key.$priv_key_format --pwd secret123" \
     "--enabled-key-data key-value,key-name,dsa"
 
+# Verify-only re-check of the same document with --optimize-for-memory, so
+# the unoptimized (linear) RemoveXmlTags node-set path used before the
+# base64 transform must produce the same result as above.
+extra_message="Rerun without nodeset performance optimizations"
+execDSigTest $res_success \
+    "" \
+    "merlin-xmldsig-twenty-three/signature-enveloping-b64-dsa" \
+    "base64 sha1 dsa-sha1" \
+    "dsa" \
+    "--enabled-key-data key-value,key-name,dsa --optimize-for-memory"
+
 execDSigTest $res_success \
     "" \
     "merlin-xmldsig-twenty-three/signature-enveloping-hmac-sha1-40" \
@@ -3591,6 +3613,18 @@ execDSigTest $res_success \
     "enveloped-signature xpath2 sha1 dsa-sha1" \
     "dsa" \
     "--allow-empty-input --enabled-key-data key-value,dsa"
+
+# Verify-only re-check of the same document with --optimize-for-memory, so
+# the unoptimized (linear) XPath2 filter2 clip node-set path must produce
+# the same result as above.
+extra_message="Rerun without nodeset performance optimizations"
+execDSigTest $res_success \
+    "" \
+    "merlin-xpath-filter2-three/sign-spec" \
+    "enveloped-signature xpath2 sha1 dsa-sha1" \
+    "dsa" \
+    "--allow-empty-input --enabled-key-data key-value,dsa --optimize-for-memory"
+
 ##########################################################################
 #
 # phaos-xmldsig-three

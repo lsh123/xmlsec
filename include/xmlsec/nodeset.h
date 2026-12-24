@@ -73,8 +73,8 @@ struct _xmlSecNodeSet {
     xmlSecNodeSetOp     op;  /**< the operation type. */
     xmlSecNodeSetPtr    next;  /**< the next node set. */
     xmlSecNodeSetPtr    prev;  /**< the previous node set. */
-    xmlSecPtrHashSetPtr materializedNodes; /**< the pre-computed hash set of seed nodes (Normal/Invert) or expanded tree nodes (Tree types), built by xmlSecNodeSetContainsOptimize() (optimization only) */
-    int                 materializedNodesHaveSeedNs; /**< the precomputed hash set has Namespace seed nodes (optimization only) */
+    xmlSecPtrHashSetPtr materializedNodes; /**< the pre-computed hash set of seed nodes (Normal/Invert) or expanded tree nodes (Tree types), built by xmlSecNodeSetMaterializeNodes() (optimization only; trades memory for faster membership tests and is skipped by C14N and XPath transforms when #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY is set) */
+    int                 materializedNodesHaveSeedNs; /**< the precomputed hash set has Namespace seed nodes (optimization only; see #materializedNodes) */
 };
 
 /**
@@ -107,7 +107,7 @@ XMLSEC_EXPORT xmlSecNodeSetPtr  xmlSecNodeSetDuplicate  (xmlSecNodeSetPtr nset);
 XMLSEC_EXPORT int               xmlSecNodeSetContains   (xmlSecNodeSetPtr nset,
                                                          xmlNodePtr node,
                                                          xmlNodePtr parent);
-XMLSEC_EXPORT int               xmlSecNodeSetContainsOptimize
+XMLSEC_EXPORT int               xmlSecNodeSetMaterializeNodes
                                                         (xmlSecNodeSetPtr nset);
 XMLSEC_EXPORT xmlSecNodeSetPtr  xmlSecNodeSetAdd        (xmlSecNodeSetPtr nset,
                                                          xmlSecNodeSetPtr newNSet,

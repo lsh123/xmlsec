@@ -1310,17 +1310,31 @@ xmlSecNodeSetAddList(xmlSecNodeSetPtr nset XMLSEC_ATTRIBUTE_UNUSED,
     return(NULL);
 }
 
-/* checks if any of the walk roots is a strict ancestor of the node */
+/* checks if any of the walk roots is a strict ancestor of the node;
+ * @return 1 if one of the roots is a strict ancestor of the node, 0 otherwise,
+ * or a negative value if an error occurs. */
 static int
-xmlSecNodeSetWalkRootIsAncestor(xmlNodeSetPtr roots, xmlNodePtr node) {
+xmlSecNodeSetWalkRootIsAncestor(xmlNodeSetPtr roots, xmlSecPtrHashSetPtr rootSet, xmlNodePtr node) {
     xmlNodePtr cur;
+    int ret;
 
-    xmlSecAssert2(roots != NULL, 0);
-    xmlSecAssert2(node != NULL, 0);
+    xmlSecAssert2(roots != NULL, -1);
+    xmlSecAssert2(node != NULL, -1);
 
     for(cur = node->parent; (cur != NULL) && (cur->type != XML_NAMESPACE_DECL); cur = cur->parent) {
-        if(xmlXPathNodeSetContains(roots, cur)) {
-            return(1);
+        if(rootSet != NULL) {
+            ret = xmlSecPtrHashSetContains(rootSet, cur);
+            if(ret < 0) {
+                return(-1);
+            }
+            if(ret == 1) {
+                return(1);
+            }
+        } else {
+            ret = xmlXPathNodeSetContains(roots, cur);
+            if(ret == 1) {
+                return(1);
+            }
         }
     }
     return(0);
@@ -1427,6 +1441,64 @@ xmlSecNodeSetGetFastPathNodes(xmlSecNodeSetPtr nset) {
     return(res);
 }
 
+/* checks if any member of the node set @p nset has a pre-computed hash set
+ * (see xmlSecNodeSetMaterializeNodes()); materialization may be partial (it
+ * stops at the first failing member), so a single materialized member means
+ * the caller opted into the memory-for-speed trade. @return 1 if any member
+ * is materialized, 0 otherwise. */
+static int
+xmlSecNodeSetHasMaterializedNodes(xmlSecNodeSetPtr nset) {
+    xmlSecNodeSetPtr cur;
+
+    xmlSecAssert2(nset != NULL, 0);
+
+    cur = nset;
+    do {
+        if(cur->materializedNodes != NULL) {
+            return(1);
+        }
+        cur = cur->next;
+    } while((cur != NULL) && (cur != nset));
+
+    return(0);
+}
+
+/* Builds a hash set of all the walk roots in @p roots for the membership
+ * tests in xmlSecNodeSetWalkRootIsAncestor(). The set holds the root
+ * pointers themselves, not their subtrees: the guard only needs to know
+ * whether an ancestor is one of the walk roots, and "some walk root is a
+ * strict ancestor of the node" is equivalent to "some strict ancestor of the
+ * node is a walk root", so expanding the roots would not change the guard's
+ * answers. @return the new hash set or NULL if an error occurs (a partially
+ * built set is freed before returning NULL). */
+static xmlSecPtrHashSetPtr
+xmlSecNodeSetWalkRootsHashSetCreate(xmlNodeSetPtr roots) {
+    xmlSecPtrHashSetPtr set;
+    int ii;
+    int ret;
+
+    xmlSecAssert2(roots != NULL, NULL);
+
+    set = xmlSecPtrHashSetCreate();
+    if(set == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
+        return(NULL);
+    }
+    for(ii = 0; ii < roots->nodeNr; ++ii) {
+        xmlNodePtr cur = roots->nodeTab[ii];
+        if(cur == NULL) {
+            continue;
+        }
+        ret = xmlSecPtrHashSetAdd(set, cur);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
+            xmlSecPtrHashSetDestroy(set);
+            return(NULL);
+        }
+    }
+    return(set);
+}
+
 /* The fast path walks every nodeTab entry independently. If
  * the same node pointer appears twice in nodeTab (possible only via
  * a hand-crafted xmlNodeSet; libxml2's xmlXPathNodeSetAdd/Merge
@@ -1441,17 +1513,43 @@ xmlSecNodeSetWalkFast(
     void* data
 ) {
     xmlNodePtr cur;
+    xmlSecPtrHashSetPtr fastPathNodesSet = NULL;
     int ii;
     int ret = 0;
+    int res = -1;
 
     xmlSecAssert2(fastPathNodes != NULL, -1);
     xmlSecAssert2(nset != NULL, -1);
     xmlSecAssert2(nset->doc != NULL, -1);
     xmlSecAssert2(walkFunc != NULL, -1);
 
-    for(ii = 0; (ret == 0) && (ii < fastPathNodes->nodeNr); ++ii) {
+    /* when the node set carries materialized hash sets, the caller opted
+     * into the memory-for-speed trade (see xmlSecNodeSetMaterializeNodes()):
+     * build a hash set of the walk roots once and use it for the ancestor
+     * guard below instead of the linear xmlXPathNodeSetContains() scan,
+     * turning the O(roots^2 * depth) guard into O(roots * depth) hash
+     * lookups. Without materialization (e.g. with
+     * XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY, or for direct public
+     * API callers) keep the linear guard to avoid the extra allocation. A
+     * build failure fails the walk, like the other pre-computation steps.
+     *
+     * For ≤4 roots the linear scan is probably cheaper than building the
+     * hash set, so skip the hash set creation.
+     */
+    if((fastPathNodes->nodeNr > 4) && (xmlSecNodeSetHasMaterializedNodes(nset) == 1)) {
+        fastPathNodesSet = xmlSecNodeSetWalkRootsHashSetCreate(fastPathNodes);
+        if(fastPathNodesSet == NULL) {
+            xmlSecInternalError("xmlSecNodeSetWalkRootsHashSetCreate", NULL);
+            goto done;
+        }
+    }
+
+    for(ii = 0; (ii < fastPathNodes->nodeNr); ++ii) {
         cur = fastPathNodes->nodeTab[ii];
-        xmlSecAssert2(cur != NULL, -1);
+        if(cur == NULL) {
+            /* defensive check, should not happen */
+            continue;
+        }
 
         /* skip nodes that are covered by an ancestor walk root: that
          * ancestor's walk covers this node's entire subtree, so
@@ -1460,7 +1558,12 @@ xmlSecNodeSetWalkFast(
          * the first eligible member's nodes, which are not all part
          * of the set, so the check must be against the walk roots
          * rather than the set itself */
-        if(xmlSecNodeSetWalkRootIsAncestor(fastPathNodes, cur)) {
+        ret = xmlSecNodeSetWalkRootIsAncestor(fastPathNodes, fastPathNodesSet, cur);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetWalkRootIsAncestor", NULL);
+            goto done;
+        }
+        if(ret == 1) {
             continue;
         }
 
@@ -1474,22 +1577,41 @@ xmlSecNodeSetWalkFast(
         if(xmlSecNodeSetIsRoot(cur) == 1) {
             xmlNodePtr docChild;
 
-            for(docChild = cur->children; (docChild != NULL) && (ret == 0); docChild = docChild->next) {
+            for(docChild = cur->children; (docChild != NULL); docChild = docChild->next) {
                 ret = xmlSecNodeSetWalkRecursive(nset, docChild, walkFunc, data);
                 if(ret < 0) {
                     xmlSecInternalError("xmlSecNodeSetWalkRecursive", NULL);
-                    return(ret);
+                    goto done;
                 }
+                if(ret != 0) {
+                    /* walk was interrupted by callback */
+                    res = 0;
+                    goto done;
+                }
+
             }
         } else {
             ret = xmlSecNodeSetWalkRecursive(nset, cur, walkFunc, data);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecNodeSetWalkRecursive", NULL);
-                return(ret);
+                goto done;
+            }
+            if(ret != 0) {
+                /* walk was interrupted by callback */
+                res = 0;
+                goto done;
             }
         }
     }
-    return(0);
+
+    /* finished */
+    res = 0;
+
+done:
+    if(fastPathNodesSet != NULL) {
+        xmlSecPtrHashSetDestroy(fastPathNodesSet);
+    }
+    return(res);
 }
 
 static int
@@ -1498,11 +1620,15 @@ xmlSecNodeSetWalkSlow(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc,
     int ret = 0;
 
     /* if we can't do fast path, fall back to the slow path iterating through all doc nodes */
-    for(cur = nset->doc->children; (cur != NULL) && (ret == 0); cur = cur->next) {
+    for(cur = nset->doc->children; (cur != NULL); cur = cur->next) {
         ret = xmlSecNodeSetWalkRecursive(nset, cur, walkFunc, data);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkRecursive", NULL);
             return(ret);
+        }
+        if(ret != 0) {
+            /* walk was interrupted by callback */
+            break;
         }
     }
 

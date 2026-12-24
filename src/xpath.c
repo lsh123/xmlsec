@@ -480,8 +480,10 @@ xmlSecXPathNodeSetCollect(xmlSecNodeSetPtr nset, xmlSecTransformCtxPtr transform
 static xmlSecNodeSetPtr
 xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset, xmlSecTransformCtxPtr transformCtx) {
     xmlSecNodeSetPtr res = NULL;
+    int ret;
 
     xmlSecAssert2(nset != NULL, NULL);
+    xmlSecAssert2(transformCtx != NULL, NULL);
 
     if(nset->next == nset) {
         /* if the node set is just a single element, then we can just duplicate it */
@@ -492,6 +494,20 @@ xmlSecXPathNodeSetDuplicateForClip(xmlSecNodeSetPtr nset, xmlSecTransformCtxPtr 
         }
     } else {
         xmlNodeSetPtr inputNodes = NULL;
+
+        /* pre-compute hash sets for the members so that the walk in
+         * xmlSecXPathNodeSetCollect() does not scan the node lists linearly
+         * or, for Tree types, walk ancestors for every node (the C14N
+         * transform that would normally do this runs only after the
+         * filter). As in C14N, skip the pre-computation when optimizing
+         * for memory. */
+        if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
+            ret = xmlSecNodeSetMaterializeNodes(nset);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecNodeSetMaterializeNodes", NULL);
+                return(NULL);
+            }
+        }
 
         /* otherwise we need to "calculate" the node set first by collecting its nodes
          * since the node set may consist of multiple linked "subnodesets" */

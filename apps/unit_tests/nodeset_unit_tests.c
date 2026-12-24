@@ -631,7 +631,7 @@ test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list(voi
     testFinishedSuccess();
 }
 
-/* xmlSecNodeSetContainsOptimize() must not change the answer of
+/* xmlSecNodeSetMaterializeNodes() must not change the answer of
  * xmlSecNodeSetContains() for #xmlSecNodeSetNormal and
  * #xmlSecNodeSetInvert: their hash set holds exactly the seed nodes,
  * so an element seed does not imply its descendants, an attribute or
@@ -644,7 +644,7 @@ test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list(voi
  * separately, since the copy is matched by hosting element, prefix and
  * URI rather than by pointer identity. */
 static void
-test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
+test_xmlSecNodeSetMaterializeNodes_normal_and_invert(void) {
     static const xmlSecNodeSetType TYPES[] = {
         xmlSecNodeSetNormal,
         xmlSecNodeSetInvert
@@ -665,7 +665,7 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
     size_t si, ti, qi;
     int failed = 0;
 
-    testStart("xmlSecNodeSetContainsOptimize materializes Normal and Invert seed nodes");
+    testStart("xmlSecNodeSetMaterializeNodes materializes Normal and Invert seed nodes");
 
     doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\" p=\"1\"><Keep>keep</Keep><Drop><Nested/></Drop></Root>");
     if(doc == NULL) {
@@ -752,10 +752,10 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
             }
 
             /* optimizing twice must be a no-op the second time */
-            ret = xmlSecNodeSetContainsOptimize(nset);
-            ret2 = xmlSecNodeSetContainsOptimize(nset);
+            ret = xmlSecNodeSetMaterializeNodes(nset);
+            ret2 = xmlSecNodeSetMaterializeNodes(nset);
             if((ret < 0) || (ret2 < 0) || (nset->materializedNodes == NULL)) {
-                testLog("Error: xmlSecNodeSetContainsOptimize failed (seed %d, type %d)\n",
+                testLog("Error: xmlSecNodeSetMaterializeNodes failed (seed %d, type %d)\n",
                     (int)si, (int)TYPES[ti]);
                 failed = 1;
             } else {
@@ -828,7 +828,7 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
 
         retElem = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root);
         retAttr = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr);
-        if(xmlSecNodeSetContainsOptimize(nset) < 0 || (nset->materializedNodes == NULL) ||
+        if(xmlSecNodeSetMaterializeNodes(nset) < 0 || (nset->materializedNodes == NULL) ||
            (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root) != retElem) ||
            (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr) != retAttr)) {
             testLog("Error: optimization changed namespace copy membership (type %d)\n", (int)TYPES[ti]);
@@ -888,7 +888,7 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
 
                 beforeNull = xmlSecNodeSetContains(nset, queryCopy, NULL);
                 beforeRoot = xmlSecNodeSetContains(nset, queryCopy, root);
-                if(xmlSecNodeSetContainsOptimize(nset) < 0 ||
+                if(xmlSecNodeSetMaterializeNodes(nset) < 0 ||
                    (xmlSecNodeSetContains(nset, queryCopy, NULL) != beforeNull) ||
                    (xmlSecNodeSetContains(nset, queryCopy, root) != beforeRoot)) {
                     testLog("Error: optimization changed namespace copy membership without a parent (type %d)\n",
@@ -952,7 +952,7 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
                     retKeep = xmlSecNodeSetContains(combined, keep, root);
                     retNested = xmlSecNodeSetContains(combined, nested, drop);
                     retRoot = xmlSecNodeSetContains(combined, root, (xmlNodePtr)doc);
-                    if(xmlSecNodeSetContainsOptimize(combined) < 0 ||
+                    if(xmlSecNodeSetMaterializeNodes(combined) < 0 ||
                        (combined->materializedNodes == NULL) ||
                        (combined->next->materializedNodes == NULL) ||
                        (xmlSecNodeSetContains(combined, keep, root) != retKeep) ||
@@ -980,7 +980,7 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
     }
 }
 
-/* xmlSecNodeSetContainsOptimize() must not change the answer of
+/* xmlSecNodeSetMaterializeNodes() must not change the answer of
  * xmlSecNodeSetContains() for the Tree types either: a seed covers
  * itself and every descendant child node, attributes and namespace
  * nodes are covered through their owning/hosting element, and a
@@ -992,7 +992,7 @@ test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
  * Tree types) against every node kind, and the two rounds must agree;
  * a few distinguishing expectations are checked explicitly as well. */
 static void
-test_xmlSecNodeSetContainsOptimize_tree_types(void) {
+test_xmlSecNodeSetMaterializeNodes_tree_types(void) {
     static const xmlSecNodeSetType TYPES[] = {
         xmlSecNodeSetTree,
         xmlSecNodeSetTreeWithoutComments,
@@ -1017,7 +1017,7 @@ test_xmlSecNodeSetContainsOptimize_tree_types(void) {
     size_t si, ti, qi;
     int failed = 0;
 
-    testStart("xmlSecNodeSetContainsOptimize materializes Tree seed subtrees");
+    testStart("xmlSecNodeSetMaterializeNodes materializes Tree seed subtrees");
 
     doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\" p=\"1\"><Keep>keep</Keep><!--c--><Drop><Nested/></Drop></Root>");
     if(doc == NULL) {
@@ -1116,10 +1116,10 @@ test_xmlSecNodeSetContainsOptimize_tree_types(void) {
             }
 
             /* optimizing twice must be a no-op the second time */
-            ret = xmlSecNodeSetContainsOptimize(nset);
-            ret2 = xmlSecNodeSetContainsOptimize(nset);
+            ret = xmlSecNodeSetMaterializeNodes(nset);
+            ret2 = xmlSecNodeSetMaterializeNodes(nset);
             if((ret < 0) || (ret2 < 0) || (nset->materializedNodes == NULL)) {
-                testLog("Error: xmlSecNodeSetContainsOptimize failed (seed %d, type %d)\n",
+                testLog("Error: xmlSecNodeSetMaterializeNodes failed (seed %d, type %d)\n",
                     (int)si, (int)TYPES[ti]);
                 failed = 1;
             } else {
@@ -1252,7 +1252,7 @@ test_xmlSecNodeSetContainsOptimize_tree_types(void) {
         beforeAttr = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr);
         beforeDesc = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, keep);
         beforeElem = xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc);
-        if(xmlSecNodeSetContainsOptimize(nset) < 0 || (nset->materializedNodes == NULL) ||
+        if(xmlSecNodeSetMaterializeNodes(nset) < 0 || (nset->materializedNodes == NULL) ||
            (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root) != beforeRoot) ||
            (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr) != beforeAttr) ||
            (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, keep) != beforeDesc) ||
@@ -3181,7 +3181,7 @@ test_xmlSecNodeSetDuplicate_walk_matches_original(void) {
  * section 5). DTD, entity declaration and other declaration nodes present in
  * the libxml2 parse tree are not XPath nodes and must never be node-set
  * members. The DTD still has to be processed for entity expansion and default
- * attributes, and xmlSecNodeSetContainsOptimize() must preserve these
+ * attributes, and xmlSecNodeSetMaterializeNodes() must preserve these
  * results. */
 static void
 test_xmlSecNodeSetContains_dtd_nodes_excluded(void) {
@@ -3292,9 +3292,9 @@ test_xmlSecNodeSetContains_dtd_nodes_excluded(void) {
         }
         for(phase = 0; (phase < 2) && !failed; ++phase) {
             if(phase == 1) {
-                ret = xmlSecNodeSetContainsOptimize(nset);
+                ret = xmlSecNodeSetMaterializeNodes(nset);
                 if(ret < 0) {
-                    testLog("Error: xmlSecNodeSetContainsOptimize failed for whole-document set %d\n",
+                    testLog("Error: xmlSecNodeSetMaterializeNodes failed for whole-document set %d\n",
                         (int)ti);
                     failed = 1;
                     break;
@@ -3343,9 +3343,9 @@ test_xmlSecNodeSetContains_dtd_nodes_excluded(void) {
         }
         for(phase = 0; (phase < 2) && !failed; ++phase) {
             if(phase == 1) {
-                ret = xmlSecNodeSetContainsOptimize(nset);
+                ret = xmlSecNodeSetMaterializeNodes(nset);
                 if(ret < 0) {
-                    testLog("Error: xmlSecNodeSetContainsOptimize failed for type %d\n",
+                    testLog("Error: xmlSecNodeSetMaterializeNodes failed for type %d\n",
                         (int)treeTypes[ti]);
                     failed = 1;
                     break;
@@ -3396,9 +3396,9 @@ test_xmlSecNodeSetContains_dtd_nodes_excluded(void) {
         }
         for(phase = 0; (phase < 2) && !failed; ++phase) {
             if(phase == 1) {
-                ret = xmlSecNodeSetContainsOptimize(nset);
+                ret = xmlSecNodeSetMaterializeNodes(nset);
                 if(ret < 0) {
-                    testLog("Error: xmlSecNodeSetContainsOptimize failed for declaration set\n");
+                    testLog("Error: xmlSecNodeSetMaterializeNodes failed for declaration set\n");
                     failed = 1;
                     break;
                 }
@@ -3512,9 +3512,9 @@ test_xmlSecNodeSetContains_unexpanded_entity_nodes_excluded(void) {
                 break;
             }
             if(withOptimize != 0) {
-                ret = xmlSecNodeSetContainsOptimize(nset);
+                ret = xmlSecNodeSetMaterializeNodes(nset);
                 if(ret < 0) {
-                    testLog("Error: xmlSecNodeSetContainsOptimize failed\n");
+                    testLog("Error: xmlSecNodeSetMaterializeNodes failed\n");
                     xmlSecNodeSetDestroy(nset);
                     failed = 1;
                     break;
@@ -3636,9 +3636,9 @@ test_xmlSecNodeSetWalk_dtd_nodes_excluded(void) {
         }
         for(phase = 0; (phase < 2) && !failed; ++phase) {
             if(phase == 1) {
-                ret = xmlSecNodeSetContainsOptimize(nset);
+                ret = xmlSecNodeSetMaterializeNodes(nset);
                 if(ret < 0) {
-                    testLog("Error: xmlSecNodeSetContainsOptimize failed for walk variant %d\n", variant);
+                    testLog("Error: xmlSecNodeSetMaterializeNodes failed for walk variant %d\n", variant);
                     failed = 1;
                     break;
                 }
@@ -3682,8 +3682,8 @@ test_nodeset(void) {
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form();
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_ignores_the_attribute();
     test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list();
-    test_xmlSecNodeSetContainsOptimize_normal_and_invert();
-    test_xmlSecNodeSetContainsOptimize_tree_types();
+    test_xmlSecNodeSetMaterializeNodes_normal_and_invert();
+    test_xmlSecNodeSetMaterializeNodes_tree_types();
     test_xmlSecNodeSetContains_dtd_nodes_excluded();
     test_xmlSecNodeSetContains_unexpanded_entity_nodes_excluded();
     if(testGroupFinished() != 1) { success = 0; }

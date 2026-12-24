@@ -342,13 +342,17 @@ xmlSecNodeSetCheckNodeOptimized(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodeP
         /* climb attribute node to the parent element node (but check attribute node)
          * first */
         if((parent != NULL) && (parent->type == XML_ATTRIBUTE_NODE)) {
-            ret = xmlSecPtrHashSetContains(nset->materializedNodes, parent);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
-                return(0);
-            }
-            if(ret == 1) {
-                return(1);
+            /* for namespace node, the actual parent is not the attribute node but
+             * the hosting element node */
+            if(node->type != XML_NAMESPACE_DECL) {
+                ret = xmlSecPtrHashSetContains(nset->materializedNodes, parent);
+                if(ret < 0) {
+                    xmlSecInternalError("xmlSecPtrHashSetContains", NULL);
+                    return(0);
+                }
+                if(ret == 1) {
+                    return(1);
+                }
             }
             hostingElement = parent->parent;
         } else {
@@ -484,20 +488,19 @@ xmlSecNodeSetCheckNodeOrParent(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePt
     xmlSecAssert2(xmlSecNodeSetIsTreeType(nset), 0);
     xmlSecAssert2(node != NULL, 0);
 
-
     /* assume whole tree is included if nodes is NULL */
     if(nset->nodes == NULL) {
         return(1);
     }
 
     /* With a pre-computed tree there is no need to walk up the ancestor
-     * chain. Namespace nodes are the exception: libxml2 stores them in node
-     * lists as copies that are matched by hosting element, prefix and URI
-     * rather than by pointer identity, so the pre-computed set alone can not
-     * answer for them; they keep going through the walk below, which uses
-     * the pre-computed set for the fast membership checks and falls back to
-     * the linear namespace-copy scan in xmlSecNodeSetCheckNode(). */
-    if((nset->materializedNodes != NULL) && (node->type != XML_NAMESPACE_DECL)) {
+     * chain: xmlSecNodeSetCheckNodeOptimized() answers directly from the
+     * hash set, checking the node itself and its hosting element. For
+     * namespace nodes, which libxml2 stores in node lists as copies matched
+     * by hosting element, prefix and URI rather than by pointer identity,
+     * it additionally falls back to the linear namespace-copy scan when the
+     * set has namespace seed nodes. */
+    if(nset->materializedNodes != NULL) {
         ret = xmlSecNodeSetCheckNodeOptimized(nset, node, parent);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetCheckNodeOptimized", NULL);
@@ -726,7 +729,7 @@ xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
  * namespace copy is matched by hosting element, prefix and URI rather
  * than by pointer identity. */
 static int
-xmlSecNodeSetMaterializeNodes(xmlSecNodeSetPtr nset) {
+xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
     xmlSecPtrHashSetPtr materializedNodes;
     int materializedNodesHaveSeedNs = 0;
     int ii, ret;
@@ -787,9 +790,15 @@ xmlSecNodeSetMaterializeNodes(xmlSecNodeSetPtr nset) {
  *     existing code in #xmlSecNodeSetCheckNode().
  * #xmlSecNodeSetContains() then tests membership against the hash set
  * instead of scanning the node list (and, for Tree types, instead of
- * scanning the node list for every ancestor). Members with a NULL node
- * list (the whole document) and members whose hash set was already
- * built are left unchanged.
+ * scanning the node list for every ancestor). The hash sets trade memory for
+ * speed: they allocate memory proportional to the number of nodes in the
+ * set (including all descendants for Tree types) in exchange for O(1)
+ * membership tests instead of linear scans; callers that prefer lower memory
+ * usage over speed (for example canonicalization with the
+ * #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY flag set) should skip this
+ * call and use the linear fallback in #xmlSecNodeSetContains().
+ * Members with a NULL node list (the whole document) and members whose hash
+ * set was already built are left unchanged.
  * The document tree must not be modified between this call and the
  * subsequent #xmlSecNodeSetContains() calls using the pre-computed hash
  * sets. The function is not all-or-nothing: processing stops at the
@@ -803,7 +812,7 @@ xmlSecNodeSetMaterializeNodes(xmlSecNodeSetPtr nset) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecNodeSetContainsOptimize(xmlSecNodeSetPtr nset) {
+xmlSecNodeSetMaterializeNodes(xmlSecNodeSetPtr nset) {
     xmlSecNodeSetPtr cur;
     int ret;
 
@@ -815,9 +824,9 @@ xmlSecNodeSetContainsOptimize(xmlSecNodeSetPtr nset) {
         case xmlSecNodeSetNormal:
         case xmlSecNodeSetInvert:
             if((cur->nodes != NULL) && (cur->materializedNodes == NULL)) {
-                ret = xmlSecNodeSetMaterializeNodes(cur);
+                ret = xmlSecNodeSetMaterializeSeedNodes(cur);
                 if(ret < 0) {
-                    xmlSecInternalError("xmlSecNodeSetMaterializeNodes", NULL);
+                    xmlSecInternalError("xmlSecNodeSetMaterializeSeedNodes", NULL);
                     return(-1);
                 }
             }
@@ -858,15 +867,18 @@ xmlSecNodeSetContainsOptimize(xmlSecNodeSetPtr nset) {
  * the common case avoids it: xmlSecNodeSetWalk() uses the fast path
  * (xmlSecNodeSetGetFastPathNodes()/xmlSecNodeSetWalkFast()) and walks only
  * the subtrees known to contain the set, so the checks run on a small subset
- * of nodes instead of the whole document. xmlSecNodeSetContainsOptimize()
+ * of nodes instead of the whole document. xmlSecNodeSetMaterializeNodes()
  * pre-computes a hash set for Normal, Invert and Tree types (the seed
  * nodes only for Normal and Invert, the expanded tree for Tree types),
  * turning each membership test into an O(1) lookup; only the
- * namespace-copy matching in xmlSecNodeSetCheckNode() still scans the
- * node list linearly, because a libxml2 namespace copy is matched by
- * hosting element, prefix and URI rather than by pointer identity (for
- * Tree types, namespace nodes keep going through the ancestor walk,
- * whose per-node membership checks use the hash set).
+ * namespace-copy matching in xmlSecNodeSetCheckNodeOptimized() still
+ * scans the node list linearly, because a libxml2 namespace copy is
+ * matched by hosting element, prefix and URI rather than by pointer
+ * identity. The pre-computed
+ * hash sets trade memory for speed; callers that set
+ * #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY skip
+ * xmlSecNodeSetMaterializeNodes() and use the linear fallback to save
+ * memory at the expense of slower membership tests.
  * @param nset the pointer to node set.
  * @param node the pointer to XML node to check.
  * @param parent the pointer to @p node parent node: for a namespace node pass

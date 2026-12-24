@@ -447,10 +447,13 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             return(-1);
         }
 
-        /* apply the stored transform flags when we create encCtx and encCtx->transformCtx:
-         * the enc context is created lazily here (not by the application), so it does not
-         * inherit them by itself. However transform context flags are not reset
-         * in xmlSecEncCtxReset() */
+        /* apply the stored transform flags when we create encCtx and
+         * encCtx->transformCtx: the enc context is created lazily here (not
+         * by the application), so it does not inherit them by itself. When
+         * the enc context already exists it is reset instead (see below) and
+         * its current transform flags are kept, since the user could have
+         * changed encCtx->transformCtx.flags directly and
+         * xmlSecEncCtxReset() does not reset transform context flags. */
         keyInfoCtx->encCtx->transformCtx.flags = keyInfoCtx->encCtxTransformCtxFlags;
     } else {
         /* the reset keeps the user settings of the inner key info contexts, but these
@@ -522,7 +525,7 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 
 /**
  * @brief Adds a key data klass to the enabled key data of a KeyInfo context.
- * @details Adds @p dataId to #xmlSecKeyInfoCtx.enabledKeyData and indexes
+ * @details Adds @p dataId to xmlSecKeyInfoCtx.enabledKeyData and indexes
  * it by href and by (dataNodeName, dataNodeNs), so lookups in the context
  * use the indexes instead of scanning the list. Use this instead of
  * adding to the underlying list directly, which would leave the indexes

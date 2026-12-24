@@ -49,6 +49,7 @@ int test_bn(void);
 int test_buffer(void);
 int test_cast_helpers(void);
 int test_list(void);
+int test_hash_set(void);
 int test_transform_helpers(void);
 int test_transforms(void);
 int test_xmlSecX509EscapedStringRead(void);

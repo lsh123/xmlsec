@@ -2095,31 +2095,44 @@ test_xmlSecGetNextElementNode_no_elements(void) {
 typedef struct {
     int count;
     xmlNodePtr nodes[32];
-} xmltreeWalkCtx;
+    xmlNodePtr skipNode; /* node for which to return XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN */
+} xmlTreeWalkTestCtx;
 
 static int
-xmltreeWalkCollect(xmlNodePtr cur, void* data) {
-    xmltreeWalkCtx* ctx = (xmltreeWalkCtx*)data;
+xmlTreeWalkTestCollect(xmlNodePtr cur, void* data) {
+    xmlTreeWalkTestCtx* ctx = (xmlTreeWalkTestCtx*)data;
     if(ctx->count < 32) {
         ctx->nodes[ctx->count++] = cur;
     }
-    return(1); /* continue */
+    return(XMLSEC_TREE_WALK_CONTINUE); /* continue */
 }
 
 static int
-xmltreeWalkStop(xmlNodePtr cur, void* data) {
-    xmltreeWalkCtx* ctx = (xmltreeWalkCtx*)data;
+xmlTreeWalkTestStop(xmlNodePtr cur, void* data) {
+    xmlTreeWalkTestCtx* ctx = (xmlTreeWalkTestCtx*)data;
     if(ctx->count < 32) {
         ctx->nodes[ctx->count++] = cur;
     }
-    return(0); /* stop */
+    return(XMLSEC_TREE_WALK_STOP); /* stop */
 }
 
 static int
-xmltreeWalkError(xmlNodePtr cur, void* data) {
+xmlTreeWalkTestSkipChildren(xmlNodePtr cur, void* data) {
+    xmlTreeWalkTestCtx* ctx = (xmlTreeWalkTestCtx*)data;
+    if(ctx->count < 32) {
+        ctx->nodes[ctx->count++] = cur;
+    }
+    if((ctx->skipNode != NULL) && (cur == ctx->skipNode)) {
+        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN); /* continue without children */
+    }
+    return(XMLSEC_TREE_WALK_CONTINUE); /* continue */
+}
+
+static int
+xmlTreeWalkTestError(xmlNodePtr cur, void* data) {
     (void)cur;
     (void)data;
-    return(-1); /* error */
+    return(XMLSEC_TREE_WALK_ERROR); /* error */
 }
 
 static void
@@ -2127,7 +2140,7 @@ test_xmlSecDepthFirstTreeWalk_null_node(void) {
     testStart("xmlSecDepthFirstTreeWalk: NULL node returns success without calling callback");
 
     /* callback should never be called, just check return value */
-    if(xmlSecDepthFirstTreeWalk(NULL, xmltreeWalkCollect, NULL) != 0) {
+    if(xmlSecDepthFirstTreeWalk(NULL, xmlTreeWalkTestCollect, NULL) != 0) {
         testLog("Error: expected 0 for NULL node\n");
         testFinishedFailure();
         return;
@@ -2139,7 +2152,7 @@ static void
 test_xmlSecDepthFirstTreeWalk_single_node(void) {
     xmlDocPtr doc;
     xmlNodePtr root;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
     int ret;
 
     testStart("xmlSecDepthFirstTreeWalk: visits single root node");
@@ -2153,7 +2166,7 @@ test_xmlSecDepthFirstTreeWalk_single_node(void) {
     root = xmlDocGetRootElement(doc);
 
     memset(&ctx, 0, sizeof(ctx));
-    ret = xmlSecDepthFirstTreeWalk(root, xmltreeWalkCollect, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestCollect, &ctx);
     if(ret < 0) {
         testLog("Error: xmlSecDepthFirstTreeWalk failed\n");
         xmlFreeDoc(doc);
@@ -2174,7 +2187,7 @@ static void
 test_xmlSecDepthFirstTreeWalk_visits_children(void) {
     xmlDocPtr doc;
     xmlNodePtr root, child1, child2;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
     int ret;
 
     testStart("xmlSecDepthFirstTreeWalk: visits root and all children in order");
@@ -2197,7 +2210,7 @@ test_xmlSecDepthFirstTreeWalk_visits_children(void) {
     }
 
     memset(&ctx, 0, sizeof(ctx));
-    ret = xmlSecDepthFirstTreeWalk(root, xmltreeWalkCollect, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestCollect, &ctx);
     if(ret < 0) {
         testLog("Error: xmlSecDepthFirstTreeWalk failed\n");
         xmlFreeDoc(doc);
@@ -2225,7 +2238,7 @@ static void
 test_xmlSecDepthFirstTreeWalk_visits_nested(void) {
     xmlDocPtr doc;
     xmlNodePtr root, parent, child;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
     int ret;
 
     testStart("xmlSecDepthFirstTreeWalk: visits deeply nested nodes");
@@ -2248,7 +2261,7 @@ test_xmlSecDepthFirstTreeWalk_visits_nested(void) {
     }
 
     memset(&ctx, 0, sizeof(ctx));
-    ret = xmlSecDepthFirstTreeWalk(root, xmltreeWalkCollect, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestCollect, &ctx);
     if(ret < 0) {
         testLog("Error: xmlSecDepthFirstTreeWalk failed\n");
         xmlFreeDoc(doc);
@@ -2275,7 +2288,7 @@ static void
 test_xmlSecDepthFirstTreeWalk_stop(void) {
     xmlDocPtr doc;
     xmlNodePtr root, child1;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
     int ret;
 
     testStart("xmlSecDepthFirstTreeWalk: stops walk when callback returns 0");
@@ -2298,7 +2311,7 @@ test_xmlSecDepthFirstTreeWalk_stop(void) {
 
     /* stop on first visit (root) — should not visit children */
     memset(&ctx, 0, sizeof(ctx));
-    ret = xmlSecDepthFirstTreeWalk(root, xmltreeWalkStop, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestStop, &ctx);
     if(ret < 0) {
         testLog("Error: xmlSecDepthFirstTreeWalk failed unexpectedly\n");
         xmlFreeDoc(doc);
@@ -2319,7 +2332,7 @@ static void
 test_xmlSecDepthFirstTreeWalk_callback_error(void) {
     xmlDocPtr doc;
     xmlNodePtr root;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
     int ret;
 
     testStart("xmlSecDepthFirstTreeWalk: returns error when callback returns negative");
@@ -2333,7 +2346,7 @@ test_xmlSecDepthFirstTreeWalk_callback_error(void) {
     root = xmlDocGetRootElement(doc);
 
     memset(&ctx, 0, sizeof(ctx));
-    ret = xmlSecDepthFirstTreeWalk(root, xmltreeWalkError, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestError, &ctx);
     if(ret >= 0) {
         testLog("Error: expected negative return on callback error, got %d\n", ret);
         xmlFreeDoc(doc);
@@ -2348,7 +2361,7 @@ static void
 test_xmlSecDepthFirstTreeWalk_skips_siblings(void) {
     xmlDocPtr doc;
     xmlNodePtr root, sib1, sib2;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
     int ret;
 
     testStart("xmlSecDepthFirstTreeWalk: does not visit siblings of start node");
@@ -2371,7 +2384,7 @@ test_xmlSecDepthFirstTreeWalk_skips_siblings(void) {
 
     /* walk starting from sib1 — should NOT visit sib2 */
     memset(&ctx, 0, sizeof(ctx));
-    ret = xmlSecDepthFirstTreeWalk(sib1, xmltreeWalkCollect, &ctx);
+    ret = xmlSecDepthFirstTreeWalk(sib1, xmlTreeWalkTestCollect, &ctx);
     if(ret < 0) {
         testLog("Error: xmlSecDepthFirstTreeWalk failed\n");
         xmlFreeDoc(doc);
@@ -2380,6 +2393,96 @@ test_xmlSecDepthFirstTreeWalk_skips_siblings(void) {
     }
     if(ctx.count != 1 || ctx.nodes[0] != sib1) {
         testLog("Error: expected only sib1, got %d nodes\n", ctx.count);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecDepthFirstTreeWalk_skip_children_at_root(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root, child1;
+    xmlTreeWalkTestCtx ctx;
+    int ret;
+
+    testStart("xmlSecDepthFirstTreeWalk: CONTINUE_NO_CHILDREN at root visits only the root");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root   = xmlDocGetRootElement(doc);
+    child1 = xmlNewChild(root, NULL, BAD_CAST "Child1", NULL);
+    if(child1 == NULL) {
+        testLog("Error: failed to add child\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.skipNode = root;
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestSkipChildren, &ctx);
+    if(ret < 0) {
+        testLog("Error: xmlSecDepthFirstTreeWalk failed unexpectedly\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(ctx.count != 1 || ctx.nodes[0] != root) {
+        testLog("Error: expected walk to skip root children, got %d visits\n", ctx.count);
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecDepthFirstTreeWalk_skip_children_at_child(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root, child1, child2, grandchild;
+    xmlTreeWalkTestCtx ctx;
+    int ret;
+
+    testStart("xmlSecDepthFirstTreeWalk: CONTINUE_NO_CHILDREN skips children but visits siblings");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root       = xmlDocGetRootElement(doc);
+    child1     = xmlNewChild(root,   NULL, BAD_CAST "Child1", NULL);
+    grandchild = (child1 != NULL) ? xmlNewChild(child1, NULL, BAD_CAST "Grandchild", NULL) : NULL;
+    child2     = xmlNewChild(root,   NULL, BAD_CAST "Child2", NULL);
+    if((child1 == NULL) || (grandchild == NULL) || (child2 == NULL)) {
+        testLog("Error: failed to add nodes\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.skipNode = child1;
+    ret = xmlSecDepthFirstTreeWalk(root, xmlTreeWalkTestSkipChildren, &ctx);
+    if(ret < 0) {
+        testLog("Error: xmlSecDepthFirstTreeWalk failed unexpectedly\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* child1 is visited but its grandchild is skipped; child2 is still visited */
+    if((ctx.count != 3) || (ctx.nodes[0] != root) || (ctx.nodes[1] != child1) ||
+       (ctx.nodes[2] != child2)) {
+        testLog("Error: expected root, child1 and child2, got %d visits\n", ctx.count);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
@@ -4487,7 +4590,7 @@ test_xmlSecGetNodeNsHref_non_element_nodes_have_no_namespace(void) {
 static void
 test_xmlSecDepthFirstTreeWalk_html_document(void) {
     xmlDocPtr doc;
-    xmltreeWalkCtx ctx;
+    xmlTreeWalkTestCtx ctx;
 
     testStart("xmlSecDepthFirstTreeWalk: an HTML document node is walked");
 
@@ -4501,7 +4604,7 @@ test_xmlSecDepthFirstTreeWalk_html_document(void) {
     }
 
     ctx.count = 0;
-    if(xmlSecDepthFirstTreeWalk((xmlNodePtr)doc, xmltreeWalkCollect, &ctx) != 0) {
+    if(xmlSecDepthFirstTreeWalk((xmlNodePtr)doc, xmlTreeWalkTestCollect, &ctx) != 0) {
         testLog("Error: xmlSecDepthFirstTreeWalk failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
@@ -4794,6 +4897,8 @@ test_xmltree(void) {
     test_xmlSecDepthFirstTreeWalk_stop();
     test_xmlSecDepthFirstTreeWalk_callback_error();
     test_xmlSecDepthFirstTreeWalk_skips_siblings();
+    test_xmlSecDepthFirstTreeWalk_skip_children_at_root();
+    test_xmlSecDepthFirstTreeWalk_skip_children_at_child();
     test_xmlSecDepthFirstTreeWalk_html_document();
     if(testGroupFinished() != 1) { success = 0; }
 

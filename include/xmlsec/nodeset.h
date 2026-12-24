@@ -23,6 +23,7 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/hash_set.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -72,7 +73,8 @@ struct _xmlSecNodeSet {
     xmlSecNodeSetOp     op;  /**< the operation type. */
     xmlSecNodeSetPtr    next;  /**< the next node set. */
     xmlSecNodeSetPtr    prev;  /**< the previous node set. */
-    void*               reserved;  /**< the reserved pointer. DEPRECATED: the children list (valid only if type is equal to #xmlSecNodeSetList). */
+    xmlSecPtrHashSetPtr materializedNodes; /**< the pre-computed hash set of seed nodes (Normal/Invert) or expanded tree nodes (Tree types), built by xmlSecNodeSetContainsOptimize() (optimization only) */
+    int                 materializedNodesHaveSeedNs; /**< the precomputed hash set has Namespace seed nodes (optimization only) */
 };
 
 /**
@@ -105,6 +107,8 @@ XMLSEC_EXPORT xmlSecNodeSetPtr  xmlSecNodeSetDuplicate  (xmlSecNodeSetPtr nset);
 XMLSEC_EXPORT int               xmlSecNodeSetContains   (xmlSecNodeSetPtr nset,
                                                          xmlNodePtr node,
                                                          xmlNodePtr parent);
+XMLSEC_EXPORT int               xmlSecNodeSetContainsOptimize
+                                                        (xmlSecNodeSetPtr nset);
 XMLSEC_EXPORT xmlSecNodeSetPtr  xmlSecNodeSetAdd        (xmlSecNodeSetPtr nset,
                                                          xmlSecNodeSetPtr newNSet,
                                                          xmlSecNodeSetOp op);

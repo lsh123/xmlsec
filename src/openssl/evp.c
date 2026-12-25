@@ -16,7 +16,7 @@
 #include <openssl/evp.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>

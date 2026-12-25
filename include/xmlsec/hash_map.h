@@ -21,13 +21,6 @@
 extern "C" {
 #endif /* __cplusplus */
 
-/* initial hash map size */
-#ifndef XMLSEC_PTR_HASH_MAP_INITIAL_SIZE
-/**
- * @brief The initial hash map size (can be changed at compile time).
- */
-#define XMLSEC_PTR_HASH_MAP_INITIAL_SIZE                            ((xmlSecSize)32)
-#endif /* XMLSEC_PTR_HASH_MAP_INITIAL_SIZE */
 
 /**
  * @brief Allows multiple values for the same key.
@@ -55,9 +48,9 @@ extern "C" {
 
 #ifndef XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT
 /**
- * @brief The default hash map flags: one value per key, grow by 1.5x.
+ * @brief The default hash map flags, can be changed at compile time.
  */
-#define XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT                           XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X
+#define XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT                           (XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X)
 #endif /* XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT */
 
 /**
@@ -108,65 +101,16 @@ typedef int                         (*xmlSecPtrHashMapEqualFunc)      (xmlSecPtr
  */
 typedef int                         (*xmlSecPtrHashMapGetAllCallback) (xmlSecPtr value,
                                                                        void *callbackCtx);
-
 /**
- * @brief One key/value pair stored in a hash map slot.
- * @details A slot with @p key set to NULL is empty. The map does not
- * own the key or the value and never frees them.
+ * @brief Pointer to xmlSecPtrHashMap.
  */
-typedef struct _xmlSecPtrHashMapEntry {
-    xmlSecPtr                  key;  /**< the key, or NULL for an empty slot. */
-    xmlSecPtr                  value;  /**< the value associated with @p key. */
-} xmlSecPtrHashMapEntry;
+typedef struct _xmlSecPtrHashMap    *xmlSecPtrHashMapPtr;
 
-/**
- * @brief A map from pointers to pointers, keyed by the hash/equality
- * callbacks stored in the map.
- *
- * The map stores raw pointers only: it does not own the pointed-to
- * objects and never frees them. The table is open-addressed with linear
- * probing and it grows (by the factor selected by the
- * #XMLSEC_PTR_HASH_MAP_FLAGS_GROW_2_X / #XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X
- * flags) to keep the load factor at or below 50%. A NULL key slot marks an
- * empty slot, so NULL is not a valid key; NULL values are not allowed
- * either. A NULL @p hashFunc or @p equalFunc passed to
- * #xmlSecPtrHashMapInitializeEx or #xmlSecPtrHashMapCreateEx selects
- * the default callback, which hashes the pointer value itself and
- * compares pointers by identity (keys are matched by pointer
- * identity, not by the value pointed to).
- *
- * By default each key holds a single value and
- * #xmlSecPtrHashMapSet replaces it; #xmlSecPtrHashMapGet returns that
- * value. With the #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI flag,
- * #xmlSecPtrHashMapSet appends values to a key instead, so a key may
- * hold several values (each value at most once, compared by pointer
- * identity). For multi-value maps #xmlSecPtrHashMapGet returns one of
- * the values stored for the key (no ordering guarantees); use
- * #xmlSecPtrHashMapGetAll to retrieve all values of a key.
- */
-typedef struct _xmlSecPtrHashMap                xmlSecPtrHashMap,
-                                                *xmlSecPtrHashMapPtr;
-
-struct _xmlSecPtrHashMap {
-    xmlSecPtrHashMapEntry*     entries;  /**< the hash table slots; entries[pos].key == NULL marks an empty slot. */
-    xmlSecSize                 size;  /**< the number of slots in @p entries (or 0). */
-    xmlSecSize                 count; /**< the number of occupied slots (key/value pairs) in @p entries. */
-    unsigned int               flags;  /**< the hash map flags, e.g. #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI. */
-    xmlSecPtrHashMapHashFunc   hashFunc; /**< the hash callback, or NULL for the default pointer hash. */
-    xmlSecPtrHashMapEqualFunc  equalFunc; /**< the equality callback, or NULL for the default pointer identity check. */
-};
-
-XMLSEC_EXPORT int                   xmlSecPtrHashMapInitialize        (xmlSecPtrHashMapPtr map);
-XMLSEC_EXPORT int                   xmlSecPtrHashMapInitializeEx      (xmlSecPtrHashMapPtr map,
-                                                                       xmlSecPtrHashMapHashFunc hashFunc,
-                                                                       xmlSecPtrHashMapEqualFunc equalFunc,
-                                                                       unsigned int flags);
-XMLSEC_EXPORT void                  xmlSecPtrHashMapFinalize          (xmlSecPtrHashMapPtr map);
 XMLSEC_EXPORT xmlSecPtrHashMapPtr   xmlSecPtrHashMapCreate            (void);
+XMLSEC_EXPORT void                  xmlSecPtrHashMapDestroy           (xmlSecPtrHashMapPtr map);
 XMLSEC_EXPORT xmlSecPtrHashMapPtr   xmlSecPtrHashMapCreateEx          (xmlSecPtrHashMapHashFunc hashFunc,
                                                                        xmlSecPtrHashMapEqualFunc equalFunc,
                                                                        unsigned int flags);
-XMLSEC_EXPORT void                  xmlSecPtrHashMapDestroy           (xmlSecPtrHashMapPtr map);
 XMLSEC_EXPORT xmlSecPtrHashMapPtr   xmlSecPtrHashMapDuplicate         (xmlSecPtrHashMapPtr map);
 XMLSEC_EXPORT int                   xmlSecPtrHashMapSet               (xmlSecPtrHashMapPtr map,
                                                                        xmlSecPtr key,

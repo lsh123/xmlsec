@@ -18,7 +18,7 @@
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
 #include <xmlsec/xmltree.h>
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/strings.h>
 
 #define TEST_NS BAD_CAST "http://test.ns"

@@ -60,6 +60,7 @@ endif
 
 AM_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	-DXMLSEC_ALLOW_PRIVATE_HEADERS=1 \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -73,8 +74,10 @@ AM_CFLAGS = \
 # xmlsec command line utility
 xmlsec1_SOURCES = \
 	xmlsec.c \
-	crypto.c crypto.h \
-	cmdline.c cmdline.h \
+	crypto.h \
+	crypto.c \
+	cmdline.h \
+	cmdline.c \
 	$(NULL)
 
 
@@ -124,6 +127,7 @@ xmlsec_unit_tests_SOURCES = \
 # the deprecation attribute when they are compiled.
 xmlsec_unit_tests_CPPFLAGS = \
 	-DXMLSEC_DEPRECATED= \
+	-DXMLSEC_ALLOW_PRIVATE_HEADERS=1 \
 	$(NULL)
 
 xmlsec_unit_tests_LDFLAGS = \
@@ -146,6 +150,10 @@ xmlsec_unit_tests_DEPENDENCIES = \
 	$(XMLSEC_LIBS) \
 	$(NULL)
 
+OSS_FUZZ_CFLAGS = \
+	-DXMLSEC_ALLOW_PRIVATE_HEADERS \
+	$(NULL)
+
 # xmlsec fuzzer (OSS-Fuzz harness — XML parsing surface, no crypto dependency)
 xmlsec_fuzzer_SOURCES = \
 	oss-fuzz/xmlsec_target.c \
@@ -154,6 +162,7 @@ xmlsec_fuzzer_SOURCES = \
 
 xmlsec_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -186,6 +195,7 @@ xmlsec_relationship_fuzzer_SOURCES = \
 
 xmlsec_relationship_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -220,6 +230,7 @@ xmlsec_dsig_verify_fuzzer_SOURCES = \
 
 xmlsec_dsig_verify_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -256,6 +267,7 @@ xmlsec_keyinfo_fuzzer_SOURCES = \
 
 xmlsec_keyinfo_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -292,6 +304,7 @@ xmlsec_keyload_fuzzer_SOURCES = \
 
 xmlsec_keyload_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -328,6 +341,7 @@ xmlsec_enc_fuzzer_SOURCES = \
 
 xmlsec_enc_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -364,6 +378,7 @@ xmlsec_keyvalue_fuzzer_SOURCES = \
 
 xmlsec_keyvalue_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -400,6 +415,7 @@ xmlsec_x509crl_fuzzer_SOURCES = \
 
 xmlsec_x509crl_fuzzer_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
+	$(OSS_FUZZ_CFLAGS) \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \

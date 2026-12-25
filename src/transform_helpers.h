@@ -17,7 +17,7 @@
 #endif /* XMLSEC_PRIVATE */
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 

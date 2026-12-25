@@ -27,10 +27,6 @@
 extern "C" {
 #endif /* __cplusplus */
 
-typedef struct _xmlSecBuffer                                    xmlSecBuffer,
-                                                                *xmlSecBufferPtr;
-
-
 /**
  * @brief The memory allocation mode.
  * @details The memory allocation mode (used by xmlSecBuffer and xmlSecPtrList).
@@ -40,31 +36,19 @@ typedef enum {
     xmlSecAllocModeDouble       /**< the memory allocation mode that tries to minimize the number of malloc calls. */
 } xmlSecAllocMode;
 
-/******************************************************************************
- *
- * xmlSecBuffer
- *
- *****************************************************************************/
 
 /**
- * @brief Binary data buffer.
+ * @brief Pointer to xmlSecBuffer.
  */
-struct _xmlSecBuffer {
-    xmlSecByte*         data;  /**< the pointer to buffer data; the allocated area past the current size is always zeroed when the buffer grows. */
-    xmlSecSize          size;  /**< the current data size. */
-    xmlSecSize          maxSize;  /**< the max data size (allocated buffer size). */
-    xmlSecAllocMode     allocMode;  /**< the memory allocation mode, default xmlSecAllocModeExact. */
-    int                 flags;  /**< the buffer behavior flags. */
-};
+typedef struct _xmlSecBuffer    *xmlSecBufferPtr;
+
+
 
 XMLSEC_EXPORT void              xmlSecBufferSetDefaultAllocMode (xmlSecAllocMode defAllocMode,
                                                                  xmlSecSize defInitialSize);
 
 XMLSEC_EXPORT xmlSecBufferPtr   xmlSecBufferCreate              (xmlSecSize size);
 XMLSEC_EXPORT void              xmlSecBufferDestroy             (xmlSecBufferPtr buf);
-XMLSEC_EXPORT int               xmlSecBufferInitialize          (xmlSecBufferPtr buf,
-                                                                 xmlSecSize size);
-XMLSEC_EXPORT void              xmlSecBufferFinalize            (xmlSecBufferPtr buf);
 XMLSEC_EXPORT void              xmlSecBufferMakeSecure          (xmlSecBufferPtr buf);
 XMLSEC_EXPORT int               xmlSecBufferIsSecure            (xmlSecBufferPtr buf);
 XMLSEC_EXPORT int               xmlSecBufferIsEmpty             (xmlSecBufferPtr buf);
@@ -108,8 +92,6 @@ XMLSEC_EXPORT int               xmlSecBufferHexRead             (xmlSecBufferPtr
 
 XMLSEC_EXPORT void              xmlSecBufferDebugHexDump        (xmlSecBufferPtr buf,
                                                                  FILE* output);
-
-XMLSEC_EXPORT xmlOutputBufferPtr xmlSecBufferCreateOutputBuffer (xmlSecBufferPtr buf);
 
 
 /**

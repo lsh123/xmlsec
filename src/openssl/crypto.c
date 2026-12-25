@@ -15,7 +15,7 @@
 #include <string.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/dl.h>
+#include <xmlsec/private/dl.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>

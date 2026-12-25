@@ -5,23 +5,21 @@
  *
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-#ifndef XMLSEC_BN_H
-#define XMLSEC_BN_H
+#ifndef XMLSEC_PRIVATE_BN_H
+#define XMLSEC_PRIVATE_BN_H
 
-/**
- * @defgroup xmlsec_core_bn Big Numbers
- * @ingroup xmlsec_core
- * @brief Big-number (arbitrary-precision integer) utility functions.
- * @details Values are always treated as unsigned magnitudes; operations that would
- * produce a result below zero return an error.
- * @{
- */
+/* Private file warning */
+#ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
+#ifndef XMLSEC_PRIVATE
+#pragma message("This file contains private xmlsec definitions and should not be used outside xmlsec or xmlsec-crypto libraries. The API in this file is unstable and subject to change without notice.")
+#endif /* XMLSEC_PRIVATE */
+#endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <libxml/tree.h>
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/buffer.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -105,6 +103,4 @@ XMLSEC_EXPORT int               xmlSecBnBlobSetNodeValue        (const xmlSecByt
 }
 #endif /* __cplusplus */
 
-/** @} */ /* xmlsec_core_bn */
-
-#endif /* XMLSEC_BN_H */
+#endif /* XMLSEC_PRIVATE_BN_H */

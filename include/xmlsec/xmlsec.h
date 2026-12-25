@@ -122,6 +122,7 @@ typedef unsigned char                           xmlSecByte;
  * Forward declarations
  *
  *****************************************************************************/
+typedef struct _xmlSecNodeSet                   xmlSecNodeSet, *xmlSecNodeSetPtr;
 typedef struct _xmlSecKeyData                   xmlSecKeyData, *xmlSecKeyDataPtr;
 typedef struct _xmlSecKeyDataStore              xmlSecKeyDataStore, *xmlSecKeyDataStorePtr;
 typedef struct _xmlSecKeyInfoCtx                xmlSecKeyInfoCtx, *xmlSecKeyInfoCtxPtr;
@@ -143,11 +144,22 @@ XMLSEC_EXPORT int                               xmlSecInit              (void);
 XMLSEC_EXPORT int                               xmlSecShutdown          (void);
 XMLSEC_EXPORT const xmlChar *                   xmlSecGetDefaultCrypto  (void);
 
+#ifndef XMLSEC_NO_CRYPTO_DYNAMIC_LOADING
+XMLSEC_EXPORT int                               xmlSecCryptoDLLoadLibrary
+                                                                        (const xmlChar* crypto);
+#endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
+
 XMLSEC_EXPORT void                              xmlSecSetExternalEntityLoader
                                                                         (xmlExternalEntityLoader entityLoader);
-XMLSEC_EXPORT xmlSecSize                        xmlSecStrlen            (const xmlChar * str);
-XMLSEC_EXPORT xmlChar *                         xmlSecPrintfOneString   (const xmlChar* tmpl,
-                                                                         const xmlChar* str);
+
+/******************************************************************************
+ *
+ * Base64 helpers
+ *
+ *****************************************************************************/
+
+XMLSEC_EXPORT int               xmlSecBase64GetDefaultLineSize  (void);
+XMLSEC_EXPORT void              xmlSecBase64SetDefaultLineSize  (int columns);
 
 
 
@@ -180,10 +192,10 @@ typedef enum {
     xmlSecCheckVersionABICompatible  /**< the version should be ABI compatible. */
 } xmlSecCheckVersionMode;
 
-XMLSEC_EXPORT int       xmlSecCheckVersionExt   (int major,
-                                                 int minor,
-                                                 int subminor,
-                                                 xmlSecCheckVersionMode mode);
+XMLSEC_EXPORT int                               xmlSecCheckVersionExt   (int major,
+                                                                         int minor,
+                                                                         int subminor,
+                                                                         xmlSecCheckVersionMode mode);
 
 /** @} */ /* xmlsec_core_helpers */
 

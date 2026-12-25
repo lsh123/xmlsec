@@ -38,7 +38,6 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/dl.h>
 
 int verify_file(const char* xml_file, const char* key_file, const char* key_name);
 int verify_signature_results(xmlSecDSigCtxPtr dsigCtx);

@@ -24,7 +24,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/list.h>
+#include <xmlsec/private/list.h>
 #include <xmlsec/x509.h>
 
 

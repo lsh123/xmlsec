@@ -15,7 +15,7 @@
 #include <libxml/xmlerror.h>
 
 #include <xmlsec/errors.h>
-#include <xmlsec/nodeset.h>
+#include <xmlsec/private/nodeset.h>
 #include <xmlsec/strings.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmlsec.h>

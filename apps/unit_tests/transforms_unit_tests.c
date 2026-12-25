@@ -25,6 +25,7 @@
 #include <xmlsec/io.h>
 #include <xmlsec/private.h>
 #include <xmlsec/transforms.h>
+#include <xmlsec/private/hash_set.h>
 
 /******************************************************************************
  * helpers

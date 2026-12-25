@@ -16,8 +16,10 @@
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
-#include <xmlsec/bn.h>
 #include <xmlsec/private.h>
+
+#include <xmlsec/private/bn.h>
+#include <xmlsec/private/buffer.h>
 
 /******************************************************************************
  * helpers

@@ -14,7 +14,7 @@
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
-#include <xmlsec/hash_set.h>
+#include <xmlsec/private/hash_set.h>
 
 static void test_ptr_hash_set_initialize_finalize(void);
 static void test_ptr_hash_set_initial_size_power_of_two(void);

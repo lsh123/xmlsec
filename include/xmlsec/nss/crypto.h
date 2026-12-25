@@ -29,7 +29,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/dl.h>
+#include <xmlsec/private/dl.h>
 
 /* \cond Exclude from Doxygen */
 

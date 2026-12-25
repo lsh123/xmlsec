@@ -5,15 +5,15 @@
  *
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-#ifndef XMLSEC_NODESET_H
-#define XMLSEC_NODESET_H
+#ifndef XMLSEC_PRIVATE_NODESET_H
+#define XMLSEC_PRIVATE_NODESET_H
 
-/**
- * @defgroup xmlsec_core_nodeset XML Node Sets
- * @ingroup xmlsec_core
- * @brief XML node-set implementation used during transformations.
- * @{
- */
+/* Private file warning */
+#ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
+#ifndef XMLSEC_PRIVATE
+#pragma message("This file contains private xmlsec definitions and should not be used outside xmlsec or xmlsec-crypto libraries. The API in this file is unstable and subject to change without notice.")
+#endif /* XMLSEC_PRIVATE */
+#endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <stdio.h>
 
@@ -21,16 +21,15 @@
 #include <libxml/xmlIO.h>
 #include <libxml/xpath.h>
 
-#include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/hash_map.h>
+#include <xmlsec/exports.h>
 #include <xmlsec/hash_set.h>
+#include <xmlsec/hash_map.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
 
-typedef struct _xmlSecNodeSet   xmlSecNodeSet, *xmlSecNodeSetPtr;
 
 /**
  * @brief The basic node set types.
@@ -133,6 +132,4 @@ XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecNodeSetPtr  xmlSecNodeSetAddList(xmlSecNod
 }
 #endif /* __cplusplus */
 
-/** @} */ /* xmlsec_core_nodeset */
-
-#endif /* XMLSEC_NODESET_H */
+#endif /* XMLSEC_PRIVATE_NODESET_H */

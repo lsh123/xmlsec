@@ -523,7 +523,7 @@ class GroupInfo:
 
 def _group_id_to_filename(group_id: str) -> str:
     """Convert a Doxygen group id (e.g. 'group__xmlsec__core__base64') to a
-    Markdown filename (e.g. 'xmlsec_core_base64.md')."""
+    Markdown filename (e.g. 'xmlsec_core.md')."""
     # strip leading 'group__' then collapse double underscores to single
     name = re.sub(r"^group__", "", group_id)
     name = re.sub(r"__+", "_", name)

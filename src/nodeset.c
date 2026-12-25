@@ -6,8 +6,7 @@
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
 /**
- * @addtogroup xmlsec_core_nodeset
- * @brief XML nodes set functions
+ * XML nodes set functions
  */
 #include "globals.h"
 
@@ -20,8 +19,10 @@
 #include <libxml/xpathInternals.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/nodeset.h>
-#include <xmlsec/list.h>
+#include <xmlsec/private/nodeset.h>
+#include <xmlsec/private/list.h>
+#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hash_map.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
@@ -768,7 +769,7 @@ xmlSecNodeSetCheckNodeOrParent(
          * must not become a member through an ancestor element.
          * The document node is checked as a member too: a document node in the
          * list stands for the whole document (see the xmlSecNodeSetTree and
-         * xmlSecNodeSetTreeWithoutComments docs in include/xmlsec/nodeset.h),
+         * xmlSecNodeSetTreeWithoutComments docs in include/xmlsec/private/nodeset.h),
          * so when it is in the list every XPath node of the document is a
          * member.
          * This does not report any node twice: a node is reached through one
@@ -2257,7 +2258,7 @@ xmlSecNodeSetDebugDump(xmlSecNodeSetPtr nset, FILE *output) {
             len = xmlXPathNodeSetGetLength(curNset->nodes);
             fprintf(output, "  nodes: %d\n", len);
         } else {
-            /* a NULL node list means the whole document (see include/xmlsec/nodeset.h) */
+            /* a NULL node list means the whole document (see include/xmlsec/private/nodeset.h) */
             fprintf(output, "  nodes: (whole document)\n");
         }
 

@@ -19,7 +19,7 @@
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
-#include <xmlsec/nodeset.h>
+#include <xmlsec/private/nodeset.h>
 #include <xmlsec/parser.h>
 
 static xmlDocPtr
@@ -218,7 +218,7 @@ test_xmlSecNodeSetContains_null_nodeset_allows_node(void) {
 /* Demonstrates a problem in xmlSecNodeSetCheckNodeOrParent() (src/nodeset.c):
  * a document node in the node list of a Tree node set is documented to stand
  * for the whole document (see the xmlSecNodeSetTree / xmlSecNodeSetTreeWithoutComments
- * docs in include/xmlsec/nodeset.h) and the document node itself is reported as
+ * docs in include/xmlsec/private/nodeset.h) and the document node itself is reported as
  * a member, yet the ancestor walk stops at the document node without testing it
  * as a member, so none of the document's own children ever match and the whole
  * document becomes invisible. The XPointer transform builds such a set for
@@ -2507,7 +2507,7 @@ test_xmlSecNodeSetWalk_doc_node_in_set_visits_each_node_once(void) {
  * test_xmlSecNodeSetContains_doc_node_in_tree_set_covers_whole_document() at
  * the level of xmlSecNodeSetWalk(): a document node in the node list of a Tree
  * or TreeWithoutComments node set stands for the whole document (see
- * include/xmlsec/nodeset.h and the fast path in src/nodeset.c, which walks all
+ * include/xmlsec/private/nodeset.h and the fast path in src/nodeset.c, which walks all
  * of the doc's top-level children for a doc node walk root), so the walk must
  * visit every node of the document. Today it visits none of them: both the fast
  * and the slow path report a node only if xmlSecNodeSetContains() accepts it

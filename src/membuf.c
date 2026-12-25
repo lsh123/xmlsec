@@ -12,7 +12,7 @@
 #include "globals.h"
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/membuf.h>
 #include <xmlsec/errors.h>

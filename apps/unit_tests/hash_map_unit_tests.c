@@ -14,8 +14,8 @@
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
-#include <xmlsec/hash_map.h>
-#include <xmlsec/list.h>
+#include <xmlsec/private/hash_map.h>
+#include <xmlsec/private/list.h>
 
 static void test_ptr_hash_map_initialize_finalize(void);
 static void test_ptr_hash_map_initial_size_power_of_two(void);

@@ -23,11 +23,11 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/buffer.h>
-#include <xmlsec/hash_set.h>
-#include <xmlsec/list.h>
-#include <xmlsec/nodeset.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/hash_set.h>
+
+#include <xmlsec/private/nodeset.h>
 
 #ifndef XMLSEC_NO_XSLT
 #include <libxslt/security.h>

@@ -13,7 +13,7 @@ initializing and shutting down the following dependencies:
     ([xmlSecInit](../api/xmlsec_core_helpers.md#xmlsecinit) and
     [xmlSecShutdown](../api/xmlsec_core_helpers.md#xmlsecshutdown));
 - the xmlsec-crypto library
-    ([xmlSecCryptoDLLoadLibrary](../api/xmlsec_core_dl.md#xmlseccryptodlloadlibrary)
+    ([xmlSecCryptoDLLoadLibrary](../api/xmlsec_core_helpers.md#xmlseccryptodlloadlibrary)
     for dynamic loading when needed,
     [xmlSecCryptoInit](../api/xmlsec_core_app.md#xmlseccryptoinit), and
     [xmlSecCryptoShutdown](../api/xmlsec_core_app.md#xmlseccryptoshutdown)).

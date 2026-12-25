@@ -49,15 +49,15 @@
 #include <libxml/xpointer.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/buffer.h>
-#include <xmlsec/hash_set.h>
+#include <xmlsec/private/buffer.h>
+#include <xmlsec/private/hash_set.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/io.h>
 #include <xmlsec/membuf.h>
 #include <xmlsec/parser.h>

@@ -58,7 +58,9 @@ FILE_PATTERNS          = *.h \
                          *.c
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */src/*.h \
-                          */src/*/*.h
+                         */src/*/*.h \
+                         */include/xmlsec/private.h \
+                         */include/xmlsec/private/*
 INPUT_FILTER           = python3 @abs_top_srcdir@/docs/xml/api/doxygen_filter.py
 QUIET                  = YES
 WARNINGS               = YES

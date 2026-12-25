@@ -18,6 +18,7 @@
 
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysdata.h>
+#include <xmlsec/private/buffer.h>
 
 
 #ifdef __cplusplus

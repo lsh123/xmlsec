@@ -6,7 +6,7 @@
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
 /**
- * @addtogroup xmlsec_core_base64
+ * @addtogroup xmlsec_core
  * @brief Base64 encoding/decoding functions.
  */
 #include "globals.h"
@@ -19,7 +19,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 

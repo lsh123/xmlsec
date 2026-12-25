@@ -20,7 +20,7 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/templates.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>

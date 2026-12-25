@@ -239,6 +239,7 @@ rm -rf $RPM_BUILD_ROOT
 
 %{_bindir}/xmlsec1-config
 %{_includedir}/xmlsec1/xmlsec/*.h
+%{_includedir}/xmlsec1/xmlsec/private/*.h
 %{_libdir}/libxmlsec1.so
 %{_libdir}/libxmlsec1.*a
 %{_libdir}/pkgconfig/xmlsec1.pc

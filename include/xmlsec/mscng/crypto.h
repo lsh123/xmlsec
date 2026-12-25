@@ -25,7 +25,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/dl.h>
+#include <xmlsec/private/dl.h>
 
 /* Needed for the NTDDI_VERSION checks below; included here so that the
  * feature detection does not depend on the consumer's include order. */

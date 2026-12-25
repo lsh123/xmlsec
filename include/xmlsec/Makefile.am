@@ -1,6 +1,6 @@
 ## Process this file with automake to produce Makefile.in
 NULL =
-SUBDIRS = $(XMLSEC_CRYPTO_LIST)
+SUBDIRS = private $(XMLSEC_CRYPTO_LIST)
 
 EXTRA_DIST = \
 	$(XMLSEC_CRYPTO_DISABLED_LIST) \
@@ -10,11 +10,8 @@ xmlsecincdir = $(includedir)/xmlsec1/xmlsec
 
 xmlsecinc_HEADERS = \
 	app.h \
-	base64.h \
-	bn.h \
 	buffer.h \
 	crypto.h \
-	dl.h \
 	errors.h \
 	exports.h \
 	hash_map.h \
@@ -26,7 +23,6 @@ xmlsecinc_HEADERS = \
 	keysmngr.h \
 	list.h \
 	membuf.h \
-	nodeset.h \
 	parser.h \
 	private.h \
 	strings.h \

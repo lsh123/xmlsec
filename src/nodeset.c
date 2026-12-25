@@ -28,7 +28,11 @@
 
 #include "cast_helpers.h"
 
+/* Walk flags for the internal node set traversal functions. */
+#define XMLSEC_NODESET_WALK_FLAG_TEXT_ONLY      0x0001
+
 static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
+                                                         int flags,
                                                          xmlNodePtr startNode,
                                                          xmlSecNodeSetWalkCallback walkFunc,
                                                          void* data);
@@ -1509,6 +1513,7 @@ static int
 xmlSecNodeSetWalkFast(
     xmlNodeSetPtr fastPathNodes,
     xmlSecNodeSetPtr nset,
+    int flags,
     xmlSecNodeSetWalkCallback walkFunc,
     void* data
 ) {
@@ -1578,7 +1583,7 @@ xmlSecNodeSetWalkFast(
             xmlNodePtr docChild;
 
             for(docChild = cur->children; (docChild != NULL); docChild = docChild->next) {
-                ret = xmlSecNodeSetWalkRecursive(nset, docChild, walkFunc, data);
+                ret = xmlSecNodeSetWalkRecursive(nset, flags, docChild, walkFunc, data);
                 if(ret < 0) {
                     xmlSecInternalError("xmlSecNodeSetWalkRecursive", NULL);
                     goto done;
@@ -1591,7 +1596,7 @@ xmlSecNodeSetWalkFast(
 
             }
         } else {
-            ret = xmlSecNodeSetWalkRecursive(nset, cur, walkFunc, data);
+            ret = xmlSecNodeSetWalkRecursive(nset, flags, cur, walkFunc, data);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecNodeSetWalkRecursive", NULL);
                 goto done;
@@ -1615,13 +1620,13 @@ done:
 }
 
 static int
-xmlSecNodeSetWalkSlow(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc, void* data) {
+xmlSecNodeSetWalkSlow(xmlSecNodeSetPtr nset, int flags, xmlSecNodeSetWalkCallback walkFunc, void* data) {
     xmlNodePtr cur;
     int ret = 0;
 
     /* if we can't do fast path, fall back to the slow path iterating through all doc nodes */
     for(cur = nset->doc->children; (cur != NULL); cur = cur->next) {
-        ret = xmlSecNodeSetWalkRecursive(nset, cur, walkFunc, data);
+        ret = xmlSecNodeSetWalkRecursive(nset, flags, cur, walkFunc, data);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkRecursive", NULL);
             return(ret);
@@ -1688,14 +1693,14 @@ xmlSecNodeSetWalk(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc, voi
      * set, which is quadratic (see xmlSecNodeSetContains) */
     fastPathNodes = xmlSecNodeSetGetFastPathNodes(nset);
     if(fastPathNodes != NULL) {
-        ret = xmlSecNodeSetWalkFast(fastPathNodes, nset, walkFunc, data);
+        ret = xmlSecNodeSetWalkFast(fastPathNodes, nset, 0, walkFunc, data);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkFast", NULL);
             return(ret);
         }
     } else {
         /* quadratic fallback: every document node is checked against the set */
-        ret = xmlSecNodeSetWalkSlow(nset, walkFunc, data);
+        ret = xmlSecNodeSetWalkSlow(nset, 0, walkFunc, data);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkSlow", NULL);
             return(ret);
@@ -1708,6 +1713,7 @@ xmlSecNodeSetWalk(xmlSecNodeSetPtr nset, xmlSecNodeSetWalkCallback walkFunc, voi
 
 typedef struct {
     xmlSecNodeSetPtr nset;
+    int flags; /**< walk flags (see XMLSEC_NODESET_WALK_FLAG_TEXT_ONLY) */
     xmlSecNodeSetWalkCallback walkFunc;
     void* data;
     int interrupted;
@@ -1808,6 +1814,16 @@ xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
         return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
     }
 
+    /* The text-only walk (xmlSecNodeSetDumpTextNodes) only emits text and
+     * CDATA nodes: skip membership tests for other node types and the
+     * attribute/namespace walks below, but still descend into element
+     * children since a descendant text node may be in the set even when
+     * its ancestor is not. */
+    if(((ctx->flags & XMLSEC_NODESET_WALK_FLAG_TEXT_ONLY) != 0) &&
+       (cur->type != XML_TEXT_NODE) && (cur->type != XML_CDATA_SECTION_NODE)) {
+        return(XMLSEC_TREE_WALK_CONTINUE);
+    }
+
     parent = cur->parent;
 
     /* The node itself */
@@ -1828,7 +1844,7 @@ xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
     }
 
     /* Element nodes have attributes and namespaces */
-    if(cur->type == XML_ELEMENT_NODE) {
+    if(((ctx->flags & XMLSEC_NODESET_WALK_FLAG_TEXT_ONLY) == 0) && (cur->type == XML_ELEMENT_NODE)) {
         /* Walk all attributes of the current element */
         ret = xmlSecNodeSetAttributesWalk(cur, ctx);
         if(ret < 0) {
@@ -1858,10 +1874,13 @@ xmlSecNodeSetWalkRecursiveCallback(xmlNodePtr cur, void* data) {
 
 /* walks the subtree rooted at startNode; returns 0 on completion,
  * 1 if the walk was interrupted by the callback, or a negative value
- * if an error occurs */
+ * if an error occurs. When #XMLSEC_NODESET_WALK_FLAG_TEXT_ONLY is set in
+ * @p flags, only text and CDATA nodes are checked against the set and passed
+ * to @p walkFunc (see xmlSecNodeSetDumpTextNodes()). */
 static int
 xmlSecNodeSetWalkRecursive(
     xmlSecNodeSetPtr nset,
+    int flags,
     xmlNodePtr startNode,
     xmlSecNodeSetWalkCallback walkFunc,
     void* data
@@ -1874,6 +1893,7 @@ xmlSecNodeSetWalkRecursive(
     xmlSecAssert2(walkFunc != NULL, -1);
 
     ctx.nset = nset;
+    ctx.flags = flags;
     ctx.walkFunc = walkFunc;
     ctx.data = data;
     ctx.interrupted = 0;
@@ -2112,6 +2132,7 @@ int
 xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
     xmlSecNodeSetDumpTextNodesCtx ctx;
     xmlNodeSetPtr fastPathNodes;
+    int walkFlags = XMLSEC_NODESET_WALK_FLAG_TEXT_ONLY; /* optimize for text only nodes */
     int ret;
 
     xmlSecAssert2(nset != NULL, -1);
@@ -2131,7 +2152,7 @@ xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
      * modified */
     fastPathNodes = xmlSecNodeSetGetFastPathNodes(nset);
     if((fastPathNodes != NULL) && (fastPathNodes->nodeNr == 1)) {
-        ret = xmlSecNodeSetWalkFast(fastPathNodes, nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
+        ret = xmlSecNodeSetWalkFast(fastPathNodes, nset, walkFlags, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkFast", NULL);
             return(-1);
@@ -2143,7 +2164,7 @@ xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
             return(-1);
         }
 
-        ret = xmlSecNodeSetWalkFast(walkRoots, nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
+        ret = xmlSecNodeSetWalkFast(walkRoots, nset, walkFlags, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkFast", NULL);
             xmlXPathFreeNodeSet(walkRoots);
@@ -2154,7 +2175,7 @@ xmlSecNodeSetDumpTextNodes(xmlSecNodeSetPtr nset, xmlOutputBufferPtr out) {
     } else {
         /* no usable fast walk roots (e.g. an inverted or combined set): fall back
          * to walking the whole document */
-        ret = xmlSecNodeSetWalkSlow(nset, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
+        ret = xmlSecNodeSetWalkSlow(nset, walkFlags, xmlSecNodeSetDumpTextNodesWalkCallback, &ctx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecNodeSetWalkSlow", NULL);
             return(-1);

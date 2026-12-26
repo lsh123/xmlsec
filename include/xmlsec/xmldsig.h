@@ -28,7 +28,7 @@
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/transform_ctx.h>
 
 #ifdef __cplusplus

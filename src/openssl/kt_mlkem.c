@@ -36,6 +36,7 @@
 #include <xmlsec/strings.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>

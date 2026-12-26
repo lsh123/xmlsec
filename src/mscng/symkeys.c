@@ -20,6 +20,7 @@
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/mscng/crypto.h>
 

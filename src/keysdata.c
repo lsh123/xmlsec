@@ -21,6 +21,7 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/keydata.h>
 
 /******************************************************************************
  *
@@ -82,25 +83,20 @@ xmlSecKeyDataIdsGet(void) {
 /**
  * @brief Gets global enabled key data klasses.
  *
- * Note: the returned structure is owned by the library and is intended for
- * read-only access through #xmlSecEnabledKeyDataListGetList() and the
- * #xmlSecEnabledKeyDataListFindByNode() / #xmlSecEnabledKeyDataListFindByHref()
- * lookups; adding, replacing or removing items through the underlying list
- * directly would leave its href and node indexes out of sync.
+ * @details Returns the NULL terminated list of enabled klasses in addition order.
+ * The caller is responsible for deallocating the returned array with xmlFree()
+ * function.
  *
  * Limitation: there is no way to unregister a klass from this list; unloading a
  * crypto backend leaves dangling pointers in it (see the notes for the global
  * key data lists).
  *
- * Note: the list is not synchronized with #xmlSecKeyDataIdsRegister(): walking it
- * while another thread registers a key data klass (e.g. while loading a crypto
- * backend) is a data race (see the notes for the global key data lists).
- *
- * @return the pointer to all enabled key data klasses and their lookup indexes.
+ * @return the pointer to the NULL terminated array of enabled key data ids,
+ * or NULL if an error occurs.
  */
-xmlSecEnabledKeyDataListPtr
+xmlSecKeyDataId*
 xmlSecKeyDataIdsGetEnabled(void) {
-    return(&xmlSecEnabledKeyDataIds);
+    return(xmlSecEnabledKeyDataListGetIds(&(xmlSecEnabledKeyDataIds)));
 }
 
 /******************************************************************************
@@ -317,7 +313,7 @@ xmlSecEnabledKeyDataListAdd(xmlSecEnabledKeyDataListPtr list, xmlSecKeyDataId da
  * state of the list is undefined and the list should not be used).
  */
 int
-xmlSecEnabledKeyDataListEmpty(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataListClear(xmlSecEnabledKeyDataListPtr list) {
     int ret;
 
     xmlSecAssert2(list != NULL, -1);
@@ -334,6 +330,19 @@ xmlSecEnabledKeyDataListEmpty(xmlSecEnabledKeyDataListPtr list) {
         return(-1);
     }
     return(0);
+}
+
+/**
+ * @brief Checks if the @p list is empty or not.
+ *
+ * @param list the pointer to the enabled key data list.
+ *
+ * @returns 1 if list is empty, 1 otherwise, or a negative value if an error occurs.
+ */
+int
+xmlSecEnabledKeyDataListIsEmpty(xmlSecEnabledKeyDataListPtr list) {
+    xmlSecAssert2(list != NULL, -1);
+    return(xmlSecPtrListGetSize(&(list->list)) == 0);
 }
 
 /**
@@ -361,9 +370,9 @@ xmlSecEnabledKeyDataListCopy(xmlSecEnabledKeyDataListPtr dst, xmlSecEnabledKeyDa
         return(0);
     }
 
-    ret = xmlSecEnabledKeyDataListEmpty(dst);
+    ret = xmlSecEnabledKeyDataListClear(dst);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListEmpty", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataListClear", NULL);
         return(-1);
     }
 
@@ -382,7 +391,7 @@ xmlSecEnabledKeyDataListCopy(xmlSecEnabledKeyDataListPtr dst, xmlSecEnabledKeyDa
 }
 
 /**
- * @brief Gets the underlying list of an enabled key data list.
+ * @brief Gets the underlying list of an enabled key data ids.
  * @details Returns the list of enabled klasses in addition order. The list
  * is owned by @p list; adding, replacing or removing items through it
  * directly leaves the href and node indexes out of sync, so use
@@ -396,6 +405,41 @@ xmlSecPtrListPtr
 xmlSecEnabledKeyDataListGetList(xmlSecEnabledKeyDataListPtr list) {
     xmlSecAssert2(list != NULL, NULL);
     return(&(list->list));
+}
+
+/**
+ * @brief Gets the list of enabled key data ids.
+ * @details Returns the NULL terminated list of enabled klasses in addition order.
+ * The caller is responsible for deallocating the returned array with xmlFree()
+ * function.
+ * @param list the pointer to the enabled key data list.
+ *
+ * @return the pointer to the NULL terminated array of enabled key data ids,
+ * or NULL if an error occurs.
+ */
+xmlSecKeyDataId*
+xmlSecEnabledKeyDataListGetIds(xmlSecEnabledKeyDataListPtr list) {
+    xmlSecSize ii, size;
+    xmlSecKeyDataId* res;
+
+    xmlSecAssert2(list != NULL, NULL);
+
+    size = xmlSecPtrListGetSize(&(list->list));
+    res = (xmlSecKeyDataId*)xmlMalloc(sizeof(xmlSecKeyDataId) * (size + 1));
+    if(res == NULL) {
+        xmlSecMallocError(sizeof(xmlSecKeyDataId) * (size + 1), NULL);
+        return(NULL);
+    }
+    for(ii = 0; ii < size; ++ii) {
+        res[ii] = xmlSecPtrListGetItem(&(list->list), ii);
+        if(res[ii] == NULL) {
+            xmlSecInternalError("xmlSecPtrListGetItem", NULL);
+            xmlFree(res);
+            return(NULL);
+        }
+    }
+    res[size] = NULL; /* NULL terminated */
+    return(res);
 }
 
 /**

@@ -23,6 +23,7 @@
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/mscng/crypto.h>
 #include <xmlsec/mscng/certkeys.h>

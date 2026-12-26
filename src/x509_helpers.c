@@ -19,6 +19,8 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/keyinfo.h>
+#include <xmlsec/private/keydata.h>
 
 #include "x509_helpers.h"
 

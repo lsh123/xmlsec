@@ -23,7 +23,9 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/keydata.h>
 
 #include "cast_helpers.h"
 

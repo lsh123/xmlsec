@@ -20,8 +20,10 @@
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
+#include <xmlsec/private/keydata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transform_ctx.h>

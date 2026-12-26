@@ -18,6 +18,7 @@
 
 #include <limits.h>
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/private/keydata.h>
 #include "errors_helpers.h"
 
 /******************************************************************************

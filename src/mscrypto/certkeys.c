@@ -29,6 +29,7 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private/bn.h>
 #include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/mscrypto/certkeys.h>
 #include <xmlsec/mscrypto/crypto.h>

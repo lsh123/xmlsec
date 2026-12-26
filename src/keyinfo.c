@@ -54,8 +54,10 @@
 #include <xmlsec/parser.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include "cast_helpers.h"
 #include "keysdata_helpers.h"
@@ -80,7 +82,7 @@ xmlSecKeyInfoCtxFindEnabledKeyDataByNode(
     xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyDataIdUnknown);
     xmlSecAssert2(nodeName != NULL, xmlSecKeyDataIdUnknown);
 
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+    if(xmlSecEnabledKeyDataListIsEmpty(&keyInfoCtx->enabledKeyData) == 0) {
         return(xmlSecEnabledKeyDataListFindByNode(&keyInfoCtx->enabledKeyData, nodeName, nodeNs, usage));
     } else {
         return(xmlSecKeyDataIdsFindEnabledByNode(nodeName, nodeNs, usage));
@@ -99,7 +101,7 @@ xmlSecKeyInfoCtxFindEnabledKeyDataByHref(
     xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyDataIdUnknown);
     xmlSecAssert2(href != NULL, xmlSecKeyDataIdUnknown);
 
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+    if(xmlSecEnabledKeyDataListIsEmpty(&keyInfoCtx->enabledKeyData) == 0) {
         return(xmlSecEnabledKeyDataListFindByHref(&keyInfoCtx->enabledKeyData, href, usage));
     } else {
         return(xmlSecKeyDataIdsFindEnabledByHref(href, usage));
@@ -544,38 +546,18 @@ xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyDataI
 
 /**
  * @brief Gets the enabled key data of a KeyInfo context.
- * @details Returns the enabled key data klasses of @p keyInfoCtx together
- * with their href and node lookup indexes. The returned structure is owned
- * by the context; add klasses with #xmlSecKeyInfoCtxAddEnabledKeyData()
- * and look them up with #xmlSecEnabledKeyDataListFindByNode() /
- * #xmlSecEnabledKeyDataListFindByHref() (or
- * #xmlSecEnabledKeyDataListGetList() for the underlying list) instead of
- * touching the list directly.
+ * @details Returns the NULL terminated list of enabled klasses of @p keyInfoCtx
+ * in addition order. The caller is responsible for deallocating the returned array
+ * with xmlFree() function.
  *
  * @param keyInfoCtx the pointer to the &lt;dsig:KeyInfo/&gt; element processing context.
  *
- * @return the pointer to the enabled key data, or NULL if @p keyInfoCtx is NULL.
+ * @return the pointer to the enabled key data, or NULL if an error occurs.
  */
-xmlSecEnabledKeyDataListPtr
+xmlSecKeyDataId*
 xmlSecKeyInfoCtxGetEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
-    return(&(keyInfoCtx->enabledKeyData));
-}
-
-/**
- * @brief Checks whether a KeyInfo context has local enabled key data.
- * @details Returns 1 if @p keyInfoCtx has at least one key data klass enabled
- * through #xmlSecKeyInfoCtxAddEnabledKeyData(), and 0 if its enabled key
- * data is empty (in which case all globally enabled key data klasses apply).
- *
- * @param keyInfoCtx the pointer to the &lt;dsig:KeyInfo/&gt; element processing context.
- *
- * @return 1 if local enabled key data is present, 0 otherwise.
- */
-int
-xmlSecKeyInfoCtxHasEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert2(keyInfoCtx != NULL, 0);
-    return((xmlSecPtrListGetSize(xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData))) > 0) ? 1 : 0);
+    return(xmlSecEnabledKeyDataListGetIds(&(keyInfoCtx->enabledKeyData)));
 }
 
 /**
@@ -720,10 +702,12 @@ xmlSecKeyInfoCtxDebugDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 
     fprintf(output, "== flags: 0x%08x\n", keyInfoCtx->flags);
     fprintf(output, "== flags2: 0x%08x\n", keyInfoCtx->flags2);
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
-        xmlSecEnabledKeyDataListPtr enabledKeyData = xmlSecKeyInfoCtxGetEnabledKeyData(keyInfoCtx);
+    if(xmlSecEnabledKeyDataListIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
+        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData));
+        xmlSecAssert(enabledKeyDataList != NULL);
+
         fprintf(output, "== enabled key data: ");
-        xmlSecKeyDataIdListDebugDump(xmlSecEnabledKeyDataListGetList(enabledKeyData), output);
+        xmlSecKeyDataIdListDebugDump(enabledKeyDataList, output);
     } else {
         fprintf(output, "== enabled key data: all\n");
     }
@@ -776,10 +760,12 @@ xmlSecKeyInfoCtxDebugXmlDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 
     fprintf(output, "<Flags>%08x</Flags>\n", keyInfoCtx->flags);
     fprintf(output, "<Flags2>%08x</Flags2>\n", keyInfoCtx->flags2);
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
-        xmlSecEnabledKeyDataListPtr enabledKeyData = xmlSecKeyInfoCtxGetEnabledKeyData(keyInfoCtx);
+    if(xmlSecEnabledKeyDataListIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
+        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData));
+        xmlSecAssert(enabledKeyDataList != NULL);
+
         fprintf(output, "<EnabledKeyData>\n");
-        xmlSecKeyDataIdListDebugXmlDump(xmlSecEnabledKeyDataListGetList(enabledKeyData), output);
+        xmlSecKeyDataIdListDebugXmlDump(enabledKeyDataList, output);
         fprintf(output, "</EnabledKeyData>\n");
     } else {
         fprintf(output, "<EnabledKeyData>all</EnabledKeyData>\n");
@@ -1142,9 +1128,11 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
         /* nothing to write */
         return(0);
     }
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
-        xmlSecEnabledKeyDataListPtr enabledKeyData = xmlSecKeyInfoCtxGetEnabledKeyData(keyInfoCtx);
-        ret = xmlSecKeyDataIdListFind(xmlSecEnabledKeyDataListGetList(enabledKeyData), key->value->id);
+    if(xmlSecEnabledKeyDataListIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
+        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData));
+        xmlSecAssert2(enabledKeyDataList != NULL, -1);
+
+        ret = xmlSecKeyDataIdListFind(enabledKeyDataList, key->value->id);
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyDataIdListFind", xmlSecKeyDataKlassGetName(id));
             return(-1);

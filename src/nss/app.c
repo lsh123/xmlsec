@@ -31,6 +31,7 @@
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/nss/app.h>
 #include <xmlsec/nss/crypto.h>

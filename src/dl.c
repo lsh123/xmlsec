@@ -18,6 +18,7 @@
 #include <xmlsec/app.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/keysdata.h>
+#include <xmlsec/private/keydata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/private/transforms.h>

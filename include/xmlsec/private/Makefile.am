@@ -9,6 +9,8 @@ xmlsecprivateinc_HEADERS = \
 	dl.h \
 	hash_map.h \
 	hash_set.h \
+	keydata.h \
+	keyinfo.h \
 	list.h \
 	nodeset.h \
 	transform_ctx.h \

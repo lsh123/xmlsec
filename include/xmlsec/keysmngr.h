@@ -21,7 +21,6 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/x509.h>
 
 #ifdef __cplusplus
 extern "C" {

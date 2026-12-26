@@ -17,6 +17,9 @@ xmlsecprivateinc_HEADERS = \
 	nodeset.h \
 	transforms.h \
 	transforms_ctx.h \
+	x509.h \
+	xmldsig.h \
+	xmlenc.h \
 	$(NULL)
 
 install-exec-hook:

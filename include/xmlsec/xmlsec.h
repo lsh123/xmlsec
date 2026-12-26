@@ -26,6 +26,86 @@
 extern "C" {
 #endif /* __cplusplus */
 
+
+/******************************************************************************
+ *
+ * Forward declarations
+ *
+ *****************************************************************************/
+/**
+ * @brief Pointer to a binary buffer.
+ */
+typedef struct _xmlSecBuffer            *xmlSecBufferPtr;
+
+/**
+ * @brief Pointer to key data.
+ */
+typedef struct _xmlSecKeyData           *xmlSecKeyDataPtr;
+
+/**
+ * @brief Pointer to the X.509 key data value.
+ */
+typedef struct _xmlSecKeyX509DataValue  *xmlSecKeyX509DataValuePtr;
+
+/**
+ * @brief The pointer to key requirements information.
+ */
+typedef struct _xmlSecKeyReq            *xmlSecKeyReqPtr;
+
+/**
+ * @brief The pointer to key.
+ */
+typedef struct _xmlSecKey               *xmlSecKeyPtr;
+
+/**
+ * @brief Pointer to dsig:KeyInfo node processing context.
+ */
+typedef struct _xmlSecKeyInfoCtx        *xmlSecKeyInfoCtxPtr;
+
+/**
+ * Pointer to dsig:Transform node processor.
+ */
+typedef struct _xmlSecTransform         *xmlSecTransformPtr;
+
+/**
+ * @brief Pointer to dsig:Transforms node processing context.
+ */
+typedef struct _xmlSecTransformCtx      *xmlSecTransformCtxPtr;
+
+/**
+ * @brief Pointer to keys data store (e.g. for X509 certificates lookups).
+ */
+typedef struct _xmlSecKeyDataStore      *xmlSecKeyDataStorePtr;
+
+/**
+ * @brief Pointer to keys store (for keys lookups).
+ */
+typedef struct _xmlSecKeyStore          *xmlSecKeyStorePtr;
+
+/**
+ * @brief Pointer to keys manager (collection of a key store and key data stores).
+ */
+typedef struct _xmlSecKeysMngr          *xmlSecKeysMngrPtr;
+
+
+#ifndef XMLSEC_NO_XMLDSIG
+/**
+ * @brief Pointer to dsig:Reference node processing context.
+ */
+typedef struct _xmlSecDSigReferenceCtx  *xmlSecDSigReferenceCtxPtr;
+/**
+ * @brief Pointer to dsig:Signature node processing context.
+ */
+typedef struct _xmlSecDSigCtx           *xmlSecDSigCtxPtr;
+#endif /* XMLSEC_NO_XMLDSIG */
+
+#ifndef XMLSEC_NO_XMLENC
+/**
+ * @brief Pointer to enc:EncryptedData or enc:EncryptedKey node processing context.
+ */
+typedef struct _xmlSecEncCtx            *xmlSecEncCtxPtr;
+#endif /* XMLSEC_NO_XMLENC */
+
 /**
  * @defgroup xmlsec_core_helpers XML Security Init/Shutdown
  * @ingroup xmlsec_core
@@ -135,83 +215,27 @@ typedef enum {
     xmlSecAllocModeOneAndHalf   /**< the memory allocation mode that grows the allocation by 1.5x, a trade-off between #xmlSecAllocModeExact and #xmlSecAllocModeDouble. */
 } xmlSecAllocMode;
 
-XMLSEC_EXPORT xmlSecAllocMode                   xmlSecAllocModeGetDefault       (void);
-XMLSEC_EXPORT void                              xmlSecAllocModeSetDefault       (xmlSecAllocMode allocMode);
-XMLSEC_EXPORT xmlSecSize                        xmlSecAllocModeGrowSize         (xmlSecAllocMode allocMode,
-                                                                                 xmlSecSize size,
-                                                                                 xmlSecSize minDelta,
-                                                                                 xmlSecSize maxDelta);
-
+XMLSEC_EXPORT xmlSecAllocMode                   xmlSecAllocModeGetDefault   (void);
+XMLSEC_EXPORT void                              xmlSecAllocModeSetDefault   (xmlSecAllocMode allocMode);
+XMLSEC_EXPORT xmlSecSize                        xmlSecAllocModeGrowSize     (xmlSecAllocMode allocMode,
+                                                                             xmlSecSize size,
+                                                                             xmlSecSize minDelta,
+                                                                             xmlSecSize maxDelta);
 /******************************************************************************
  *
- * Forward declarations
+ * Init/ shutdown / config
  *
  *****************************************************************************/
-
-/**
- * @brief Pointer to key data.
- */
-typedef struct _xmlSecKeyData       *xmlSecKeyDataPtr;
-
-/**
- * @brief The pointer to key requirements information.
- */
-typedef struct _xmlSecKeyReq       *xmlSecKeyReqPtr;
-
-/**
- * @brief The pointer to key.
- */
-typedef struct _xmlSecKey           *xmlSecKeyPtr;
-
-/**
- * @brief Pointer to dsig:KeyInfo node processing context.
- */
-typedef struct _xmlSecKeyInfoCtx    *xmlSecKeyInfoCtxPtr;
-
-/**
- * Pointer to dsig:Transform node processor.
- */
-typedef struct _xmlSecTransform     *xmlSecTransformPtr;
-
-/**
- * @brief Pointer to dsig:Transforms node processing context.
- */
-typedef struct _xmlSecTransformCtx  *xmlSecTransformCtxPtr;
-
-/**
- * @brief Pointer to keys data store (e.g. for X509 certificates lookups).
- */
-typedef struct _xmlSecKeyDataStore  *xmlSecKeyDataStorePtr;
-
-/**
- * @brief Pointer to keys store (for keys lookups).
- */
-typedef struct _xmlSecKeyStore      *xmlSecKeyStorePtr;
-
-/**
- * @brief Pointer to keys manager (collection of a key store and key data stores).
- */
-typedef struct _xmlSecKeysMngr      *xmlSecKeysMngrPtr;
-
-#ifndef XMLSEC_NO_XMLDSIG
-typedef struct _xmlSecDSigCtx                   xmlSecDSigCtx, *xmlSecDSigCtxPtr;
-#endif /* XMLSEC_NO_XMLDSIG */
-
-#ifndef XMLSEC_NO_XMLENC
-typedef struct _xmlSecEncCtx                    xmlSecEncCtx, *xmlSecEncCtxPtr;
-#endif /* XMLSEC_NO_XMLENC */
-
-XMLSEC_EXPORT int                               xmlSecInit              (void);
-XMLSEC_EXPORT int                               xmlSecShutdown          (void);
-XMLSEC_EXPORT const xmlChar *                   xmlSecGetDefaultCrypto  (void);
+XMLSEC_EXPORT int                               xmlSecInit                  (void);
+XMLSEC_EXPORT int                               xmlSecShutdown              (void);
+XMLSEC_EXPORT const xmlChar *                   xmlSecGetDefaultCrypto      (void);
 
 #ifndef XMLSEC_NO_CRYPTO_DYNAMIC_LOADING
-XMLSEC_EXPORT int                               xmlSecCryptoDLLoadLibrary
-                                                                        (const xmlChar* crypto);
+XMLSEC_EXPORT int                               xmlSecCryptoDLLoadLibrary   (const xmlChar* crypto);
 #endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
 
 XMLSEC_EXPORT void                              xmlSecSetExternalEntityLoader
-                                                                        (xmlExternalEntityLoader entityLoader);
+                                                                            (xmlExternalEntityLoader entityLoader);
 
 /******************************************************************************
  *
@@ -219,9 +243,8 @@ XMLSEC_EXPORT void                              xmlSecSetExternalEntityLoader
  *
  *****************************************************************************/
 
-XMLSEC_EXPORT int               xmlSecBase64GetDefaultLineSize  (void);
-XMLSEC_EXPORT void              xmlSecBase64SetDefaultLineSize  (int columns);
-
+XMLSEC_EXPORT int               xmlSecBase64GetDefaultLineSize              (void);
+XMLSEC_EXPORT void              xmlSecBase64SetDefaultLineSize              (int columns);
 
 
 /******************************************************************************

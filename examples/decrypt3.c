@@ -46,6 +46,7 @@
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/keymngr.h>
+#include <xmlsec/private/xmlenc.h>
 
 xmlSecKeyStoreId  files_keys_store_get_klass(void);
 xmlSecKeysMngrPtr create_files_keys_mngr(void);

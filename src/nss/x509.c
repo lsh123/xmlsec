@@ -31,7 +31,7 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/x509.h>
+#include <xmlsec/private/x509.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>

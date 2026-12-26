@@ -52,19 +52,6 @@ XMLSEC_EXPORT void              xmlSecErrorsSetSystemCallback         (xmlSecErr
 #define XMLSEC_UNREFERENCED(param)   ((void)(param))
 #endif /* XMLSEC_UNREFERENCED */
 
-/**
- * @brief The default max total number of &lt;dsig:Reference/&gt; elements per signature.
- * @details This limit is applied when processing &lt;dsig:Signature/&gt; elements to prevent
- * excessive processing of references: it covers both the &lt;dsig:SignedInfo/&gt; and the
- * &lt;dsig:Manifest/&gt; references. The default max total number of references processed
- * per signature is 10 but it can be changed at compile time or at runtime by setting
- * the maxReferences field of the xmlSecDSigCtx struct.
- * Note: 0 disables the limit.
- */
-#if !defined(XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES)
-#define XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES                  10
-#endif /* !defined(XMLSEC_DSIG_CTX_DEFAULT_MAX_REFERENCES) */
-
 XMLSEC_EXPORT xmlSecSize                        xmlSecStrlen            (const xmlChar * str);
 XMLSEC_EXPORT xmlChar *                         xmlSecPrintfOneString   (const xmlChar* tmpl,
                                                                          const xmlChar* str);
@@ -136,58 +123,6 @@ XMLSEC_EXPORT xmlChar *                         xmlSecPrintfOneString   (const x
 #define XMLSEC_FUNC_TO_PTR(func_type, func) \
     xmlSecFuncToPtr_ ##func_type((func))
 
-
-/**
- * @brief Flag: dsig:X509Certificate node found or written back.
- * @details &lt;dsig:X509Certificate/&gt; node found or would be written back.
- */
-#define XMLSEC_X509DATA_CERTIFICATE_NODE                        0x00000001
-/**
- * @brief Flag: dsig:X509SubjectName node found or written back.
- * @details &lt;dsig:X509SubjectName/&gt; node found or would be written back.
- */
-#define XMLSEC_X509DATA_SUBJECTNAME_NODE                        0x00000002
-/**
- * @brief Flag: dsig:X509IssuerSerial node found or written back.
- * @details &lt;dsig:X509IssuerSerial/&gt; node found or would be written back.
- */
-#define XMLSEC_X509DATA_ISSUERSERIAL_NODE                       0x00000004
-/**
- * @brief Flag: dsig:X509SKI node found or written back.
- * @details &lt;dsig:X509SKI/&gt; node found or would be written back.
- */
-#define XMLSEC_X509DATA_SKI_NODE                                0x00000008
-/**
- * @brief Flag: dsig:X509CRL node found or written back.
- * @details &lt;dsig:X509CRL/&gt; node found or would be written back.
- */
-#define XMLSEC_X509DATA_CRL_NODE                                0x00000010
-/**
- * @brief Flag: dsig:X509Digest node found or written back.
- * @details &lt;dsig:X509Digest/&gt; node found or would be written back.
- */
-#define XMLSEC_X509DATA_DIGEST_NODE                             0x00000020
-
-/**
- * @brief Default set of nodes to write for an empty X509Data template.
- * @details Default set of nodes to write in case of empty
- * &lt;dsig:X509Data/&gt; node template.
- */
-#define XMLSEC_X509DATA_DEFAULT \
-        (XMLSEC_X509DATA_CERTIFICATE_NODE | XMLSEC_X509DATA_CRL_NODE)
-
-
-
-/**
- * @brief The bit shift used to derive the "node present and not empty" flag bits from the node flags.
- */
-#define XMLSEC_X509DATA_SHIFT_IF_NOT_EMPTY                      16
-
-
-/* helper macros */
-#define XMLSEC_X509DATA_HAS_EMPTY_NODE(content, flag)       ( ((content) & (flag)) != 0 )
-#define XMLSEC_X509DATA_HAS_NON_EMPTY_NODE(content, flag)   ( ((content) & ((flag) << XMLSEC_X509DATA_SHIFT_IF_NOT_EMPTY)) != 0 )
-#define XMLSEC_X509DATA_HAS_NODE(content, flag)             ( XMLSEC_X509DATA_HAS_EMPTY_NODE(content, flag) || XMLSEC_X509DATA_HAS_NON_EMPTY_NODE(content, flag))
 
 #ifdef __cplusplus
 }

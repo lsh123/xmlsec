@@ -197,12 +197,10 @@ xmlSecPtrHashMapFindValue(
 
 /**
  * @brief Grows the hash map to at least one more pair.
- * @details Grows the table by the factor selected by the map flags
- * (#XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X, the default, or
- * #XMLSEC_PTR_HASH_MAP_FLAGS_GROW_2_X), starting from
- * #XMLSEC_PTR_HASH_MAP_INITIAL_SIZE for an empty hash map, and moves
- * the existing pairs into it. On failure the hash map is left
- * unchanged.
+ * @details Grows the table by the factor selected by the map allocation
+ * mode via xmlSecAllocModeGrowSize(); an empty hash map grows
+ * to #XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA. The existing pairs are moved into
+ * the new table. On failure the hash map is left unchanged.
  * @param map the pointer to the hash map.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -219,27 +217,19 @@ xmlSecPtrHashMapGrow(xmlSecPtrHashMapPtr map) {
 
     oldEntries = map->entries;
     oldSize = map->size;
-    if(map->size == 0) {
-        newSize = XMLSEC_PTR_HASH_MAP_INITIAL_SIZE;
-    } else if((map->flags & XMLSEC_PTR_HASH_MAP_FLAGS_GROW_2_X) != 0) {
-        /* grow by 2x */
-        if(oldSize > (XMLSEC_SIZE_MAX / 2)) {
-            xmlSecInvalidSizeMoreThanError("pointer hash map size", oldSize, XMLSEC_SIZE_MAX / 2, NULL);
-            return(-1);
-        }
-        newSize = oldSize * 2;
-    } else {
-        /* grow by 1.5x (the default) */
-        if((oldSize / 2) > (XMLSEC_SIZE_MAX - oldSize)) {
-            xmlSecInvalidSizeMoreThanError("pointer hash map size", oldSize,
-                XMLSEC_SIZE_MAX - (oldSize / 2), NULL);
-            return(-1);
-        }
-        newSize = oldSize + (oldSize / 2);
-        if(newSize == oldSize) {
-            newSize = oldSize + 1;
-        }
+
+    newSize = xmlSecAllocModeGrowSize(
+        map->allocMode,
+        oldSize,
+        XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA,
+        XMLSEC_PTR_HASH_MAP_GROW_MAX_SIZE_DELTA
+    );
+    if(newSize == 0) {
+        xmlSecInternalError("xmlSecAllocModeGrowSize", NULL);
+
+        return(-1);
     }
+
     if(newSize > (XMLSEC_SIZE_MAX / sizeof(xmlSecPtrHashMapEntry))) {
         xmlSecInvalidSizeMoreThanError("pointer hash map size", newSize,
             XMLSEC_SIZE_MAX / sizeof(xmlSecPtrHashMapEntry), NULL);
@@ -284,16 +274,15 @@ xmlSecPtrHashMapGrow(xmlSecPtrHashMapPtr map) {
 /**
  * @brief Initializes a hash map object with the default callbacks and flags.
  * @details Initializes the hash map embedded in @p map with the
- * default pointer hash, pointer identity check, and
- * #XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT flags. The caller is responsible
- * for cleaning up by calling #xmlSecPtrHashMapFinalize. Use
+ * default pointer hash, pointer identity check, and no flags. The caller is
+ * responsible for cleaning up by calling #xmlSecPtrHashMapFinalize. Use
  * #xmlSecPtrHashMapInitializeEx to select custom callbacks or flags.
  * @param map the pointer to the hash map to initialize.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecPtrHashMapInitialize(xmlSecPtrHashMapPtr map) {
-    return(xmlSecPtrHashMapInitializeEx(map, NULL, NULL, XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT));
+    return(xmlSecPtrHashMapInitializeEx(map, NULL, NULL, 0));
 }
 
 /**
@@ -302,7 +291,10 @@ xmlSecPtrHashMapInitialize(xmlSecPtrHashMapPtr map) {
  * responsible for cleaning up by calling #xmlSecPtrHashMapFinalize.
  * The callbacks and @p flags are saved in @p map and used by all
  * subsequent operations on it; a NULL @p hashFunc or @p equalFunc
- * selects the default pointer hash / pointer identity check.
+ * selects the default pointer hash / pointer identity check. The table
+ * growth factor is set to the project-wide default allocation mode (see
+ * #xmlSecAllocModeSetDefault); call #xmlSecPtrHashMapSetAllocMode on @p map
+ * to select a different allocation mode.
  * @param map the pointer to the hash map to initialize.
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
@@ -322,6 +314,7 @@ xmlSecPtrHashMapInitializeEx(
     map->hashFunc  = (hashFunc != NULL) ? hashFunc : xmlSecPtrHashMapHash;
     map->equalFunc = (equalFunc != NULL) ? equalFunc : xmlSecPtrHashMapEqual;
     map->flags     = flags;
+    map->allocMode = xmlSecAllocModeGetDefault();
 
     return(0);
 }
@@ -347,15 +340,14 @@ xmlSecPtrHashMapFinalize(xmlSecPtrHashMapPtr map) {
 /**
  * @brief Creates a new hash map object with the default callbacks and flags.
  * @details Creates a new hash map object with the default pointer
- * hash, pointer identity check, and
- * #XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT flags. The caller is responsible
+ * hash, pointer identity check, and no flags. The caller is responsible
  * for freeing the returned hash map by calling #xmlSecPtrHashMapDestroy.
  * Use #xmlSecPtrHashMapCreateEx to select custom callbacks or flags.
  * @return pointer to the newly allocated hash map or NULL if an error occurs.
  */
 xmlSecPtrHashMapPtr
 xmlSecPtrHashMapCreate(void) {
-    return(xmlSecPtrHashMapCreateEx(NULL, NULL, XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT));
+    return(xmlSecPtrHashMapCreateEx(NULL, NULL, 0));
 }
 
 /**
@@ -365,7 +357,8 @@ xmlSecPtrHashMapCreate(void) {
  * The callbacks and @p flags are saved in the returned hash map and
  * used by all subsequent operations on it; a NULL @p hashFunc or
  * @p equalFunc selects the default pointer hash / pointer identity
- * check.
+ * check. The table growth factor is set to the project-wide default
+ * allocation mode (see #xmlSecPtrHashMapInitializeEx).
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
  * @param flags the hash map flags, e.g. #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI.
@@ -414,8 +407,8 @@ xmlSecPtrHashMapDestroy(xmlSecPtrHashMapPtr map) {
  * @brief Creates a new copy of @p map.
  * @details Creates a new hash map holding the same key/value pairs as
  * @p map (the pointers themselves are shared, not duplicated), with
- * the same callbacks and flags. An empty @p map produces a new empty
- * hash map.
+ * the same callbacks, flags, and allocation mode. An empty @p map
+ * produces a new empty hash map.
  * @param map the pointer to the hash map to duplicate.
  * @return pointer to the newly allocated hash map or NULL if an error occurs.
  */
@@ -427,12 +420,14 @@ xmlSecPtrHashMapDuplicate(xmlSecPtrHashMapPtr map) {
 
     xmlSecAssert2(map != NULL, NULL);
 
-    /* preserve the source callbacks and flags (NULL means the default, as stored) */
+    /* preserve the source callbacks, flags, and allocation mode
+     * (NULL means the default, as stored) */
     newMap = xmlSecPtrHashMapCreateEx(map->hashFunc, map->equalFunc, map->flags);
     if(newMap == NULL) {
         xmlSecInternalError("xmlSecPtrHashMapCreateEx", NULL);
         return(NULL);
     }
+    newMap->allocMode = map->allocMode;
     for(ii = 0; ii < map->size; ++ii) {
         if(map->entries[ii].key == NULL) {
             continue;
@@ -691,4 +686,40 @@ xmlSecPtrHashMapGetSize(xmlSecPtrHashMapPtr map) {
 int
 xmlSecPtrHashMapIsEmpty(xmlSecPtrHashMapPtr map) {
     return(((map == NULL) || (map->count == 0)) ? 1 : 0);
+}
+
+/**
+ * @brief Gets the hash map memory allocation mode.
+ * @details Returns the allocation mode that controls how the table of @p map
+ * grows (see #xmlSecAllocModeGrowSize); it is the project-wide default captured
+ * when @p map was initialized (see #xmlSecAllocModeSetDefault) unless it was
+ * changed afterwards with #xmlSecPtrHashMapSetAllocMode.
+ * @param map the pointer to the hash map.
+ * @return the hash map memory allocation mode or #xmlSecAllocModeInvalid if
+ * @p map is NULL.
+ */
+xmlSecAllocMode
+xmlSecPtrHashMapGetAllocMode(xmlSecPtrHashMapPtr map) {
+    xmlSecAssert2(map != NULL, xmlSecAllocModeInvalid);
+
+    return(map->allocMode);
+}
+
+/**
+ * @brief Sets the hash map memory allocation mode.
+ * @details Sets the allocation mode that controls how the table of @p map grows
+ * (see #xmlSecAllocModeGrowSize); it affects only subsequent growth, the table is
+ * not resized here. Note: @p allocMode is not validated, an invalid value is
+ * rejected with an error when the hash map actually grows (the allocation mode
+ * is validated at use time, as with #xmlSecAllocModeSetDefault).
+ * @param map the pointer to the hash map.
+ * @param allocMode the new memory allocation mode.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecPtrHashMapSetAllocMode(xmlSecPtrHashMapPtr map, xmlSecAllocMode allocMode) {
+    xmlSecAssert2(map != NULL, -1);
+
+    map->allocMode = allocMode;
+    return(0);
 }

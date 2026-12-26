@@ -35,25 +35,6 @@ extern "C" {
 #define XMLSEC_PTR_HASH_MAP_FLAGS_MULTI                             0x00000001
 
 /**
- * @brief Grow the hash map table by a factor of 2.
- * @details Takes precedence over #XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X
- * when both are set.
- */
-#define XMLSEC_PTR_HASH_MAP_FLAGS_GROW_2_X                          0x00010000
-
-/**
- * @brief Grow the hash map table by a factor of 1.5 (the default).
- */
-#define XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X                        0x00020000
-
-#ifndef XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT
-/**
- * @brief The default hash map flags, can be changed at compile time.
- */
-#define XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT                           (XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X)
-#endif /* XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT */
-
-/**
  * @brief Hashes a key for the hash map.
  * @param key the key to hash.
  * @return the hash value for @p key.
@@ -125,6 +106,9 @@ XMLSEC_EXPORT int                   xmlSecPtrHashMapContains          (xmlSecPtr
                                                                        xmlSecPtr key);
 XMLSEC_EXPORT xmlSecSize            xmlSecPtrHashMapGetSize           (xmlSecPtrHashMapPtr map);
 XMLSEC_EXPORT int                   xmlSecPtrHashMapIsEmpty           (xmlSecPtrHashMapPtr map);
+XMLSEC_EXPORT xmlSecAllocMode       xmlSecPtrHashMapGetAllocMode      (xmlSecPtrHashMapPtr map);
+XMLSEC_EXPORT int                   xmlSecPtrHashMapSetAllocMode      (xmlSecPtrHashMapPtr map,
+                                                                       xmlSecAllocMode allocMode);
 
 #ifdef __cplusplus
 }

@@ -347,8 +347,7 @@ static inline xmlSecPtrHashMapPtr
 xmlSecNodeSetMaterializedSeedNsCreate(void) {
     xmlSecPtrHashMapPtr map;
 
-    map = xmlSecPtrHashMapCreateEx(NULL, NULL,
-        XMLSEC_PTR_HASH_MAP_FLAGS_MULTI | XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT);
+    map = xmlSecPtrHashMapCreateEx(NULL, NULL, XMLSEC_PTR_HASH_MAP_FLAGS_MULTI);
     if(map == NULL) {
         xmlSecInternalError("xmlSecPtrHashMapCreateEx", NULL);
         return(NULL);

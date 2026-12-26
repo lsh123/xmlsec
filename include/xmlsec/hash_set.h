@@ -21,23 +21,15 @@
 extern "C" {
 #endif /* __cplusplus */
 
-/**
- * @brief Grow the hash set table by a factor of 2.
- * @details Takes precedence over #XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X
- * when both are set.
- */
-#define XMLSEC_PTR_HASH_SET_FLAGS_GROW_2_X                      0x00010000
-
-/**
- * @brief Grow the hash set table by a factor of 1.5 (the default).
- */
-#define XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X                    0x00020000
-
 #ifndef XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT
 /**
  * @brief The default hash set flags (can be changed at compile time).
+ * @details The table growth factor is selected by the #xmlSecAllocMode
+ * allocation mode of the hash set (the project-wide default, see
+ * #xmlSecAllocModeSetDefault()), not by the flags; no hash set flags are
+ * defined yet, so the default is 0.
  */
-#define XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT                       (XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X)
+#define XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT                       ((unsigned int)0x00000000)
 #endif /* XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT */
 
 /**
@@ -72,6 +64,9 @@ XMLSEC_EXPORT int                   xmlSecPtrHashSetContains          (xmlSecPtr
                                                                        xmlSecPtr ptr);
 XMLSEC_EXPORT xmlSecSize            xmlSecPtrHashSetGetSize           (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT int                   xmlSecPtrHashSetIsEmpty           (xmlSecPtrHashSetPtr set);
+XMLSEC_EXPORT xmlSecAllocMode       xmlSecPtrHashSetGetAllocMode      (xmlSecPtrHashSetPtr set);
+XMLSEC_EXPORT int                   xmlSecPtrHashSetSetAllocMode      (xmlSecPtrHashSetPtr set,
+                                                                       xmlSecAllocMode allocMode);
 XMLSEC_EXPORT void                  xmlSecPtrHashSetDestroy           (xmlSecPtrHashSetPtr set);
 
 #ifdef __cplusplus

@@ -106,12 +106,10 @@ xmlSecPtrHashSetProbe(
 
 /**
  * @brief Grows the hash set to at least one more entry.
- * @details Grows the table by the factor selected by the set flags
- * (#XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X, the default, or
- * #XMLSEC_PTR_HASH_SET_FLAGS_GROW_2_X), starting from
- * #XMLSEC_PTR_HASH_SET_INITIAL_SIZE for an empty hash set, and
- * reinserts the existing entries. On failure the hash set is left
- * unchanged.
+ * @details Grows the table by the factor selected by the set allocation
+ * mode via xmlSecAllocModeGrowSize(); an empty hash set grows
+ * to #XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA. The existing entries are
+ * reinserted into the new table. On failure the hash set is left unchanged.
  * @param set the pointer to the hash set.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -128,27 +126,19 @@ xmlSecPtrHashSetGrow(xmlSecPtrHashSetPtr set) {
 
     oldData = set->data;
     oldSize = set->size;
-    if(set->size == 0) {
-        newSize = XMLSEC_PTR_HASH_SET_INITIAL_SIZE;
-    } else if((set->flags & XMLSEC_PTR_HASH_SET_FLAGS_GROW_2_X) != 0) {
-        /* grow by 2x */
-        if(oldSize > (XMLSEC_SIZE_MAX / 2)) {
-            xmlSecInvalidSizeMoreThanError("pointer hash set size", oldSize, XMLSEC_SIZE_MAX / 2, NULL);
-            return(-1);
-        }
-        newSize = oldSize * 2;
-    } else {
-        /* grow by 1.5x (the default) */
-        if((oldSize / 2) > (XMLSEC_SIZE_MAX - oldSize)) {
-            xmlSecInvalidSizeMoreThanError("pointer hash set size", oldSize,
-                XMLSEC_SIZE_MAX - (oldSize / 2), NULL);
-            return(-1);
-        }
-        newSize = oldSize + (oldSize / 2);
-        if(newSize == oldSize) {
-            newSize = oldSize + 1;
-        }
+
+    newSize = xmlSecAllocModeGrowSize(
+        set->allocMode,
+        oldSize,
+        XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA,
+        XMLSEC_PTR_HASH_SET_GROW_MAX_SIZE_DELTA
+    );
+    if(newSize == 0) {
+        xmlSecInternalError("xmlSecAllocModeGrowSize", NULL);
+
+        return(-1);
     }
+
     if(newSize > (XMLSEC_SIZE_MAX / sizeof(xmlSecPtr))) {
         xmlSecInvalidSizeMoreThanError("pointer hash set size", newSize,
             XMLSEC_SIZE_MAX / sizeof(xmlSecPtr), NULL);
@@ -198,9 +188,8 @@ xmlSecPtrHashSetGrow(xmlSecPtrHashSetPtr set) {
 /**
  * @brief Initializes a hash set object with the default callbacks and flags.
  * @details Initializes the hash set embedded in @p set with the
- * default pointer hash, pointer identity check, and
- * #XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT flags. The caller is responsible
- * for cleaning up by calling #xmlSecPtrHashSetFinalize. Use
+ * default pointer hash, pointer identity check, and no flags. The caller is
+ * responsible for cleaning up by calling #xmlSecPtrHashSetFinalize. Use
  * #xmlSecPtrHashSetInitializeEx to select custom callbacks or flags.
  * @param set the pointer to the hash set to initialize.
  * @return 0 on success or a negative value if an error occurs.
@@ -216,7 +205,10 @@ xmlSecPtrHashSetInitialize(xmlSecPtrHashSetPtr set) {
  * responsible for cleaning up by calling #xmlSecPtrHashSetFinalize.
  * The callbacks and @p flags are saved in @p set and used by all
  * subsequent operations on it; a NULL @p hashFunc or @p equalFunc
- * selects the default pointer hash / pointer identity check.
+ * selects the default pointer hash / pointer identity check. The table
+ * growth factor is set to the project-wide default allocation mode (see
+ * #xmlSecAllocModeSetDefault); call #xmlSecPtrHashSetSetAllocMode on @p set
+ * to select a different allocation mode.
  * @param set the pointer to the hash set to initialize.
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
@@ -236,6 +228,7 @@ xmlSecPtrHashSetInitializeEx(
     set->hashFunc  = (hashFunc != NULL) ? hashFunc : xmlSecPtrHashSetHash;
     set->equalFunc = (equalFunc != NULL) ? equalFunc : xmlSecPtrHashSetEqual;
     set->flags     = flags;
+    set->allocMode = xmlSecAllocModeGetDefault();
     return(0);
 }
 
@@ -259,9 +252,8 @@ xmlSecPtrHashSetFinalize(xmlSecPtrHashSetPtr set) {
 
 /**
  * @brief Creates a new hash set object with the default callbacks and flags.
- * @details Creates a new hash set object with the default pointer
- * hash, pointer identity check, and
- * #XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT flags. The caller is responsible
+ * @details Creates a new hash set object with the default pointer hash,
+ * pointer identity check, and no flags. The caller is responsible
  * for freeing the returned hash set by calling #xmlSecPtrHashSetDestroy.
  * Use #xmlSecPtrHashSetCreateEx to select custom callbacks or flags.
  * @return pointer to the newly allocated hash set or NULL if an error occurs.
@@ -278,7 +270,8 @@ xmlSecPtrHashSetCreate(void) {
  * The callbacks and @p flags are saved in the returned hash set and
  * used by all subsequent operations on it; a NULL @p hashFunc or
  * @p equalFunc selects the default pointer hash / pointer identity
- * check.
+ * check. The table growth factor is set to the project-wide default
+ * allocation mode (see #xmlSecPtrHashSetInitializeEx).
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
  * @param flags the hash set flags.
@@ -327,7 +320,8 @@ xmlSecPtrHashSetDestroy(xmlSecPtrHashSetPtr set) {
  * @brief Creates a new copy of @p set.
  * @details Creates a new hash set holding the same pointers as @p set
  * (the pointers themselves are shared, not duplicated), with the same
- * callbacks and flags. An empty @p set produces a new empty hash set.
+ * callbacks, flags, and allocation mode. An empty @p set produces a new
+ * empty hash set.
  * @param set the pointer to the hash set to duplicate.
  * @return pointer to the newly allocated hash set or NULL if an error occurs.
  */
@@ -339,12 +333,14 @@ xmlSecPtrHashSetDuplicate(xmlSecPtrHashSetPtr set) {
 
     xmlSecAssert2(set != NULL, NULL);
 
-    /* preserve the source callbacks and flags (NULL means the default, as stored) */
+    /* preserve the source callbacks, flags, and allocation mode
+     * (NULL means the default, as stored) */
     newSet = xmlSecPtrHashSetCreateEx(set->hashFunc, set->equalFunc, set->flags);
     if(newSet == NULL) {
         xmlSecInternalError("xmlSecPtrHashSetCreateEx", NULL);
         return(NULL);
     }
+    newSet->allocMode = set->allocMode;
     for(ii = 0; ii < set->size; ++ii) {
         if(set->data[ii] == NULL) {
             continue;
@@ -465,4 +461,40 @@ xmlSecPtrHashSetGetSize(xmlSecPtrHashSetPtr set) {
 int
 xmlSecPtrHashSetIsEmpty(xmlSecPtrHashSetPtr set) {
     return(((set == NULL) || (set->count == 0)) ? 1 : 0);
+}
+
+/**
+ * @brief Gets the hash set memory allocation mode.
+ * @details Returns the allocation mode that controls how the table of @p set
+ * grows (see #xmlSecAllocModeGrowSize); it is the project-wide default captured
+ * when @p set was initialized (see #xmlSecAllocModeSetDefault) unless it was
+ * changed afterwards with #xmlSecPtrHashSetSetAllocMode.
+ * @param set the pointer to the hash set.
+ * @return the hash set memory allocation mode or #xmlSecAllocModeInvalid if
+ * @p set is NULL.
+ */
+xmlSecAllocMode
+xmlSecPtrHashSetGetAllocMode(xmlSecPtrHashSetPtr set) {
+    xmlSecAssert2(set != NULL, xmlSecAllocModeInvalid);
+
+    return(set->allocMode);
+}
+
+/**
+ * @brief Sets the hash set memory allocation mode.
+ * @details Sets the allocation mode that controls how the table of @p set grows
+ * (see #xmlSecAllocModeGrowSize); it affects only subsequent growth, the table is
+ * not resized here. Note: @p allocMode is not validated, an invalid value is
+ * rejected with an error when the hash set actually grows (the allocation mode
+ * is validated at use time, as with #xmlSecAllocModeSetDefault).
+ * @param set the pointer to the hash set.
+ * @param allocMode the new memory allocation mode.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecPtrHashSetSetAllocMode(xmlSecPtrHashSetPtr set, xmlSecAllocMode allocMode) {
+    xmlSecAssert2(set != NULL, -1);
+
+    set->allocMode = allocMode;
+    return(0);
 }

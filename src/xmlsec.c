@@ -389,3 +389,112 @@ xmlSecPrintfOneString(const xmlChar* tmpl, const xmlChar* str) {
     /* done */
     return(buf);
 }
+
+/******************************************************************************
+ *
+ * Allocation mode: buffers, lists, ... memory growth strategy
+ *
+ *****************************************************************************/
+
+/* the project-wide default memory allocation mode (see xmlSecAllocModeSetDefault()) */
+static xmlSecAllocMode gAllocMode = xmlSecAllocModeOneAndHalf;
+
+/**
+ * @brief Gets the project-wide default memory allocation mode.
+ * @details Returns the allocation mode currently installed as the
+ * project-wide default (see #xmlSecAllocModeSetDefault); it is
+ * #xmlSecAllocModeOneAndHalf unless changed during setup.
+ *
+ * This global state is read without any synchronization.
+ *
+ * @return the current default allocation mode.
+ */
+xmlSecAllocMode
+xmlSecAllocModeGetDefault(void) {
+    return(gAllocMode);
+}
+
+/**
+ * @brief Sets the project-wide default memory allocation mode.
+ * @details Sets the new project-wide default allocation mode used by the
+ * xmlSecBuffer, xmlSecPtrList, xmlSecPtrHashSet and xmlSecPtrHashMap objects
+ * initialized after this call (the default is #xmlSecAllocModeOneAndHalf);
+ * objects initialized before this call keep the mode captured when they were
+ * initialized. Note: @p allocMode is not validated here; an invalid value is
+ * rejected with an error when a buffer, list, hash set, or hash map actually
+ * grows (the allocation mode is validated at use time).
+ *
+ * This global state is read without any synchronization: call this function
+ * during setup only, before starting threads that use XMLSec library.
+ *
+ * @param allocMode the new default allocation mode.
+ */
+void
+xmlSecAllocModeSetDefault(xmlSecAllocMode allocMode) {
+    gAllocMode = allocMode;
+}
+
+
+/**
+ * @brief Grows a size according to the memory allocation mode.
+ * @details Computes the new size grown from @p size by @p allocMode.
+ * The delta is clamped to the [@p minDelta, @p maxDelta] range (with
+ * @p maxDelta equal to 0 meaning unlimited). Consequently, for the
+ * multiplicative modes (#xmlSecAllocModeOneAndHalf and
+ * #xmlSecAllocModeDouble), growth is multiplicative while the computed delta
+ * fits within @p maxDelta and flattens to a fixed @p maxDelta increment once
+ * the computed delta exceeds it.
+ * @param allocMode the memory allocation mode.
+ * @param size the current size (0 for the initial growth).
+ * @param minDelta the min delta used for growth, must be greater than 0.
+ * @param maxDelta the max delta for growth, must be 0 (unlimited) or at least
+ * @p minDelta.
+ * @return the new size, or 0 if an error occurs (an invalid @p allocMode,
+ * invalid delta bounds, or an overflow).
+ */
+xmlSecSize
+xmlSecAllocModeGrowSize(
+    xmlSecAllocMode allocMode,
+    xmlSecSize size,
+    xmlSecSize minDelta,
+    xmlSecSize maxDelta
+) {
+    xmlSecSize delta;
+
+    xmlSecAssert2(minDelta > 0, 0);
+    xmlSecAssert2((maxDelta == 0) || (minDelta <= maxDelta), 0);
+
+    switch(allocMode) {
+    case xmlSecAllocModeExact:
+        /* grow by the min delta (the minimal memory use) */
+        delta = minDelta;
+        break;
+    case xmlSecAllocModeOneAndHalf:
+        /* grow by 1.5x */
+        delta = size / 2;
+        break;
+    case xmlSecAllocModeDouble:
+        /* grow by 2x */
+        delta = size;
+        break;
+    default:
+        xmlSecUnsupportedEnumValueError("alloc mode", allocMode, NULL);
+        return(0);
+    }
+
+    /* cap delta to [min, max] (maxDelta == 0 means unlimited) */
+    if(delta < minDelta) {
+        delta = minDelta;
+    } else if((maxDelta != 0) && (maxDelta < delta)) {
+        delta = maxDelta;
+    }
+
+    /* validate new size */
+    if(size > (XMLSEC_SIZE_MAX - delta)) {
+        xmlSecInvalidSizeMoreThanError("size", size, (XMLSEC_SIZE_MAX - delta), NULL);
+        return(0);
+    }
+
+    /* done */
+    return(size + delta);
+}

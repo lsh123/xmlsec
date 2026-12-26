@@ -27,7 +27,7 @@
 static void
 test_buffer_reset_default_alloc_mode(void) {
     /* restore the library-wide default so subsequent tests are unaffected */
-    xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeExact, 1024);
+    xmlSecAllocModeSetDefault(xmlSecAllocModeOneAndHalf);
 }
 
 static void
@@ -43,26 +43,87 @@ test_buffer_remove_temp_file(const char* tmpName) {
 static void
 test_buffer_default_alloc_mode(void) {
     xmlSecBufferPtr buf = NULL;
+    xmlSecSize requestedSize;
+    xmlSecSize expectedSize;
     xmlSecSize maxSize;
 
-    testStart("xmlSecBufferSetDefaultAllocMode - exact mode");
+    testStart("xmlSecAllocModeSetDefault - exact mode");
     test_buffer_reset_default_alloc_mode();
 
-    /* Switch to exact mode with a tiny initial size so we can observe it. */
-    xmlSecBufferSetDefaultAllocMode(xmlSecAllocModeExact, 8);
+    /* Switch to exact mode. */
+    xmlSecAllocModeSetDefault(xmlSecAllocModeExact);
 
-    buf = xmlSecBufferCreate(1);
+    /* Exact mode grows the buffer in fixed min delta steps (M =
+     * XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA): the capacity goes M, 2M, 3M ... until it
+     * reaches the requested size. Request 4M + 1 so every step up to 4M
+     * falls short and the buffer must grow one more step to 5M. */
+    requestedSize = 4 * XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA + 1;
+    expectedSize = 5 * XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA;
+
+    buf = xmlSecBufferCreate(requestedSize);
     if(buf == NULL) {
         testLog("Error: xmlSecBufferCreate failed\n");
         goto done;
     }
 
-    /* With exact mode the implementation allocates size+8 (the initial size
-     * of 8 acts only as a lower bound and is not active here), so maxSize
-     * must be exactly 9; in double mode it would be 2*size+32 = 34. */
+    /* With exact mode the growth steps are exact multiples of the min delta,
+     * so maxSize must be exactly expectedSize. Note: one-and-half mode would
+     * stop earlier at 4.5M (18432) and double mode would overshoot to 8M
+     * (32768), so a wrong mode cannot pass this check. */
     maxSize = xmlSecBufferGetMaxSize(buf);
-    if(maxSize != 9) {
-        testLog("Error: maxSize=" XMLSEC_SIZE_FMT " expected 9\n", maxSize);
+    if(maxSize != expectedSize) {
+        testLog("Error: maxSize=" XMLSEC_SIZE_FMT " expected " XMLSEC_SIZE_FMT "\n",
+            maxSize, expectedSize);
+        goto done;
+    }
+
+    xmlSecBufferDestroy(buf);
+    buf = NULL;
+    test_buffer_reset_default_alloc_mode();
+    testFinishedSuccess();
+    return;
+
+done:
+    if(buf != NULL) {
+        xmlSecBufferDestroy(buf);
+    }
+    test_buffer_reset_default_alloc_mode();
+    testFinishedFailure();
+}
+
+static void
+test_buffer_default_alloc_mode_one_and_half(void) {
+    xmlSecBufferPtr buf = NULL;
+    xmlSecSize requestedSize;
+    xmlSecSize expectedSize;
+    xmlSecSize maxSize;
+
+    testStart("xmlSecAllocModeSetDefault - one-and-half mode");
+    test_buffer_reset_default_alloc_mode();
+
+    /* Switch to one-and-half mode. */
+    xmlSecAllocModeSetDefault(xmlSecAllocModeOneAndHalf);
+
+    /* One-and-half mode grows the buffer by size / 2 clamped to at least the
+     * min delta (M = XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA). The growth is iterative from 0:
+     * M (the clamped half of 0), 2M (the clamped half of M), 3M (the half of
+     * 2M) and 4.5M (the half of 3M), so a 4M request is met at 4.5M. */
+    requestedSize = 4 * XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA;
+    expectedSize = (9 * XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA) / 2;
+
+    buf = xmlSecBufferCreate(requestedSize);
+    if(buf == NULL) {
+        testLog("Error: xmlSecBufferCreate failed\n");
+        goto done;
+    }
+
+    /* With one-and-half mode maxSize must be exactly expectedSize; in exact
+     * and double mode the same 4M request would be met exactly at 4M, so a
+     * wrong mode cannot pass this check. */
+    maxSize = xmlSecBufferGetMaxSize(buf);
+    if(maxSize != expectedSize) {
+        testLog("Error: maxSize=" XMLSEC_SIZE_FMT " expected " XMLSEC_SIZE_FMT "\n",
+            maxSize, expectedSize);
         goto done;
     }
 
@@ -590,15 +651,18 @@ test_buffer_swap(void) {
         goto done;
     }
 
-    /* grow the buffers to different max sizes (exact mode allocates
-     * size+8, double mode allocates 2*size+32) so the swap of the
-     * maxSize field can be verified */
-    ret = xmlSecBufferSetMaxSize(&buf1, 2048);
+    /* grow the buffers to different max sizes so the swap of the maxSize
+     * field can be verified: the SetData calls above grow the fresh buffers
+     * to XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA (the initial growth step is mode
+     * independent), so keep buf1 at that capacity and request one byte more
+     * for buf2 to force a second growth step to
+     * 2 * XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA regardless of its allocation mode */
+    ret = xmlSecBufferSetMaxSize(&buf1, XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA);
     if(ret < 0) {
         testLog("Error: xmlSecBufferSetMaxSize(buf1) failed\n");
         goto done;
     }
-    ret = xmlSecBufferSetMaxSize(&buf2, 2048);
+    ret = xmlSecBufferSetMaxSize(&buf2, XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA + 1);
     if(ret < 0) {
         testLog("Error: xmlSecBufferSetMaxSize(buf2) failed\n");
         goto done;
@@ -2000,6 +2064,7 @@ test_buffer(void) {
     testGroupStart("buffer");
 
     test_buffer_default_alloc_mode();
+    test_buffer_default_alloc_mode_one_and_half();
     test_buffer_create_destroy();
     test_buffer_create_zero_size();
     test_buffer_initialize_finalize();

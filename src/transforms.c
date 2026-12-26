@@ -2031,7 +2031,6 @@ xmlSecTransformCreate(xmlSecTransformId id) {
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
-    transform->inBuf.allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate input data */
 
     ret = xmlSecBufferInitialize(&(transform->outBuf), 0);
     if(ret < 0) {
@@ -2039,7 +2038,6 @@ xmlSecTransformCreate(xmlSecTransformId id) {
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
-    transform->outBuf.allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate output data */
 
     if(((transform->id->usage & xmlSecTransformUsageKeyDerivationMethod) != 0) ||
        ((transform->id->usage & xmlSecTransformUsageAgreementMethod) != 0)

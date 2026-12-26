@@ -1740,7 +1740,7 @@ xmlSecMSCngUnixTimeToFileTime(time_t in, LPFILETIME out) {
  */
 static int
 xmlSecMSCngX509StoreVerifyCertificate(xmlSecMSCngX509StoreCtxPtr ctx, PCCERT_CONTEXT cert,
-    HCERTSTORE certStore, xmlSecKeyInfoCtx* keyInfoCtx
+    HCERTSTORE certStore, xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     FILETIME timeContainer;
     FILETIME* time;

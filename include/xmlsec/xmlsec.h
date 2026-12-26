@@ -156,7 +156,7 @@ typedef struct _xmlSecKeyData       *xmlSecKeyDataPtr;
 /**
  * @brief The pointer to key requirements information.
  */
- typedef struct _xmlSecKeyReq       *xmlSecKeyReqPtr;
+typedef struct _xmlSecKeyReq       *xmlSecKeyReqPtr;
 
 /**
  * @brief The pointer to key.
@@ -178,10 +178,20 @@ typedef struct _xmlSecTransform     *xmlSecTransformPtr;
  */
 typedef struct _xmlSecTransformCtx  *xmlSecTransformCtxPtr;
 
+/**
+ * @brief Pointer to keys data store (e.g. for X509 certificates lookups).
+ */
+typedef struct _xmlSecKeyDataStore  *xmlSecKeyDataStorePtr;
 
-typedef struct _xmlSecKeyDataStore              xmlSecKeyDataStore, *xmlSecKeyDataStorePtr;
-typedef struct _xmlSecKeyStore                  xmlSecKeyStore, *xmlSecKeyStorePtr;
-typedef struct _xmlSecKeysMngr                  xmlSecKeysMngr, *xmlSecKeysMngrPtr;
+/**
+ * @brief Pointer to keys store (for keys lookups).
+ */
+typedef struct _xmlSecKeyStore      *xmlSecKeyStorePtr;
+
+/**
+ * @brief Pointer to keys manager (collection of a key store and key data stores).
+ */
+typedef struct _xmlSecKeysMngr      *xmlSecKeysMngrPtr;
 
 #ifndef XMLSEC_NO_XMLDSIG
 typedef struct _xmlSecDSigCtx                   xmlSecDSigCtx, *xmlSecDSigCtxPtr;

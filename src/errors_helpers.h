@@ -806,7 +806,7 @@ extern "C" {
  */
 #define xmlSecInvalidTransformError(transform)              \
     do {                                                    \
-        const xmlSecTransform* _xmlsec_transform = (transform); \
+        const xmlSecTransformPtr _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
                    (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \
@@ -824,7 +824,7 @@ extern "C" {
  */
 #define xmlSecInvalidTransformError2(transform, msg, param) \
     do {                                                    \
-        const xmlSecTransform* _xmlsec_transform = (transform); \
+        const xmlSecTransformPtr _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
                    (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \
@@ -843,7 +843,7 @@ extern "C" {
  */
 #define xmlSecInvalidTransformError3(transform, msg, param1, param2) \
     do {                                                    \
-        const xmlSecTransform* _xmlsec_transform = (transform); \
+        const xmlSecTransformPtr _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
                    (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \
@@ -859,7 +859,7 @@ extern "C" {
  */
 #define xmlSecInvalidTransformStatusError(transform)    \
     do {                                                \
-        const xmlSecTransform* _xmlsec_transform = (transform); \
+        const xmlSecTransformPtr _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                 \
                    (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                \
@@ -877,7 +877,7 @@ extern "C" {
  */
 #define xmlSecInvalidTransformStatusError2(transform, msg) \
     do {                                                    \
-        const xmlSecTransform* _xmlsec_transform = (transform); \
+        const xmlSecTransformPtr _xmlsec_transform = (transform); \
         xmlSecError(XMLSEC_ERRORS_HERE,                     \
                    (const char*)xmlSecTransformGetName(_xmlsec_transform), \
                    NULL,                                    \

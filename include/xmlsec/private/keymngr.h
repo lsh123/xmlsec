@@ -42,11 +42,11 @@ typedef xmlSecKeyPtr    (*xmlSecGetKeyCallback)         (xmlNodePtr keyInfoNode,
 /**
  * @brief The keys manager structure.
  */
-struct _xmlSecKeysMngr {
-    xmlSecKeyStorePtr           keysStore;  /**< the key store (list of keys known to keys manager). */
+typedef struct _xmlSecKeysMngr {
+    xmlSecKeyStorePtr           keysStore;   /**< the key store (list of keys known to keys manager). */
     xmlSecPtrList               storesList;  /**< the list of key data stores known to keys manager. */
-    xmlSecGetKeyCallback        getKey;  /**< the callback used to read the &lt;dsig:KeyInfo/&gt; node. */
-};
+    xmlSecGetKeyCallback        getKey;      /**< the callback used to read the &lt;dsig:KeyInfo/&gt; node. */
+} xmlSecKeysMngr;
 
 XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrGetKey            (xmlNodePtr keyInfoNode,
                                                                          xmlSecKeyInfoCtxPtr keyInfoCtx);
@@ -60,13 +60,13 @@ XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrGetKey            (xmlNode
 /**
  * @brief The keys store.
  */
-struct _xmlSecKeyStore {
+typedef struct _xmlSecKeyStore {
     xmlSecKeyStoreId                    id;  /**< the store id (#xmlSecKeyStoreId). */
 
     /* for the future */
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
-};
+} xmlSecKeyStore;
 
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyStoreFindKey           (xmlSecKeyStorePtr store,
                                                                  const xmlChar* name,
@@ -121,10 +121,6 @@ XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyStoreFindKeyFromX509Data(xmlSecKeyStore
  * xmlSecKeyStoreKlass
  *
  *****************************************************************************/
-/**
- * @brief The key store klass.
- */
-typedef const struct _xmlSecKeyStoreKlass               xmlSecKeyStoreKlass;
 
 /**
  * @brief Keys store specific initialization method.
@@ -169,7 +165,7 @@ typedef xmlSecKeyPtr            (*xmlSecKeyStoreFindKeyFromX509DataMethod)(xmlSe
 /**
  * @brief The keys store id (klass).
  */
-struct _xmlSecKeyStoreKlass {
+typedef const struct _xmlSecKeyStoreKlass {
     xmlSecSize                          klassSize;  /**< the store klass size. */
     xmlSecSize                          objSize;  /**< the store obj size. */
 
@@ -186,7 +182,7 @@ struct _xmlSecKeyStoreKlass {
 
     /* for the future */
     void*                               reserved0;  /**< reserved for the future. */
-};
+} xmlSecKeyStoreKlass;
 
 /**
  * @brief Macro. Returns store klass name.
@@ -208,23 +204,19 @@ struct _xmlSecKeyStoreKlass {
  * required for key data processing. For example, an X509 data store may hold
  * information about trusted (root) certificates.
  */
-struct _xmlSecKeyDataStore {
+typedef struct _xmlSecKeyDataStore {
     xmlSecKeyDataStoreId                id;  /**< the store id (#xmlSecKeyDataStoreId). */
 
     /* for the future */
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
-};
+} xmlSecKeyDataStore;
 
 /******************************************************************************
  *
  * xmlSecKeyDataStoreKlass
  *
  *****************************************************************************/
-/**
- * @brief The key data store klass.
- */
-typedef const struct _xmlSecKeyDataStoreKlass           xmlSecKeyDataStoreKlass;
 
 /**
  * @brief Key data store specific initialization method.
@@ -243,7 +235,7 @@ typedef void                    (*xmlSecKeyDataStoreFinalizeMethod)     (xmlSecK
 /**
  * @brief The data store id (klass).
  */
-struct _xmlSecKeyDataStoreKlass {
+typedef const struct _xmlSecKeyDataStoreKlass {
     xmlSecSize                          klassSize;  /**< the data store klass size. */
     xmlSecSize                          objSize;  /**< the data store obj size. */
 
@@ -257,7 +249,7 @@ struct _xmlSecKeyDataStoreKlass {
     /* for the future */
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
-};
+} xmlSecKeyDataStoreKlass;
 
 /**
  * @brief Macro. Returns store klass name.

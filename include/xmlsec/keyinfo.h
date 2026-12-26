@@ -26,7 +26,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 
 #ifdef __cplusplus
 extern "C" {

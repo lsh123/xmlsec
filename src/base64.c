@@ -18,7 +18,7 @@
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>

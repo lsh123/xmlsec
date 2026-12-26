@@ -33,7 +33,8 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/private.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 
 #include <xmlsec/mscng/crypto.h>
 #include <xmlsec/mscng/certkeys.h>

@@ -39,7 +39,8 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/io.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/parser.h>

@@ -216,7 +216,7 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
      * bound: XMLSEC_BN_FROM_STRING_MAX_LEN. */
     if(strSize > XMLSEC_BN_FROM_STRING_MAX_LEN) {
         xmlSecInvalidSizeMoreThanError("input string length", strSize,
-            XMLSEC_BN_FROM_STRING_MAX_LEN, NULL);
+            (xmlSecSize)XMLSEC_BN_FROM_STRING_MAX_LEN, NULL);
         return (-1);
     }
 
@@ -317,7 +317,8 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
      * for untrusted input (e.g. document content). This is a deliberate DoS
      * bound: XMLSEC_BN_TO_STRING_MAX_SIZE. */
     if(size > XMLSEC_BN_TO_STRING_MAX_SIZE) {
-        xmlSecInvalidSizeMoreThanError("size", size, XMLSEC_BN_TO_STRING_MAX_SIZE, NULL);
+        xmlSecInvalidSizeMoreThanError("size", size,
+            (xmlSecSize)XMLSEC_BN_TO_STRING_MAX_SIZE, NULL);
         return (NULL);
     }
     ret = xmlSecBnInitialize(&bn2, size);

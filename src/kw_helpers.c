@@ -18,6 +18,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/transforms.h>
 
 #include "kw_helpers.h"
 #include "keysdata_helpers.h"

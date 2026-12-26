@@ -50,7 +50,7 @@
 #include <xmlsec/private/base64.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/keyinfo.h>

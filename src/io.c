@@ -38,7 +38,8 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/io.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
@@ -983,7 +984,7 @@ xmlSecTransformInputURIOpen(xmlSecTransformPtr transform, const xmlChar *uri) {
      * query-string token ("http://user:pw@host/k?id=...") leaks credentials
      * into application error logs, and any local path (including keystore or
      * private key paths) is logged verbatim. The rest of the library logs uris
-     * the same way (e.g. xmlSecTransformCtxSetUri() in transforms.c), so the
+     * the same way (e.g. xmlSecTransformCtxSetUri() in transform_ctx.c), so the
      * right fix is a shared uri-redacting helper in errors.h/errors.c (masking
      * the userinfo and query parts per RFC 3986 section 7.3) rather than a
      * local workaround here; that is a public-header and library-wide decision. */

@@ -22,7 +22,7 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
 #include <xmlsec/private.h>
 
 #include <xmlsec/mscrypto/crypto.h>

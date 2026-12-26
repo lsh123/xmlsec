@@ -20,6 +20,7 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/app.h>
+#include <xmlsec/private/transform_ctx.h>
 
 /******************************************************************************
  *

@@ -23,7 +23,8 @@
 #include <xmlsec/private/hash_set.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/list.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/errors.h>
 
 #include "cast_helpers.h"

@@ -56,6 +56,7 @@ libxmlsec1_la_SOURCES = \
 	relationship.c \
 	strings.c \
 	templates.c \
+	transform_ctx.c \
 	transform_helpers.c \
 	transforms.c \
 	xmldsig.c \

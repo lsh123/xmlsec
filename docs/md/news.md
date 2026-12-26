@@ -80,7 +80,7 @@
     register namespaced ID attributes should use the new `xmlSecAddIDsWithNs()` helper.
   - (xmlsec-core, **not backward compatible**) Added a hard cap (adjustable at build time) on the number of
     SourceId values collected from the `mdssi:RelationshipReference` elements processed by the Relationship
-    transform (`XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS`, 100 by default).
+    transform (`XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS`, 100 by default).
   - (xmlsec-core) The Visa3D hack (the `xmlSecTransformVisa3DHackId` transform, the
     `XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK` / `XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK` flags and the
     `--enable-visa3d-hack` option) is deprecated and will be removed in the future.

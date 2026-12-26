@@ -17,7 +17,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
 #include <xmlsec/errors.h>
 
 #include <xmlsec/openssl/crypto.h>

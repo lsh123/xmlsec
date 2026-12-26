@@ -323,6 +323,7 @@ XMLSEC_OBJS = \
 	$(XMLSEC_INTDIR)\relationship.obj \
 	$(XMLSEC_INTDIR)\strings.obj \
 	$(XMLSEC_INTDIR)\templates.obj \
+	$(XMLSEC_INTDIR)\transform_ctx.obj \
 	$(XMLSEC_INTDIR)\transform_helpers.obj \
 	$(XMLSEC_INTDIR)\transforms.obj \
 	$(XMLSEC_INTDIR)\xmldsig.obj \
@@ -357,6 +358,7 @@ XMLSEC_OBJS_A = \
 	$(XMLSEC_INTDIR_A)\relationship.obj \
 	$(XMLSEC_INTDIR_A)\strings.obj \
 	$(XMLSEC_INTDIR_A)\templates.obj \
+	$(XMLSEC_INTDIR_A)\transform_ctx.obj \
 	$(XMLSEC_INTDIR_A)\transform_helpers.obj \
 	$(XMLSEC_INTDIR_A)\transforms.obj \
 	$(XMLSEC_INTDIR_A)\xmldsig.obj \

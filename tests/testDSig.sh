@@ -1807,11 +1807,11 @@ execDSigTest $res_success \
 
 # Relationship transform: the number of SourceId values collected from the
 # <mdssi:RelationshipReference/> elements is capped at compile time by the
-# XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS constant (default 100); as each accepted
+# XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS constant (default 100); as each accepted
 # element contributes exactly one SourceId, this also caps the number of such
 # elements. This vector has exactly 100 references: it must keep signing and
 # verifying successfully, pinning the default limit and its boundary.
-# This test might break if the default limit for XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS is changed.
+# This test might break if the default limit for XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS is changed.
 execDSigTest $res_success \
     "aleksey-xmldsig-01" \
     "enveloping-sha256-rsa-sha256-relationship-max-refs" \
@@ -1827,7 +1827,7 @@ execDSigTest $res_success \
 # failure below is caused by the limit alone. Only the existing signature is verified:
 # signing this template with the default limit is expected to fail too, so the sign and
 # sign+verify steps are skipped. This test might break if the default limit is changed
-# for XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS.
+# for XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS.
 execDSigTest $res_fail \
     "aleksey-xmldsig-01" \
     "enveloping-sha256-rsa-sha256-relationship-too-many-refs" \

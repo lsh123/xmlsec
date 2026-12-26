@@ -26,7 +26,10 @@ static void test_ptr_hash_map_set_at_load_threshold(void);
 static void test_ptr_hash_map_null_arguments(void);
 static void test_ptr_hash_map_finalize_then_reinitialize(void);
 static void test_ptr_hash_map_growth(void);
-static void test_ptr_hash_map_grow_1_5_x(void);
+static void test_ptr_hash_map_alloc_mode_one_and_half(void);
+static void test_ptr_hash_map_alloc_mode_double(void);
+static void test_ptr_hash_map_alloc_mode_exact(void);
+static void test_ptr_hash_map_invalid_alloc_mode(void);
 static void test_ptr_hash_map_finalize_resets(void);
 static void test_ptr_hash_map_is_empty(void);
 static void test_ptr_hash_map_duplicate(void);
@@ -169,7 +172,7 @@ test_ptr_hash_map_initialize_finalize(void) {
     /* the default initialization installs the default pointer hash /
      * identity check and the default flags */
     if((map.hashFunc == NULL) || (map.equalFunc == NULL) ||
-       (map.flags != XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT)) {
+       (map.flags != 0)) {
         testLog("Error: default initialization did not install the defaults\n");
         goto done;
     }
@@ -202,13 +205,13 @@ done:
 
 static void
 test_ptr_hash_map_initial_size_power_of_two(void) {
-    testStart("XMLSEC_PTR_HASH_MAP_INITIAL_SIZE is a power of two");
+    testStart("XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA is a power of two");
 
-    if((XMLSEC_PTR_HASH_MAP_INITIAL_SIZE == 0) ||
-       ((XMLSEC_PTR_HASH_MAP_INITIAL_SIZE & (XMLSEC_PTR_HASH_MAP_INITIAL_SIZE - 1)) != 0)) {
-        testLog("Error: XMLSEC_PTR_HASH_MAP_INITIAL_SIZE (" XMLSEC_SIZE_FMT
+    if((XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA == 0) ||
+       ((XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA & (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA - 1)) != 0)) {
+        testLog("Error: XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA (" XMLSEC_SIZE_FMT
             ") must be a non-zero power of two\n",
-            (xmlSecSize)XMLSEC_PTR_HASH_MAP_INITIAL_SIZE);
+            (xmlSecSize)XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA);
         testFinishedFailure();
         return;
     }
@@ -354,12 +357,12 @@ done:
 static void
 test_ptr_hash_map_set_at_load_threshold(void) {
     xmlSecPtrHashMap map;
-    int keys[17];
-    int values[17];
+    int keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
     int ii;
 
     memset(&map, 0, sizeof(map));
-    for(ii = 0; ii < 17; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
         keys[ii] = ii;
         values[ii] = ii;
     }
@@ -372,44 +375,52 @@ test_ptr_hash_map_set_at_load_threshold(void) {
         return;
     }
 
-    /* 16 pairs fill the initial 32-slot table to exactly the 50%
-     * load threshold */
-    for(ii = 0; ii < 16; ++ii) {
+    /* XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 pairs fill the initial
+     * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA-slot table to exactly the 50% load
+     * threshold */
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2; ++ii) {
         if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 1) {
             testLog("Error: xmlSecPtrHashMapSet did not report a new key\n");
             goto done;
         }
     }
-    if((map.size != XMLSEC_PTR_HASH_MAP_INITIAL_SIZE) || (map.count != 16)) {
+    if((map.size != XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA) ||
+       (map.count != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2))) {
         testLog("Error: unexpected table after filling it to the load threshold, "
             "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", map.size, map.count);
         goto done;
     }
 
     /* replacing existing values at the threshold must not grow the table */
-    for(ii = 0; ii < 16; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2; ++ii) {
         if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 0) {
             testLog("Error: xmlSecPtrHashMapSet did not report an existing key\n");
             goto done;
         }
     }
-    if((map.size != XMLSEC_PTR_HASH_MAP_INITIAL_SIZE) || (map.count != 16)) {
+    if((map.size != XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA) ||
+       (map.count != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2))) {
         testLog("Error: replacing values at the load threshold grew the table, "
             "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", map.size, map.count);
         goto done;
     }
 
     /* inserting a new key at the threshold must grow the table */
-    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[16], (xmlSecPtr)&values[16]) != 1) {
+    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2],
+                           (xmlSecPtr)&values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2]) != 1) {
         testLog("Error: xmlSecPtrHashMapSet did not report a new key at the threshold\n");
         goto done;
     }
-    if((map.size != (XMLSEC_PTR_HASH_MAP_INITIAL_SIZE + (XMLSEC_PTR_HASH_MAP_INITIAL_SIZE / 2))) || (map.count != 17)) {
-        testLog("Error: inserting a new key at the load threshold did not grow the table by 1.5x, "
+    /* the fixed size delta dominates the 1.5x growth while size / 2 <= delta,
+     * so the table grows from XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA to
+     * 2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA slots */
+    if((map.size != (2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) ||
+       (map.count != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1))) {
+        testLog("Error: inserting a new key at the load threshold did not grow the table to the expected size, "
             "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", map.size, map.count);
         goto done;
     }
-    for(ii = 0; ii < 17; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
         if(xmlSecPtrHashMapGet(&map, (xmlSecPtr)&keys[ii]) != (xmlSecPtr)&values[ii]) {
             testLog("Error: xmlSecPtrHashMapGet missed a key after threshold growth\n");
             goto done;
@@ -820,8 +831,7 @@ test_ptr_hash_map_custom_callbacks(void) {
 
     testStart("xmlSecPtrHashMap custom hash/equal callbacks (by value, constant hash)");
 
-    if(xmlSecPtrHashMapInitializeEx(&map, test_ptr_hash_map_constant_hash,
-                                  test_ptr_hash_map_value_equal, XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT) < 0) {
+    if(xmlSecPtrHashMapInitializeEx(&map, test_ptr_hash_map_constant_hash, test_ptr_hash_map_value_equal, 0) < 0) {
         testLog("Error: xmlSecPtrHashMapInitializeEx with custom callbacks failed\n");
         testFinishedFailure();
         return;
@@ -907,8 +917,7 @@ test_ptr_hash_map_callbacks_saved(void) {
         goto done;
     }
 
-    created = xmlSecPtrHashMapCreateEx(test_ptr_hash_map_value_hash,
-                                     test_ptr_hash_map_value_equal, XMLSEC_PTR_HASH_MAP_FLAGS_DEFAULT);
+    created = xmlSecPtrHashMapCreateEx(test_ptr_hash_map_value_hash, test_ptr_hash_map_value_equal, 0);
     if(created == NULL) {
         testLog("Error: xmlSecPtrHashMapCreateEx with custom callbacks failed\n");
         goto done;
@@ -1355,93 +1364,294 @@ done:
 }
 
 static void
-test_ptr_hash_map_grow_1_5_x(void) {
+test_hash_map_reset_default_alloc_mode(void) {
+    /* restore the library-wide default so subsequent tests are unaffected */
+    xmlSecAllocModeSetDefault(xmlSecAllocModeOneAndHalf);
+}
+
+static void
+test_ptr_hash_map_alloc_mode_one_and_half(void) {
     xmlSecPtrHashMap map;
-    int keys[25];
-    int values[25];
+    int keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA + 1];
+    int values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA + 1];
     int ii;
 
     memset(&map, 0, sizeof(map));
-    for(ii = 0; ii < 25; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA + 1; ++ii) {
         keys[ii] = ii;
         values[ii] = ii;
     }
 
-    testStart("xmlSecPtrHashMap GROW_1_5_X flag grows the table by 1.5x");
+    testStart("xmlSecPtrHashMap xmlSecAllocModeOneAndHalf grows the table");
+    test_hash_map_reset_default_alloc_mode();
 
-    if(xmlSecPtrHashMapInitializeEx(&map, NULL, NULL, XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X) < 0) {
-        testLog("Error: xmlSecPtrHashMapInitializeEx with GROW_1_5_X failed\n");
+    if(xmlSecPtrHashMapInitializeEx(&map, NULL, NULL, 0) < 0) {
+        testLog("Error: xmlSecPtrHashMapInitializeEx failed\n");
         testFinishedFailure();
         return;
     }
-    if(map.flags != XMLSEC_PTR_HASH_MAP_FLAGS_GROW_1_5_X) {
-        testLog("Error: xmlSecPtrHashMapInitializeEx did not save the GROW_1_5_X flag\n");
+    if(map.allocMode != xmlSecAllocModeOneAndHalf) {
+        testLog("Error: xmlSecPtrHashMapInitializeEx did not capture the project-wide default xmlSecAllocModeOneAndHalf alloc mode\n");
         goto done;
     }
 
     /* fill the initial table to the 50% load threshold */
-    for(ii = 0; ii < 16; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2; ++ii) {
         if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 1) {
             testLog("Error: xmlSecPtrHashMapSet failed\n");
             goto done;
         }
     }
-    if(map.size != XMLSEC_PTR_HASH_MAP_INITIAL_SIZE) {
+    if(map.size != XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA) {
         testLog("Error: unexpected table size before growth, size=" XMLSEC_SIZE_FMT "\n", map.size);
         goto done;
     }
-    /* the next pair grows the table by 1.5x, not 2x */
-    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[16], (xmlSecPtr)&values[16]) != 1) {
+    /* the fixed size delta dominates the 1.5x growth while size / 2 <= delta,
+     * so the next pair grows the table from XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA to
+     * 2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA */
+    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2],
+                           (xmlSecPtr)&values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2]) != 1) {
         testLog("Error: xmlSecPtrHashMapSet failed at the load threshold\n");
         goto done;
     }
-    if(map.size != (XMLSEC_PTR_HASH_MAP_INITIAL_SIZE + (XMLSEC_PTR_HASH_MAP_INITIAL_SIZE / 2))) {
-        testLog("Error: expected a 1.5x growth to size=" XMLSEC_SIZE_FMT ", got size=" XMLSEC_SIZE_FMT "\n",
-            XMLSEC_PTR_HASH_MAP_INITIAL_SIZE + (XMLSEC_PTR_HASH_MAP_INITIAL_SIZE / 2), map.size);
+    if(map.size != (2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) {
+        testLog("Error: expected the growth to size=" XMLSEC_SIZE_FMT ", got size=" XMLSEC_SIZE_FMT "\n",
+            2 * (xmlSecSize)XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA, map.size);
         goto done;
     }
-    for(ii = 0; ii < 17; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
         if(xmlSecPtrHashMapGet(&map, (xmlSecPtr)&keys[ii]) != (xmlSecPtr)&values[ii]) {
-            testLog("Error: xmlSecPtrHashMapGet missed a pair after 1.5x growth\n");
+            testLog("Error: xmlSecPtrHashMapGet missed a pair after growth\n");
             goto done;
         }
     }
-    /* 48 slots hold up to 24 pairs at the 50% load threshold */
-    for(ii = 17; ii < 24; ++ii) {
+    /* 2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA slots hold up to
+     * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA pairs at the 50% load threshold */
+    for(ii = XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA; ++ii) {
         if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 1) {
             testLog("Error: xmlSecPtrHashMapSet failed below the load threshold\n");
             goto done;
         }
     }
-    if((map.size != 48) || (map.count != 24)) {
-        testLog("Error: unexpected table after filling the 1.5x table, "
+    if((map.size != (2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) ||
+       (map.count != XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) {
+        testLog("Error: unexpected table after filling it to the load threshold, "
             "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", map.size, map.count);
         goto done;
     }
     /* replacing a value at the threshold must not grow the table */
     if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[0], (xmlSecPtr)&values[0]) != 0) {
-        testLog("Error: replacing a value at the 1.5x load threshold should return 0\n");
+        testLog("Error: replacing a value at the load threshold should return 0\n");
         goto done;
     }
-    if(map.size != 48) {
-        testLog("Error: replacing a value grew the 1.5x table\n");
+    if(map.size != (2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) {
+        testLog("Error: replacing a value grew the table\n");
         goto done;
     }
-    /* the next pair grows 48 -> 72 (1.5x) */
-    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[24], (xmlSecPtr)&values[24]) != 1) {
+    /* once size / 2 reaches the delta the growth is a clean 1.5x:
+     * 2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA -> 3 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA */
+    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA],
+                           (xmlSecPtr)&values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA]) != 1) {
         testLog("Error: xmlSecPtrHashMapSet failed at the second load threshold\n");
         goto done;
     }
-    if((map.size != 72) || (map.count != 25)) {
-        testLog("Error: expected the second growth to size=72, got size=" XMLSEC_SIZE_FMT
-            " count=" XMLSEC_SIZE_FMT "\n", map.size, map.count);
+    if((map.size != (3 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) ||
+       (map.count != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA + 1))) {
+        testLog("Error: expected the second growth to size=" XMLSEC_SIZE_FMT ", got size=" XMLSEC_SIZE_FMT
+            " count=" XMLSEC_SIZE_FMT "\n",
+            3 * (xmlSecSize)XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA, map.size, map.count);
         goto done;
     }
-    for(ii = 0; ii < 25; ++ii) {
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA + 1; ++ii) {
         if(xmlSecPtrHashMapGet(&map, (xmlSecPtr)&keys[ii]) != (xmlSecPtr)&values[ii]) {
-            testLog("Error: xmlSecPtrHashMapGet missed a pair after second 1.5x growth\n");
+            testLog("Error: xmlSecPtrHashMapGet missed a pair after second growth\n");
             goto done;
         }
+    }
+
+    xmlSecPtrHashMapFinalize(&map);
+    test_hash_map_reset_default_alloc_mode();
+    testFinishedSuccess();
+    return;
+
+done:
+    xmlSecPtrHashMapFinalize(&map);
+    test_hash_map_reset_default_alloc_mode();
+    testFinishedFailure();
+}
+
+static void
+test_ptr_hash_map_alloc_mode_double(void) {
+    xmlSecPtrHashMap map;
+    xmlSecPtrHashMapPtr newMap;
+    int keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int ii;
+
+    memset(&map, 0, sizeof(map));
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
+        keys[ii] = ii;
+        values[ii] = ii;
+    }
+
+    testStart("xmlSecPtrHashMap xmlSecAllocModeDouble grows the table by 2x");
+
+    if(xmlSecPtrHashMapInitialize(&map) < 0) {
+        testLog("Error: xmlSecPtrHashMapInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+    map.allocMode = xmlSecAllocModeDouble;
+
+    /* XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 pairs fill the initial
+     * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA-slot table to the 50% load threshold */
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2; ++ii) {
+        if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashMapSet failed\n");
+            goto done;
+        }
+    }
+    /* the next pair grows the table by 2x, not 1.5x:
+     * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA -> 2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA */
+    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2],
+                           (xmlSecPtr)&values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2]) != 1) {
+        testLog("Error: xmlSecPtrHashMapSet failed at the load threshold\n");
+        goto done;
+    }
+    if(map.size != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA * 2)) {
+        testLog("Error: expected a 2x growth to size=" XMLSEC_SIZE_FMT ", got size=" XMLSEC_SIZE_FMT "\n",
+            (xmlSecSize)XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA * 2, map.size);
+        goto done;
+    }
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
+        if(xmlSecPtrHashMapGet(&map, (xmlSecPtr)&keys[ii]) != (xmlSecPtr)&values[ii]) {
+            testLog("Error: xmlSecPtrHashMapGet missed a pair after 2x growth\n");
+            goto done;
+        }
+    }
+    /* the duplicate must preserve the allocation mode */
+    newMap = xmlSecPtrHashMapDuplicate(&map);
+    if(newMap == NULL) {
+        testLog("Error: xmlSecPtrHashMapDuplicate failed\n");
+        goto done;
+    }
+    if((newMap->allocMode != xmlSecAllocModeDouble) ||
+       (xmlSecPtrHashMapGetSize(newMap) != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1)) ||
+       (xmlSecPtrHashMapGet(newMap, (xmlSecPtr)&keys[0]) != (xmlSecPtr)&values[0])) {
+        testLog("Error: xmlSecPtrHashMapDuplicate did not preserve the allocation mode or the pairs\n");
+        xmlSecPtrHashMapDestroy(newMap);
+        goto done;
+    }
+    xmlSecPtrHashMapDestroy(newMap);
+
+    xmlSecPtrHashMapFinalize(&map);
+    testFinishedSuccess();
+    return;
+
+done:
+    xmlSecPtrHashMapFinalize(&map);
+    testFinishedFailure();
+}
+
+static void
+test_ptr_hash_map_alloc_mode_exact(void) {
+    xmlSecPtrHashMap map;
+    int keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int ii;
+
+    memset(&map, 0, sizeof(map));
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
+        keys[ii] = ii;
+        values[ii] = ii;
+    }
+
+    testStart("xmlSecPtrHashMap xmlSecAllocModeExact grows the table by a fixed delta");
+
+    if(xmlSecPtrHashMapInitialize(&map) < 0) {
+        testLog("Error: xmlSecPtrHashMapInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+    map.allocMode = xmlSecAllocModeExact;
+
+    /* XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 pairs fill the initial
+     * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA-slot table to the 50% load threshold */
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2; ++ii) {
+        if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashMapSet failed\n");
+            goto done;
+        }
+    }
+    /* the next pair grows the table by the fixed min delta:
+     * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA -> 2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA */
+    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2],
+                           (xmlSecPtr)&values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2]) != 1) {
+        testLog("Error: xmlSecPtrHashMapSet failed at the load threshold\n");
+        goto done;
+    }
+    if(map.size != (2 * XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) {
+        testLog("Error: expected a fixed-delta growth to size=" XMLSEC_SIZE_FMT
+            ", got size=" XMLSEC_SIZE_FMT "\n",
+            2 * (xmlSecSize)XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA, map.size);
+        goto done;
+    }
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
+        if(xmlSecPtrHashMapGet(&map, (xmlSecPtr)&keys[ii]) != (xmlSecPtr)&values[ii]) {
+            testLog("Error: xmlSecPtrHashMapGet missed a pair after the fixed-delta growth\n");
+            goto done;
+        }
+    }
+
+    xmlSecPtrHashMapFinalize(&map);
+    testFinishedSuccess();
+    return;
+
+done:
+    xmlSecPtrHashMapFinalize(&map);
+    testFinishedFailure();
+}
+
+static void
+test_ptr_hash_map_invalid_alloc_mode(void) {
+    xmlSecPtrHashMap map;
+    int keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2 + 1];
+    int ii;
+
+    memset(&map, 0, sizeof(map));
+
+    testStart("xmlSecPtrHashMapSet rejects an invalid allocation mode");
+
+    if(xmlSecPtrHashMapInitialize(&map) < 0) {
+        testLog("Error: xmlSecPtrHashMapInitialize failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* fill the table to the 50% load threshold with the valid default
+     * allocation mode (the initial growth happens on the first set) */
+    for(ii = 0; ii < XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2; ++ii) {
+        if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[ii], (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: xmlSecPtrHashMapSet failed\n");
+            goto done;
+        }
+    }
+    /* corrupt the allocation mode so that xmlSecPtrHashMapGrow must reject
+     * it instead of silently picking a growth factor */
+    map.allocMode = (xmlSecAllocMode)99;
+
+    /* the next pair at the load threshold grows the table and must reject
+     * the invalid allocation mode */
+    if(xmlSecPtrHashMapSet(&map, (xmlSecPtr)&keys[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2],
+                           (xmlSecPtr)&values[XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2]) >= 0) {
+        testLog("Error: xmlSecPtrHashMapSet succeeded with an invalid allocation mode\n");
+        goto done;
+    }
+    if((map.count != (XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA / 2)) ||
+       (map.size != XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA)) {
+        testLog("Error: the hash map was modified after the failed set\n");
+        goto done;
     }
 
     xmlSecPtrHashMapFinalize(&map);
@@ -1466,7 +1676,10 @@ test_hash_map(void) {
     test_ptr_hash_map_null_arguments();
     test_ptr_hash_map_finalize_then_reinitialize();
     test_ptr_hash_map_growth();
-    test_ptr_hash_map_grow_1_5_x();
+    test_ptr_hash_map_alloc_mode_one_and_half();
+    test_ptr_hash_map_alloc_mode_double();
+    test_ptr_hash_map_alloc_mode_exact();
+    test_ptr_hash_map_invalid_alloc_mode();
     test_ptr_hash_map_finalize_resets();
     test_ptr_hash_map_is_empty();
     test_ptr_hash_map_duplicate();

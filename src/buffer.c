@@ -39,8 +39,6 @@
 #include <windows.h>
 #endif /* defined(XMLSEC_WINDOWS) */
 
-
-
 /**
  * @brief Wipe the buffer data with xmlSecMemCleanse() when the buffer is emptied, shrunk, or finalized.
  * @details If this flag is set then the buffer data is wiped using
@@ -57,9 +55,6 @@
  * xmlSecBuffer
  *
  *****************************************************************************/
-static xmlSecAllocMode gAllocMode = xmlSecAllocModeExact;
-static xmlSecSize gInitialSize = 1024;
-
 static void
 xmlSecBufferWipe(xmlSecBufferPtr buf, xmlSecByte* data, xmlSecSize size) {
     xmlSecAssert(buf != NULL);
@@ -73,26 +68,6 @@ xmlSecBufferWipe(xmlSecBufferPtr buf, xmlSecByte* data, xmlSecSize size) {
     } else {
         memset(data, 0, size);
     }
-}
-
-/**
- * @brief Sets the default buffer allocation mode.
- * @details Sets the new global default allocation mode and minimal initial size.
- * Note: @p defAllocMode is not validated here (consistent with
- * #xmlSecPtrListSetDefaultAllocMode); an invalid value is rejected with an
- * error when a buffer actually grows (the allocation mode is validated at
- * use time by xmlSecBufferSetMaxSize()). If @p defInitialSize is zero then
- * the assertion fails, an error is reported through the error callback and
- * both globals are left unchanged.
- * @param defAllocMode the new default buffer allocation mode.
- * @param defInitialSize the new default buffer minimal initial size.
- */
-void
-xmlSecBufferSetDefaultAllocMode(xmlSecAllocMode defAllocMode, xmlSecSize defInitialSize) {
-    xmlSecAssert(defInitialSize > 0);
-
-    gAllocMode = defAllocMode;
-    gInitialSize = defInitialSize;
 }
 
 /**
@@ -150,7 +125,7 @@ xmlSecBufferInitialize(xmlSecBufferPtr buf, xmlSecSize size) {
 
     buf->data = NULL;
     buf->size = buf->maxSize = 0;
-    buf->allocMode = gAllocMode;
+    buf->allocMode = xmlSecAllocModeGetDefault();
     buf->flags = 0;
 
     return(xmlSecBufferSetMaxSize(buf, size));
@@ -337,35 +312,30 @@ xmlSecBufferGetMaxSize(xmlSecBufferPtr buf) {
 int
 xmlSecBufferSetMaxSize(xmlSecBufferPtr buf, xmlSecSize size) {
     xmlSecByte* newData;
-    xmlSecSize newSize = 0;
+    xmlSecSize newSize;
 
     xmlSecAssert2(buf != NULL, -1);
+
+    /* check if we have enough space already */
     if(size <= buf->maxSize) {
         return(0);
     }
 
     /* determine the new buffer size based on the allocation mode */
-    switch(buf->allocMode) {
-    case xmlSecAllocModeExact:
-        if(size > XMLSEC_SIZE_MAX - 8) {
-            xmlSecInvalidSizeMoreThanError("size", size, (XMLSEC_SIZE_MAX - 8), NULL);
+    newSize = buf->maxSize;
+    while(newSize < size) {
+        xmlSecSize tmpSize = xmlSecAllocModeGrowSize(
+            buf->allocMode,
+            newSize,
+            XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA,
+            XMLSEC_BUFFER_GROW_MAX_SIZE_DELTA
+        );
+        if(tmpSize == 0) {
+            xmlSecInternalError("xmlSecAllocModeGrowSize", NULL);
             return(-1);
         }
-        newSize = size + 8;
-        break;
-    case xmlSecAllocModeDouble:
-        if(size > ((XMLSEC_SIZE_MAX - 32) / 2)) {
-            xmlSecInvalidSizeMoreThanError("size", size, ((XMLSEC_SIZE_MAX - 32) / 2), NULL);
-            return(-1);
-        }
-        newSize = 2 * size + 32;
-        break;
-    default:
-        xmlSecUnsupportedEnumValueError("alloc mode", buf->allocMode, NULL);
-        return(-1);
-    }
-    if(newSize < gInitialSize) {
-        newSize = gInitialSize;
+        xmlSecAssert2(newSize < tmpSize, -1);
+        newSize = tmpSize;
     }
 
     /* allocate or reallocate the buffer to the new size */
@@ -399,6 +369,42 @@ xmlSecBufferSetMaxSize(xmlSecBufferPtr buf, xmlSecSize size) {
     }
 
     /* success */
+    return(0);
+}
+
+/**
+ * @brief Gets the buffer memory allocation mode.
+ * @details Returns the allocation mode that controls how @p buf grows (see
+ * #xmlSecAllocModeGrowSize); it is the project-wide default captured when @p buf
+ * was initialized (see #xmlSecAllocModeSetDefault) unless it was changed
+ * afterwards with #xmlSecBufferSetAllocMode.
+ * @param buf the pointer to buffer object.
+ * @return the buffer memory allocation mode or #xmlSecAllocModeInvalid if
+ * @p buf is NULL.
+ */
+xmlSecAllocMode
+xmlSecBufferGetAllocMode(xmlSecBufferPtr buf) {
+    xmlSecAssert2(buf != NULL, xmlSecAllocModeInvalid);
+
+    return(buf->allocMode);
+}
+
+/**
+ * @brief Sets the buffer memory allocation mode.
+ * @details Sets the allocation mode that controls how @p buf grows (see
+ * #xmlSecAllocModeGrowSize); it affects only subsequent growth, the buffer is not
+ * reallocated here. Note: @p allocMode is not validated, an invalid value is
+ * rejected with an error when the buffer actually grows (the allocation mode
+ * is validated at use time, as with #xmlSecAllocModeSetDefault).
+ * @param buf the pointer to buffer object.
+ * @param allocMode the new memory allocation mode.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecBufferSetAllocMode(xmlSecBufferPtr buf, xmlSecAllocMode allocMode) {
+    xmlSecAssert2(buf != NULL, -1);
+
+    buf->allocMode = allocMode;
     return(0);
 }
 
@@ -610,9 +616,6 @@ xmlSecBufferReverse(xmlSecBufferPtr buf) {
  * @details Appends the content of the file @p filename to the data the buffer
  * already holds (the buffer is not emptied first, unlike
  * #xmlSecBufferHexRead or #xmlSecBufferBase64NodeContentRead).
- * The buffer's allocation mode is permanently switched to
- * #xmlSecAllocModeDouble (fast growth for the appended data) and is not
- * restored afterwards.
  *
  * @param buf the pointer to buffer object.
  * @param filename the filename.
@@ -634,9 +637,6 @@ xmlSecBufferReadFile(xmlSecBufferPtr buf, const char* filename) {
 
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(filename != NULL, -1);
-
-    /* we plan to append to the buffer so make sure it's fast */
-    buf->allocMode = xmlSecAllocModeDouble;
 
 #ifndef _MSC_VER
     f = fopen(filename, "rb");
@@ -987,9 +987,6 @@ static int      xmlSecBufferIOCloseCallback                     (void* context);
  * @brief Creates a LibXML output buffer to store data in @p buf.
  * @details Creates new LibXML output buffer to store data in the @p buf. Caller is
  * responsible for destroying @p buf when processing is done.
- * The buffer's allocation mode is permanently switched to
- * #xmlSecAllocModeDouble (fast growth for the appended data) and is not
- * restored afterwards.
  *
  * @param buf the pointer to buffer.
  * @return pointer to newly allocated output buffer or NULL if an error
@@ -1002,9 +999,6 @@ static int      xmlSecBufferIOCloseCallback                     (void* context);
 xmlOutputBufferPtr
 xmlSecBufferCreateOutputBuffer(xmlSecBufferPtr buf) {
     xmlSecAssert2(buf != NULL, NULL);
-
-    /* we plan to append to the buffer so make sure it's fast */
-    buf->allocMode = xmlSecAllocModeDouble;
 
     /* the callbacks have exactly the xmlOutputWriteCallback /
      * xmlOutputCloseCallback signatures (casting the xmlSecBufferPtr-typed

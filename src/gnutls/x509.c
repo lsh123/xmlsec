@@ -466,18 +466,16 @@ xmlSecGnuTLSKeyDataX509Duplicate(xmlSecKeyDataPtr dst, xmlSecKeyDataPtr src) {
     xmlSecAssert2(ctxDst != NULL, -1);
 
     /* copy certsList */
-    xmlSecPtrListEmpty(&(ctxDst->certsList));
-    ret = xmlSecPtrListCopy(&(ctxDst->certsList), &(ctxSrc->certsList));
+    ret = xmlSecPtrListCopyAndReplace(&(ctxDst->certsList), &(ctxSrc->certsList));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopy(certsList)", NULL);
+        xmlSecInternalError("xmlSecPtrListCopyAndReplace(certsList)", NULL);
         return(-1);
     }
 
     /* copy crlsList */
-    xmlSecPtrListEmpty(&(ctxDst->crlsList));
-    ret = xmlSecPtrListCopy(&(ctxDst->crlsList), &(ctxSrc->crlsList));
+    ret = xmlSecPtrListCopyAndReplace(&(ctxDst->crlsList), &(ctxSrc->crlsList));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopy(crlsList)", NULL);
+        xmlSecInternalError("xmlSecPtrListCopyAndReplace(crlsList)", NULL);
         return(-1);
     }
 

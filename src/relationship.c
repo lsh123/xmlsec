@@ -21,7 +21,7 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 

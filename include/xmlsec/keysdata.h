@@ -35,24 +35,15 @@ extern "C" {
  *
  *****************************************************************************/
 /**
- * @brief Pointer to #xmlSecKeyDataKlass.
- */
-typedef const struct _xmlSecKeyDataKlass                *xmlSecKeyDataId;
-/**
  * @brief Pointer to #xmlSecKeyDataStoreKlass.
  */
 typedef const struct _xmlSecKeyDataStoreKlass           *xmlSecKeyDataStoreId;
 
-/**
- * @brief The "unknown" id.
- */
-#define xmlSecKeyDataIdUnknown                  ((xmlSecKeyDataId)NULL)
 
 /**
  * @brief The "unknown" id.
  */
-#define xmlSecKeyDataStoreIdUnknown             ((xmlSecKeyDataStoreId)NULL)
-
+#define xmlSecKeyDataStoreIdUnknown                     ((xmlSecKeyDataStoreId)NULL)
 
 
 /******************************************************************************
@@ -150,7 +141,7 @@ typedef unsigned int                                    xmlSecKeyDataUsage;
  * @brief The key data type.
  * @details The key data type (public/private, session/permanent, etc.).
  */
-typedef unsigned int                            xmlSecKeyDataType;
+typedef unsigned int                                    xmlSecKeyDataType;
 
 /**
  * @brief The key data type is unknown (same as none).
@@ -225,26 +216,25 @@ typedef enum {
 
 /******************************************************************************
  *
- * Global xmlSecKeyDataIds methods
+ * xmlSecKeyDataId
  *
  *****************************************************************************/
+
+ /**
+ * @brief Pointer to #xmlSecKeyDataKlass.
+ */
+typedef const struct _xmlSecKeyDataKlass                *xmlSecKeyDataId;
+
+/**
+ * @brief The "unknown" id.
+ */
+#define xmlSecKeyDataIdUnknown                          ((xmlSecKeyDataId)NULL)
+
+
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecKeyDataIdsGet             (void);
 XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetEnabled      (void);
-XMLSEC_EXPORT int               xmlSecKeyDataIdsInit            (void);
-XMLSEC_EXPORT void              xmlSecKeyDataIdsShutdown        (void);
-XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDefault (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegister        (xmlSecKeyDataId id);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByNode
-                                                                (const xmlChar* nodeName,
-                                                                 const xmlChar* nodeNs,
-                                                                 xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByHref
-                                                                (const xmlChar* href,
-                                                                 xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* name,
-                                                                 xmlSecKeyDataUsage usage);
-
 
 /******************************************************************************
  *
@@ -254,16 +244,9 @@ XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* 
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataCreate             (xmlSecKeyDataId id);
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataDuplicate          (xmlSecKeyDataPtr data);
 XMLSEC_EXPORT void              xmlSecKeyDataDestroy            (xmlSecKeyDataPtr data);
-XMLSEC_EXPORT int               xmlSecKeyDataGenerate           (xmlSecKeyDataPtr data,
-                                                                 xmlSecSize sizeBits,
-                                                                 xmlSecKeyDataType type);
+
 XMLSEC_EXPORT xmlSecKeyDataType xmlSecKeyDataGetType            (xmlSecKeyDataPtr data);
 XMLSEC_EXPORT xmlSecSize        xmlSecKeyDataGetSize            (xmlSecKeyDataPtr data);
-
-XMLSEC_EXPORT void              xmlSecKeyDataDebugDump          (xmlSecKeyDataPtr data,
-                                                                  FILE* output);
-XMLSEC_EXPORT void              xmlSecKeyDataDebugXmlDump       (xmlSecKeyDataPtr data,
-                                                                  FILE* output);
 
 XMLSEC_EXPORT int               xmlSecKeyDataXmlRead            (xmlSecKeyDataId id,
                                                                  xmlSecKeyPtr key,
@@ -279,74 +262,16 @@ XMLSEC_EXPORT int               xmlSecKeyDataBinRead            (xmlSecKeyDataId
                                                                  const xmlSecByte* buf,
                                                                  xmlSecSize bufSize,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
-
 XMLSEC_EXPORT int               xmlSecKeyDataBinWrite           (xmlSecKeyDataId id,
                                                                  xmlSecKeyPtr key,
                                                                  xmlSecByte** buf,
                                                                  xmlSecSize* bufSize,
                                                                  xmlSecKeyInfoCtxPtr keyInfoCtx);
 
-
-/******************************************************************************
- *
- * Key Data list
- *
- *****************************************************************************/
-/**
- * @brief The key data list klass id.
- */
-#define xmlSecKeyDataListId     xmlSecKeyDataListGetKlass()
-XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataListGetKlass       (void);
-
-/******************************************************************************
- *
- * Key Data Ids list
- *
- *****************************************************************************/
-/**
- * @brief The key data ids list klass id.
- */
-#define xmlSecKeyDataIdListId   xmlSecKeyDataIdListGetKlass()
-XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataIdListGetKlass     (void);
-XMLSEC_EXPORT int               xmlSecKeyDataIdListFind         (xmlSecPtrListPtr list,
-                                                                 xmlSecKeyDataId dataId);
-XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId xmlSecKeyDataIdListFindByNode
-                                                                (xmlSecPtrListPtr list,
-                                                                 const xmlChar* nodeName,
-                                                                 const xmlChar* nodeNs,
-                                                                 xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId   xmlSecKeyDataIdListFindByHref
-                                                                (xmlSecPtrListPtr list,
-                                                                 const xmlChar* href,
-                                                                 xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId   xmlSecKeyDataIdListFindByName
-                                                                (xmlSecPtrListPtr list,
-                                                                 const xmlChar* name,
-                                                                 xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT void              xmlSecKeyDataIdListDebugDump    (xmlSecPtrListPtr list,
+XMLSEC_EXPORT void              xmlSecKeyDataDebugDump          (xmlSecKeyDataPtr data,
                                                                  FILE* output);
-XMLSEC_EXPORT void              xmlSecKeyDataIdListDebugXmlDump (xmlSecPtrListPtr list,
+XMLSEC_EXPORT void              xmlSecKeyDataDebugXmlDump       (xmlSecKeyDataPtr data,
                                                                  FILE* output);
-
-
-/******************************************************************************
- *
- * xmlSecKeyDataStore
- *
- *****************************************************************************/
-XMLSEC_EXPORT xmlSecKeyDataStorePtr xmlSecKeyDataStoreCreate    (xmlSecKeyDataStoreId id);
-XMLSEC_EXPORT void              xmlSecKeyDataStoreDestroy       (xmlSecKeyDataStorePtr store);
-
-/******************************************************************************
- *
- * Key Data Store list
- *
- *****************************************************************************/
-/**
- * @brief The key data store list id (klass).
- */
-#define xmlSecKeyDataStorePtrListId     xmlSecKeyDataStorePtrListGetKlass()
-XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataStorePtrListGetKlass       (void);
 
 /******************************************************************************
  *
@@ -355,14 +280,6 @@ XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataStorePtrListGetKlass       (void);
  *****************************************************************************/
 XMLSEC_EXPORT void              xmlSecImportSetPersistKey               (void);
 XMLSEC_EXPORT int               xmlSecImportGetPersistKey               (void);
-
-
-/******************************************************************************
- *
- * DEPRECATED
- *
- *****************************************************************************/
-XMLSEC_EXPORT XMLSEC_DEPRECATED const xmlChar*    xmlSecKeyDataGetIdentifier      (xmlSecKeyDataPtr data);
 
 /******************************************************************************
  *

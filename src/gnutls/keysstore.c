@@ -14,6 +14,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/private/keymngr.h>
 #include <xmlsec/private.h>
 
 #include <xmlsec/gnutls/crypto.h>

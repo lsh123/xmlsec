@@ -89,11 +89,11 @@ static int                  xmlSecGnuTLSX509StoreVerifyCert             (xmlSecG
                                                                          xmlSecSize trusted_size,
                                                                          gnutls_x509_crl_t* crls,
                                                                          xmlSecSize crls_size,
-                                                                         const xmlSecKeyInfoCtx* keyInfoCtx);
+                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 static int                  xmlSecGnuTLSX509StoreVerifyCrlInternal      (xmlSecKeyDataStorePtr store,
                                                                          gnutls_x509_crl_t crl,
                                                                          xmlSecPtrListPtr extra_certs,
-                                                                         const xmlSecKeyInfoCtx* keyInfoCtx);
+                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 
 
 /**
@@ -440,7 +440,7 @@ xmlSecGnuTLSX509StoreGetTrustedCerts(xmlSecGnuTLSX509StoreCtxPtr ctx,
  */
 static time_t
 xmlSecGnuTLSX509StoreGetCrlVerificationTime(
-    const xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     const xmlChar* storeName
 ) {
     time_t verification_time;
@@ -466,7 +466,7 @@ xmlSecGnuTLSX509StoreGetCrls(
     xmlSecGnuTLSX509StoreCtxPtr ctx,
     xmlSecPtrListPtr extra_crls,
     xmlSecPtrListPtr extra_certs,
-    const xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     gnutls_x509_crl_t** crls, xmlSecSize* crls_size
 ) {
     gnutls_x509_crl_t* res;
@@ -616,7 +616,7 @@ xmlSecGnuTLSX509StoreGetCertsChain(xmlSecGnuTLSX509StoreCtxPtr ctx, gnutls_x509_
 }
 
 static int
-xmlSecGnuTLSX509GetVerificationFlags(const xmlSecKeyInfoCtx* keyInfoCtx, unsigned int * flags)
+xmlSecGnuTLSX509GetVerificationFlags(xmlSecKeyInfoCtxPtr keyInfoCtx, unsigned int * flags)
 {
     xmlSecAssert2(keyInfoCtx != NULL, -1);
     xmlSecAssert2(flags != NULL, -1);
@@ -661,7 +661,7 @@ xmlSecGnuTLSX509StoreVerifyIssuerCert(
     xmlSecGnuTLSX509StoreCtxPtr ctx,
     gnutls_x509_crt_t issuer_cert,
     xmlSecPtrListPtr extra_certs,
-    const xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     gnutls_x509_crt_t* certs_chain = NULL;
     xmlSecSize certs_chain_size, certs_chain_cur_size = 0;
@@ -749,7 +749,7 @@ xmlSecGnuTLSX509StoreVerifyCert(xmlSecGnuTLSX509StoreCtxPtr ctx,
     gnutls_x509_crt_t* certs_chain, xmlSecSize certs_chain_size,
     gnutls_x509_crt_t* trusted, xmlSecSize trusted_size,
     gnutls_x509_crl_t* crls, xmlSecSize crls_size,
-    const xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     unsigned int certs_chain_len, trusted_len, crls_len;
     unsigned int flags = 0;
@@ -991,7 +991,7 @@ xmlSecGnuTLSX509StoreVerify(
     xmlSecKeyDataStorePtr store,
     xmlSecPtrListPtr certs,
     xmlSecPtrListPtr crls,
-    const xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecGnuTLSX509StoreCtxPtr ctx;
     gnutls_x509_crt_t res = NULL;
@@ -1179,7 +1179,7 @@ xmlSecGnuTLSX509StoreAdoptCrl(xmlSecKeyDataStorePtr store, gnutls_x509_crl_t crl
 static int
 xmlSecGnuTLSX509StoreVerifyCrlTimeValidity(
     gnutls_x509_crl_t crl,
-    const xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     const xmlChar* storeName
 ) {
     time_t this_update, next_update, verification_time;
@@ -1261,7 +1261,7 @@ static int
 xmlSecGnuTLSX509StoreVerifyCrlWithIssuer(
     gnutls_x509_crl_t crl,
     gnutls_x509_crt_t issuer_cert,
-    const xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     const xmlChar* storeName,
     unsigned int* verify_result
 ) {
@@ -1319,7 +1319,7 @@ xmlSecGnuTLSX509StoreVerifyCrlSignature(
     xmlSecGnuTLSX509StoreCtxPtr ctx,
     gnutls_x509_crl_t crl,
     xmlSecPtrListPtr extra_certs,
-    const xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     const xmlChar* storeName
 ) {
     xmlSecPtrListPtr certs_lists[3];
@@ -1532,7 +1532,7 @@ xmlSecGnuTLSX509StoreVerifyCrlInternal(
     xmlSecKeyDataStorePtr store,
     gnutls_x509_crl_t crl,
     xmlSecPtrListPtr extra_certs,
-    const xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecGnuTLSX509StoreCtxPtr ctx;
     int ret;

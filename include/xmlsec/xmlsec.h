@@ -147,15 +147,41 @@ XMLSEC_EXPORT xmlSecSize                        xmlSecAllocModeGrowSize         
  * Forward declarations
  *
  *****************************************************************************/
-typedef struct _xmlSecNodeSet                   xmlSecNodeSet, *xmlSecNodeSetPtr;
-typedef struct _xmlSecKeyData                   xmlSecKeyData, *xmlSecKeyDataPtr;
+
+/**
+ * @brief Pointer to key data.
+ */
+typedef struct _xmlSecKeyData       *xmlSecKeyDataPtr;
+
+/**
+ * @brief The pointer to key requirements information.
+ */
+ typedef struct _xmlSecKeyReq       *xmlSecKeyReqPtr;
+
+/**
+ * @brief The pointer to key.
+ */
+typedef struct _xmlSecKey           *xmlSecKeyPtr;
+
+/**
+ * @brief Pointer to dsig:KeyInfo node processing context.
+ */
+typedef struct _xmlSecKeyInfoCtx    *xmlSecKeyInfoCtxPtr;
+
+/**
+ * Pointer to dsig:Transform node processor.
+ */
+typedef struct _xmlSecTransform     *xmlSecTransformPtr;
+
+/**
+ * @brief Pointer to dsig:Transforms node processing context.
+ */
+typedef struct _xmlSecTransformCtx  *xmlSecTransformCtxPtr;
+
+
 typedef struct _xmlSecKeyDataStore              xmlSecKeyDataStore, *xmlSecKeyDataStorePtr;
-typedef struct _xmlSecKeyInfoCtx                xmlSecKeyInfoCtx, *xmlSecKeyInfoCtxPtr;
-typedef struct _xmlSecKey                       xmlSecKey, *xmlSecKeyPtr;
 typedef struct _xmlSecKeyStore                  xmlSecKeyStore, *xmlSecKeyStorePtr;
 typedef struct _xmlSecKeysMngr                  xmlSecKeysMngr, *xmlSecKeysMngrPtr;
-typedef struct _xmlSecTransform                 xmlSecTransform, *xmlSecTransformPtr;
-typedef struct _xmlSecTransformCtx              xmlSecTransformCtx, *xmlSecTransformCtxPtr;
 
 #ifndef XMLSEC_NO_XMLDSIG
 typedef struct _xmlSecDSigCtx                   xmlSecDSigCtx, *xmlSecDSigCtxPtr;

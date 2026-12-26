@@ -15,11 +15,13 @@
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
 #include <xmlsec/keys.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/private/keymngr.h>
 #include <xmlsec/x509.h>
 
 /******************************************************************************

@@ -21,6 +21,7 @@
 #include <xmlsec/private/bn.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>

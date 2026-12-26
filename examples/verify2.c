@@ -42,7 +42,7 @@
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/crypto.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/transforms_ctx.h>
 
 xmlSecKeysMngrPtr load_keys(char** files, int files_size);
 int verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file);

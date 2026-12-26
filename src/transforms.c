@@ -53,10 +53,11 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/io.h>
 #include <xmlsec/parser.h>
@@ -1021,7 +1022,7 @@ xmlSecTransformCheckNonEmptyInput(xmlSecTransformPtr transform, xmlSecTransformC
  * is accepted: there is nothing to verify for such a klass.
  */
 /* the declaration is in transform_helpers.h: this function is shared with
- * the transforms chain context code in transform_ctx.c */
+ * the transforms chain context code in transforms_ctx.c */
 int
 xmlSecTransformCheckFinished(xmlSecTransformPtr transform) {
     xmlSecSize size;

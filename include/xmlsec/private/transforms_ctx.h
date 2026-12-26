@@ -5,8 +5,8 @@
  *
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-#ifndef XMLSEC_PRIVATE_TRANSFORM_CTX_H
-#define XMLSEC_PRIVATE_TRANSFORM_CTX_H
+#ifndef XMLSEC_PRIVATE_TRANSFORMS_CTX_H
+#define XMLSEC_PRIVATE_TRANSFORMS_CTX_H
 
 /* Private file warning */
 #ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
@@ -30,7 +30,7 @@ extern "C" {
 /**
  * @brief The transform execution context.
  */
-struct _xmlSecTransformCtx {
+typedef struct _xmlSecTransformCtx {
     /* user settings */
     void*                                       userData;  /**< the pointer to user data (xmlsec and xmlsec-crypto never touch this). */
     unsigned int                                flags;  /**< the bit mask flags to control transforms execution. */
@@ -57,7 +57,7 @@ struct _xmlSecTransformCtx {
 
     /* for the future */
     void*                                       reserved0;  /**< reserved for the future. */
-};
+} xmlSecTransformCtx;
 
 XMLSEC_EXPORT int                       xmlSecTransformCtxInitialize    (xmlSecTransformCtxPtr ctx);
 XMLSEC_EXPORT void                      xmlSecTransformCtxFinalize      (xmlSecTransformCtxPtr ctx);
@@ -159,4 +159,4 @@ XMLSEC_EXPORT int                       xmlSecTransformCtxExtraKeyDataAdopt     
 }
 #endif /* __cplusplus */
 
-#endif /* XMLSEC_PRIVATE_TRANSFORM_CTX_H */
+#endif /* XMLSEC_PRIVATE_TRANSFORMS_CTX_H */

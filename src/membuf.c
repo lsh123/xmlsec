@@ -141,7 +141,6 @@ xmlSecTransformMemBufInitialize(xmlSecTransformPtr transform) {
         xmlSecInternalError("xmlSecBufferInitialize", xmlSecTransformGetName(transform));
         return(-1);
     }
-    buffer->allocMode = xmlSecAllocModeDouble; /* this buffer might need to grow to accommodate all the data pushed through the transform */
 
     /* done */
     return(0);

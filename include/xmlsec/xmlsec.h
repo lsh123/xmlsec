@@ -119,6 +119,31 @@ typedef unsigned char                           xmlSecByte;
 
 /******************************************************************************
  *
+ * Allocation mode: buffers, lists, ... memory growth strategy
+ *
+ *****************************************************************************/
+
+/**
+ * @brief The memory allocation mode.
+ * @details The memory allocation mode (used by xmlSecBuffer, xmlSecPtrList,
+ * xmlSecPtrHashSet, and xmlSecPtrHashMap).
+ */
+typedef enum {
+    xmlSecAllocModeInvalid = 0, /**< the invalid memory allocation mode; the allocation mode getters return it when their object is NULL. */
+    xmlSecAllocModeExact,       /**< the memory allocation mode that minimizes total allocated memory size. */
+    xmlSecAllocModeDouble,      /**< the memory allocation mode that tries to minimize the number of malloc calls. */
+    xmlSecAllocModeOneAndHalf   /**< the memory allocation mode that grows the allocation by 1.5x, a trade-off between #xmlSecAllocModeExact and #xmlSecAllocModeDouble. */
+} xmlSecAllocMode;
+
+XMLSEC_EXPORT xmlSecAllocMode                   xmlSecAllocModeGetDefault       (void);
+XMLSEC_EXPORT void                              xmlSecAllocModeSetDefault       (xmlSecAllocMode allocMode);
+XMLSEC_EXPORT xmlSecSize                        xmlSecAllocModeGrowSize         (xmlSecAllocMode allocMode,
+                                                                                 xmlSecSize size,
+                                                                                 xmlSecSize minDelta,
+                                                                                 xmlSecSize maxDelta);
+
+/******************************************************************************
+ *
  * Forward declarations
  *
  *****************************************************************************/

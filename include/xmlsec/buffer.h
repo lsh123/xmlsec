@@ -28,24 +28,10 @@ extern "C" {
 #endif /* __cplusplus */
 
 /**
- * @brief The memory allocation mode.
- * @details The memory allocation mode (used by xmlSecBuffer and xmlSecPtrList).
- */
-typedef enum {
-    xmlSecAllocModeExact = 0,   /**< the memory allocation mode that minimizes total allocated memory size. */
-    xmlSecAllocModeDouble       /**< the memory allocation mode that tries to minimize the number of malloc calls. */
-} xmlSecAllocMode;
-
-
-/**
  * @brief Pointer to xmlSecBuffer.
  */
 typedef struct _xmlSecBuffer    *xmlSecBufferPtr;
 
-
-
-XMLSEC_EXPORT void              xmlSecBufferSetDefaultAllocMode (xmlSecAllocMode defAllocMode,
-                                                                 xmlSecSize defInitialSize);
 
 XMLSEC_EXPORT xmlSecBufferPtr   xmlSecBufferCreate              (xmlSecSize size);
 XMLSEC_EXPORT void              xmlSecBufferDestroy             (xmlSecBufferPtr buf);
@@ -62,6 +48,9 @@ XMLSEC_EXPORT int               xmlSecBufferSetSize             (xmlSecBufferPtr
 XMLSEC_EXPORT xmlSecSize        xmlSecBufferGetMaxSize          (xmlSecBufferPtr buf);
 XMLSEC_EXPORT int               xmlSecBufferSetMaxSize          (xmlSecBufferPtr buf,
                                                                  xmlSecSize size);
+XMLSEC_EXPORT xmlSecAllocMode   xmlSecBufferGetAllocMode        (xmlSecBufferPtr buf);
+XMLSEC_EXPORT int               xmlSecBufferSetAllocMode        (xmlSecBufferPtr buf,
+                                                                 xmlSecAllocMode allocMode);
 XMLSEC_EXPORT void              xmlSecBufferEmpty               (xmlSecBufferPtr buf);
 XMLSEC_EXPORT void              xmlSecBufferSwap                (xmlSecBufferPtr buf1,
                                                                  xmlSecBufferPtr buf2);

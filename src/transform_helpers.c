@@ -929,12 +929,12 @@ xmlSecTransformKAMCreateKdfKey(xmlSecTransformKAMPtr params, xmlSecBufferPtr sec
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
-        xmlSecInternalError("xmlSecKeyCreate", xmlSecKeyDataKlassGetName(keyId));
+        xmlSecInternalError("xmlSecKeyCreate", xmlSecKeyDataIdGetName(keyId));
         return(NULL);
     }
     ret = xmlSecKeyDataBinRead(keyId, key, secretData, secretSize, &(params->kdfKeyInfoCtx));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataBinRead", xmlSecKeyDataKlassGetName(keyId));
+        xmlSecInternalError("xmlSecKeyDataBinRead", xmlSecKeyDataIdGetName(keyId));
         xmlSecKeyDestroy(key);
         return(NULL);
     }

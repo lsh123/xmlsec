@@ -229,8 +229,8 @@ typedef const struct _xmlSecKeyDataKlass                *xmlSecKeyDataId;
 #define xmlSecKeyDataIdUnknown                          ((xmlSecKeyDataId)NULL)
 
 /* field accessors (the xmlSecKeyDataKlass struct itself is defined in the private header) */
-XMLSEC_EXPORT const xmlChar*    xmlSecKeyDataKlassGetName     (xmlSecKeyDataId klass);
-XMLSEC_EXPORT const xmlChar*    xmlSecKeyDataKlassGetHref     (xmlSecKeyDataId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecKeyDataIdGetName          (xmlSecKeyDataId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecKeyDataIdGetHref          (xmlSecKeyDataId klass);
 
 XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllRegistered(void);
 XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllEnabled   (void);

@@ -281,8 +281,6 @@ XMLSEC_EXPORT int               xmlSecDSigReferenceCtxSetUserData   (xmlSecDSigR
                                                                      void* userData);
 XMLSEC_EXPORT xmlSecDSigReferenceOrigin xmlSecDSigReferenceCtxGetOrigin
                                                                     (xmlSecDSigReferenceCtxPtr dsigRefCtx);
-XMLSEC_EXPORT int               xmlSecDSigReferenceCtxSetOrigin     (xmlSecDSigReferenceCtxPtr dsigRefCtx,
-                                                                     xmlSecDSigReferenceOrigin origin);
 XMLSEC_EXPORT xmlSecTransformCtxPtr xmlSecDSigReferenceCtxGetTransformCtx
                                                                     (xmlSecDSigReferenceCtxPtr dsigRefCtx);
 XMLSEC_EXPORT xmlSecTransformPtr xmlSecDSigReferenceCtxGetDigestMethod

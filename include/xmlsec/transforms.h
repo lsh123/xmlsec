@@ -50,8 +50,10 @@ typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
 #define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
 
 /* field accessors (the xmlSecTransformKlass struct itself is defined in the private header) */
-XMLSEC_EXPORT const xmlChar*    xmlSecTransformKlassGetName     (xmlSecTransformId klass);
-XMLSEC_EXPORT const xmlChar*    xmlSecTransformKlassGetHref     (xmlSecTransformId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetName     (xmlSecTransformId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetHref     (xmlSecTransformId klass);
+
+XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetRegistered(void);
 
 /******************************************************************************
  *

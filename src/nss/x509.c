@@ -679,13 +679,13 @@ xmlSecNssKeyDataX509XmlRead(
 
     data = xmlSecKeyDataCreate(xmlSecNssKeyDataX509Id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecNssKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecNssKeyDataX509Id)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     ret = xmlSecKeyDataX509XmlRead(key, data, node, keyInfoCtx, xmlSecNssKeyDataX509Read);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataX509XmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataX509XmlRead", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
@@ -693,7 +693,7 @@ xmlSecNssKeyDataX509XmlRead(
     /* try to extract the key from certificates */
     ret = xmlSecNssVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssVerifyAndAdoptX509KeyData", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     } else if(ret != 1) {
@@ -752,7 +752,7 @@ xmlSecNssKeyDataX509XmlWrite(
         xmlSecNssKeyDataX509Write, &context);
     if(ret < 0) {
         xmlSecInternalError3("xmlSecKeyDataX509XmlWrite",
-            xmlSecKeyDataKlassGetName(id),
+            xmlSecKeyDataIdGetName(id),
             "crtSize=" XMLSEC_SIZE_FMT "; crlSize=" XMLSEC_SIZE_FMT,
             context.crtSize, context.crlSize);
         return(-1);
@@ -1774,14 +1774,14 @@ xmlSecNssKeyDataRawX509CertBinRead(
 
     data = xmlSecKeyDataCreate(xmlSecNssKeyDataX509Id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecNssKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecNssKeyDataX509Id)", xmlSecKeyDataIdGetName(id));
         CERT_DestroyCertificate(cert);
         return(-1);
     }
 
     ret = xmlSecNssKeyDataX509AdoptCert(data, cert);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssKeyDataX509AdoptCert", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssKeyDataX509AdoptCert", xmlSecKeyDataIdGetName(id));
         CERT_DestroyCertificate(cert);
         xmlSecKeyDataDestroy(data);
         return(-1);
@@ -1790,7 +1790,7 @@ xmlSecNssKeyDataRawX509CertBinRead(
 
     ret = xmlSecNssVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssVerifyAndAdoptX509KeyData", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     } else if(ret != 1) {

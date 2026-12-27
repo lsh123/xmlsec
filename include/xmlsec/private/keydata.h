@@ -48,24 +48,24 @@ struct _xmlSecEnabledKeyData {
     xmlHashTablePtr        byNode;  /**< klasses indexed by (dataNodeName, dataNodeNs); NULL until initialized. */
 };
 
-XMLSEC_EXPORT xmlSecEnabledKeyDataPtr xmlSecEnabledKeyDataCreate (void);
-XMLSEC_EXPORT void              xmlSecEnabledKeyDataDestroy (xmlSecEnabledKeyDataPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataInitialize(xmlSecEnabledKeyDataPtr list);
-XMLSEC_EXPORT void              xmlSecEnabledKeyDataFinalize  (xmlSecEnabledKeyDataPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataAdd       (xmlSecEnabledKeyDataPtr list,
-                                                                    xmlSecKeyDataId dataId);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataClear     (xmlSecEnabledKeyDataPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataIsEmpty   (xmlSecEnabledKeyDataPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataCopy      (xmlSecEnabledKeyDataPtr dst,
-                                                                    xmlSecEnabledKeyDataPtr src);
-XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecEnabledKeyDataGetList   (xmlSecEnabledKeyDataPtr list);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataFindByNode(xmlSecEnabledKeyDataPtr list,
-                                                                    const xmlChar* nodeName,
-                                                                    const xmlChar* nodeNs,
-                                                                    xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataFindByHref(xmlSecEnabledKeyDataPtr list,
-                                                                    const xmlChar* href,
-                                                                    xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecEnabledKeyDataPtr xmlSecEnabledKeyDataCreate(void);
+XMLSEC_EXPORT void              xmlSecEnabledKeyDataDestroy     (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataInitialize  (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT void              xmlSecEnabledKeyDataFinalize    (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataAdd         (xmlSecEnabledKeyDataPtr list,
+                                                                 xmlSecKeyDataId dataId);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataClear       (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataIsEmpty     (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataCopy        (xmlSecEnabledKeyDataPtr dst,
+                                                                 xmlSecEnabledKeyDataPtr src);
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecEnabledKeyDataGetList     (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataFindByNode  (xmlSecEnabledKeyDataPtr list,
+                                                                 const xmlChar* nodeName,
+                                                                 const xmlChar* nodeNs,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataFindByHref  (xmlSecEnabledKeyDataPtr list,
+                                                                 const xmlChar* href,
+                                                                 xmlSecKeyDataUsage usage);
 
 /******************************************************************************
  *
@@ -321,7 +321,7 @@ struct _xmlSecKeyDataKlass {
  */
 #define xmlSecKeyDataGetName(data) \
         ((xmlSecKeyDataIsValid((data))) ? \
-          xmlSecKeyDataKlassGetName((data)->id) : NULL)
+          xmlSecKeyDataIdGetName((data)->id) : NULL)
 
 /**
  * @brief Macro. Returns 1 if @p data is valid.
@@ -337,6 +337,19 @@ struct _xmlSecKeyDataKlass {
          (( data )->id->klassSize >= sizeof(xmlSecKeyDataKlass)) && \
          (( data )->id->objSize >= sizeof(xmlSecKeyData)) && \
          (( data )->id->name != NULL))
+
+/**
+ * @brief Macro. Returns 1 if @p id is a valid key data klass.
+ * @details Macro. Returns 1 if @p id is not NULL, @p id->klassSize is at
+ * least sizeof(xmlSecKeyDataKlass), @p id->objSize is at least
+ * sizeof(xmlSecKeyData) and @p id->name is not NULL, or 0 otherwise.
+ * @param id the pointer to key data klass.
+ */
+#define xmlSecKeyDataKlassIsValid(id) \
+        ((( id ) != NULL) && \
+         (( id )->klassSize >= sizeof(xmlSecKeyDataKlass)) && \
+         (( id )->objSize >= sizeof(xmlSecKeyData)) && \
+         (( id )->name != NULL))
 
 /**
  * @brief Macro. Returns 1 if @p data's id equals @p dataId.

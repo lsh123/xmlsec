@@ -16,7 +16,6 @@
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
 #include <xmlsec/templates.h>
-#include <xmlsec/private/transforms.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/strings.h>
 
@@ -1943,7 +1942,7 @@ test_xmlSecTmplReferenceAddTransform(void) {
     }
 
     attr = xmlGetProp(transformNode, xmlSecAttrAlgorithm);
-    if(attr == NULL || xmlStrcmp(attr, xmlSecTransformEnvelopedId->href) != 0) {
+    if(attr == NULL || xmlStrcmp(attr, xmlSecTransformIdGetHref(xmlSecTransformEnvelopedId)) != 0) {
         testLog("Error: Transform Algorithm mismatch: '%s'\n",
                 attr ? (char*)attr : "NULL");
         xmlFree(attr);
@@ -2309,7 +2308,7 @@ test_xmlSecTmplCipherReferenceAddTransform(void) {
     }
 
     attr = xmlGetProp(transformNode, xmlSecAttrAlgorithm);
-    if(attr == NULL || xmlStrcmp(attr, xmlSecTransformEnvelopedId->href) != 0) {
+    if(attr == NULL || xmlStrcmp(attr, xmlSecTransformIdGetHref(xmlSecTransformEnvelopedId)) != 0) {
         testLog("Error: Transform Algorithm mismatch: '%s'\n",
                 attr ? (char*)attr : "NULL");
         xmlFree(attr);
@@ -2462,7 +2461,7 @@ testCreateEncKeyNode(xmlDocPtr* doc) {
         (*doc) = NULL;
         return(NULL);
     }
-    if(xmlSetProp(cur, xmlSecAttrAlgorithm, xmlSecTransformExclC14NId->href) == NULL) {
+    if(xmlSetProp(cur, xmlSecAttrAlgorithm, xmlSecTransformIdGetHref(xmlSecTransformExclC14NId)) == NULL) {
         xmlFreeDoc((*doc));
         (*doc) = NULL;
         return(NULL);
@@ -2985,7 +2984,7 @@ test_xmlSecTmplRetrievalMethodAddTransform(void) {
     }
 
     attr = xmlGetProp(transformNode, xmlSecAttrAlgorithm);
-    if(attr == NULL || xmlStrcmp(attr, xmlSecTransformEnvelopedId->href) != 0) {
+    if(attr == NULL || xmlStrcmp(attr, xmlSecTransformIdGetHref(xmlSecTransformEnvelopedId)) != 0) {
         testLog("Error: Transform Algorithm mismatch: '%s'\n",
                 attr ? (char*)attr : "NULL");
         xmlFree(attr);

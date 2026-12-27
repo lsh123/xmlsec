@@ -208,21 +208,21 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr ke
 
     ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* no children are expected */
     cur = xmlSecGetNextElementNode(node->children);
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* read base64 node content */
     ret = xmlSecBufferBase64NodeContentRead(&buffer, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = xmlSecBufferGetData(&buffer);
@@ -236,32 +236,32 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr ke
     /* read pubkey */
     err = gnutls_pubkey_init(&pubkey);
     if(err < 0) {
-        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     datum.data = (xmlSecByte*)data; /* for const */
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, datum.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, datum.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* check that the data is a single complete DER TLV: gnutls rejects extra
      * trailing bytes and indefinite lengths on import, but it does not enforce
      * strict DER minimal-length encoding (and accepts long-form lengths with
      * more than 4 bytes), so this check adds those requirements */
     if(xmlSecGnuTLSDerSingleTlvCheck(data, dataSize) == 0) {
-        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER TLV", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER TLV", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     err = gnutls_pubkey_import(pubkey, &datum, GNUTLS_X509_FMT_DER);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_import", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_import", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* add to key */
     keyData = xmlSecGnuTLSAsymKeyDataCreate(pubkey, NULL);
     if(keyData == NULL) {
-        xmlSecInternalError("xmlSecGnuTLSAsymKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGnuTLSAsymKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkey = NULL; /* owned by key data now */
@@ -269,7 +269,7 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr ke
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, keyData, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     keyData = NULL; /* ownership transferred to the key */
@@ -307,25 +307,25 @@ xmlSecGnuTLSKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr k
     pubkey = xmlSecGnuTLSAsymmetricKeyGetPub(key);
     if(pubkey == NULL) {
         xmlSecInvalidDataError("key value is missing or is not a GnuTLS asymmetric key data object",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* encode it */
     err = gnutls_pubkey_export2(pubkey, GNUTLS_X509_FMT_DER, &datum);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_export2", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_export2", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if((datum.data == NULL) || (datum.size <= 0)) {
-        xmlSecInternalError("gnutls_pubkey_export2", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("gnutls_pubkey_export2", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* write to XML */
     content = xmlSecBase64Encode(datum.data, datum.size, xmlSecBase64GetDefaultLineSize());
     if(content == NULL) {
-        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecNodeAddContent(node, content);

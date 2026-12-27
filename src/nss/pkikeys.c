@@ -846,13 +846,13 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
 
     arena = PORT_NewArena(DER_DEFAULT_CHUNKSIZE);
     if(arena == NULL) {
-        xmlSecNssError("PORT_NewArena", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("PORT_NewArena", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     pubkey = (SECKEYPublicKey *)PORT_ArenaZAlloc(arena, sizeof(SECKEYPublicKey));
     if(pubkey == NULL) {
-        xmlSecNssError2("PORT_ArenaZAlloc", xmlSecKeyDataKlassGetName(id),
+        xmlSecNssError2("PORT_ArenaZAlloc", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_T_FMT, sizeof(SECKEYPublicKey));
         goto done;
     }
@@ -865,7 +865,7 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     ret = xmlSecNssGetBigNumValue(&(dsaValue->p), pubkey->arena, &(pubkey->u.dsa.params.prime));
     if(ret < 0) {
         xmlSecInternalError("xmlSecNssGetBigNumValue(p)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -873,7 +873,7 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     ret = xmlSecNssGetBigNumValue(&(dsaValue->q), pubkey->arena, &(pubkey->u.dsa.params.subPrime));
     if(ret < 0) {
         xmlSecInternalError("xmlSecNssGetBigNumValue(q)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -881,7 +881,7 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     ret = xmlSecNssGetBigNumValue(&(dsaValue->g), pubkey->arena, &(pubkey->u.dsa.params.base));
     if(ret < 0) {
         xmlSecInternalError("xmlSecNssGetBigNumValue(g)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -894,7 +894,7 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     ret = xmlSecNssGetBigNumValue(&(dsaValue->y), pubkey->arena, &(pubkey->u.dsa.publicValue));
     if(ret < 0) {
         xmlSecInternalError("xmlSecNssGetBigNumValue(y)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -906,7 +906,7 @@ xmlSecNssKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
         xmlSecInternalError("xmlSecKeyDataCreate",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -955,21 +955,21 @@ xmlSecNssKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* p */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.dsa.params.prime), &(dsaValue->p));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(p)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(p)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* q */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.dsa.params.subPrime), &(dsaValue->q));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(q)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(q)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* g */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.dsa.params.base), &(dsaValue->g));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(g)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(g)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -984,7 +984,7 @@ xmlSecNssKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* y */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.dsa.publicValue), &(dsaValue->y));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(y)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(y)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -1080,13 +1080,13 @@ xmlSecNssKeyDataRsaRead(
 
     arena = PORT_NewArena(DER_DEFAULT_CHUNKSIZE);
     if(arena == NULL) {
-        xmlSecNssError("PORT_NewArena", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("PORT_NewArena", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     pubkey = (SECKEYPublicKey *)PORT_ArenaZAlloc(arena, sizeof(SECKEYPublicKey));
     if(pubkey == NULL) {
-        xmlSecNssError2("PORT_ArenaZAlloc", xmlSecKeyDataKlassGetName(id),
+        xmlSecNssError2("PORT_ArenaZAlloc", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_T_FMT, sizeof(SECKEYPublicKey));
         goto done;
     }
@@ -1097,14 +1097,14 @@ xmlSecNssKeyDataRsaRead(
     /* Modulus */
     ret = xmlSecNssGetBigNumValue(&(rsaValue->modulus), pubkey->arena, &(pubkey->u.rsa.modulus));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssGetBigNumValue(Modulus)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssGetBigNumValue(Modulus)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* Exponent */
     ret = xmlSecNssGetBigNumValue(&(rsaValue->publicExponent), pubkey->arena, &(pubkey->u.rsa.publicExponent));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssGetBigNumValue(Exponent)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssGetBigNumValue(Exponent)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1114,7 +1114,7 @@ xmlSecNssKeyDataRsaRead(
     /* create key */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1165,14 +1165,14 @@ xmlSecNssKeyDataRsaWrite(
     /* Modulus */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.rsa.modulus), &(rsaValue->modulus));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(Modulus)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(Modulus)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* Exponent */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.rsa.publicExponent), &(rsaValue->publicExponent));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(Exponent)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(Exponent)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -1369,20 +1369,20 @@ xmlSecNssKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
      * is performed by NSS at the key use time */
     ret = xmlSecKeyDataEcPublicKeySplitComponents(ecValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataEcPublicKeySplitComponents", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataEcPublicKeySplitComponents", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* prepare and create public key */
     arena = PORT_NewArena(DER_DEFAULT_CHUNKSIZE);
     if(arena == NULL) {
-        xmlSecNssError("PORT_NewArena", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("PORT_NewArena", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     pubkey = (SECKEYPublicKey *)PORT_ArenaZAlloc(arena, sizeof(SECKEYPublicKey));
     if(pubkey == NULL) {
-        xmlSecNssError2("PORT_ArenaZAlloc", xmlSecKeyDataKlassGetName(id),
+        xmlSecNssError2("PORT_ArenaZAlloc", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_T_FMT, sizeof(SECKEYPublicKey));
         goto done;
     }
@@ -1393,35 +1393,35 @@ xmlSecNssKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     /* get curve */
     oidTag = xmlSecNssKeyDataEcGetOidTagFromOid(ecValue->curve);
     if(oidTag == SEC_OID_UNKNOWN) {
-        xmlSecInternalError2("xmlSecNssKeyDataEcGetOidTagFromOid",  xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecNssKeyDataEcGetOidTagFromOid",  xmlSecKeyDataIdGetName(id),
             "curve_oid=%s", xmlSecErrorsSafeString(ecValue->curve));
         goto done;
     }
     oidData = SECOID_FindOIDByTag(oidTag);
     if(oidData == NULL) {
-        xmlSecNssError2("SECOID_FindOIDByTag",  xmlSecKeyDataKlassGetName(id),
+        xmlSecNssError2("SECOID_FindOIDByTag",  xmlSecKeyDataIdGetName(id),
             "curve_oid=%s", xmlSecErrorsSafeString(ecValue->curve));
         goto done;
     }
     if(SECITEM_AllocItem(pubkey->arena, &ecparams, (2 + oidData->oid.len)) == NULL) {
-        xmlSecNssError2("SECITEM_AllocItem",  xmlSecKeyDataKlassGetName(id),
+        xmlSecNssError2("SECITEM_AllocItem",  xmlSecKeyDataIdGetName(id),
             "size=%u", (2 + oidData->oid.len));
         goto done;
     }
     ecparams.data[0] = SEC_ASN1_OBJECT_ID;
-    XMLSEC_SAFE_CAST_UINT_TO_BYTE(oidData->oid.len, ecparams.data[1], goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_UINT_TO_BYTE(oidData->oid.len, ecparams.data[1], goto done, xmlSecKeyDataIdGetName(id));
     memcpy(ecparams.data + 2, oidData->oid.data, oidData->oid.len);
 
     rv = SECITEM_CopyItem(pubkey->arena, &(pubkey->u.ec.DEREncodedParams), &(ecparams));
     if(rv != SECSuccess) {
-        xmlSecNssError("SECITEM_CopyItem", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("SECITEM_CopyItem", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* publicValue */
     ret = xmlSecNssGetBigNumValue(&(ecValue->pubkey), pubkey->arena, &(pubkey->u.ec.publicValue));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssGetBigNumValue(publicValue)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssGetBigNumValue(publicValue)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1432,7 +1432,7 @@ xmlSecNssKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
      * import the key either) */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1510,25 +1510,25 @@ xmlSecNssKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyValu
     /* curve */
     oidTag = xmlSecNssKeyDataEcGetOidTag(&(ctx->pubkey->u.ec.DEREncodedParams));
     if(oidTag == SEC_OID_UNKNOWN) {
-        xmlSecInternalError("xmlSecNssKeyDataEcGetOidTag", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssKeyDataEcGetOidTag", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     curve = xmlSecNssKeyDataEcGetOidFromOidTag(oidTag);
     if(curve == NULL) {
-        xmlSecNssError2("xmlSecNssKeyDataEcGetOidFromOidTag", xmlSecKeyDataKlassGetName(id),
+        xmlSecNssError2("xmlSecNssKeyDataEcGetOidFromOidTag", xmlSecKeyDataIdGetName(id),
             "oidTag=%d", (int)oidTag);
         return(-1);
     }
     ecValue->curve = xmlStrdup(curve);
     if(ecValue->curve == NULL) {
-        xmlSecStrdupError(curve, xmlSecKeyDataKlassGetName(id));
+        xmlSecStrdupError(curve, xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* publicValue */
     ret = xmlSecNssSetBigNumValue(&(ctx->pubkey->u.ec.publicValue), &(ecValue->pubkey));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecNssSetBigNumValue(publicValue)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssSetBigNumValue(publicValue)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 

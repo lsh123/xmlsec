@@ -316,7 +316,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", "NULL", xmlSecNameEnveloped);
         return(-1);
     }
-    transformName = xmlSecTransformKlassGetName(xmlSecTransformGetId(transform));
+    transformName = xmlSecTransformIdGetName(xmlSecTransformGetId(transform));
     if(!xmlStrEqual(transformName, xmlSecNameEnveloped)) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", transformName, xmlSecNameEnveloped);
         return(-1);
@@ -327,7 +327,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
     while(transform != NULL) {
         transformFlags = xmlSecTransformGetFlags(transform);
         if((transformFlags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
-            transformName = xmlSecTransformKlassGetName(xmlSecTransformGetId(transform));
+            transformName = xmlSecTransformIdGetName(xmlSecTransformGetId(transform));
             fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transformName);
             return(-1);
         }

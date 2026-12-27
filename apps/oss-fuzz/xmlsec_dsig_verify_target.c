@@ -24,7 +24,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/strings.h>
 
@@ -168,6 +167,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     xmlNodePtr node = NULL;
     xmlSecDSigCtxPtr dsigCtx = NULL;
     xmlSecKeyInfoCtxPtr keyInfoCtx = NULL;
+    xmlSecTransformCtxPtr retrievalMethodCtx = NULL;
+    xmlSecTransformCtxPtr keyInfoReferenceCtx = NULL;
     int ret;
 
     if (!g_initialized) {
@@ -217,9 +218,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     /* Also restrict key-info reference / retrieval-method processing so that
      * <RetrievalMethod>/<KeyInfoReference> cannot fetch remote or local data. */
     keyInfoCtx = xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx);
-    (void)xmlSecTransformCtxSetEnabledUris(&keyInfoCtx->retrievalMethodCtx,
+    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
+    (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
-    (void)xmlSecTransformCtxSetEnabledUris(&keyInfoCtx->keyInfoReferenceCtx,
+    (void)xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
 
     /* Drive verification. Return value / status are intentionally ignored:

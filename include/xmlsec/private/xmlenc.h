@@ -39,7 +39,6 @@ typedef struct _xmlSecEncCtx {
     /* data the user can set before performing the operation */
     void*                       userData;  /**< the pointer to user data (xmlsec and xmlsec-crypto libraries never touch this). */
     unsigned int                flags;  /**< the XML Encryption processing flags. */
-    unsigned int                flags2;  /**< reserved for future. */
     xmlSecEncCtxMode            mode;  /**< the mode. */
     xmlSecKeyInfoCtx            keyInfoReadCtx;  /**< the reading key context. */
     xmlSecKeyInfoCtx            keyInfoWriteCtx;  /**< the writing key context (not used for decryption). */

@@ -71,7 +71,7 @@ typedef struct _xmlSecTransform {
  */
 #define xmlSecTransformGetName(transform) \
         ((xmlSecTransformIsValid((transform))) ? \
-          xmlSecTransformKlassGetName((transform)->id) : NULL)
+          xmlSecTransformIdGetName((transform)->id) : NULL)
 
 /**
  * @brief Macro. Returns 1 if @p transform is valid.
@@ -414,6 +414,19 @@ typedef const struct _xmlSecTransformKlass {
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
 } xmlSecTransformKlass;
+
+/**
+ * @brief Macro. Returns 1 if @p id is a valid transform klass.
+ * @details Macro. Returns 1 if @p id is not NULL, @p id->klassSize is at
+ * least sizeof(xmlSecTransformKlass), @p id->objSize is at least
+ * sizeof(xmlSecTransform) and @p id->name is not NULL, or 0 otherwise.
+ * @param id the pointer to transform klass.
+ */
+#define xmlSecTransformKlassIsValid(id) \
+        ((( id ) != NULL) && \
+         (( id )->klassSize >= sizeof(xmlSecTransformKlass)) && \
+         (( id )->objSize >= sizeof(xmlSecTransform)) && \
+         (( id )->name != NULL))
 
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecTransformIdsGet           (void);
 XMLSEC_EXPORT int               xmlSecTransformIdsInit          (void);

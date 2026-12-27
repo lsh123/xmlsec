@@ -330,14 +330,13 @@ xmlSecDSigCtxGetEnabledReferenceUris(xmlSecDSigCtxPtr dsigCtx) {
 /**
  * @brief Sets the URI types allowed for &lt;dsig:Reference/&gt; nodes.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param enabledReferenceUris the allowed reference URI types.
+ * @param enabledReferenceUris the allowed reference URI types (bit mask).
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecDSigCtxSetEnabledReferenceUris(xmlSecDSigCtxPtr dsigCtx,
                                      xmlSecTransformUriType enabledReferenceUris) {
     xmlSecAssert2(dsigCtx != NULL, -1);
-
     dsigCtx->enabledReferenceUris = enabledReferenceUris;
     return(0);
 }
@@ -388,12 +387,15 @@ xmlSecDSigCtxGetDefSignMethodId(xmlSecDSigCtxPtr dsigCtx) {
  * @details The default is used when the &lt;dsig:Signature/&gt; node does not
  * specify a &lt;dsig:SignatureMethod/&gt; element.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param defSignMethodId the default signing method klass.
+ * @param defSignMethodId the default signing method klass, or
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
+ * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecDSigCtxSetDefSignMethodId(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId defSignMethodId) {
     xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2((defSignMethodId == xmlSecTransformIdUnknown) || xmlSecTransformKlassIsValid(defSignMethodId), -1);
 
     dsigCtx->defSignMethodId = defSignMethodId;
     return(0);
@@ -417,12 +419,15 @@ xmlSecDSigCtxGetDefC14NMethodId(xmlSecDSigCtxPtr dsigCtx) {
  * @details The default is used when the &lt;dsig:Signature/&gt; node does not
  * specify a &lt;dsig:CanonicalizationMethod/&gt; element.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param defC14NMethodId the default c14n method klass.
+ * @param defC14NMethodId the default c14n method klass, or
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
+ * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecDSigCtxSetDefC14NMethodId(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId defC14NMethodId) {
     xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2((defC14NMethodId == xmlSecTransformIdUnknown) || xmlSecTransformKlassIsValid(defC14NMethodId), -1);
 
     dsigCtx->defC14NMethodId = defC14NMethodId;
     return(0);
@@ -446,12 +451,15 @@ xmlSecDSigCtxGetDefDigestMethodId(xmlSecDSigCtxPtr dsigCtx) {
  * @details The default is used when a &lt;dsig:Reference/&gt; node does not
  * specify a &lt;dsig:DigestMethod/&gt; element.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param defDigestMethodId the default digest method klass.
+ * @param defDigestMethodId the default digest method klass, or
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
+ * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecDSigCtxSetDefDigestMethodId(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId defDigestMethodId) {
     xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2((defDigestMethodId == xmlSecTransformIdUnknown) || xmlSecTransformKlassIsValid(defDigestMethodId), -1);
 
     dsigCtx->defDigestMethodId = defDigestMethodId;
     return(0);
@@ -862,7 +870,7 @@ xmlSecDSigCtxEnabledReferenceTransformsContains(xmlSecDSigCtxPtr dsigCtx, xmlSec
     }
     ret = xmlSecPtrHashSetContains(dsigCtx->enabledReferenceTransforms, (xmlSecPtr)transformId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrHashSetContains", xmlSecTransformKlassGetName(transformId));
+        xmlSecInternalError("xmlSecPtrHashSetContains", xmlSecTransformIdGetName(transformId));
         return(-1);
     }
     return(ret);
@@ -1436,7 +1444,7 @@ xmlSecDSigCtxProcessSignedInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node, xm
                                                 xmlSecTransformMemBufId);
         if(dsigCtx->preSignMemBufMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend",
-                                xmlSecTransformKlassGetName(xmlSecTransformMemBufId));
+                                xmlSecTransformIdGetName(xmlSecTransformMemBufId));
             return(-1);
         }
     }
@@ -1853,7 +1861,6 @@ xmlSecDSigCtxDebugDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
     fprintf(output, "== Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
 
     fprintf(output, "== flags: 0x%08x\n", dsigCtx->flags);
-    fprintf(output, "== flags2: 0x%08x\n", dsigCtx->flags2);
     fprintf(output, "== enabled reference uris: 0x%08x\n", (unsigned int)dsigCtx->enabledReferenceUris);
 
     if(dsigCtx->id != NULL) {
@@ -1926,7 +1933,6 @@ xmlSecDSigCtxDebugXmlDump(xmlSecDSigCtxPtr dsigCtx, FILE* output) {
     fprintf(output, ">\n");
 
     fprintf(output, "<Flags>%08x</Flags>\n", dsigCtx->flags);
-    fprintf(output, "<Flags2>%08x</Flags2>\n", dsigCtx->flags2);
     fprintf(output, "<EnabledReferenceUris>0x%08x</EnabledReferenceUris>\n", (unsigned int)dsigCtx->enabledReferenceUris);
 
     fprintf(output, "<Id>");
@@ -2173,32 +2179,13 @@ xmlSecDSigReferenceCtxSetUserData(xmlSecDSigReferenceCtxPtr dsigRefCtx, void* us
 /**
  * @brief Gets the reference origin of a dsig:Reference processing context.
  * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
- * @return the reference origin set with #xmlSecDSigReferenceCtxSetOrigin or
- * passed to #xmlSecDSigReferenceCtxCreate.
+ * @return the reference origin.
  */
 xmlSecDSigReferenceOrigin
 xmlSecDSigReferenceCtxGetOrigin(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
     xmlSecAssert2(dsigRefCtx != NULL, xmlSecDSigReferenceOriginSignedInfo);
 
     return(dsigRefCtx->origin);
-}
-
-/**
- * @brief Sets the reference origin of a dsig:Reference processing context.
- * @details Set before #xmlSecDSigReferenceCtxProcessNode: the origin selects
- * which pre-digest store flag (see #XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES
- * and #XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES) applies to this reference.
- * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
- * @param origin the reference origin (&lt;dsig:SignedInfo/&gt; or &lt;dsig:Manifest/&gt;).
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecDSigReferenceCtxSetOrigin(xmlSecDSigReferenceCtxPtr dsigRefCtx,
-                                xmlSecDSigReferenceOrigin origin) {
-    xmlSecAssert2(dsigRefCtx != NULL, -1);
-
-    dsigRefCtx->origin = origin;
-    return(0);
 }
 
 /**

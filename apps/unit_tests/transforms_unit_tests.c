@@ -2212,6 +2212,14 @@ test_xmlSecTransformCtx_accessors(void) {
         testFinishedFailure();
         return;
     }
+    /* invalid values are rejected and the previous values are kept */
+    if(xmlSecTransformCtxSetBinaryChunkSize(ctx, 0) >= 0 ||
+       xmlSecTransformCtxGetBinaryChunkSize(ctx) != 1024) {
+        testLog("Error: the transform context setters should reject invalid values and keep the previous values\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
     if(xmlSecTransformCtxGetUserData(NULL) != NULL ||
        xmlSecTransformCtxGetFlags(NULL) != 0 ||
        xmlSecTransformCtxGetMaxDepth(NULL) != 0 ||
@@ -2251,29 +2259,29 @@ test_xmlSecTransformCtx_accessors(void) {
 
 static void
 test_xmlSecTransformKlass_get_name_and_href(void) {
-    testStart("xmlSecTransformKlassGetName/GetHref: name and href accessors");
+    testStart("xmlSecTransformIdGetName/GetHref: name and href accessors");
 
-    if(xmlSecTransformKlassGetName(xmlSecTransformBase64Id) != xmlSecNameBase64 ||
-       xmlSecTransformKlassGetHref(xmlSecTransformBase64Id) != xmlSecHrefBase64) {
+    if(xmlSecTransformIdGetName(xmlSecTransformBase64Id) != xmlSecNameBase64 ||
+       xmlSecTransformIdGetHref(xmlSecTransformBase64Id) != xmlSecHrefBase64) {
         testLog("Error: the Base64 klass should report its name and href\n");
         testFinishedFailure();
         return;
     }
-    if(xmlStrcmp(xmlSecTransformKlassGetName((xmlSecTransformId)&xmlSecTestTransformKlass),
+    if(xmlStrcmp(xmlSecTransformIdGetName((xmlSecTransformId)&xmlSecTestTransformKlass),
             BAD_CAST "test-transform") != 0 ||
-       xmlStrcmp(xmlSecTransformKlassGetHref((xmlSecTransformId)&xmlSecTestTransformKlass),
+       xmlStrcmp(xmlSecTransformIdGetHref((xmlSecTransformId)&xmlSecTestTransformKlass),
             BAD_CAST "urn:xmlsec:test:transform") != 0) {
         testLog("Error: a custom klass should report its name and href\n");
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformKlassGetHref((xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) != NULL) {
+    if(xmlSecTransformIdGetHref((xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) != NULL) {
         testLog("Error: a klass without an href should report NULL\n");
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformKlassGetName(xmlSecTransformIdUnknown) != NULL ||
-       xmlSecTransformKlassGetHref(xmlSecTransformIdUnknown) != NULL) {
+    if(xmlSecTransformIdGetName(xmlSecTransformIdUnknown) != NULL ||
+       xmlSecTransformIdGetHref(xmlSecTransformIdUnknown) != NULL) {
         testLog("Error: an unknown klass should report NULL name and href\n");
         testFinishedFailure();
         return;
@@ -2737,7 +2745,7 @@ test_transforms(void) {
     test_xmlSecTransformCtxEnabledTransforms_helpers();
     if(testGroupFinished() != 1) { success = 0; }
 
-    testGroupStart("xmlSecTransformKlassGetName/GetHref");
+    testGroupStart("xmlSecTransformIdGetName/GetHref");
     test_xmlSecTransformKlass_get_name_and_href();
     if(testGroupFinished() != 1) { success = 0; }
 

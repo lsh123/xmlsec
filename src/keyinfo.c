@@ -147,7 +147,7 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
             if(xmlSecKeyIsValid(key) != 0) {
                 ret = xmlSecKeyMatch(key, NULL, &(keyInfoCtx->keyReq));
                 if(ret < 0) {
-                    xmlSecInternalError("xmlSecKeyMatch", xmlSecKeyDataKlassGetName(key->value->id));
+                    xmlSecInternalError("xmlSecKeyMatch", xmlSecKeyDataIdGetName(key->value->id));
                     return(-1);
                 }
                 if(ret != 0) {
@@ -175,7 +175,7 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
             ret = xmlSecKeyDataXmlRead(dataId, key, cur, keyInfoCtx);
             if(ret < 0) {
                 xmlSecInternalError2("xmlSecKeyDataXmlRead",
-                                     xmlSecKeyDataKlassGetName(dataId),
+                                     xmlSecKeyDataIdGetName(dataId),
                                      "node=%s",
                                      xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
                 return(-1);
@@ -234,7 +234,7 @@ xmlSecKeyInfoNodeWrite(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCt
             ret = xmlSecKeyDataXmlWrite(dataId, key, cur, keyInfoCtx);
             if(ret < 0) {
                 xmlSecInternalError2("xmlSecKeyDataXmlWrite",
-                                     xmlSecKeyDataKlassGetName(dataId),
+                                     xmlSecKeyDataIdGetName(dataId),
                                      "node=%s",
                                      xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
                 return(-1);
@@ -570,6 +570,482 @@ xmlSecKeyInfoCtxGetEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 }
 
 /**
+ * @brief Clears the enabled key data of a KeyInfo context.
+ * @details Removes all klasses added with #xmlSecKeyInfoCtxAddEnabledKeyData.
+ * After clearing, the enabled key data is empty, so all registered key data
+ * klasses are enabled (the global enabled list is used).
+ * @param keyInfoCtx the pointer to the &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxClearEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(xmlSecEnabledKeyDataClear(&(keyInfoCtx->enabledKeyData)));
+}
+
+/******************************************************************************
+ *
+ * xmlSecKeyInfoCtx field accessors
+ *
+ *****************************************************************************/
+
+/**
+ * @brief Gets the user data pointer of a KeyInfo context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the user data pointer set with #xmlSecKeyInfoCtxSetUserData, or NULL.
+ */
+void*
+xmlSecKeyInfoCtxGetUserData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+
+    return(keyInfoCtx->userData);
+}
+
+/**
+ * @brief Sets the user data pointer of a KeyInfo context.
+ * @details The library does not modify the pointed-to data and does not take
+ * ownership of the pointer.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param userData the pointer to user data.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetUserData(xmlSecKeyInfoCtxPtr keyInfoCtx, void* userData) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->userData = userData;
+    return(0);
+}
+
+/**
+ * @brief Gets the KeyInfo processing flags of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the flags set with #xmlSecKeyInfoCtxSetFlags, or 0 if @p keyInfoCtx is NULL.
+ */
+unsigned int
+xmlSecKeyInfoCtxGetFlags(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, 0);
+
+    return(keyInfoCtx->flags);
+}
+
+/**
+ * @brief Sets the KeyInfo processing flags of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param flags the KeyInfo processing flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetFlags(xmlSecKeyInfoCtxPtr keyInfoCtx, unsigned int flags) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->flags = flags;
+    return(0);
+}
+
+/**
+ * @brief Gets the keys manager of a KeyInfo context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the keys manager set with #xmlSecKeyInfoCtxSetKeysMngr, or NULL
+ * if @p keyInfoCtx is NULL or no keys manager is set. The returned keys
+ * manager is not owned by @p keyInfoCtx; do not destroy it.
+ */
+xmlSecKeysMngrPtr
+xmlSecKeyInfoCtxGetKeysMngr(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+
+    return(keyInfoCtx->keysMngr);
+}
+
+/**
+ * @brief Sets the keys manager of a KeyInfo context.
+ * @details The context does not take ownership of @p keysMngr; do not destroy
+ * it while the context is in use. Pass NULL to clear the keys manager.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param keysMngr the pointer to keys manager, or NULL.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetKeysMngr(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr keysMngr) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->keysMngr = keysMngr;
+    return(0);
+}
+
+/**
+ * @brief Gets the mode of a KeyInfo context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the mode set with #xmlSecKeyInfoCtxSetMode, or
+ * #xmlSecKeyInfoModeRead if @p keyInfoCtx is NULL.
+ */
+xmlSecKeyInfoMode
+xmlSecKeyInfoCtxGetMode(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyInfoModeRead);
+
+    return(keyInfoCtx->mode);
+}
+
+/**
+ * @brief Sets the mode of a KeyInfo context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param mode the mode (#xmlSecKeyInfoModeRead or #xmlSecKeyInfoModeWrite).
+ * On failure the previous value is kept.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetMode(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyInfoMode mode) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2((mode == xmlSecKeyInfoModeRead) || (mode == xmlSecKeyInfoModeWrite), -1);
+
+    keyInfoCtx->mode = mode;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum base64 line size of a KeyInfo context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum base64 line size set with
+ * #xmlSecKeyInfoCtxSetBase64LineSize, or -1 if @p keyInfoCtx is NULL.
+ */
+int
+xmlSecKeyInfoCtxGetBase64LineSize(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(keyInfoCtx->base64LineSize);
+}
+
+/**
+ * @brief Sets the maximum base64 line size of a KeyInfo context.
+ * @details Use 0 for no line breaks or a value greater than 1; on failure
+ * the previous value is kept.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param base64LineSize the maximum base64 line size.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetBase64LineSize(xmlSecKeyInfoCtxPtr keyInfoCtx, int base64LineSize) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2((base64LineSize == 0) || (base64LineSize > 1), -1);
+
+    keyInfoCtx->base64LineSize = base64LineSize;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum number of &lt;dsig:KeyInfo/&gt; child elements of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum number of child elements set with
+ * #xmlSecKeyInfoCtxSetMaxKeyInfoChildren, or 0 if @p keyInfoCtx is NULL.
+ * 0 disables the limit.
+ */
+xmlSecSize
+xmlSecKeyInfoCtxGetMaxKeyInfoChildren(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, 0);
+
+    return(keyInfoCtx->maxKeyInfoChildren);
+}
+
+/**
+ * @brief Sets the maximum number of &lt;dsig:KeyInfo/&gt; child elements of a context.
+ * @details Use 0 to disable the limit.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param maxKeyInfoChildren the maximum number of child elements.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetMaxKeyInfoChildren(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecSize maxKeyInfoChildren) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->maxKeyInfoChildren = maxKeyInfoChildren;
+    return(0);
+}
+
+/**
+ * @brief Gets the &lt;dsig:RetrievalMethod/&gt; transforms context of a KeyInfo context.
+ * @details The returned context is embedded in @p keyInfoCtx and owned by it:
+ * do not destroy or finalize it. Its address is stable until @p keyInfoCtx
+ * is finalized or destroyed.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the pointer to the transforms context, or NULL if @p keyInfoCtx is NULL.
+ */
+xmlSecTransformCtxPtr
+xmlSecKeyInfoCtxGetRetrievalMethodCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+
+    return(&(keyInfoCtx->retrievalMethodCtx));
+}
+
+/**
+ * @brief Gets the maximum &lt;dsig:RetrievalMethod/&gt; recursion level of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum recursion level set with
+ * #xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel, or -1 if @p keyInfoCtx is NULL.
+ */
+int
+xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(keyInfoCtx->maxRetrievalMethodLevel);
+}
+
+/**
+ * @brief Sets the maximum &lt;dsig:RetrievalMethod/&gt; recursion level of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param maxRetrievalMethodLevel the maximum recursion level (must not be
+ * negative). On failure the previous value is kept.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel(xmlSecKeyInfoCtxPtr keyInfoCtx, int maxRetrievalMethodLevel) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(maxRetrievalMethodLevel >= 0, -1);
+
+    keyInfoCtx->maxRetrievalMethodLevel = maxRetrievalMethodLevel;
+    return(0);
+}
+
+/**
+ * @brief Gets the &lt;dsig11:KeyInfoReference/&gt; transforms context of a KeyInfo context.
+ * @details The returned context is embedded in @p keyInfoCtx and owned by it:
+ * do not destroy or finalize it. Its address is stable until @p keyInfoCtx
+ * is finalized or destroyed.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the pointer to the transforms context, or NULL if @p keyInfoCtx is NULL.
+ */
+xmlSecTransformCtxPtr
+xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+
+    return(&(keyInfoCtx->keyInfoReferenceCtx));
+}
+
+/**
+ * @brief Gets the maximum &lt;dsig11:KeyInfoReference/&gt; recursion level of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum recursion level set with
+ * #xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel, or -1 if @p keyInfoCtx is NULL.
+ */
+int
+xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(keyInfoCtx->maxKeyInfoReferenceLevel);
+}
+
+/**
+ * @brief Sets the maximum &lt;dsig11:KeyInfoReference/&gt; recursion level of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param maxKeyInfoReferenceLevel the maximum recursion level (must not be
+ * negative). On failure the previous value is kept.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel(xmlSecKeyInfoCtxPtr keyInfoCtx, int maxKeyInfoReferenceLevel) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(maxKeyInfoReferenceLevel >= 0, -1);
+
+    keyInfoCtx->maxKeyInfoReferenceLevel = maxKeyInfoReferenceLevel;
+    return(0);
+}
+
+#ifndef XMLSEC_NO_XMLENC
+/**
+ * @brief Gets the encryption context of a KeyInfo context.
+ * @details The returned context is owned by @p keyInfoCtx and is created
+ * lazily by #xmlSecKeyInfoCtxCreateEncCtx; do not destroy it.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the pointer to the encryption context, or NULL if @p keyInfoCtx
+ * is NULL or the encryption context has not been created yet.
+ */
+xmlSecEncCtxPtr
+xmlSecKeyInfoCtxGetEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+
+    return(keyInfoCtx->encCtx);
+}
+
+/**
+ * @brief Gets the transform context flags applied to a lazily created encryption context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the flags set with #xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags,
+ * or 0 if @p keyInfoCtx is NULL.
+ */
+unsigned int
+xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, 0);
+
+    return(keyInfoCtx->encCtxTransformCtxFlags);
+}
+
+/**
+ * @brief Sets the transform context flags applied to a lazily created encryption context.
+ * @details The flags are applied only when the encryption context is created
+ * by #xmlSecKeyInfoCtxCreateEncCtx; an already created encryption context
+ * keeps its current transform context flags.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param encCtxTransformCtxFlags the transform context flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(xmlSecKeyInfoCtxPtr keyInfoCtx, unsigned int encCtxTransformCtxFlags) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->encCtxTransformCtxFlags = encCtxTransformCtxFlags;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum &lt;enc:EncryptedKey/&gt; recursion level of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum recursion level set with
+ * #xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel, or -1 if @p keyInfoCtx is NULL.
+ */
+int
+xmlSecKeyInfoCtxGetMaxEncryptedKeyLevel(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(keyInfoCtx->maxEncryptedKeyLevel);
+}
+
+/**
+ * @brief Sets the maximum &lt;enc:EncryptedKey/&gt; recursion level of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param maxEncryptedKeyLevel the maximum recursion level (must not be
+ * negative). On failure the previous value is kept.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel(xmlSecKeyInfoCtxPtr keyInfoCtx, int maxEncryptedKeyLevel) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(maxEncryptedKeyLevel >= 0, -1);
+
+    keyInfoCtx->maxEncryptedKeyLevel = maxEncryptedKeyLevel;
+    return(0);
+}
+#endif /* XMLSEC_NO_XMLENC */
+
+#ifndef XMLSEC_NO_X509
+/**
+ * @brief Gets the time used for X.509 certificate verification of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the verification time set with
+ * #xmlSecKeyInfoCtxSetCertsVerificationTime, or 0 if @p keyInfoCtx is NULL.
+ * A value that is not positive means the system clock "now" is used.
+ */
+time_t
+xmlSecKeyInfoCtxGetCertsVerificationTime(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, (time_t)0);
+
+    return(keyInfoCtx->certsVerificationTime);
+}
+
+/**
+ * @brief Sets the time used for X.509 certificate verification of a context.
+ * @details Use a value that is not positive (0 by default) to verify
+ * certificates against the system clock "now".
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param certsVerificationTime the verification time.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetCertsVerificationTime(xmlSecKeyInfoCtxPtr keyInfoCtx, time_t certsVerificationTime) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->certsVerificationTime = certsVerificationTime;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum certificate chain length of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum certificate chain length set with
+ * #xmlSecKeyInfoCtxSetCertsVerificationDepth, or -1 if @p keyInfoCtx is NULL.
+ */
+int
+xmlSecKeyInfoCtxGetCertsVerificationDepth(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(keyInfoCtx->certsVerificationDepth);
+}
+
+/**
+ * @brief Sets the maximum certificate chain length of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param certsVerificationDepth the maximum certificate chain length (must
+ * not be negative). On failure the previous value is kept.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetCertsVerificationDepth(xmlSecKeyInfoCtxPtr keyInfoCtx, int certsVerificationDepth) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    xmlSecAssert2(certsVerificationDepth >= 0, -1);
+
+    keyInfoCtx->certsVerificationDepth = certsVerificationDepth;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum number of &lt;dsig:X509Data/&gt; child elements of a context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the maximum number of child elements set with
+ * #xmlSecKeyInfoCtxSetMaxX509DataChildren, or 0 if @p keyInfoCtx is NULL.
+ * 0 disables the limit.
+ */
+xmlSecSize
+xmlSecKeyInfoCtxGetMaxX509DataChildren(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, 0);
+
+    return(keyInfoCtx->maxX509DataChildren);
+}
+
+/**
+ * @brief Sets the maximum number of &lt;dsig:X509Data/&gt; child elements of a context.
+ * @details Use 0 to disable the limit.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param maxX509DataChildren the maximum number of child elements.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxSetMaxX509DataChildren(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecSize maxX509DataChildren) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    keyInfoCtx->maxX509DataChildren = maxX509DataChildren;
+    return(0);
+}
+#endif /* XMLSEC_NO_X509 */
+
+/**
+ * @brief Gets the transform operation of a KeyInfo context.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the operation set by a signature or encryption function, or
+ * #xmlSecTransformOperationNone if @p keyInfoCtx is NULL.
+ */
+xmlSecTransformOperation
+xmlSecKeyInfoCtxGetOperation(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, xmlSecTransformOperationNone);
+
+    return(keyInfoCtx->operation);
+}
+
+/**
+ * @brief Gets the key requirements of a KeyInfo context.
+ * @details The returned requirements are embedded in @p keyInfoCtx and owned
+ * by it: do not destroy or finalize them. Its address is stable until
+ * @p keyInfoCtx is finalized or destroyed. Use the xmlSecKeyReqGet* /
+ * xmlSecKeyReqSet* accessors to read and change the individual requirements.
+ * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
+ * @return the pointer to the key requirements, or NULL if @p keyInfoCtx is NULL.
+ */
+xmlSecKeyReqPtr
+xmlSecKeyInfoCtxGetKeyReq(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+
+    return(&(keyInfoCtx->keyReq));
+}
+
+/**
  * @brief Copies user preferences between KeyInfo contexts.
  * @details Copies user preferences from @p src context to @p dst context. Does not
  * copy the current recursion counters (curRetrievalMethodLevel, curKeyInfoReferenceLevel,
@@ -588,7 +1064,6 @@ xmlSecKeyInfoCtxCopyUserPref(xmlSecKeyInfoCtxPtr dst, xmlSecKeyInfoCtxPtr src) {
 
     dst->userData           = src->userData;
     dst->flags              = src->flags;
-    dst->flags2             = src->flags2;
     dst->keysMngr           = src->keysMngr;
     dst->base64LineSize     = src->base64LineSize;
     dst->maxKeyInfoChildren = src->maxKeyInfoChildren;
@@ -667,7 +1142,7 @@ xmlSecKeyInfoCtxFindDataIdForNode(
     if((*dataId) == xmlSecKeyDataIdUnknown) {
         /* lax schema validation but application can disable it */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
-            xmlSecUnexpectedNodeError(node, xmlSecKeyDataKlassGetName(typeId));
+            xmlSecUnexpectedNodeError(node, xmlSecKeyDataIdGetName(typeId));
             return(-1);
         }
         return(0);
@@ -678,8 +1153,8 @@ xmlSecKeyInfoCtxFindDataIdForNode(
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF) != 0) {
             xmlSecOtherError3(XMLSEC_ERRORS_R_RETRIEVAL_TYPE_MISMATCH, NULL,
                 "expectedType=%s,actualType=%s",
-                xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(typeId)),
-                xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(*dataId))
+                xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(typeId)),
+                xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(*dataId))
             );
             return(-1);
         }
@@ -710,7 +1185,6 @@ xmlSecKeyInfoCtxDebugDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
     }
 
     fprintf(output, "== flags: 0x%08x\n", keyInfoCtx->flags);
-    fprintf(output, "== flags2: 0x%08x\n", keyInfoCtx->flags2);
     if(xmlSecEnabledKeyDataIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
         xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataGetList(&(keyInfoCtx->enabledKeyData));
         xmlSecAssert(enabledKeyDataList != NULL);
@@ -768,7 +1242,6 @@ xmlSecKeyInfoCtxDebugXmlDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
     }
 
     fprintf(output, "<Flags>%08x</Flags>\n", keyInfoCtx->flags);
-    fprintf(output, "<Flags2>%08x</Flags2>\n", keyInfoCtx->flags2);
     if(xmlSecEnabledKeyDataIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
         xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataGetList(&(keyInfoCtx->enabledKeyData));
         xmlSecAssert(enabledKeyDataList != NULL);
@@ -901,7 +1374,7 @@ xmlSecKeyDataNameXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, 
     /* read key name */
     newName = xmlSecGetNodeContentAndTrim(node);
     if((newName == NULL) || (newName[0] == '\0')) {
-        xmlSecInvalidNodeContentError(node, xmlSecKeyDataKlassGetName(id), "empty");
+        xmlSecInvalidNodeContentError(node, xmlSecKeyDataIdGetName(id), "empty");
         if(newName != NULL) {
             xmlFree(newName);
         }
@@ -918,7 +1391,7 @@ xmlSecKeyDataNameXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, 
              * and we already checked key requirements */
             ret = xmlSecKeySwap(key, tmpKey);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
+                xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataIdGetName(id));
                 xmlSecKeyDestroy(tmpKey);
                 xmlFree(newName);
                 return(-1);
@@ -929,7 +1402,7 @@ xmlSecKeyDataNameXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, 
             /* and set the key name */
             ret = xmlSecKeySetName(key, newName);
             if(ret < 0) {
-                xmlSecInternalError("xmlSecKeySetName", xmlSecKeyDataKlassGetName(id));
+                xmlSecInternalError("xmlSecKeySetName", xmlSecKeyDataIdGetName(id));
                 xmlFree(newName);
                 return(-1);
             }
@@ -945,14 +1418,14 @@ xmlSecKeyDataNameXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node, 
     oldName = xmlSecKeyGetName(key);
     if(oldName != NULL) {
         if(!xmlStrEqual(oldName, newName)) {
-            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(id), "key name mismatch");
+            xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataIdGetName(id), "key name mismatch");
             xmlFree(newName);
             return(-1);
         }
     } else {
         ret = xmlSecKeySetName(key, newName);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeySetName", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeySetName", xmlSecKeyDataIdGetName(id));
             xmlFree(newName);
             return(-1);
         }
@@ -1077,7 +1550,7 @@ xmlSecKeyDataValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node,
     if(cur == NULL) {
         /* just an empty node */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_EMPTY_NODE) != 0) {
-            xmlSecInvalidNodeContentError(node, xmlSecKeyDataKlassGetName(id), "empty");
+            xmlSecInvalidNodeContentError(node, xmlSecKeyDataIdGetName(id), "empty");
             return(-1);
         }
         return(0);
@@ -1094,7 +1567,7 @@ xmlSecKeyDataValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node,
         ret = xmlSecKeyDataXmlRead(dataId, key, cur, keyInfoCtx);
         if(ret < 0) {
             xmlSecInternalError2("xmlSecKeyDataXmlRead",
-                                 xmlSecKeyDataKlassGetName(dataId),
+                                 xmlSecKeyDataIdGetName(dataId),
                                  "node=%s",
                                  xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
             return(-1);
@@ -1104,7 +1577,7 @@ xmlSecKeyDataValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node,
          * are reported, see xmlSecKeyInfoNodeRead()) and then either stop (strict schema
          * validation) or ignore it (lax schema validation) */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_KEYVALUE_STOP_ON_UNKNOWN_CHILD) != 0) {
-            xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+            xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
             return(-1);
         }
     }
@@ -1112,7 +1585,7 @@ xmlSecKeyDataValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node,
     /* &lt;dsig:KeyValue/&gt; may have only one node */
     cur = xmlSecGetNextElementNode(cur->next);
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -1143,7 +1616,7 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
 
         ret = xmlSecKeyDataIdListFind(enabledKeyDataList, key->value->id);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataIdListFind", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataIdListFind", xmlSecKeyDataIdGetName(id));
             return(-1);
         }
         if(ret == 0) {
@@ -1153,7 +1626,7 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
     }
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), key);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     if(ret == 0) {
@@ -1174,7 +1647,7 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
     cur = xmlSecAddChild(node, nodeName, nodeNs);
     if(cur == NULL) {
         xmlSecInternalError2("xmlSecAddChild",
-                             xmlSecKeyDataKlassGetName(id),
+                             xmlSecKeyDataIdGetName(id),
                              "node=%s",
                              xmlSecErrorsSafeString(xmlSecNodeGetName(node)));
         return(-1);
@@ -1183,7 +1656,7 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
     ret = xmlSecKeyDataXmlWrite(key->value->id, key, cur, keyInfoCtx);
     if(ret < 0) {
         xmlSecInternalError2("xmlSecKeyDataXmlWrite",
-                             xmlSecKeyDataKlassGetName(id),
+                             xmlSecKeyDataIdGetName(id),
                              "node=%s",
                              xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
         return(-1);
@@ -1296,7 +1769,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
 
     /* check retrieval level */
     if(keyInfoCtx->curRetrievalMethodLevel >= keyInfoCtx->maxRetrievalMethodLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_RETRIEVALS_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_RETRIEVALS_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curRetrievalMethodLevel, keyInfoCtx->maxRetrievalMethodLevel);
         return(-1);
     }
@@ -1304,7 +1777,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
 
     ret = xmlSecBufferInitialize(&resultBuffer, 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     resultBufferInitialized = 1;
@@ -1329,7 +1802,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         (dataId == xmlSecKeyDataIdUnknown) &&
         ((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_UNKNOWN_HREF) != 0)
     ) {
-        xmlSecInvalidNodeAttributeError(node, xmlSecAttrType, xmlSecKeyDataKlassGetName(id),
+        xmlSecInvalidNodeAttributeError(node, xmlSecAttrType, xmlSecKeyDataIdGetName(id),
             (retrType != NULL) ? "retrieval type is unknown" : "missing");
         goto done;
     }
@@ -1340,7 +1813,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     /* the unqualified URI attribute is required per the XML Signature schema */
     attr = xmlHasNsProp(node, xmlSecAttrURI, NULL);
     if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
-        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id),
+        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataIdGetName(id),
             "empty or missing");
         goto done;
     }
@@ -1353,7 +1826,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     /* set start URI and check that it is enabled */
     ret = xmlSecTransformCtxSetUri(&(keyInfoCtx->retrievalMethodCtx), uri, node);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecTransformCtxSetUri", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecTransformCtxSetUri", xmlSecKeyDataIdGetName(id),
             "uri=%s", xmlSecErrorsSafeString(uri));
         goto done;
     }
@@ -1367,7 +1840,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
             xmlSecTransformUsageDSigTransform
         );
         if(ret < 0) {
-            xmlSecInternalError2("xmlSecTransformCtxNodesListRead", xmlSecKeyDataKlassGetName(id),
+            xmlSecInternalError2("xmlSecTransformCtxNodesListRead", xmlSecKeyDataIdGetName(id),
                 "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
             goto done;
         }
@@ -1375,18 +1848,18 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     }
 
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* finally get transforms results */
     ret = xmlSecTransformCtxExecute(&(keyInfoCtx->retrievalMethodCtx), node->doc);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxExecute", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxExecute", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(xmlSecBufferIsEmpty(keyInfoCtx->retrievalMethodCtx.result)) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataIdGetName(id),
             "transform result is empty");
         goto done;
     }
@@ -1402,7 +1875,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         xmlSecBufferGetSize(keyInfoCtx->retrievalMethodCtx.result)
     );
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferSetData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferSetData", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     xmlSecTransformCtxReset(&(keyInfoCtx->retrievalMethodCtx));
@@ -1418,7 +1891,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
                 keyInfoCtx
         );
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataRetrievalMethodReadXmlResult", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataRetrievalMethodReadXmlResult", xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else {
@@ -1427,12 +1900,12 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF) != 0) {
             ret = xmlSecKeyDataRetrievalMethodCheckIfXml(xmlSecBufferGetData(&resultBuffer), xmlSecBufferGetSize(&resultBuffer));
             if(ret < 0) {
-                xmlSecInternalError("xmlSecKeyDataRetrievalMethodCheckIfXml", xmlSecKeyDataKlassGetName(id));
+                xmlSecInternalError("xmlSecKeyDataRetrievalMethodCheckIfXml", xmlSecKeyDataIdGetName(id));
                 goto done;
             } else if (ret != 0) {
-                xmlSecOtherError2(XMLSEC_ERRORS_R_RETRIEVAL_TYPE_MISMATCH, xmlSecKeyDataKlassGetName(id),
+                xmlSecOtherError2(XMLSEC_ERRORS_R_RETRIEVAL_TYPE_MISMATCH, xmlSecKeyDataIdGetName(id),
                     "declaredType=%s requires binary data but the dereferenced data is an XML element",
-                    xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(dataId)));
+                    xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(dataId)));
                 goto done;
             }
         }
@@ -1444,7 +1917,7 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
                 keyInfoCtx
         );
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataBinRead", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataBinRead", xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -1512,13 +1985,13 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(
     options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
     if(doc == NULL) {
-        xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));
+        xmlSecXmlError("xmlReadMemory", xmlSecKeyDataIdGetName(typeId));
         return(-1);
     }
 
     cur = xmlDocGetRootElement(doc);
     if(cur == NULL) {
-        xmlSecXmlError("xmlDocGetRootElement", xmlSecKeyDataKlassGetName(typeId));
+        xmlSecXmlError("xmlDocGetRootElement", xmlSecKeyDataIdGetName(typeId));
         xmlFreeDoc(doc);
         return(-1);
     }
@@ -1532,7 +2005,7 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(
         &dataId
     );
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoCtxFindDataIdForNode", xmlSecKeyDataKlassGetName(typeId));
+        xmlSecInternalError("xmlSecKeyInfoCtxFindDataIdForNode", xmlSecKeyDataIdGetName(typeId));
         xmlFreeDoc(doc);
         return(-1);
     }
@@ -1545,7 +2018,7 @@ xmlSecKeyDataRetrievalMethodReadXmlResult(
     /* read data node */
     ret = xmlSecKeyDataXmlRead(dataId, key, cur, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecKeyDataXmlRead", xmlSecKeyDataKlassGetName(dataId),
+        xmlSecInternalError2("xmlSecKeyDataXmlRead", xmlSecKeyDataIdGetName(dataId),
             "node=%s", xmlSecErrorsSafeString(xmlSecNodeGetName(cur)));
         xmlFreeDoc(doc);
         return(-1);
@@ -1722,7 +2195,7 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
 
     /* check key info reference level */
     if(keyInfoCtx->curKeyInfoReferenceLevel >= keyInfoCtx->maxKeyInfoReferenceLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_KEYINFOREFERENCE_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_KEYINFOREFERENCE_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curKeyInfoReferenceLevel, keyInfoCtx->maxKeyInfoReferenceLevel);
         return(-1);
     }
@@ -1731,7 +2204,7 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     /* the unqualified URI attribute is required per the XML Signature 1.1 schema */
     attr = xmlHasNsProp(node, xmlSecAttrURI, NULL);
     if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
-        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataKlassGetName(id),
+        xmlSecInvalidNodeAttributeError(node, xmlSecAttrURI, xmlSecKeyDataIdGetName(id),
             "empty or missing");
         goto done;
     }
@@ -1745,7 +2218,7 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     xmlSecTransformCtxReset(&(keyInfoCtx->keyInfoReferenceCtx));
     ret = xmlSecTransformCtxSetUri(&(keyInfoCtx->keyInfoReferenceCtx), uri, node);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecTransformCtxSetUri", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecTransformCtxSetUri", xmlSecKeyDataIdGetName(id),
             "uri=%s", xmlSecErrorsSafeString(uri));
         goto done;
     }
@@ -1753,18 +2226,18 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     /* no children are expected */
     cur = xmlSecGetNextElementNode(node->children);
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* get transforms results */
     ret = xmlSecTransformCtxExecute(&(keyInfoCtx->keyInfoReferenceCtx), node->doc);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxExecute", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxExecute", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(xmlSecBufferIsEmpty(keyInfoCtx->keyInfoReferenceCtx.result)) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_RESULT, xmlSecKeyDataIdGetName(id),
             "transform result is empty");
         goto done;
     }
@@ -1779,7 +2252,7 @@ xmlSecKeyDataKeyInfoReferenceXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
             keyInfoCtx
     );
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataKeyInfoReferenceReadXmlResult", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataKeyInfoReferenceReadXmlResult", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1836,13 +2309,13 @@ xmlSecKeyDataKeyInfoReferenceReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr 
     options &= ~(XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_RECOVER);
     doc = xmlReadMemory((const char*)buffer, bufferLen, NULL, NULL, options);
     if(doc == NULL) {
-        xmlSecXmlError("xmlReadMemory", xmlSecKeyDataKlassGetName(typeId));
+        xmlSecXmlError("xmlReadMemory", xmlSecKeyDataIdGetName(typeId));
         return(-1);
     }
 
     cur = xmlDocGetRootElement(doc);
     if(cur == NULL) {
-        xmlSecXmlError("xmlDocGetRootElement", xmlSecKeyDataKlassGetName(typeId));
+        xmlSecXmlError("xmlDocGetRootElement", xmlSecKeyDataIdGetName(typeId));
         xmlFreeDoc(doc);
         return(-1);
     }
@@ -1850,14 +2323,14 @@ xmlSecKeyDataKeyInfoReferenceReadXmlResult(xmlSecKeyDataId typeId, xmlSecKeyPtr 
     /* The result of dereferencing a KeyInfoReference MUST be a KeyInfo element, or
      * an XML document with a KeyInfo element as the root */
     if(!xmlSecCheckNodeName(cur, xmlSecNodeKeyInfo, xmlSecDSigNs)) {
-        xmlSecInvalidNodeError(cur, xmlSecNodeKeyInfo, xmlSecKeyDataKlassGetName(typeId));
+        xmlSecInvalidNodeError(cur, xmlSecNodeKeyInfo, xmlSecKeyDataIdGetName(typeId));
         xmlFreeDoc(doc);
         return(-1);
     }
 
     ret = xmlSecKeyInfoNodeRead(cur, key, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoNodeRead", xmlSecKeyDataKlassGetName(typeId));
+        xmlSecInternalError("xmlSecKeyInfoNodeRead", xmlSecKeyDataIdGetName(typeId));
         xmlFreeDoc(doc);
         return(-1);
     }
@@ -1964,7 +2437,7 @@ xmlSecKeyDataEncryptedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePt
 
     /* check the enc level */
     if(keyInfoCtx->curEncryptedKeyLevel >= keyInfoCtx->maxEncryptedKeyLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
         return(-1);
     }
@@ -1972,7 +2445,7 @@ xmlSecKeyDataEncryptedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePt
     /* setup Enc context */
     ret = xmlSecKeyInfoCtxCreateEncCtx(keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
@@ -1989,7 +2462,7 @@ xmlSecKeyDataEncryptedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePt
     /* read the EncryptedKey node */
     ret = xmlSecEncCtxEncryptedKeyXmlRead(keyInfoCtx->encCtx, node, key, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEncCtxEncryptedKeyXmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecEncCtxEncryptedKeyXmlRead", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -2010,7 +2483,7 @@ xmlSecKeyDataEncryptedKeyXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodeP
 
     /* check the enc level */
     if(keyInfoCtx->curEncryptedKeyLevel >= keyInfoCtx->maxEncryptedKeyLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
         return(-1);
     }
@@ -2018,7 +2491,7 @@ xmlSecKeyDataEncryptedKeyXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodeP
     /* setup Enc context */
     ret = xmlSecKeyInfoCtxCreateEncCtx(keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
@@ -2029,7 +2502,7 @@ xmlSecKeyDataEncryptedKeyXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodeP
     /* write the EncryptedKey node */
     ret = xmlSecEncCtxEncryptedKeyXmlWrite(keyInfoCtx->encCtx, node, key, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEncCtxEncryptedKeyXmlWrite", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecEncCtxEncryptedKeyXmlWrite", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -2134,7 +2607,7 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
 
     /* check the enc level */
     if(keyInfoCtx->curEncryptedKeyLevel >= keyInfoCtx->maxEncryptedKeyLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
         return(-1);
     }
@@ -2142,7 +2615,7 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
     /* setup Enc context */
     ret = xmlSecKeyInfoCtxCreateEncCtx(keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
@@ -2158,7 +2631,7 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
          * correct enc key.
          */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION) != 0) {
-            xmlSecInternalError("xmlSecEncCtxDerivedKeyGenerate", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecEncCtxDerivedKeyGenerate", xmlSecKeyDataIdGetName(id));
             return(-1);
         }
         return(0);
@@ -2174,7 +2647,7 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
      * since all generated keys should not carry any other data from the XML */
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), generatedKey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
@@ -2187,7 +2660,7 @@ xmlSecKeyDataDerivedKeyXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr 
     /* set the result key */
     ret = xmlSecKeySwap(key, generatedKey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
@@ -2305,7 +2778,7 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
 
     /* check the enc level */
     if(keyInfoCtx->curEncryptedKeyLevel >= keyInfoCtx->maxEncryptedKeyLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
         return(-1);
     }
@@ -2313,7 +2786,7 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     /* setup Enc context */
     ret = xmlSecKeyInfoCtxCreateEncCtx(keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
@@ -2329,7 +2802,7 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
          * correct enc key.
          */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION) != 0) {
-            xmlSecInternalError("xmlSecEncCtxAgreementMethodGenerate", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecEncCtxAgreementMethodGenerate", xmlSecKeyDataIdGetName(id));
             return(-1);
         }
         return(0);
@@ -2339,7 +2812,7 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
      * since all generated keys should not carry any other data from the XML */
     ret = xmlSecKeyReqMatchKey(&(keyInfoCtx->keyReq), generatedKey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyReqMatchKey", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
@@ -2352,7 +2825,7 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     /* set the result key */
     ret = xmlSecKeySwap(key, generatedKey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeySwap", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDestroy(generatedKey);
         return(-1);
     }
@@ -2363,12 +2836,12 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
     if(kamKeyData != NULL) {
         xmlSecKeyDataPtr kamKeyDataDup = xmlSecKeyDataDuplicate(kamKeyData);
         if(kamKeyDataDup == NULL) {
-            xmlSecInternalError("xmlSecKeyDataDuplicate(kamKeyData)", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataDuplicate(kamKeyData)", xmlSecKeyDataIdGetName(id));
             return(-1);
         }
         ret = xmlSecKeyDataListAdopt(key, kamKeyDataDup);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataIdGetName(id));
             xmlSecKeyDataDestroy(kamKeyDataDup);
             return(-1);
         }
@@ -2393,7 +2866,7 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
 
     /* check the enc level */
     if(keyInfoCtx->curEncryptedKeyLevel >= keyInfoCtx->maxEncryptedKeyLevel) {
-        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataKlassGetName(id),
+        xmlSecOtherError3(XMLSEC_ERRORS_R_MAX_ENCKEY_LEVEL, xmlSecKeyDataIdGetName(id),
             "cur=%d;max=%d", keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
         return(-1);
     }
@@ -2401,7 +2874,7 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     /* setup Enc context */
     ret = xmlSecKeyInfoCtxCreateEncCtx(keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyInfoCtxCreateEncCtx", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     xmlSecAssert2(keyInfoCtx->encCtx != NULL, -1);
@@ -2416,13 +2889,13 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
 
         kamKeyDataDup = xmlSecKeyDataDuplicate(kamKeyData);
         if(kamKeyDataDup == NULL) {
-            xmlSecInternalError("xmlSecKeyDataDuplicate(kamKeyData)", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataDuplicate(kamKeyData)", xmlSecKeyDataIdGetName(id));
             return(-1);
         }
 
         ret = xmlSecTransformCtxExtraKeyDataAdopt(&(keyInfoCtx->encCtx->transformCtx), kamKeyDataDup);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxExtraKeyDataAdopt", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecTransformCtxExtraKeyDataAdopt", xmlSecKeyDataIdGetName(id));
             xmlSecKeyDataDestroy(kamKeyDataDup);
             return(-1);
         }
@@ -2432,7 +2905,7 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     /* write the agreement method */
     ret = xmlSecEncCtxAgreementMethodXmlWrite(keyInfoCtx->encCtx, node, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEncCtxAgreementMethodXmlWrite", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecEncCtxAgreementMethodXmlWrite", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 

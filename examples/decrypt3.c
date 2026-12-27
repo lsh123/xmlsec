@@ -43,7 +43,6 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keymngr.h>
 
 xmlSecKeyStoreId  files_keys_store_get_klass(void);
@@ -366,15 +365,18 @@ files_keys_store_get_klass(void) {
 static xmlSecKeyPtr
 files_keys_store_find_key(xmlSecKeyStorePtr store, const xmlChar* name, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecKeyPtr key;
+    xmlSecKeyReqPtr keyReq;
     xmlSecKeyDataId keyId;
     const xmlChar* p;
 
     assert(store);
     assert(keyInfoCtx);
 
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+
     /* it is possible that the key name or desired key type is missing,
      * and there is nothing we can do in that case */
-    keyId = xmlSecKeyReqGetKeyId(&keyInfoCtx->keyReq);
+    keyId = xmlSecKeyReqGetKeyId(keyReq);
     if((name == NULL) || (keyId == xmlSecKeyDataIdUnknown)){
         return(NULL);
     }

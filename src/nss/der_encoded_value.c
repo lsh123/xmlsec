@@ -137,21 +137,21 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, 
 
     ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* no children are expected */
     cur = xmlSecGetNextElementNode(node->children);
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* read base64 node content */
     ret = xmlSecBufferBase64NodeContentRead(&buffer, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = xmlSecBufferGetData(&buffer);
@@ -170,22 +170,22 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, 
      * minimal-length encoding; gnutls rejects trailing bytes on import as
      * well). */
     secItem.data = data;
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, secItem.len, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(dataSize, secItem.len, goto done, xmlSecKeyDataIdGetName(id));
     spki = SECKEY_DecodeDERSubjectPublicKeyInfo(&secItem);
     if (spki == NULL) {
-        xmlSecNssError("SECKEY_DecodeDERSubjectPublicKeyInfo", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("SECKEY_DecodeDERSubjectPublicKeyInfo", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkey = SECKEY_ExtractPublicKey(spki);
     if (pubkey == NULL) {
-        xmlSecNssError("SECKEY_ExtractPublicKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("SECKEY_ExtractPublicKey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* add to key */
     keyData = xmlSecNssPKIAdoptKey(NULL, pubkey);
     if(keyData == NULL) {
-        xmlSecInternalError("xmlSecNssPKIAdoptKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecNssPKIAdoptKey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkey = NULL; /* owned by key data now */
@@ -193,7 +193,7 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, 
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, keyData, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     keyData = NULL; /* ownership transferred to the key */
@@ -233,7 +233,7 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     /* get pubkey */
     keyData = xmlSecKeyGetValue(key);
     if(keyData == NULL) {
-        xmlSecInternalError("xmlSecKeyGetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyGetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* the key value is expected to be an NSS PKI key data object (set during
@@ -242,21 +242,21 @@ xmlSecNssKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     pubkey = xmlSecNssPKIKeyDataGetPubKey(keyData);
     if(pubkey == NULL) {
         xmlSecInvalidDataError("key value is missing or is not an NSS PKI key data object",
-                               xmlSecKeyDataKlassGetName(id));
+                               xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* encode it */
     secItem = SECKEY_EncodeDERSubjectPublicKeyInfo(pubkey);
     if((secItem == NULL) || (secItem->data == NULL) || (secItem->len <= 0)) {
-        xmlSecNssError("SECKEY_EncodeDERSubjectPublicKeyInfo", xmlSecKeyDataKlassGetName(id));
+        xmlSecNssError("SECKEY_EncodeDERSubjectPublicKeyInfo", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* write to XML */
     content = xmlSecBase64Encode(secItem->data, secItem->len, xmlSecBase64GetDefaultLineSize());
     if(content == NULL) {
-        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecNodeAddContent(node, content);

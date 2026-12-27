@@ -217,7 +217,7 @@ xmlSecEnabledKeyDataIndexByHref(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId id
     }
     ret = xmlHashAddEntry(list->byHref, id->href, (void*)id);
     if(ret < 0) {
-        xmlSecXmlError("xmlHashAddEntry", xmlSecKeyDataKlassGetName(id));
+        xmlSecXmlError("xmlHashAddEntry", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     return(1);
@@ -240,7 +240,7 @@ xmlSecEnabledKeyDataIndexByNode(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId id
     }
     ret = xmlHashAddEntry2(list->byNode, id->dataNodeName, id->dataNodeNs, (void*)id);
     if(ret < 0) {
-        xmlSecXmlError("xmlHashAddEntry2", xmlSecKeyDataKlassGetName(id));
+        xmlSecXmlError("xmlHashAddEntry2", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     return(1);
@@ -369,7 +369,7 @@ xmlSecEnabledKeyDataAdd(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId dataId) {
     if(dataId->href != NULL) {
         ret = xmlSecEnabledKeyDataIndexByHref(list, dataId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecEnabledKeyDataIndexByHref", xmlSecKeyDataKlassGetName(dataId));
+            xmlSecInternalError("xmlSecEnabledKeyDataIndexByHref", xmlSecKeyDataIdGetName(dataId));
             return(-1);
         }
         hrefAdded = (ret == 1) ? 1 : 0;
@@ -377,7 +377,7 @@ xmlSecEnabledKeyDataAdd(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId dataId) {
     if(dataId->dataNodeName != NULL) {
         ret = xmlSecEnabledKeyDataIndexByNode(list, dataId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecEnabledKeyDataIndexByNode", xmlSecKeyDataKlassGetName(dataId));
+            xmlSecInternalError("xmlSecEnabledKeyDataIndexByNode", xmlSecKeyDataIdGetName(dataId));
             if(hrefAdded == 1) {
                 /* drop the href entry just added so the indexes stay in
                  * sync with the list */
@@ -390,7 +390,7 @@ xmlSecEnabledKeyDataAdd(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId dataId) {
 
     ret = xmlSecPtrListAdd(&(list->list), (xmlSecPtr)dataId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecPtrListAdd", xmlSecKeyDataIdGetName(dataId));
         if(hrefAdded == 1) {
             (void)xmlHashRemoveEntry(list->byHref, dataId->href, NULL);
         }
@@ -679,19 +679,19 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
 
     ret = xmlSecPtrListAdd(&xmlSecAllKeyDataIds, (xmlSecPtr)id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecPtrListAdd(&xmlSecAllKeyDataIds)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     ret = xmlSecEnabledKeyDataAdd(&xmlSecEnabledKeyDataIds, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataAdd(&xmlSecEnabledKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecEnabledKeyDataAdd(&xmlSecEnabledKeyDataIds)", xmlSecKeyDataIdGetName(id));
 
         /* roll back the add to the "all" list: the klass was just appended,
          * so it is the last item in the list (callers must serialize
          * registrations, see the notes for the global key data lists) */
         if(xmlSecPtrListPopLast(&xmlSecAllKeyDataIds) == NULL) {
-            xmlSecInternalError("xmlSecPtrListPopLast(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecPtrListPopLast(&xmlSecAllKeyDataIds)", xmlSecKeyDataIdGetName(id));
         }
         return(-1);
     }
@@ -725,7 +725,7 @@ xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id) {
 
     ret = xmlSecPtrListAdd(&xmlSecAllKeyDataIds, (xmlSecPtr)id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd(&xmlSecAllKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecPtrListAdd(&xmlSecAllKeyDataIds)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -865,7 +865,7 @@ xmlSecKeyDataIdsRegisterDefault(void) {
  * and must not be modified or freed.
  */
 const xmlChar*
-xmlSecKeyDataKlassGetName(xmlSecKeyDataId klass) {
+xmlSecKeyDataIdGetName(xmlSecKeyDataId klass) {
     return((klass != NULL) ? klass->name : NULL);
 }
 
@@ -877,7 +877,7 @@ xmlSecKeyDataKlassGetName(xmlSecKeyDataId klass) {
  * is owned by the klass and must not be modified or freed.
  */
 const xmlChar*
-xmlSecKeyDataKlassGetHref(xmlSecKeyDataId klass) {
+xmlSecKeyDataIdGetHref(xmlSecKeyDataId klass) {
     return((klass != NULL) ? klass->href : NULL);
 }
 
@@ -922,7 +922,7 @@ xmlSecKeyDataCreate(xmlSecKeyDataId id) {
     data = (xmlSecKeyDataPtr)xmlMalloc(id->objSize);
     if(data == NULL) {
         xmlSecMallocError(id->objSize,
-                          xmlSecKeyDataKlassGetName(id));
+                          xmlSecKeyDataIdGetName(id));
         return(NULL);
     }
     memset(data, 0, id->objSize);
@@ -932,7 +932,7 @@ xmlSecKeyDataCreate(xmlSecKeyDataId id) {
         ret = (id->initialize)(data);
         if(ret < 0) {
             xmlSecInternalError("id->initialize",
-                                xmlSecKeyDataKlassGetName(id));
+                                xmlSecKeyDataIdGetName(id));
             xmlSecKeyDataDestroy(data);
             return(NULL);
         }

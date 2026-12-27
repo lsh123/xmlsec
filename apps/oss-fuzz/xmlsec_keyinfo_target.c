@@ -112,6 +112,9 @@ fail:
 static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
     xmlSecKeyPtr key = NULL;
     xmlSecKeyInfoCtxPtr keyInfoCtx = NULL;
+    xmlSecKeyReqPtr keyReq = NULL;
+    xmlSecTransformCtxPtr retrievalMethodCtx = NULL;
+    xmlSecTransformCtxPtr keyInfoReferenceCtx = NULL;
 
     key = xmlSecKeyCreate();
     if (key == NULL) {
@@ -122,14 +125,17 @@ static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
         xmlSecKeyDestroy(key);
         return;
     }
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
 
-    keyInfoCtx->mode = xmlSecKeyInfoModeRead;
-    (void)xmlSecKeyReqSetKeyId(&keyInfoCtx->keyReq, keyId);
-    (void)xmlSecKeyReqSetKeyType(&keyInfoCtx->keyReq, xmlSecKeyDataTypeAny);
-    (void)xmlSecKeyReqSetKeyUsage(&keyInfoCtx->keyReq, xmlSecKeyUsageAny);
-    (void)xmlSecTransformCtxSetEnabledUris(&keyInfoCtx->retrievalMethodCtx,
+    (void)xmlSecKeyInfoCtxSetMode(keyInfoCtx, xmlSecKeyInfoModeRead);
+    (void)xmlSecKeyReqSetKeyId(keyReq, keyId);
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeAny);
+    (void)xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageAny);
+    (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
-    (void)xmlSecTransformCtxSetEnabledUris(&keyInfoCtx->keyInfoReferenceCtx,
+    (void)xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
 
     (void)xmlSecKeyInfoNodeRead(node, key, keyInfoCtx);

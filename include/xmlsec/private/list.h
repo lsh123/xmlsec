@@ -139,7 +139,7 @@ XMLSEC_EXPORT void              xmlSecPtrListFinalize           (xmlSecPtrListPt
  * @param list the pointer to list.
  */
 #define xmlSecPtrListGetName(list) \
-    (((list) != NULL) ? xmlSecPtrListKlassGetName((list)->id) : NULL)
+    (((list) != NULL) ? xmlSecPtrListIdGetName((list)->id) : NULL)
 
 /**
  * @brief Macro. Returns 1 if @p list is valid.
@@ -224,7 +224,7 @@ typedef struct _xmlSecPtrListKlass {
  * @brief Macro. Returns the list klass name.
  * @param klass the list klass.
  */
-#define xmlSecPtrListKlassGetName(klass) \
+#define xmlSecPtrListIdGetName(klass) \
         (((klass) != NULL) ? ((klass)->name) : NULL)
 
 

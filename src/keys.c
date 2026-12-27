@@ -168,12 +168,15 @@ xmlSecKeyReqGetKeyId(xmlSecKeyReqPtr keyReq) {
 /**
  * @brief Sets the desired key data klass of a key requirements object.
  * @param keyReq the pointer to key requirements object.
- * @param keyId the desired key data klass, or #xmlSecKeyDataIdUnknown.
+ * @param keyId the desired key data klass, or #xmlSecKeyDataIdUnknown to
+ * clear the klass. A non-NULL klass must be valid (see
+ * #xmlSecKeyDataKlassIsValid); on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecKeyReqSetKeyId(xmlSecKeyReqPtr keyReq, xmlSecKeyDataId keyId) {
     xmlSecAssert2(keyReq != NULL, -1);
+    xmlSecAssert2((keyId == xmlSecKeyDataIdUnknown) || xmlSecKeyDataKlassIsValid(keyId), -1);
 
     keyReq->keyId = keyId;
     return(0);
@@ -194,7 +197,7 @@ xmlSecKeyReqGetKeyType(xmlSecKeyReqPtr keyReq) {
 /**
  * @brief Sets the desired key type of a key requirements object.
  * @param keyReq the pointer to key requirements object.
- * @param keyType the desired key type.
+ * @param keyType the desired key type (bit mask).
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -220,7 +223,7 @@ xmlSecKeyReqGetKeyUsage(xmlSecKeyReqPtr keyReq) {
 /**
  * @brief Sets the desired key usage of a key requirements object.
  * @param keyReq the pointer to key requirements object.
- * @param keyUsage the desired key usage.
+ * @param keyUsage the desired key usage (bit mask).
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -348,8 +351,8 @@ xmlSecKeyReqDebugDump(xmlSecKeyReqPtr keyReq, FILE* output) {
 
     fprintf(output, "=== KeyReq:\n");
     fprintf(output, "==== keyId: %s\n",
-            (xmlSecKeyDataKlassGetName(keyReq->keyId)) ?
-                xmlSecKeyDataKlassGetName(keyReq->keyId) :
+            (xmlSecKeyDataIdGetName(keyReq->keyId)) ?
+                xmlSecKeyDataIdGetName(keyReq->keyId) :
                 BAD_CAST "NULL");
     fprintf(output, "==== keyType: 0x%08x\n", keyReq->keyType);
     fprintf(output, "==== keyUsage: 0x%08x\n", keyReq->keyUsage);
@@ -370,7 +373,7 @@ xmlSecKeyReqDebugXmlDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "<KeyReq>\n");
 
     fprintf(output, "<KeyId>");
-    xmlSecPrintXmlString(output, xmlSecKeyDataKlassGetName(keyReq->keyId));
+    xmlSecPrintXmlString(output, xmlSecKeyDataIdGetName(keyReq->keyId));
     fprintf(output, "</KeyId>\n");
 
     fprintf(output, "<KeyType>0x%08x</KeyType>\n", keyReq->keyType);
@@ -616,7 +619,7 @@ xmlSecKeyGetUsage(xmlSecKeyPtr key) {
 /**
  * @brief Sets the usage of a key.
  * @param key the pointer to key.
- * @param usage the key usage.
+ * @param usage the key usage (bit mask).
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -641,20 +644,6 @@ xmlSecKeyGetNotValidBefore(xmlSecKeyPtr key) {
 }
 
 /**
- * @brief Sets the start of a key's validity interval.
- * @param key the pointer to key.
- * @param notValidBefore the start of the validity interval.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecKeySetNotValidBefore(xmlSecKeyPtr key, time_t notValidBefore) {
-    xmlSecAssert2(key != NULL, -1);
-
-    key->notValidBefore = notValidBefore;
-    return(0);
-}
-
-/**
  * @brief Gets the end of a key's validity interval.
  * @param key the pointer to key.
  * @return the end of the validity interval, or 0 if @p key is NULL or
@@ -668,15 +657,21 @@ xmlSecKeyGetNotValidAfter(xmlSecKeyPtr key) {
 }
 
 /**
- * @brief Sets the end of a key's validity interval.
+ * @brief Sets the validity interval of a key.
+ * @details Sets both bounds of the validity interval at once: a 0 bound
+ * clears that bound, and if both bounds are non-zero the start must not be
+ * after the end. On failure both previous values are kept.
  * @param key the pointer to key.
- * @param notValidAfter the end of the validity interval.
+ * @param notValidBefore the start of the validity interval, or 0 to clear it.
+ * @param notValidAfter the end of the validity interval, or 0 to clear it.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeySetNotValidAfter(xmlSecKeyPtr key, time_t notValidAfter) {
+xmlSecKeySetNotValidBeforeAfter(xmlSecKeyPtr key, time_t notValidBefore, time_t notValidAfter) {
     xmlSecAssert2(key != NULL, -1);
+    xmlSecAssert2((notValidBefore == 0) || (notValidAfter == 0) || (notValidBefore <= notValidAfter), -1);
 
+    key->notValidBefore = notValidBefore;
     key->notValidAfter = notValidAfter;
     return(0);
 }
@@ -873,7 +868,7 @@ xmlSecKeyCheckAndSetValue(xmlSecKeyPtr key, xmlSecKeyDataPtr value, xmlSecKeyReq
 
     /* the key has no value: set the new value only if it matches the requirements */
     if(xmlSecKeyReqMatchKeyValue(keyReq, value) != 1) {
-        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataKlassGetName(value->id),
+        xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA, xmlSecKeyDataIdGetName(value->id),
             "key data does not match the key requirements");
         return(-1);
     }
@@ -881,7 +876,7 @@ xmlSecKeyCheckAndSetValue(xmlSecKeyPtr key, xmlSecKeyDataPtr value, xmlSecKeyReq
     /* key value matches the requirements, set it */
     ret = xmlSecKeySetValue(key, value);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(value->id));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataIdGetName(value->id));
         return(-1);
     }
 
@@ -967,7 +962,7 @@ xmlSecKeyDataListEnsure(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
     if(data == NULL) {
         xmlSecInternalError2("xmlSecKeyDataCreate", NULL,
                              "dataId=%s",
-                             xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(dataId)));
+                             xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(dataId)));
         return(NULL);
     }
 
@@ -975,7 +970,7 @@ xmlSecKeyDataListEnsure(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
     if(ret < 0) {
         xmlSecInternalError2("xmlSecKeyDataListAdopt", NULL,
                              "dataId=%s",
-                             xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(dataId)));
+                             xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(dataId)));
         xmlSecKeyDataDestroy(data);
         return(NULL);
     }
@@ -1203,13 +1198,13 @@ xmlSecKeyGenerate(xmlSecKeyDataId dataId, xmlSecSize sizeBits, xmlSecKeyDataType
 
     data = xmlSecKeyDataCreate(dataId);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(dataId));
         return(NULL);
     }
 
     ret = xmlSecKeyDataGenerate(data, sizeBits, type);
     if(ret < 0) {
-        xmlSecInternalError3("xmlSecKeyDataGenerate", xmlSecKeyDataKlassGetName(dataId),
+        xmlSecInternalError3("xmlSecKeyDataGenerate", xmlSecKeyDataIdGetName(dataId),
             "sizeBits=" XMLSEC_SIZE_FMT "; type=%u", sizeBits, type);
         xmlSecKeyDataDestroy(data);
         return(NULL);
@@ -1217,14 +1212,14 @@ xmlSecKeyGenerate(xmlSecKeyDataId dataId, xmlSecSize sizeBits, xmlSecKeyDataType
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
-        xmlSecInternalError("xmlSecKeyCreate", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeyCreate", xmlSecKeyDataIdGetName(dataId));
         xmlSecKeyDataDestroy(data);
         return(NULL);
     }
 
     ret = xmlSecKeySetValue(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeySetValue", xmlSecKeyDataIdGetName(dataId));
         xmlSecKeyDataDestroy(data);
         xmlSecKeyDestroy(key);
         return(NULL);
@@ -1278,7 +1273,7 @@ xmlSecKeyReadBuffer(xmlSecKeyDataId dataId, xmlSecBufferPtr buffer) {
      * file read through xmlSecKeyReadBinaryFile()), not a programming error:
      * report a clean invalid-data error instead of firing an assertion. */
     if(xmlSecBufferIsEmpty(buffer)) {
-        xmlSecInvalidDataError("key buffer is empty", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInvalidDataError("key buffer is empty", xmlSecKeyDataIdGetName(dataId));
         return(NULL);
     }
 
@@ -1286,14 +1281,14 @@ xmlSecKeyReadBuffer(xmlSecKeyDataId dataId, xmlSecBufferPtr buffer) {
     key = xmlSecKeyCreate();
     if(key == NULL) {
         xmlSecInternalError("xmlSecKeyCreate",
-                            xmlSecKeyDataKlassGetName(dataId));
+                            xmlSecKeyDataIdGetName(dataId));
         return(NULL);
     }
 
     ret = xmlSecKeyInfoCtxInitialize(&keyInfoCtx, NULL);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyInfoCtxInitialize",
-                            xmlSecKeyDataKlassGetName(dataId));
+                            xmlSecKeyDataIdGetName(dataId));
         xmlSecKeyDestroy(key);
         return(NULL);
     }
@@ -1305,7 +1300,7 @@ xmlSecKeyReadBuffer(xmlSecKeyDataId dataId, xmlSecBufferPtr buffer) {
                         &keyInfoCtx);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataBinRead",
-                            xmlSecKeyDataKlassGetName(dataId));
+                            xmlSecKeyDataIdGetName(dataId));
         xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
         xmlSecKeyDestroy(key);
         return(NULL);
@@ -1335,14 +1330,14 @@ xmlSecKeyReadBinaryFile(xmlSecKeyDataId dataId, const char* filename) {
     /* read file to buffer */
     ret = xmlSecBufferInitialize(&buffer, 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(dataId));
         return(NULL);
     }
     xmlSecBufferMakeSecure(&buffer); /* mark buffer as sensitive */
 
     ret = xmlSecBufferReadFile(&buffer, filename);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecBufferReadFile", xmlSecKeyDataKlassGetName(dataId),
+        xmlSecInternalError2("xmlSecBufferReadFile", xmlSecKeyDataIdGetName(dataId),
             "filename=%s", xmlSecErrorsSafeString(filename));
         xmlSecBufferFinalize(&buffer);
         return(NULL);
@@ -1350,7 +1345,7 @@ xmlSecKeyReadBinaryFile(xmlSecKeyDataId dataId, const char* filename) {
 
     key = xmlSecKeyReadBuffer(dataId, &buffer);
     if(key == NULL) {
-        xmlSecInternalError2("xmlSecKeyReadBuffer", xmlSecKeyDataKlassGetName(dataId),
+        xmlSecInternalError2("xmlSecKeyReadBuffer", xmlSecKeyDataIdGetName(dataId),
             "filename=%s", xmlSecErrorsSafeString(filename));
         xmlSecBufferFinalize(&buffer);
         return(NULL);
@@ -1382,20 +1377,20 @@ xmlSecKeyReadMemory(xmlSecKeyDataId dataId, const xmlSecByte* data, xmlSecSize d
     /* append memory to buffer */
     ret = xmlSecBufferInitialize(&buffer, 0);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(dataId));
         return(NULL);
     }
     xmlSecBufferMakeSecure(&buffer); /* mark buffer as sensitive */
 
     if(xmlSecBufferAppend(&buffer, data, dataSize) < 0) {
-        xmlSecInternalError("xmlSecBufferAppend", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecBufferAppend", xmlSecKeyDataIdGetName(dataId));
         xmlSecBufferFinalize(&buffer);
         return(NULL);
     }
 
     key = xmlSecKeyReadBuffer(dataId, &buffer);
     if(key == NULL) {
-        xmlSecInternalError("xmlSecKeyReadBuffer", xmlSecKeyDataKlassGetName(dataId));
+        xmlSecInternalError("xmlSecKeyReadBuffer", xmlSecKeyDataIdGetName(dataId));
         xmlSecBufferFinalize(&buffer);
         return(NULL);
     }

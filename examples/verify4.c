@@ -367,7 +367,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
     while(transform != NULL) {
         transformFlags = xmlSecTransformGetFlags(transform);
         if((transformFlags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
-            transformName = xmlSecTransformKlassGetName(xmlSecTransformGetId(transform));
+            transformName = xmlSecTransformIdGetName(xmlSecTransformGetId(transform));
             fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transformName);
             return(-1);
         }

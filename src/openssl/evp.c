@@ -1620,7 +1620,7 @@ xmlSecOpenSSLKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     ret = xmlSecOpenSSLKeyValueDsaInitialize(&dsaKeyValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyValueDsaInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1628,28 +1628,28 @@ xmlSecOpenSSLKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     ret = xmlSecOpenSSLGetBNValue(&(dsaValue->p), &(dsaKeyValue.p));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(p)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* q */
     ret = xmlSecOpenSSLGetBNValue(&(dsaValue->q), &(dsaKeyValue.q));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(q)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* g */
     ret = xmlSecOpenSSLGetBNValue(&(dsaValue->g), &(dsaKeyValue.g));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(g)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* y */
     ret = xmlSecOpenSSLGetBNValue(&(dsaValue->y), &(dsaKeyValue.pub_key));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(y)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* x (only for private key) */
@@ -1658,7 +1658,7 @@ xmlSecOpenSSLKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
         ret = xmlSecOpenSSLGetBNValue(&(dsaValue->x), &(dsaKeyValue.priv_key));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLGetBNValue(x)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -1666,14 +1666,14 @@ xmlSecOpenSSLKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
         xmlSecInternalError("xmlSecKeyDataCreate",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecOpenSSLKeyDataDsaSetValue(data, &dsaKeyValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataDsaSetValue",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1721,7 +1721,7 @@ xmlSecOpenSSLKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecOpenSSLSetBNValue(dsaKeyValue.p, &(dsaValue->p));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(p)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1730,7 +1730,7 @@ xmlSecOpenSSLKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecOpenSSLSetBNValue(dsaKeyValue.q, &(dsaValue->q));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(q)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1739,7 +1739,7 @@ xmlSecOpenSSLKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecOpenSSLSetBNValue(dsaKeyValue.g, &(dsaValue->g));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(g)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1748,7 +1748,7 @@ xmlSecOpenSSLKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecOpenSSLSetBNValue(dsaKeyValue.pub_key, &(dsaValue->y));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(y)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1757,7 +1757,7 @@ xmlSecOpenSSLKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         ret = xmlSecOpenSSLSetBNValue(dsaKeyValue.priv_key, &(dsaValue->x));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLSetBNValue(x)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2485,14 +2485,14 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
      * the resulting key cannot be used for key agreement */
     if((xmlSecBufferGetSize(&(dhValue->p)) == 0) || (xmlSecBufferGetSize(&(dhValue->generator)) == 0)) {
         xmlSecInvalidDataError("DH key value is missing the <P> or <Generator> element",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         return(NULL);
     }
 
     ret = xmlSecOpenSSLKeyValueDhInitialize(&dhKeyValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyValueDhInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -2501,7 +2501,7 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
         ret = xmlSecOpenSSLGetBNValue(&(dhValue->p), &(dhKeyValue.p));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLGetBNValue(p)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2510,7 +2510,7 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
         ret = xmlSecOpenSSLGetBNValue(&(dhValue->q), &(dhKeyValue.q));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLGetBNValue(q)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2519,7 +2519,7 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
         ret = xmlSecOpenSSLGetBNValue(&(dhValue->generator), &(dhKeyValue.generator));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLGetBNValue(generator)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2527,7 +2527,7 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
     ret = xmlSecOpenSSLGetBNValue(&(dhValue->pub), &(dhKeyValue.pub));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(public)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* seed: optional (keep the raw octets as-is to preserve leading zeros) */
@@ -2535,7 +2535,7 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
         ret = xmlSecBufferAppend(&(dhKeyValue.seed), xmlSecBufferGetData(&(dhValue->seed)), xmlSecBufferGetSize(&(dhValue->seed)));
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferAppend(seed)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2544,7 +2544,7 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
         ret = xmlSecOpenSSLGetBNValue(&(dhValue->pgenCounter), &(dhKeyValue.pgenCounter));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLGetBNValue(pgenCounter)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2552,14 +2552,14 @@ xmlSecOpenSSLKeyDataDhRead(xmlSecKeyDataId id, xmlSecKeyValueDhPtr dhValue) {
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
         xmlSecInternalError("xmlSecKeyDataCreate",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecOpenSSLKeyDataDhSetValue(data, &dhKeyValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataDhSetValue",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -2609,7 +2609,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         ret = xmlSecOpenSSLSetBNValue(dhKeyValue.p, &(dhValue->p));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLSetBNValue(p)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2619,7 +2619,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         ret = xmlSecOpenSSLSetBNValue(dhKeyValue.q, &(dhValue->q));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLSetBNValue(q)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2629,7 +2629,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         ret = xmlSecOpenSSLSetBNValue(dhKeyValue.generator, &(dhValue->generator));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLSetBNValue(generator)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2638,7 +2638,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
     ret = xmlSecOpenSSLSetBNValue(dhKeyValue.pub, &(dhValue->pub));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(public)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -2647,7 +2647,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         ret = xmlSecBufferAppend(&(dhValue->seed), xmlSecBufferGetData(&(dhKeyValue.seed)), xmlSecBufferGetSize(&(dhKeyValue.seed)));
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferAppend(seed)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -2657,7 +2657,7 @@ xmlSecOpenSSLKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKey
         ret = xmlSecOpenSSLSetBNValue(dhKeyValue.pgenCounter, &(dhValue->pgenCounter));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLSetBNValue(pgenCounter)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -3272,13 +3272,13 @@ xmlSecOpenSSLKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     /* create key data */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecOpenSSLKeyDataEcSetValue(data, ecValue->curve, &(ecValue->pubkey));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecOpenSSLKeyDataEcSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecOpenSSLKeyDataEcSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -3898,7 +3898,7 @@ xmlSecOpenSSLKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     ret = xmlSecOpenSSLKeyValueRsaInitialize(&rsaKeyValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyValueRsaInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -3906,7 +3906,7 @@ xmlSecOpenSSLKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     ret = xmlSecOpenSSLGetBNValue(&(rsaValue->modulus), &(rsaKeyValue.n));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(Modulus)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -3914,7 +3914,7 @@ xmlSecOpenSSLKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     ret = xmlSecOpenSSLGetBNValue(&(rsaValue->publicExponent), &(rsaKeyValue.e));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLGetBNValue(Exponent)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     /* PrivateExponent (only for private key) */
@@ -3923,21 +3923,21 @@ xmlSecOpenSSLKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
         ret = xmlSecOpenSSLGetBNValue(&(rsaValue->privateExponent), &(rsaKeyValue.d));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLGetBNValue(d)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
 
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecOpenSSLKeyDataRsaSetValue(data, &rsaKeyValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLKeyDataRsaSetValue",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -3986,7 +3986,7 @@ xmlSecOpenSSLKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecOpenSSLSetBNValue(rsaKeyValue.n, &(rsaValue->modulus));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(Modulus)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -3995,7 +3995,7 @@ xmlSecOpenSSLKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecOpenSSLSetBNValue(rsaKeyValue.e, &(rsaValue->publicExponent));
     if(ret < 0) {
         xmlSecInternalError("xmlSecOpenSSLSetBNValue(Exponent)",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -4004,7 +4004,7 @@ xmlSecOpenSSLKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         ret = xmlSecOpenSSLSetBNValue(rsaKeyValue.d, &(rsaValue->privateExponent));
         if(ret < 0) {
             xmlSecInternalError("xmlSecOpenSSLSetBNValue(PrivateExponent)",
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }

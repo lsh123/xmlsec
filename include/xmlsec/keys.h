@@ -156,11 +156,11 @@ XMLSEC_EXPORT xmlSecKeyUsage    xmlSecKeyGetUsage           (xmlSecKeyPtr key);
 XMLSEC_EXPORT int               xmlSecKeySetUsage           (xmlSecKeyPtr key,
                                                              xmlSecKeyUsage usage);
 XMLSEC_EXPORT time_t            xmlSecKeyGetNotValidBefore  (xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeySetNotValidBefore  (xmlSecKeyPtr key,
-                                                             time_t notValidBefore);
 XMLSEC_EXPORT time_t            xmlSecKeyGetNotValidAfter   (xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeySetNotValidAfter   (xmlSecKeyPtr key,
-                                                             time_t notValidAfter);
+XMLSEC_EXPORT int               xmlSecKeySetNotValidBeforeAfter
+                                                             (xmlSecKeyPtr key,
+                                                              time_t notValidBefore,
+                                                              time_t notValidAfter);
 
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyGetValue       (xmlSecKeyPtr key);
 XMLSEC_EXPORT int               xmlSecKeySetValue       (xmlSecKeyPtr key,

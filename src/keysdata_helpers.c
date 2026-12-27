@@ -187,12 +187,12 @@ xmlSecKeyDataBinaryValueXmlRead(
 
     str = xmlSecGetNodeContentAndTrim(node);
     if(str == NULL) {
-        xmlSecInternalError("xmlSecGetNodeContentAndTrim", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGetNodeContentAndTrim", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     strSize = xmlSecStrlen(str);
     if(strSize == 0) {
-        xmlSecInvalidNodeContentError(node, xmlSecKeyDataKlassGetName(id), "empty");
+        xmlSecInvalidNodeContentError(node, xmlSecKeyDataIdGetName(id), "empty");
         goto done;
     }
 
@@ -200,24 +200,24 @@ xmlSecKeyDataBinaryValueXmlRead(
     decodedSize = 0;
     ret = xmlSecBase64DecodeInPlace(str, &decodedSize);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBase64DecodeInPlace", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBase64DecodeInPlace", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(decodedSize == 0) {
-        xmlSecInvalidNodeContentError(node, xmlSecKeyDataKlassGetName(id), "empty");
+        xmlSecInvalidNodeContentError(node, xmlSecKeyDataIdGetName(id), "empty");
         goto done;
     }
 
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecKeyDataBinaryValueSetBuffer(data, (xmlSecByte*)str, decodedSize);
     if(ret < 0) {
         xmlSecInternalError2("xmlSecKeyDataBinaryValueSetBuffer",
-            xmlSecKeyDataKlassGetName(id),
+            xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, decodedSize);
         goto done;
     }
@@ -225,7 +225,7 @@ xmlSecKeyDataBinaryValueXmlRead(
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = NULL; /* ownership transferred to the key */
@@ -286,13 +286,13 @@ xmlSecKeyDataBinaryValueXmlWrite(
     value = xmlSecKeyGetValue(key);
     if(value == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key has no value");
+            xmlSecKeyDataIdGetName(id), "key has no value");
         return(-1);
     }
     xmlSecAssert2(xmlSecKeyDataIsValid(value), -1);
     if(!xmlSecKeyDataCheckId(value, id)) {
         xmlSecInvalidTypeError("key value is not of the expected binary key data type",
-                               xmlSecKeyDataKlassGetName(id));
+                               xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -300,7 +300,7 @@ xmlSecKeyDataBinaryValueXmlWrite(
     xmlSecAssert2(buffer != NULL, -1);
 
     if(xmlSecBufferGetSize(buffer) == 0) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -309,7 +309,7 @@ xmlSecKeyDataBinaryValueXmlWrite(
                              keyInfoCtx->base64LineSize);
     if(str == NULL) {
         xmlSecInternalError("xmlSecBase64Encode",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     if(xmlSecNodeSetContent(node, str) < 0) {
@@ -357,13 +357,13 @@ xmlSecKeyDataBinaryValueBinRead(
 
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     ret = xmlSecKeyDataBinaryValueSetBuffer(data, buf, bufSize);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecKeyDataBinaryValueSetBuffer", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecKeyDataBinaryValueSetBuffer", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, bufSize);
         xmlSecKeyDataDestroy(data);
         return(-1);
@@ -372,7 +372,7 @@ xmlSecKeyDataBinaryValueBinRead(
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
@@ -420,13 +420,13 @@ xmlSecKeyDataBinaryValueBinWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     value = xmlSecKeyGetValue(key);
     if(value == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key has no value");
+            xmlSecKeyDataIdGetName(id), "key has no value");
         return(-1);
     }
     xmlSecAssert2(xmlSecKeyDataIsValid(value), -1);
     if(!xmlSecKeyDataCheckId(value, id)) {
         xmlSecInvalidTypeError("key value is not of the expected binary key data type",
-                               xmlSecKeyDataKlassGetName(id));
+                               xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -442,7 +442,7 @@ xmlSecKeyDataBinaryValueBinWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     (*buf) = (xmlSecByte*) xmlMalloc((*bufSize));
     if((*buf) == NULL) {
         xmlSecMallocError((*bufSize),
-                          xmlSecKeyDataKlassGetName(id));
+                          xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     memcpy((*buf), xmlSecBufferGetData(buffer), (*bufSize));
@@ -609,27 +609,27 @@ xmlSecKeyDataEcXmlRead(
 
     ret = xmlSecKeyValueEcInitialize(&ecValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueEcInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueEcInitialize", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ecDataInitialized = 1;
 
     ret = xmlSecKeyValueEcXmlRead(&ecValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueEcXmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueEcXmlRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     data = readFunc(id, &ecValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataEcRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataEcRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = NULL; /* ownership transferred to the key */
@@ -692,14 +692,14 @@ xmlSecKeyDataEcXmlWrite(
     data = xmlSecKeyGetValue(key);
     if(data == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key has no value");
+            xmlSecKeyDataIdGetName(id), "key has no value");
         goto done;
     }
 
     ret = xmlSecKeyValueEcInitialize(&ecValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueEcInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ecDataInitialized = 1;
@@ -707,20 +707,20 @@ xmlSecKeyDataEcXmlWrite(
     ret = writeFunc(id, data, &ecValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataEcWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* check that the required PublicKey component is not empty */
     if(xmlSecBufferGetSize(&ecValue.pubkey) == 0) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecKeyValueEcXmlWrite(&ecValue, node, base64LineSize, addLineBreaks);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueEcXmlWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1179,27 +1179,27 @@ xmlSecKeyDataDhXmlRead(
 
     ret = xmlSecKeyValueDhInitialize(&dhValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDhInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDhInitialize", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     dhDataInitialized = 1;
 
     ret = xmlSecKeyValueDhXmlRead(&dhValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDhXmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDhXmlRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     data = readFunc(id, &dhValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataDhRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataDhRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = NULL; /* ownership transferred to the key */
@@ -1268,14 +1268,14 @@ xmlSecKeyDataDhXmlWrite(
     data = xmlSecKeyGetValue(key);
     if(data == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key has no value");
+            xmlSecKeyDataIdGetName(id), "key has no value");
         goto done;
     }
 
     ret = xmlSecKeyValueDhInitialize(&dhValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueDhInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     dhDataInitialized = 1;
@@ -1283,13 +1283,13 @@ xmlSecKeyDataDhXmlWrite(
     ret = writeFunc(id, data, &dhValue, 0 /* writePrivateKey is not supported */);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataDhWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* check that the required Public component is not empty */
     if(xmlSecBufferGetSize(&dhValue.pub) == 0) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1298,7 +1298,7 @@ xmlSecKeyDataDhXmlWrite(
      * so emitting it would produce XML that cannot be read back */
     if((xmlSecBufferGetSize(&dhValue.p) == 0) || (xmlSecBufferGetSize(&dhValue.generator) == 0)) {
         xmlSecInvalidDataError("DH key value is missing the P or Generator component",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1307,14 +1307,14 @@ xmlSecKeyDataDhXmlWrite(
      * only one of them would be rejected when read back */
     if((xmlSecBufferGetSize(&dhValue.seed) > 0) != (xmlSecBufferGetSize(&dhValue.pgenCounter) > 0)) {
         xmlSecInvalidDataError("DH key value has only one of the seed or pgenCounter components",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecKeyValueDhXmlWrite(&dhValue, node, base64LineSize, addLineBreaks);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueDhXmlWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1864,27 +1864,27 @@ xmlSecKeyDataDsaXmlRead(
 
     ret = xmlSecKeyValueDsaInitialize(&dsaValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDsaInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDsaInitialize", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     dsaDataInitialized = 1;
 
     ret = xmlSecKeyValueDsaXmlRead(&dsaValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueDsaXmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueDsaXmlRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     data = readFunc(id, &dsaValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataDsaRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataDsaRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = NULL; /* ownership transferred to the key */
@@ -1952,14 +1952,14 @@ xmlSecKeyDataDsaXmlWrite(
     data = xmlSecKeyGetValue(key);
     if(data == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key has no value");
+            xmlSecKeyDataIdGetName(id), "key has no value");
         goto done;
     }
 
     ret = xmlSecKeyValueDsaInitialize(&dsaValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueDsaInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     dsaDataInitialized = 1;
@@ -1967,7 +1967,7 @@ xmlSecKeyDataDsaXmlWrite(
     ret = writeFunc(id, data, &dsaValue, writePrivateKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataDsaWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1976,7 +1976,7 @@ xmlSecKeyDataDsaXmlWrite(
        (xmlSecBufferGetSize(&dsaValue.q) == 0) ||
        (xmlSecBufferGetSize(&dsaValue.g) == 0) ||
        (xmlSecBufferGetSize(&dsaValue.y) == 0)) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1984,7 +1984,7 @@ xmlSecKeyDataDsaXmlWrite(
         base64LineSize, addLineBreaks);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueDsaXmlWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -2454,27 +2454,27 @@ xmlSecKeyDataRsaXmlRead(
 
     ret = xmlSecKeyValueRsaInitialize(&rsaValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueRsaInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueRsaInitialize", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     rsaDataInitialized = 1;
 
     ret = xmlSecKeyValueRsaXmlRead(&rsaValue, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyValueRsaXmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyValueRsaXmlRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     data = readFunc(id, &rsaValue);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataRsaRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataRsaRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, data, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = NULL; /* ownership transferred to the key */
@@ -2541,14 +2541,14 @@ xmlSecKeyDataRsaXmlWrite(
     data = xmlSecKeyGetValue(key);
     if(data == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_KEY_DATA,
-            xmlSecKeyDataKlassGetName(id), "key has no value");
+            xmlSecKeyDataIdGetName(id), "key has no value");
         goto done;
     }
 
     ret = xmlSecKeyValueRsaInitialize(&rsaValue);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueRsaInitialize",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     rsaDataInitialized = 1;
@@ -2556,14 +2556,14 @@ xmlSecKeyDataRsaXmlWrite(
     ret = writeFunc(id, data, &rsaValue, writePrivateKey);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyDataRsaWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* check that the required Modulus and Exponent components are not empty */
     if((xmlSecBufferGetSize(&rsaValue.modulus) == 0) ||
        (xmlSecBufferGetSize(&rsaValue.publicExponent) == 0)) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -2571,7 +2571,7 @@ xmlSecKeyDataRsaXmlWrite(
         base64LineSize, addLineBreaks);
     if(ret < 0) {
         xmlSecInternalError("xmlSecKeyValueRsaXmlWrite",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 

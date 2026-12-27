@@ -83,7 +83,7 @@
  * and must not be modified or freed.
  */
 const xmlChar*
-xmlSecTransformKlassGetName(xmlSecTransformId klass) {
+xmlSecTransformIdGetName(xmlSecTransformId klass) {
     return((klass != NULL) ? klass->name : NULL);
 }
 
@@ -95,7 +95,7 @@ xmlSecTransformKlassGetName(xmlSecTransformId klass) {
  * is owned by the klass and must not be modified or freed.
  */
 const xmlChar*
-xmlSecTransformKlassGetHref(xmlSecTransformId klass) {
+xmlSecTransformIdGetHref(xmlSecTransformId klass) {
     return((klass != NULL) ? klass->href : NULL);
 }
 
@@ -132,6 +132,32 @@ static xmlHashTablePtr xmlSecTransformIdsByHref;
 xmlSecPtrListPtr
 xmlSecTransformIdsGet(void) {
     return(&xmlSecAllTransformIds);
+}
+
+/**
+ * @brief Gets all globally registered transform klasses.
+ *
+ * @details Returns the NULL terminated array of all globally registered klasses.
+ * The caller is responsible for deallocating the returned array with xmlFree()
+ * function.
+ *
+ * Limitation: there is no way to unregister a klass from this list; unloading a
+ * crypto backend leaves dangling pointers in it (see the notes for the global
+ * transform klasses list).
+ *
+ * @return the pointer to the NULL terminated array of registered transform ids,
+ * or NULL if an error occurs.
+ */
+xmlSecTransformId*
+xmlSecTransformIdsGetRegistered(void) {
+    xmlSecPtr* res;
+
+    res = xmlSecPtrListGetAll(&xmlSecAllTransformIds);
+    if(res == NULL) {
+        xmlSecInternalError("xmlSecPtrListGetAll", NULL);
+        return(NULL);
+    }
+    return((xmlSecTransformId*)res);
 }
 
 /**
@@ -223,7 +249,7 @@ xmlSecTransformIdsIndexByHref(xmlSecTransformId id) {
 
     ret = xmlHashAddEntry(xmlSecTransformIdsByHref, id->href, (void*)id);
     if(ret < 0) {
-        xmlSecXmlError("xmlHashAddEntry", xmlSecTransformKlassGetName(id));
+        xmlSecXmlError("xmlHashAddEntry", xmlSecTransformIdGetName(id));
         return(-1);
     }
     return(0);
@@ -259,8 +285,7 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
      * duplicates for the lifetime of the process (see the note above) */
     ret = xmlSecTransformIdListFind(xmlSecTransformIdsGet(), id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformIdListFind",
-                            xmlSecTransformKlassGetName(id));
+        xmlSecInternalError("xmlSecTransformIdListFind", xmlSecTransformIdGetName(id));
         return(-1);
     } else if(ret == 1) {
         return(0);
@@ -268,22 +293,19 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
 
     ret = xmlSecPtrListAdd(xmlSecTransformIdsGet(), (xmlSecPtr)id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd",
-                            xmlSecTransformKlassGetName(id));
+        xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformIdGetName(id));
         return(-1);
     }
 
     if(id->href != NULL) {
         ret = xmlSecTransformIdsIndexByHref(id);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformIdsIndexByHref",
-                                xmlSecTransformKlassGetName(id));
+            xmlSecInternalError("xmlSecTransformIdsIndexByHref", xmlSecTransformIdGetName(id));
 
             /* roll back the add to the list: the klass was just appended,
              * so it is the last item in the list */
             if(xmlSecPtrListPopLast(xmlSecTransformIdsGet()) == NULL) {
-                xmlSecInternalError("xmlSecPtrListPopLast",
-                                    xmlSecTransformKlassGetName(id));
+                xmlSecInternalError("xmlSecPtrListPopLast", xmlSecTransformIdGetName(id));
             }
             return(-1);
         }
@@ -684,12 +706,12 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     /* check with enabled transforms list */
     ret = xmlSecTransformCtxEnabledTransformsIsEnabled(transformCtx, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled", xmlSecTransformKlassGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled", xmlSecTransformIdGetName(id));
         xmlFree(href);
         return(NULL);
     } else if(ret == 0) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                          xmlSecTransformKlassGetName(id),
+                          xmlSecTransformIdGetName(id),
                           "href=%s", xmlSecErrorsSafeString(href));
         xmlFree(href);
         return(NULL);
@@ -698,7 +720,7 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     transform = xmlSecTransformCreate(id);
     if(!xmlSecTransformIsValid(transform)) {
         xmlSecInternalError("xmlSecTransformCreate(id)",
-                            xmlSecTransformKlassGetName(id));
+                            xmlSecTransformIdGetName(id));
         xmlFree(href);
         return(NULL);
     }
@@ -1370,7 +1392,7 @@ xmlSecTransformConnect(
      * allow-list checks. */
     middle = xmlSecTransformCreate(middleId);
     if(middle == NULL) {
-        xmlSecInternalError("xmlSecTransformCreate", xmlSecTransformKlassGetName(middleId));
+        xmlSecInternalError("xmlSecTransformCreate", xmlSecTransformIdGetName(middleId));
         return(-1);
     }
     left->next = middle;
@@ -1899,8 +1921,11 @@ xmlSecTransformIdListFindByHref(xmlSecPtrListPtr list, const xmlChar* href,
  * @return the transform klass if found or xmlSecTransformIdUnknown otherwise.
  */
 xmlSecTransformId
-xmlSecTransformIdListFindByName(xmlSecPtrListPtr list, const xmlChar* name,
-                            xmlSecTransformUsage usage) {
+xmlSecTransformIdListFindByName(
+    xmlSecPtrListPtr list,
+    const xmlChar* name,
+    xmlSecTransformUsage usage
+) {
     xmlSecTransformId transformId;
     xmlSecSize i, size;
 

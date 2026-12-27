@@ -24,7 +24,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
@@ -112,6 +111,7 @@ fail:
 }
 static void write_key(xmlSecKeyPtr key) {
     xmlSecKeyInfoCtxPtr ctx;
+    xmlSecKeyReqPtr keyReq;
     xmlDocPtr doc;
     xmlNodePtr node;
     xmlNodePtr keyInfoNode;
@@ -146,10 +146,11 @@ static void write_key(xmlSecKeyPtr key) {
         xmlFreeDoc(doc);
         return;
     }
-    ctx->mode = xmlSecKeyInfoModeWrite;
-    (void)xmlSecKeyReqSetKeyId(&ctx->keyReq, xmlSecKeyDataIdUnknown);
-    (void)xmlSecKeyReqSetKeyType(&ctx->keyReq, xmlSecKeyDataTypeAny);
-    (void)xmlSecKeyReqSetKeyUsage(&ctx->keyReq, xmlSecKeyUsageAny);
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(ctx);
+    (void)xmlSecKeyInfoCtxSetMode(ctx, xmlSecKeyInfoModeWrite);
+    (void)xmlSecKeyReqSetKeyId(keyReq, xmlSecKeyDataIdUnknown);
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeAny);
+    (void)xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageAny);
     (void)xmlSecKeyInfoNodeWrite(keyInfoNode, key, ctx);
     xmlSecKeyInfoCtxDestroy(ctx);
     xmlFreeDoc(doc);
@@ -158,6 +159,8 @@ static void write_key(xmlSecKeyPtr key) {
 static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
     xmlSecKeyPtr key;
     xmlSecKeyInfoCtxPtr ctx;
+    xmlSecKeyReqPtr keyReq;
+    xmlSecTransformCtxPtr retrievalMethodCtx;
 
     key = xmlSecKeyCreate();
     if (key == NULL) {
@@ -168,11 +171,13 @@ static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
         xmlSecKeyDestroy(key);
         return;
     }
-    ctx->mode = xmlSecKeyInfoModeRead;
-    (void)xmlSecKeyReqSetKeyId(&ctx->keyReq, keyId);
-    (void)xmlSecKeyReqSetKeyType(&ctx->keyReq, xmlSecKeyDataTypeAny);
-    (void)xmlSecKeyReqSetKeyUsage(&ctx->keyReq, xmlSecKeyUsageAny);
-    (void)xmlSecTransformCtxSetEnabledUris(&ctx->retrievalMethodCtx,
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(ctx);
+    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(ctx);
+    (void)xmlSecKeyInfoCtxSetMode(ctx, xmlSecKeyInfoModeRead);
+    (void)xmlSecKeyReqSetKeyId(keyReq, keyId);
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeAny);
+    (void)xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageAny);
+    (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     (void)xmlSecKeyInfoNodeRead(node, key, ctx);
     xmlSecKeyInfoCtxDestroy(ctx);

@@ -772,7 +772,7 @@ xmlSecCryptoDLGetFunctions(void) {
 #define XMLSEC_REGISTER_KEY_DATA(name)      \
     do {                                    \
         if((functions->keyData ## name ## GetKlass != NULL) && (xmlSecKeyDataIdsRegister(functions->keyData ## name ## GetKlass()) < 0)) {    \
-            xmlSecInternalError("xmlSecKeyDataIdsRegister", xmlSecKeyDataKlassGetName(functions->keyData ## name ## GetKlass()));             \
+            xmlSecInternalError("xmlSecKeyDataIdsRegister", xmlSecKeyDataIdGetName(functions->keyData ## name ## GetKlass()));             \
             return(-1);                                                                                                                       \
         }                                                                                                                                     \
     } while(0)
@@ -780,7 +780,7 @@ xmlSecCryptoDLGetFunctions(void) {
 #define XMLSEC_REGISTER_DISABLED_KEY_DATA(name)      \
     do {                                             \
         if((functions->keyData ## name ## GetKlass != NULL) && (xmlSecKeyDataIdsRegisterDisabled(functions->keyData ## name ## GetKlass()) < 0)) {    \
-            xmlSecInternalError("xmlSecKeyDataIdsRegisterDisabled", xmlSecKeyDataKlassGetName(functions->keyData ## name ## GetKlass()));             \
+            xmlSecInternalError("xmlSecKeyDataIdsRegisterDisabled", xmlSecKeyDataIdGetName(functions->keyData ## name ## GetKlass()));             \
             return(-1);                                                                                                                       \
         }                                                                                                                                     \
     } while(0)
@@ -788,7 +788,7 @@ xmlSecCryptoDLGetFunctions(void) {
 #define XMLSEC_REGISTER_TRANSFORM(name)     \
     do {                                    \
         if((functions->transform ## name ## GetKlass != NULL) && (xmlSecTransformIdsRegister(functions->transform ## name ## GetKlass()) < 0)) {   \
-            xmlSecInternalError("xmlSecTransformIdsRegister", xmlSecTransformKlassGetName(functions->transform ## name ## GetKlass()));          \
+            xmlSecInternalError("xmlSecTransformIdsRegister", xmlSecTransformIdGetName(functions->transform ## name ## GetKlass()));          \
             return(-1);                                                                                                                          \
         }                                                                                                                                        \
     } while(0)

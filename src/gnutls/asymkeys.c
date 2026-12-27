@@ -734,22 +734,22 @@ xmlSecGnuTLSKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     /* p */
     size = xmlSecBufferGetSize(&(dsaValue->p));
     p.data = xmlSecBufferGetData(&(dsaValue->p));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, p.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, p.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* q */
     size = xmlSecBufferGetSize(&(dsaValue->q));
     q.data = xmlSecBufferGetData(&(dsaValue->q));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, q.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, q.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* g */
     size = xmlSecBufferGetSize(&(dsaValue->g));
     g.data = xmlSecBufferGetData(&(dsaValue->g));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, g.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, g.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* y */
     size = xmlSecBufferGetSize(&(dsaValue->y));
     y.data = xmlSecBufferGetData(&(dsaValue->y));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, y.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, y.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* x (only for private key) */
     size = xmlSecBufferGetSize(&(dsaValue->x));
@@ -757,17 +757,17 @@ xmlSecGnuTLSKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
         gnutls_datum_t x;
 
         x.data = xmlSecBufferGetData(&(dsaValue->x));
-        XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, x.size, goto done, xmlSecKeyDataKlassGetName(id));
+        XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, x.size, goto done, xmlSecKeyDataIdGetName(id));
 
         err = gnutls_privkey_init(&privkey);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_privkey_init", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_privkey_init", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
 
         err = gnutls_privkey_import_dsa_raw(privkey, &p, &q, &g, &y, &x);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_privkey_import_dsa_raw", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_privkey_import_dsa_raw", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -775,26 +775,26 @@ xmlSecGnuTLSKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     /* pub key */
     err = gnutls_pubkey_init(&pubkey);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     err = gnutls_pubkey_import_dsa_raw(pubkey, &p, &q, &g, &y);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_import_dsa_raw", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_import_dsa_raw", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* create key data */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecGnuTLSKeyDataDsaAdoptKey(data, pubkey, privkey);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGnuTLSKeyDataDsaAdoptKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGnuTLSKeyDataDsaAdoptKey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkey = NULL; /* pubkey is owned by data now */
@@ -847,7 +847,7 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
                    &p, &q, &g, &y, &x,
                    GNUTLS_EXPORT_FLAG_NO_LZ);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_privkey_export_dsa_raw2", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_privkey_export_dsa_raw2", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else if(pubkey != NULL) {
@@ -855,67 +855,67 @@ xmlSecGnuTLSKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
                    &p, &q, &g, &y,
                    GNUTLS_EXPORT_FLAG_NO_LZ);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_pubkey_export_dsa_raw2", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_pubkey_export_dsa_raw2", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else {
-        xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* p */
     if((p.data == NULL) || (p.size <= 0)) {
-        xmlSecInternalError("DSA p parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA p parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->p), p.data, p.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(p)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(p)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* q */
     if((q.data == NULL) || (q.size <= 0)) {
-        xmlSecInternalError("DSA q parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA q parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->q), q.data, q.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(q)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(q)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* g */
     if((g.data == NULL) || (g.size <= 0)) {
-        xmlSecInternalError("DSA g parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA g parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->g), g.data, g.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(g)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(g)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* y */
     if((y.data == NULL) || (y.size <= 0)) {
-        xmlSecInternalError("DSA y parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("DSA y parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(dsaValue->y), y.data, y.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(y)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(y)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* x (only if available and requested) */
     if((writePrivateKey != 0) && (privkey != NULL)) {
         if((x.data == NULL) || (x.size <= 0)) {
-            xmlSecInternalError("DSA x parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("DSA x parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
             goto done;
         }
         ret = xmlSecBufferAppend(&(dsaValue->x), x.data, x.size);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferAppend(x)", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecBufferAppend(x)", xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -1096,13 +1096,13 @@ xmlSecGnuTLSKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     /* we need individual public key components x and y */
     ret = xmlSecKeyDataEcPublicKeySplitComponents(ecValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataEcPublicKeySplitComponents", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataEcPublicKeySplitComponents", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     curve = gnutls_oid_to_ecc_curve((const char*)ecValue->curve);
     if(curve == GNUTLS_ECC_CURVE_INVALID) {
-        xmlSecInternalError2("gnutls_oid_to_ecc_curve", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("gnutls_oid_to_ecc_curve", xmlSecKeyDataIdGetName(id),
             "curve oid=%s", xmlSecErrorsSafeString(ecValue->curve));
         goto done;
     }
@@ -1110,36 +1110,36 @@ xmlSecGnuTLSKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     /* pub: x */
     size = xmlSecBufferGetSize(&(ecValue->pub_x));
     pub_x.data = xmlSecBufferGetData(&(ecValue->pub_x));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, pub_x.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, pub_x.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* pub: y */
     size = xmlSecBufferGetSize(&(ecValue->pub_y));
     pub_y.data = xmlSecBufferGetData(&(ecValue->pub_y));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, pub_y.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, pub_y.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* pub key */
     err = gnutls_pubkey_init(&pubkey);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     err = gnutls_pubkey_import_ecc_raw(pubkey, curve, &pub_x, &pub_y);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_import_ecc_raw", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_import_ecc_raw", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* create key data */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecGnuTLSKeyDataEcAdoptKey(data, pubkey, NULL);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGnuTLSKeyDataEcAdoptKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGnuTLSKeyDataEcAdoptKey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkey = NULL; /* pubkey is owned by data now */
@@ -1185,7 +1185,7 @@ xmlSecGnuTLSKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
                 &curve, &pub_x, &pub_y, NULL,
                 GNUTLS_EXPORT_FLAG_NO_LZ);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_privkey_export_ecc_raw2", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_privkey_export_ecc_raw2", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else if(pubkey != NULL) {
@@ -1193,55 +1193,55 @@ xmlSecGnuTLSKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
                    &curve, &pub_x, &pub_y,
                    GNUTLS_EXPORT_FLAG_NO_LZ);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_pubkey_export_ecc_raw2", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_pubkey_export_ecc_raw2", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else {
-        xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* curve */
     if(curve == GNUTLS_ECC_CURVE_INVALID) {
-        xmlSecInternalError("EC curve is invalid", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("EC curve is invalid", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     curve_oid = gnutls_ecc_curve_get_oid(curve);
     if(curve_oid == NULL) {
-        xmlSecInternalError("gnutls_ecc_curve_get_oid", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("gnutls_ecc_curve_get_oid", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ecValue->curve = xmlStrdup(BAD_CAST curve_oid);
     if(ecValue->curve == NULL) {
-        xmlSecStrdupError(BAD_CAST curve_oid, xmlSecKeyDataKlassGetName(id));
+        xmlSecStrdupError(BAD_CAST curve_oid, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* pub: x */
     if((pub_x.data == NULL) || (pub_x.size <= 0)) {
-        xmlSecInternalError("EC pub x parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("EC pub x parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(ecValue->pub_x), pub_x.data, pub_x.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(pub_x)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(pub_x)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* pub: y */
     if((pub_y.data == NULL) || (pub_y.size <= 0)) {
-        xmlSecInternalError("EC pub y parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("EC pub y parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(ecValue->pub_y), pub_y.data, pub_y.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(pub_y)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(pub_y)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecKeyDataEcPublicKeyCombineComponents(ecValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataEcPublicKeyCombineComponents", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataEcPublicKeyCombineComponents", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1411,12 +1411,12 @@ xmlSecGnuTLSKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     /* modulus */
     size = xmlSecBufferGetSize(&(rsaValue->modulus));
     modulus.data = xmlSecBufferGetData(&(rsaValue->modulus));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, modulus.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, modulus.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* publicExponent */
     size = xmlSecBufferGetSize(&(rsaValue->publicExponent));
     publicExponent.data = xmlSecBufferGetData(&(rsaValue->publicExponent));
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, publicExponent.size, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(size, publicExponent.size, goto done, xmlSecKeyDataIdGetName(id));
 
     /* privateExponent (only for private key) */
     size = xmlSecBufferGetSize(&(rsaValue->privateExponent));
@@ -1430,14 +1430,14 @@ xmlSecGnuTLSKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
          * private RSA keys for the same reason. */
         xmlSecInvalidDataError("private RSA keys are not supported: GnuTLS requires the RSA prime factors "
             "(Prime1 and Prime2), which are not available in the RSAKeyValue format",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* pub key */
     err = gnutls_pubkey_init(&pubkey);
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_init", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1446,20 +1446,20 @@ xmlSecGnuTLSKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
             &publicExponent     /* e */
     );
     if(err != GNUTLS_E_SUCCESS) {
-        xmlSecGnuTLSError("gnutls_pubkey_import_rsa_raw", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGnuTLSError("gnutls_pubkey_import_rsa_raw", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* create key data */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecGnuTLSKeyDataRsaAdoptKey(data, pubkey, NULL);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGnuTLSKeyDataRsaAdoptKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGnuTLSKeyDataRsaAdoptKey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkey = NULL; /* pubkey is owned by data now */
@@ -1522,7 +1522,7 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
                     NULL,               /* e2 */
                     GNUTLS_EXPORT_FLAG_NO_LZ);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_privkey_export_rsa_raw2", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_privkey_export_rsa_raw2", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else if(pubkey != NULL) {
@@ -1531,33 +1531,33 @@ xmlSecGnuTLSKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
                     &publicExponent,    /* e */
                    GNUTLS_EXPORT_FLAG_NO_LZ);
         if(err != GNUTLS_E_SUCCESS) {
-            xmlSecGnuTLSError("gnutls_pubkey_export_rsa_raw2", err, xmlSecKeyDataKlassGetName(id));
+            xmlSecGnuTLSError("gnutls_pubkey_export_rsa_raw2", err, xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else {
-        xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* modulus */
     if((modulus.data == NULL) || (modulus.size <= 0)) {
-        xmlSecInternalError("RSA modulus parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("RSA modulus parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(rsaValue->modulus), modulus.data, modulus.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(modulus)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(modulus)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* publicExponent */
     if((publicExponent.data == NULL) || (publicExponent.size <= 0)) {
-        xmlSecInternalError("RSA publicExponent parameter is NULL or empty", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("RSA publicExponent parameter is NULL or empty", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecBufferAppend(&(rsaValue->publicExponent), publicExponent.data, publicExponent.size);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferAppend(publicExponent)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferAppend(publicExponent)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 

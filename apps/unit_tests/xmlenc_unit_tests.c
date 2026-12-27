@@ -93,6 +93,21 @@ test_xmlSecEncCtxAccessors(void) {
         return;
     }
 
+    /* invalid values are rejected and the previous values are kept */
+    {
+        xmlSecTransformKlass badKlass = {0};
+
+        if((xmlSecEncCtxSetMode(encCtx, (xmlSecEncCtxMode)2) >= 0) ||
+           (xmlSecEncCtxGetMode(encCtx) != xmlSecEncCtxModeEncryptedKey) ||
+           (xmlSecEncCtxSetDefEncMethodId(encCtx, (xmlSecTransformId)&badKlass) >= 0) ||
+           (xmlSecEncCtxGetDefEncMethodId(encCtx) != xmlSecTransformBase64Id)) {
+            testLog("Error: the enc setters should reject invalid values and keep the previous values\n");
+            xmlSecEncCtxDestroy(encCtx);
+            testFinishedFailure();
+            return;
+        }
+    }
+
     /* enc key: the context takes ownership and replaces the previous key */
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -116,17 +131,22 @@ test_xmlSecEncCtxAccessors(void) {
         return;
     }
 
-    /* embedded contexts are modified directly through their getters */
-    keyInfoReadCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
-    keyInfoWriteCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
+    /* embedded contexts are modified through their accessors */
+    if((xmlSecKeyInfoCtxSetFlags(keyInfoReadCtx, XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) < 0) ||
+       (xmlSecKeyInfoCtxSetFlags(keyInfoWriteCtx, XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) < 0)) {
+        testLog("Error: setting the embedded KeyInfo flags failed\n");
+        xmlSecEncCtxDestroy(encCtx);
+        testFinishedFailure();
+        return;
+    }
     (void)xmlSecTransformCtxSetFlags(transformCtx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT);
     (void)xmlSecTransformCtxSetEnabledUris(transformCtx, xmlSecTransformUriTypeLocal);
     (void)xmlSecTransformCtxSetMaxDepth(transformCtx, 7);
     if((xmlSecEncCtxGetKeyInfoReadCtx(encCtx) != keyInfoReadCtx) ||
        (xmlSecEncCtxGetKeyInfoWriteCtx(encCtx) != keyInfoWriteCtx) ||
        (xmlSecEncCtxGetTransformCtx(encCtx) != transformCtx) ||
-       (keyInfoReadCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
-       (keyInfoWriteCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
+       (xmlSecKeyInfoCtxGetFlags(keyInfoReadCtx) != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
+       (xmlSecKeyInfoCtxGetFlags(keyInfoWriteCtx) != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
        (xmlSecTransformCtxGetFlags(transformCtx) != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
        (xmlSecTransformCtxGetEnabledUris(transformCtx) != xmlSecTransformUriTypeLocal) ||
        (xmlSecTransformCtxGetMaxDepth(transformCtx) != 7)) {

@@ -21,7 +21,6 @@
 #include "../../src/x509_helpers.h"
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private.h>
 
 #ifndef XMLSEC_NO_X509
@@ -1052,6 +1051,7 @@ test_xmlSecKeyDataX509XmlRead_issuer_serial_run(
     xmlSecKeysMngrPtr keysMngr = NULL;
     xmlSecKeyStorePtr keysStore = NULL;
     xmlSecKeyInfoCtxPtr keyInfoCtx = NULL;
+    unsigned int flags;
     int ret;
     int ok = 0;
 
@@ -1104,7 +1104,12 @@ test_xmlSecKeyDataX509XmlRead_issuer_serial_run(
         testLog("Error: xmlSecKeyInfoCtxCreate failed\n");
         goto done;
     }
-    keyInfoCtx->flags |= extraFlags;
+    flags = xmlSecKeyInfoCtxGetFlags(keyInfoCtx);
+    flags |= extraFlags;
+    if(xmlSecKeyInfoCtxSetFlags(keyInfoCtx, flags) < 0) {
+        testLog("Error: setting the KeyInfo flags failed\n");
+        goto done;
+    }
 
     g_issuerSerialFindKeyFromX509DataCalls = 0;
     ret = xmlSecKeyDataX509XmlRead(key, data, xmlDocGetRootElement(doc), keyInfoCtx, NULL);

@@ -2003,7 +2003,7 @@ test_string_list_klass(void) {
     testStart("xmlSecStringListGetKlass");
     test_list_reset_default_alloc_mode();
 
-    if(xmlStrcmp(xmlSecPtrListKlassGetName(xmlSecStringListGetKlass()), BAD_CAST "strings-list") != 0) {
+    if(xmlStrcmp(xmlSecPtrListIdGetName(xmlSecStringListGetKlass()), BAD_CAST "strings-list") != 0) {
         testLog("Error: xmlSecStringListGetKlass returned unexpected klass name\n");
         goto done;
     }

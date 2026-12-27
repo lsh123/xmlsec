@@ -17,6 +17,7 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmldsig.h>
+#include <xmlsec/private/transforms.h>
 #include <xmlsec/private/xmldsig.h>
 
 #ifndef XMLSEC_NO_XMLDSIG
@@ -225,6 +226,23 @@ test_xmlSecDSigCtxAccessors(void) {
         return;
     }
 
+    /* invalid values are rejected and the previous values are kept */
+    {
+        xmlSecTransformKlass badKlass = {0};
+
+        if((xmlSecDSigCtxSetDefSignMethodId(dsigCtx, (xmlSecTransformId)&badKlass) >= 0) ||
+           (xmlSecDSigCtxGetDefSignMethodId(dsigCtx) != xmlSecTransformBase64Id) ||
+           (xmlSecDSigCtxSetDefC14NMethodId(dsigCtx, (xmlSecTransformId)&badKlass) >= 0) ||
+           (xmlSecDSigCtxGetDefC14NMethodId(dsigCtx) != xmlSecTransformInclC14NId) ||
+           (xmlSecDSigCtxSetDefDigestMethodId(dsigCtx, (xmlSecTransformId)&badKlass) >= 0) ||
+           (xmlSecDSigCtxGetDefDigestMethodId(dsigCtx) != xmlSecTransformEnvelopedId)) {
+            testLog("Error: the dsig setters should reject invalid values and keep the previous values\n");
+            xmlSecDSigCtxDestroy(dsigCtx);
+            testFinishedFailure();
+            return;
+        }
+    }
+
     /* sign key: the context takes ownership and replaces the previous key */
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -248,16 +266,21 @@ test_xmlSecDSigCtxAccessors(void) {
         return;
     }
 
-    /* embedded contexts are modified directly through their getters */
-    keyInfoReadCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
-    keyInfoWriteCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
+    /* embedded contexts are modified through their accessors */
+    if((xmlSecKeyInfoCtxSetFlags(keyInfoReadCtx, XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) < 0) ||
+       (xmlSecKeyInfoCtxSetFlags(keyInfoWriteCtx, XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) < 0)) {
+        testLog("Error: setting the embedded KeyInfo flags failed\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
     (void)xmlSecTransformCtxSetFlags(transformCtx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT);
     (void)xmlSecTransformCtxSetEnabledUris(transformCtx, xmlSecTransformUriTypeLocal);
     (void)xmlSecTransformCtxSetMaxDepth(transformCtx, 7);
     if((xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx) != keyInfoReadCtx) ||
        (xmlSecDSigCtxGetTransformCtx(dsigCtx) != transformCtx) ||
-       (keyInfoReadCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
-       (keyInfoWriteCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
+       (xmlSecKeyInfoCtxGetFlags(keyInfoReadCtx) != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
+       (xmlSecKeyInfoCtxGetFlags(keyInfoWriteCtx) != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
        (xmlSecTransformCtxGetFlags(transformCtx) != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
        (xmlSecTransformCtxGetEnabledUris(transformCtx) != xmlSecTransformUriTypeLocal) ||
        (xmlSecTransformCtxGetMaxDepth(transformCtx) != 7)) {
@@ -327,18 +350,16 @@ test_xmlSecDSigReferenceCtxAccessors(void) {
         return;
     }
 
-    /* userData and origin setters */
-    if((xmlSecDSigReferenceCtxSetUserData(dsigRefCtx, &otherSentinel) < 0) ||
-       (xmlSecDSigReferenceCtxSetOrigin(dsigRefCtx, xmlSecDSigReferenceOriginManifest) < 0)) {
-        testLog("Error: a userData/origin setter failed\n");
+    /* userData setter */
+    if((xmlSecDSigReferenceCtxSetUserData(dsigRefCtx, &otherSentinel) < 0)) {
+        testLog("Error: a userData setter failed\n");
         xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
         xmlSecDSigCtxDestroy(dsigCtx);
         testFinishedFailure();
         return;
     }
-    if((xmlSecDSigReferenceCtxGetUserData(dsigRefCtx) != &otherSentinel) ||
-       (xmlSecDSigReferenceCtxGetOrigin(dsigRefCtx) != xmlSecDSigReferenceOriginManifest)) {
-        testLog("Error: a userData/origin getter did not return the value set by its setter\n");
+    if((xmlSecDSigReferenceCtxGetUserData(dsigRefCtx) != &otherSentinel)) {
+        testLog("Error: a userData getter did not return the value set by its setter\n");
         xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
         xmlSecDSigCtxDestroy(dsigCtx);
         testFinishedFailure();

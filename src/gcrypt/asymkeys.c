@@ -784,7 +784,7 @@ xmlSecGCryptKeyDataDsaReadMpi(xmlSecKeyDataId id, xmlSecBufferPtr buf, gcry_mpi_
     data = xmlSecBufferGetData(buf);
     size = xmlSecBufferGetSize(buf);
     if((data == NULL) || (size == 0)) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     err = gcry_mpi_scan(mpi, GCRYMPI_FMT_USG, data, size, NULL);
@@ -817,21 +817,21 @@ xmlSecGCryptKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     /* p */
     ret = xmlSecGCryptKeyDataDsaReadMpi(id, &(dsaValue->p), &p);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(p)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(p)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* q */
     ret = xmlSecGCryptKeyDataDsaReadMpi(id, &(dsaValue->q), &q);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(q)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(q)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* g */
     ret = xmlSecGCryptKeyDataDsaReadMpi(id, &(dsaValue->g), &g);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(g)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(g)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -839,7 +839,7 @@ xmlSecGCryptKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     if(!xmlSecBufferIsEmpty(&(dsaValue->x))) {
         ret = xmlSecGCryptKeyDataDsaReadMpi(id, &(dsaValue->x), &x);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(x)", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(x)", xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -847,7 +847,7 @@ xmlSecGCryptKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     /* y */
     ret = xmlSecGCryptKeyDataDsaReadMpi(id, &(dsaValue->y), &y);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(y)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptKeyDataDsaReadMpi(y)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -857,7 +857,7 @@ xmlSecGCryptKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
              p, q, g, y);
     if((err != GPG_ERR_NO_ERROR) || (pub_key == NULL)) {
         xmlSecGCryptError("gcry_sexp_build(public)", err,
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(x != NULL) {
@@ -866,7 +866,7 @@ xmlSecGCryptKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
                  p, q, g, x, y);
         if((err != GPG_ERR_NO_ERROR) || (priv_key == NULL)) {
             xmlSecGCryptError("gcry_sexp_build(private)", err,
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -875,14 +875,14 @@ xmlSecGCryptKeyDataDsaRead(xmlSecKeyDataId id, xmlSecKeyValueDsaPtr dsaValue) {
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
         xmlSecInternalError("xmlSecKeyDataCreate",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecGCryptKeyDataDsaAdoptKeyPair(data, pub_key, priv_key);
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptKeyDataDsaAdoptKeyPair",
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pub_key = NULL; /* pub_key is owned by data now */
@@ -947,7 +947,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     if(pub_priv_key == NULL) {
         pub_priv_key = xmlSecGCryptKeyDataDsaGetPublicKey(data);
         if(pub_priv_key == NULL) {
-            xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else {
@@ -957,7 +957,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     dsa = gcry_sexp_find_token(pub_priv_key, "dsa", 0);
     if(dsa == NULL) {
         xmlSecGCryptError("gcry_sexp_find_token(dsa)", (gcry_error_t)GPG_ERR_NO_ERROR,
-                          xmlSecKeyDataKlassGetName(id));
+                          xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -965,7 +965,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecGCryptSetSExpTokValue(dsa, "p", &(dsaValue->p));
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptSetSExpTokValue(p)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -973,7 +973,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecGCryptSetSExpTokValue(dsa, "q", &(dsaValue->q));
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptSetSExpTokValue(q)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -981,7 +981,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecGCryptSetSExpTokValue(dsa, "g", &(dsaValue->g));
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptSetSExpTokValue(g)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -990,7 +990,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         ret = xmlSecGCryptSetSExpTokValue(dsa, "x", &(dsaValue->x));
         if(ret < 0) {
             xmlSecInternalError("xmlSecGCryptSetSExpTokValue(x)",
-                                xmlSecKeyDataKlassGetName(id));
+                                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -999,7 +999,7 @@ xmlSecGCryptKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecGCryptSetSExpTokValue(dsa, "y", &(dsaValue->y));
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptSetSExpTokValue(y)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1265,7 +1265,7 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
 
     /* Modulus */
     if(xmlSecBufferGetSize(&(rsaValue->modulus)) == 0) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         goto done;
     }
     err = gcry_mpi_scan(&modulus, GCRYMPI_FMT_USG,
@@ -1274,13 +1274,13 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
         NULL);
     if((err != GPG_ERR_NO_ERROR) || (modulus == NULL)) {
         xmlSecGCryptError("gcry_mpi_scan(Modulus)", err,
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* Exponent */
     if(xmlSecBufferGetSize(&(rsaValue->publicExponent)) == 0) {
-        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidZeroKeyDataSizeError(xmlSecKeyDataIdGetName(id));
         goto done;
     }
     err = gcry_mpi_scan(&publicExponent, GCRYMPI_FMT_USG,
@@ -1289,7 +1289,7 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
         NULL);
     if((err != GPG_ERR_NO_ERROR) || (publicExponent == NULL)) {
         xmlSecGCryptError("gcry_mpi_scan(Exponent)", err,
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1301,7 +1301,7 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
             NULL);
         if((err != GPG_ERR_NO_ERROR) || (privateExponent == NULL)) {
             xmlSecGCryptError("gcry_mpi_scan(PrivateExponent)", err,
-                xmlSecKeyDataKlassGetName(id));
+                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -1312,7 +1312,7 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
              modulus, publicExponent);
     if((err != GPG_ERR_NO_ERROR) || (pub_key == NULL)) {
         xmlSecGCryptError("gcry_sexp_build(public)", err,
-                          xmlSecKeyDataKlassGetName(id));
+                          xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(privateExponent != NULL) {
@@ -1321,7 +1321,7 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
                   modulus, publicExponent, privateExponent);
         if((err != GPG_ERR_NO_ERROR) || (priv_key == NULL)) {
             xmlSecGCryptError("gcry_sexp_build(private)", err,
-                              xmlSecKeyDataKlassGetName(id));
+                              xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -1330,14 +1330,14 @@ xmlSecGCryptKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
         xmlSecInternalError("xmlSecKeyDataCreate",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecGCryptKeyDataRsaAdoptKeyPair(data, pub_key, priv_key);
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptKeyDataRsaAdoptKeyPair",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pub_key = NULL; /* pub_key is owned by data now */
@@ -1394,7 +1394,7 @@ xmlSecGCryptKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     if(pub_priv_key == NULL) {
         pub_priv_key = xmlSecGCryptKeyDataRsaGetPublicKey(data);
         if(pub_priv_key == NULL) {
-            xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("Neither private nor public keys are available", xmlSecKeyDataIdGetName(id));
             goto done;
         }
     } else {
@@ -1404,7 +1404,7 @@ xmlSecGCryptKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     rsa = gcry_sexp_find_token(pub_priv_key, "rsa", 0);
     if(rsa == NULL) {
         xmlSecGCryptError("gcry_sexp_find_token(rsa)", (gcry_error_t)GPG_ERR_NO_ERROR,
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1412,7 +1412,7 @@ xmlSecGCryptKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecGCryptSetSExpTokValue(rsa, "n", &(rsaValue->modulus));
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptSetSExpTokValue(Modulus)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1420,7 +1420,7 @@ xmlSecGCryptKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     ret = xmlSecGCryptSetSExpTokValue(rsa, "e", &(rsaValue->publicExponent));
     if(ret < 0) {
         xmlSecInternalError("xmlSecGCryptSetSExpTokValue(Exponent)",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1429,7 +1429,7 @@ xmlSecGCryptKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         ret = xmlSecGCryptSetSExpTokValue(rsa, "d", &(rsaValue->privateExponent));
         if(ret < 0) {
             xmlSecInternalError("xmlSecGCryptSetSExpTokValue(PrivateExponent)",
-                                xmlSecKeyDataKlassGetName(id));
+                                xmlSecKeyDataIdGetName(id));
             goto done;
         }
     }
@@ -1806,7 +1806,7 @@ xmlSecGCryptKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     /* get curve name */
     curveName = xmlSecGCryptKeyDataEcCurveGetNameFromOid(ecValue->curve);
     if(curveName == NULL) {
-        xmlSecInternalError2("xmlSecGCryptKeyDataEcCurveGetNameFromOid", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecGCryptKeyDataEcCurveGetNameFromOid", xmlSecKeyDataIdGetName(id),
             "curveOid=%s", xmlSecErrorsSafeString(ecValue->curve));
         goto done;
     }
@@ -1817,7 +1817,7 @@ xmlSecGCryptKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
        curve parameters for that */
     ret = xmlSecKeyDataEcPublicKeySplitComponents(ecValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataEcPublicKeySplitComponents", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataEcPublicKeySplitComponents", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1826,7 +1826,7 @@ xmlSecGCryptKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
         xmlSecBufferGetData(&(ecValue->pubkey)), xmlSecBufferGetSize(&(ecValue->pubkey)),
         NULL);
     if((err != GPG_ERR_NO_ERROR) || (pubkey == NULL)) {
-        xmlSecGCryptError("gcry_mpi_scan(pubkey)", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGCryptError("gcry_mpi_scan(pubkey)", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1840,20 +1840,20 @@ xmlSecGCryptKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
         curveName, pubkey
     );
     if((err != GPG_ERR_NO_ERROR) || (s_pub_key == NULL)) {
-        xmlSecGCryptError("gcry_sexp_build(public)", err, xmlSecKeyDataKlassGetName(id));
+        xmlSecGCryptError("gcry_sexp_build(public)", err, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* create key data */
     data = xmlSecKeyDataCreate(id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     ret = xmlSecGCryptKeyDataEcAdoptKeyPair(data, s_pub_key, NULL);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGCryptKeyDataEcAdoptKeyPair", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptKeyDataEcAdoptKeyPair", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     s_pub_key = NULL; /* s_pub_key is owned by data now */
@@ -1926,7 +1926,7 @@ xmlSecGCryptKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
     /* get the public key */
     s_pub_key = xmlSecGCryptKeyDataEcGetPublicKey(data);
     if(s_pub_key == NULL) {
-        xmlSecInternalError("xmlSecGCryptKeyDataEcGetPublicKey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptKeyDataEcGetPublicKey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1938,32 +1938,32 @@ xmlSecGCryptKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyV
     }
     if(s_ecdsa == NULL) {
         xmlSecGCryptError("gcry_sexp_find_token(ecdsa/ecc)", (gcry_error_t)GPG_ERR_NO_ERROR,
-            xmlSecKeyDataKlassGetName(id));
+            xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* curve */
     curveName = xmlSecGCryptGetStringFromSExp(s_ecdsa, "curve");
     if(curveName == NULL) {
-        xmlSecInternalError("xmlSecGCryptGetStringFromSExp(curve)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptGetStringFromSExp(curve)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     curveOid = xmlSecGCryptKeyDataEcCurveGetOidFromName(curveName);
     if(curveOid == NULL) {
-        xmlSecInternalError2("xmlSecGCryptKeyDataEcCurveGetOidFromName", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecGCryptKeyDataEcCurveGetOidFromName", xmlSecKeyDataIdGetName(id),
             "curveName=%s", xmlSecErrorsSafeString(curveName));
         goto done;
     }
     ecValue->curve = xmlStrdup(curveOid);
     if(ecValue->curve == NULL) {
-        xmlSecStrdupError(curveOid, xmlSecKeyDataKlassGetName(id));
+        xmlSecStrdupError(curveOid, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* pubkey */
     ret = xmlSecGCryptSetSExpTokValue(s_ecdsa, "q", &(ecValue->pubkey));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecGCryptSetSExpTokValue(q)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecGCryptSetSExpTokValue(q)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 

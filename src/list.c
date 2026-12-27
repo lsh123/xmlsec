@@ -40,14 +40,14 @@ xmlSecPtrListCreate(xmlSecPtrListId id) {
     list = (xmlSecPtrListPtr)xmlMalloc(sizeof(xmlSecPtrList));
     if(list == NULL) {
         xmlSecMallocError(sizeof(xmlSecPtrList),
-                          xmlSecPtrListKlassGetName(id));
+                          xmlSecPtrListIdGetName(id));
         return(NULL);
     }
 
     ret = xmlSecPtrListInitialize(list, id);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListInitialize",
-                            xmlSecPtrListKlassGetName(id));
+                            xmlSecPtrListIdGetName(id));
         xmlFree(list);
         return(NULL);
     }

@@ -253,7 +253,7 @@ xmlSecTransformCtxExtraKeyDataEnsure(xmlSecTransformCtxPtr ctx, xmlSecKeyDataId 
     /* create key data */
     data = xmlSecKeyDataCreate(dataId);
     if(data == NULL) {
-        xmlSecInternalError2("xmlSecKeyDataCreate", NULL, "dataId=%s", xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(dataId)));
+        xmlSecInternalError2("xmlSecKeyDataCreate", NULL, "dataId=%s", xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(dataId)));
         return(NULL);
     }
 
@@ -295,7 +295,7 @@ xmlSecTransformCtxExtraKeyDataAdopt(xmlSecTransformCtxPtr ctx, xmlSecKeyDataPtr 
     if(existingData != NULL) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA, NULL,
             "extra key data of type '%s' already exists",
-            xmlSecErrorsSafeString(xmlSecKeyDataKlassGetName(data->id)));
+            xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(data->id)));
         return(-1);
     }
 
@@ -558,12 +558,14 @@ xmlSecTransformCtxGetBinaryChunkSize(xmlSecTransformCtxPtr ctx) {
 /**
  * @brief Sets the binary chunk size of a transforms context.
  * @param ctx the pointer to transforms chain processing context.
- * @param binaryChunkSize the binary chunk size.
+ * @param binaryChunkSize the binary chunk size (must be greater than zero, low values
+ * might severely affect performance).
  * @return 0 on success or a negative value if an error occurs.
  */
 int
 xmlSecTransformCtxSetBinaryChunkSize(xmlSecTransformCtxPtr ctx, xmlSecSize binaryChunkSize) {
     xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(binaryChunkSize > 0, -1);
 
     ctx->binaryChunkSize = binaryChunkSize;
     return(0);
@@ -663,7 +665,7 @@ xmlSecTransformCtxGetEnabledUris(xmlSecTransformCtxPtr ctx) {
 /**
  * @brief Sets the allowed URI types of a transforms context.
  * @param ctx the pointer to transforms chain processing context.
- * @param enabledUris the allowed URI types.
+ * @param enabledUris the allowed URI types (bit mask).
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -809,7 +811,7 @@ xmlSecTransformCtxEnabledTransformsAdd(xmlSecTransformCtxPtr ctx, xmlSecTransfor
 
     ret = xmlSecPtrHashSetAdd(ctx->enabledTransforms, (xmlSecPtr)transformId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrHashSetAdd", xmlSecTransformKlassGetName(transformId));
+        xmlSecInternalError("xmlSecPtrHashSetAdd", xmlSecTransformIdGetName(transformId));
         return(-1);
     }
     return(0);
@@ -844,7 +846,7 @@ xmlSecTransformCtxEnabledTransformsContains(xmlSecTransformCtxPtr ctx, xmlSecTra
     }
     ret = xmlSecPtrHashSetContains(ctx->enabledTransforms, (xmlSecPtr)transformId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrHashSetContains", xmlSecTransformKlassGetName(transformId));
+        xmlSecInternalError("xmlSecPtrHashSetContains", xmlSecTransformIdGetName(transformId));
         return(-1);
     }
     return(ret);
@@ -1154,14 +1156,14 @@ xmlSecTransformCtxCreateAndAppend(xmlSecTransformCtxPtr ctx, xmlSecTransformId i
     transform = xmlSecTransformCreate(id);
     if(!xmlSecTransformIsValid(transform)) {
         xmlSecInternalError("xmlSecTransformCreate",
-                            xmlSecTransformKlassGetName(id));
+                            xmlSecTransformIdGetName(id));
         return(NULL);
     }
 
     ret = xmlSecTransformCtxAppend(ctx, transform);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxAppend",
-                            xmlSecTransformKlassGetName(id));
+                            xmlSecTransformIdGetName(id));
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
@@ -1190,7 +1192,7 @@ xmlSecTransformCtxCreateAndPrepend(xmlSecTransformCtxPtr ctx, xmlSecTransformId 
     transform = xmlSecTransformCreate(id);
     if(!xmlSecTransformIsValid(transform)) {
         xmlSecInternalError("xmlSecTransformCreate",
-                            xmlSecTransformKlassGetName(id));
+                            xmlSecTransformIdGetName(id));
         return(NULL);
     }
 
@@ -1488,11 +1490,11 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         ret = xmlSecTransformCtxEnabledTransformsIsEnabled(ctx, xmlSecTransformXPointerId);
         if(ret < 0) {
             xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled",
-                xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
+                xmlSecTransformIdGetName(xmlSecTransformXPointerId));
             goto done;
         } else if(ret == 0) {
             xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                xmlSecTransformKlassGetName(xmlSecTransformXPointerId),
+                xmlSecTransformIdGetName(xmlSecTransformXPointerId),
                 "uri=%s", xmlSecErrorsSafeString(uri));
             goto done;
         }
@@ -1501,7 +1503,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         transform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformXPointerId);
         if(!xmlSecTransformIsValid(transform)) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend",
-                xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
+                xmlSecTransformIdGetName(xmlSecTransformXPointerId));
             goto done;
         }
 
@@ -1523,11 +1525,11 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         ret = xmlSecTransformCtxEnabledTransformsIsEnabled(ctx, xmlSecTransformVisa3DHackId);
         if(ret < 0) {
             xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled",
-                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
+                xmlSecTransformIdGetName(xmlSecTransformVisa3DHackId));
             goto done;
         } else if(ret == 0) {
             xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId),
+                xmlSecTransformIdGetName(xmlSecTransformVisa3DHackId),
                 "uri=%s", xmlSecErrorsSafeString(uri));
             goto done;
         }
@@ -1535,7 +1537,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         transform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformVisa3DHackId);
         if(!xmlSecTransformIsValid(transform)) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend",
-                xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
+                xmlSecTransformIdGetName(xmlSecTransformVisa3DHackId));
             goto done;
         }
 
@@ -1962,7 +1964,7 @@ xmlSecTransformCtxDebugDumpEnabledTransforms(xmlSecPtrHashSetPtr set, FILE* outp
         if(!first) {
             fputs(",", output);
         }
-        fprintf(output, "\"%s\"", (const char*)xmlSecTransformKlassGetName((xmlSecTransformId)set->data[ii]));
+        fprintf(output, "\"%s\"", (const char*)xmlSecTransformIdGetName((xmlSecTransformId)set->data[ii]));
         first = 0;
     }
     fputc('\n', output);
@@ -1980,7 +1982,7 @@ xmlSecTransformCtxDebugXmlDumpEnabledTransforms(xmlSecPtrHashSetPtr set, FILE* o
             continue;
         }
         fprintf(output, "<TransformId name=\"");
-        xmlSecPrintXmlString(output, xmlSecTransformKlassGetName((xmlSecTransformId)set->data[ii]));
+        xmlSecPrintXmlString(output, xmlSecTransformIdGetName((xmlSecTransformId)set->data[ii]));
         fprintf(output, "\" />\n");
     }
 }

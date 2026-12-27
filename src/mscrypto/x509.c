@@ -535,13 +535,13 @@ xmlSecMSCryptoKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     data = xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id);
     if (data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     ret = xmlSecKeyDataX509XmlRead(key, data, node, keyInfoCtx, xmlSecMSCryptoKeyDataX509Read);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataX509XmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataX509XmlRead", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
@@ -549,7 +549,7 @@ xmlSecMSCryptoKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     /* try to extract the key from certificates */
     ret = xmlSecMSCryptoVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecMSCryptoVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCryptoVerifyAndAdoptX509KeyData", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     } else if (ret != 1) {
@@ -624,7 +624,7 @@ xmlSecMSCryptoKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     ret = xmlSecMSCryptoKeyDataX509WriteContextInitialize(&context, x509DataCtx->hMemStore);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecMSCryptoKeyDataX509WriteContextInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCryptoKeyDataX509WriteContextInitialize", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -632,7 +632,7 @@ xmlSecMSCryptoKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
         xmlSecBase64GetDefaultLineSize(), 1, /* add line breaks */
         xmlSecMSCryptoKeyDataX509Write, &context);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataX509XmlWrite", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataX509XmlWrite", xmlSecKeyDataIdGetName(id));
         xmlSecMSCryptoKeyDataX509WriteContextFinalize(&context);
         return(-1);
     }
@@ -1468,7 +1468,7 @@ xmlSecMSCryptoKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     data = xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCryptoKeyDataX509Id)", xmlSecKeyDataIdGetName(id));
         CertFreeCertificateContext(cert);
         return(-1);
     }
@@ -1476,7 +1476,7 @@ xmlSecMSCryptoKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     ret = xmlSecMSCryptoKeyDataX509AdoptCert(data, cert);
     if(ret < 0) {
         xmlSecInternalError("xmlSecMSCryptoKeyDataX509AdoptCert",
-                            xmlSecKeyDataKlassGetName(id));
+                            xmlSecKeyDataIdGetName(id));
         CertFreeCertificateContext(cert);
         xmlSecKeyDataDestroy(data);
         return(-1);
@@ -1485,7 +1485,7 @@ xmlSecMSCryptoKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     ret = xmlSecMSCryptoVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCryptoVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCryptoVerifyAndAdoptX509KeyData", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     } else if(ret != 1) {

@@ -392,7 +392,7 @@ xmlSecMSCngX509CertGetTime(FILETIME in, time_t* out) {
         xmlSecInvalidDataError("date out of time_t range", NULL);
         return(-1);
     }
-    
+
     /* success */
     (*out) = t;
     return(0);
@@ -619,13 +619,13 @@ xmlSecMSCngKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     data = xmlSecKeyDataCreate(xmlSecMSCngKeyDataX509Id);
     if (data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCngKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCngKeyDataX509Id)", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     ret = xmlSecKeyDataX509XmlRead(key, data, node, keyInfoCtx, xmlSecMSCngKeyDataX509Read);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataX509XmlRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataX509XmlRead", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     }
@@ -633,7 +633,7 @@ xmlSecMSCngKeyDataX509XmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
     /* try to extract the key from certificates */
     ret = xmlSecMSCngVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecMSCngVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngVerifyAndAdoptX509KeyData", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     } else if (ret != 1) {
@@ -999,7 +999,7 @@ xmlSecMSCngKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     /* setup context */
     ret = xmlSecMSCngKeyDataX509WriteContextInitialize(&context, x509DataCtx->hMemStore);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecMSCngKeyDataX509WriteContextInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngKeyDataX509WriteContextInitialize", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -1007,7 +1007,7 @@ xmlSecMSCngKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
         xmlSecBase64GetDefaultLineSize(), 1, /* add line breaks */
         xmlSecMSCngKeyDataX509Write, &context);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataX509XmlWrite", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataX509XmlWrite", xmlSecKeyDataIdGetName(id));
         xmlSecMSCngKeyDataX509WriteContextFinalize(&context);
         return(-1);
     }
@@ -1250,14 +1250,14 @@ xmlSecMSCngKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     data = xmlSecKeyDataCreate(xmlSecMSCngKeyDataX509Id);
     if(data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCngKeyDataX509Id)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate(xmlSecMSCngKeyDataX509Id)", xmlSecKeyDataIdGetName(id));
         CertFreeCertificateContext(cert);
         return(-1);
     }
 
     ret = xmlSecMSCngKeyDataX509AdoptCert(data, cert);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCngKeyDataX509AdoptCert", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngKeyDataX509AdoptCert", xmlSecKeyDataIdGetName(id));
         CertFreeCertificateContext(cert);
         xmlSecKeyDataDestroy(data);
         return(-1);
@@ -1266,7 +1266,7 @@ xmlSecMSCngKeyDataRawX509CertBinRead(xmlSecKeyDataId id, xmlSecKeyPtr key,
 
     ret = xmlSecMSCngVerifyAndAdoptX509KeyData(key, data, keyInfoCtx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCngVerifyAndAdoptX509KeyData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngVerifyAndAdoptX509KeyData", xmlSecKeyDataIdGetName(id));
         xmlSecKeyDataDestroy(data);
         return(-1);
     } else if (ret != 1) {

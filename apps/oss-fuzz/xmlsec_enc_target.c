@@ -28,7 +28,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/parser.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
 
 #include <xmlsec/openssl/app.h>
@@ -225,14 +224,18 @@ static int do_init(void) {
 static void restrict_uris(xmlSecEncCtxPtr encCtx) {
     xmlSecTransformCtxPtr transformCtx;
     xmlSecKeyInfoCtxPtr keyInfoCtx;
+    xmlSecTransformCtxPtr retrievalMethodCtx;
+    xmlSecTransformCtxPtr keyInfoReferenceCtx;
 
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
     (void)xmlSecTransformCtxSetEnabledUris(transformCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     keyInfoCtx = xmlSecEncCtxGetKeyInfoReadCtx(encCtx);
-    (void)xmlSecTransformCtxSetEnabledUris(&keyInfoCtx->retrievalMethodCtx,
+    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
+    (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
-    (void)xmlSecTransformCtxSetEnabledUris(&keyInfoCtx->keyInfoReferenceCtx,
+    (void)xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
 }
 

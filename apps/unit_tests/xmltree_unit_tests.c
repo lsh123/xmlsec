@@ -663,16 +663,16 @@ test_xmlSecNodeContentHex_roundtrip(void) {
     static const xmlSecByte data[] = { 0x00, 0x11, 0xAB, 0xCD, 0xEF, 0xFF };
     xmlDocPtr doc;
     xmlNodePtr root;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     const xmlSecByte* bufData;
     xmlSecSize bufSize;
     int ret;
 
     testStart("xmlSecSetNodeContentAsHex/xmlSecGetNodeContentAsHex: roundtrip");
 
-    ret = xmlSecBufferInitialize(&buf, 64);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(64);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
@@ -680,7 +680,7 @@ test_xmlSecNodeContentHex_roundtrip(void) {
     doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
     if(doc == NULL) {
         testLog("Error: failed to create doc\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
@@ -690,33 +690,33 @@ test_xmlSecNodeContentHex_roundtrip(void) {
     if(ret < 0) {
         testLog("Error: xmlSecSetNodeContentAsHex failed\n");
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecGetNodeContentAsHex(root, &buf);
+    ret = xmlSecGetNodeContentAsHex(root, buf);
     if(ret < 0) {
         testLog("Error: xmlSecGetNodeContentAsHex failed\n");
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    bufData = xmlSecBufferGetData(&buf);
-    bufSize = xmlSecBufferGetSize(&buf);
+    bufData = xmlSecBufferGetData(buf);
+    bufSize = xmlSecBufferGetSize(buf);
     if(bufSize != sizeof(data) || bufData == NULL ||
        memcmp(bufData, data, sizeof(data)) != 0) {
         testLog("Error: hex roundtrip data mismatch (size=%u, expected=%u)\n",
                 (unsigned int)bufSize, (unsigned int)sizeof(data));
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
     xmlFreeDoc(doc);
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -804,14 +804,14 @@ static void
 test_xmlSecGetNodeContentAsHex_odd_length_fails(void) {
     xmlDocPtr doc;
     xmlNodePtr root;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecGetNodeContentAsHex: odd-length hex string fails");
 
-    ret = xmlSecBufferInitialize(&buf, 64);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(64);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
@@ -819,7 +819,7 @@ test_xmlSecGetNodeContentAsHex_odd_length_fails(void) {
     doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
     if(doc == NULL) {
         testLog("Error: failed to create doc\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
@@ -827,21 +827,21 @@ test_xmlSecGetNodeContentAsHex_odd_length_fails(void) {
     if(xmlSecNodeSetContent(root, BAD_CAST "abc") < 0) {
         testLog("Error: failed to set node content\n");
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecGetNodeContentAsHex(root, &buf);
+    ret = xmlSecGetNodeContentAsHex(root, buf);
     if(ret >= 0) {
         testLog("Error: expected failure for odd-length hex string, got ret=%d\n", ret);
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
     xmlFreeDoc(doc);
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -849,14 +849,14 @@ static void
 test_xmlSecGetNodeContentAsHex_nonhex_fails(void) {
     xmlDocPtr doc;
     xmlNodePtr root;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecGetNodeContentAsHex: non-hex characters fail");
 
-    ret = xmlSecBufferInitialize(&buf, 64);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(64);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
@@ -864,7 +864,7 @@ test_xmlSecGetNodeContentAsHex_nonhex_fails(void) {
     doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
     if(doc == NULL) {
         testLog("Error: failed to create doc\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
@@ -872,21 +872,21 @@ test_xmlSecGetNodeContentAsHex_nonhex_fails(void) {
     if(xmlSecNodeSetContent(root, BAD_CAST "zz") < 0) {
         testLog("Error: failed to set node content\n");
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecGetNodeContentAsHex(root, &buf);
+    ret = xmlSecGetNodeContentAsHex(root, buf);
     if(ret >= 0) {
         testLog("Error: expected failure for non-hex characters, got ret=%d\n", ret);
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
     xmlFreeDoc(doc);
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -894,14 +894,14 @@ static void
 test_xmlSecGetNodeContentAsHex_empty_node_succeeds_with_zero_bytes(void) {
     xmlDocPtr doc;
     xmlNodePtr root;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecGetNodeContentAsHex: empty node content succeeds with zero bytes");
 
-    ret = xmlSecBufferInitialize(&buf, 64);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(64);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
@@ -909,33 +909,33 @@ test_xmlSecGetNodeContentAsHex_empty_node_succeeds_with_zero_bytes(void) {
     doc = xmltreeTestCreateDoc(BAD_CAST "Root", NULL);
     if(doc == NULL) {
         testLog("Error: failed to create doc\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
     root = xmlDocGetRootElement(doc);
     /* no content set: node has no children at all */
 
-    ret = xmlSecGetNodeContentAsHex(root, &buf);
+    ret = xmlSecGetNodeContentAsHex(root, buf);
     if(ret < 0) {
         testLog("Error: expected success for empty node content, got ret=%d\n", ret);
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
     /* xmlNodeGetContent() yields an empty string for a childless element and
      * xmlSecBufferHexRead() treats an empty hex string as a valid zero-byte read. */
-    if(xmlSecBufferGetSize(&buf) != 0) {
+    if(xmlSecBufferGetSize(buf) != 0) {
         testLog("Error: expected zero bytes for empty node content, got %u\n",
-                (unsigned int)xmlSecBufferGetSize(&buf));
+                (unsigned int)xmlSecBufferGetSize(buf));
         xmlFreeDoc(doc);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
     xmlFreeDoc(doc);
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 

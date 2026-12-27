@@ -23,8 +23,8 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/exports.h>
-#include <xmlsec/private/hash_set.h>
-#include <xmlsec/private/hash_map.h>
+#include <xmlsec/private/hashset.h>
+#include <xmlsec/private/hashmap.h>
 
 #ifdef __cplusplus
 extern "C" {

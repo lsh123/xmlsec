@@ -15,7 +15,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private/hash_map.h>
+#include <xmlsec/private/hashmap.h>
 
 
 /**
@@ -392,12 +392,15 @@ xmlSecPtrHashMapCreateEx(
 /**
  * @brief Destroys a hash map object.
  * @details Destroys @p map created with #xmlSecPtrHashMapCreate. The
- * stored keys and values are not freed.
- * @param map the pointer to the hash map.
+ * stored keys and values are not freed. Destroying a NULL @p map is a no-op.
+ * @param map the pointer to the hash map (might be NULL).
  */
 void
 xmlSecPtrHashMapDestroy(xmlSecPtrHashMapPtr map) {
-    xmlSecAssert(map != NULL);
+
+    if(map == NULL) {
+        return;
+    }
 
     xmlSecPtrHashMapFinalize(map);
     xmlFree(map);
@@ -690,12 +693,15 @@ xmlSecPtrHashMapContains(xmlSecPtrHashMapPtr map, xmlSecPtr key) {
 
 /**
  * @brief Gets the number of key/value pairs in the hash map.
- * @param map the pointer to the hash map.
- * @return the number of key/value pairs in @p map.
+ * @param map the pointer to the hash map (might be NULL).
+ * @return the number of key/value pairs in @p map, or 0 if @p map is NULL.
  */
 xmlSecSize
 xmlSecPtrHashMapGetSize(xmlSecPtrHashMapPtr map) {
-    xmlSecAssert2(map != NULL, 0);
+
+    if(map == NULL) {
+        return(0);
+    }
 
     return(map->count);
 }

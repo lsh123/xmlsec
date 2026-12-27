@@ -219,6 +219,8 @@ struct _xmlSecTransformPbkdf2Params {
 };
 typedef struct _xmlSecTransformPbkdf2Params   xmlSecTransformPbkdf2Params, *xmlSecTransformPbkdf2ParamsPtr;
 
+XMLSEC_EXPORT xmlSecTransformPbkdf2ParamsPtr xmlSecTransformPbkdf2ParamsCreate (void);
+XMLSEC_EXPORT void  xmlSecTransformPbkdf2ParamsDestroy      (xmlSecTransformPbkdf2ParamsPtr params);
 XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsInitialize    (xmlSecTransformPbkdf2ParamsPtr params);
 XMLSEC_EXPORT void  xmlSecTransformPbkdf2ParamsFinalize      (xmlSecTransformPbkdf2ParamsPtr params);
 XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsRead          (xmlSecTransformPbkdf2ParamsPtr params,
@@ -266,6 +268,8 @@ struct _xmlSecTransformHkdfParams {
 };
 typedef struct _xmlSecTransformHkdfParams   xmlSecTransformHkdfParams, *xmlSecTransformHkdfParamsPtr;
 
+XMLSEC_EXPORT xmlSecTransformHkdfParamsPtr xmlSecTransformHkdfParamsCreate (void);
+XMLSEC_EXPORT void  xmlSecTransformHkdfParamsDestroy   (xmlSecTransformHkdfParamsPtr params);
 XMLSEC_EXPORT int   xmlSecTransformHkdfParamsInitialize (xmlSecTransformHkdfParamsPtr params);
 XMLSEC_EXPORT void  xmlSecTransformHkdfParamsFinalize   (xmlSecTransformHkdfParamsPtr params);
 XMLSEC_EXPORT int   xmlSecTransformHkdfParamsRead       (xmlSecTransformHkdfParamsPtr params,

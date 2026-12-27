@@ -16,7 +16,9 @@
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/transforms.h>
+
 #include <xmlsec/private/buffer.h>
+#include <xmlsec/private/nodeset.h>
 #include <xmlsec/private/transforms_ctx.h>
 
 #ifdef __cplusplus
@@ -477,6 +479,15 @@ XMLSEC_EXPORT void              xmlSecTransformIdListDebugXmlDump(xmlSecPtrListP
 #endif /* XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS */
 
 
+/******************************************************************************
+ *
+ * XMLSec transform helpers
+ *
+ *****************************************************************************/
+XMLSEC_EXPORT int               xmlSecTransformXPointerSetExpr          (xmlSecTransformPtr transform,
+                                                                         const xmlChar* expr,
+                                                                         xmlSecNodeSetType nodeSetType,
+                                                                         xmlNodePtr hereNode);
 
 #ifdef __cplusplus
 }

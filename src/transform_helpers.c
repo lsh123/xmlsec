@@ -1410,6 +1410,35 @@ xmlSecTransformReadSignatureContext(xmlNodePtr signatureMethodNode, xmlSecBuffer
 
 #define XMLSEC_TRANSFORM_PBKDF2_DEFAULT_BUF_SIZE       64
 
+xmlSecTransformPbkdf2ParamsPtr
+xmlSecTransformPbkdf2ParamsCreate(void) {
+    xmlSecTransformPbkdf2ParamsPtr params;
+    int ret;
+
+    params = (xmlSecTransformPbkdf2ParamsPtr)xmlMalloc(sizeof(xmlSecTransformPbkdf2Params));
+    if(params == NULL) {
+        xmlSecMallocError(sizeof(xmlSecTransformPbkdf2Params), NULL);
+        return(NULL);
+    }
+
+    ret = xmlSecTransformPbkdf2ParamsInitialize(params);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformPbkdf2ParamsInitialize", NULL);
+        xmlFree(params);
+        return(NULL);
+    }
+
+    return(params);
+}
+
+void
+xmlSecTransformPbkdf2ParamsDestroy(xmlSecTransformPbkdf2ParamsPtr params) {
+    xmlSecAssert(params != NULL);
+
+    xmlSecTransformPbkdf2ParamsFinalize(params);
+    xmlFree(params);
+}
+
 int
 xmlSecTransformPbkdf2ParamsInitialize(xmlSecTransformPbkdf2ParamsPtr params) {
     int ret;
@@ -1626,6 +1655,35 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
  * HKDF params
  *
  *****************************************************************************/
+xmlSecTransformHkdfParamsPtr
+xmlSecTransformHkdfParamsCreate(void) {
+    xmlSecTransformHkdfParamsPtr params;
+    int ret;
+
+    params = (xmlSecTransformHkdfParamsPtr)xmlMalloc(sizeof(xmlSecTransformHkdfParams));
+    if(params == NULL) {
+        xmlSecMallocError(sizeof(xmlSecTransformHkdfParams), NULL);
+        return(NULL);
+    }
+
+    ret = xmlSecTransformHkdfParamsInitialize(params);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformHkdfParamsInitialize", NULL);
+        xmlFree(params);
+        return(NULL);
+    }
+
+    return(params);
+}
+
+void
+xmlSecTransformHkdfParamsDestroy(xmlSecTransformHkdfParamsPtr params) {
+    xmlSecAssert(params != NULL);
+
+    xmlSecTransformHkdfParamsFinalize(params);
+    xmlFree(params);
+}
+
 int
 xmlSecTransformHkdfParamsInitialize(xmlSecTransformHkdfParamsPtr params) {
     int ret;

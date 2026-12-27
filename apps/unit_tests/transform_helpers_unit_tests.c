@@ -263,7 +263,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsWrite_roundtrip(void) {
     xmlNodePtr node;
     xmlNodePtr nonceNode;
     xmlChar* nonceContent;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte ivRoundTrip[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 0;
@@ -304,16 +304,16 @@ test_xmlSecTransformChaCha20Poly1305ParamsWrite_roundtrip(void) {
     }
     xmlFree(nonceContent);
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, ivRoundTrip, sizeof(ivRoundTrip), &ivSize, &noncePresent);
-    xmlSecBufferFinalize(&aad);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, ivRoundTrip, sizeof(ivRoundTrip), &ivSize, &noncePresent);
+    xmlSecBufferDestroy(aad);
     if((ret < 0) || (ivSize != XMLSEC_CHACHA20_NONCE_SIZE) || (noncePresent != 1) ||
        (memcmp(ivRoundTrip, iv, sizeof(iv)) != 0)) {
         testLog("Error: ChaCha20-Poly1305 params write did not round-trip through strict read\n");
@@ -332,7 +332,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_missing_nonce(void) {
         "<EncryptionMethod xmlns=\"http://www.w3.org/2001/04/xmlenc#\"/>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte iv[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 1;
@@ -346,17 +346,17 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_missing_nonce(void) {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     memset(iv, 0xFF, sizeof(iv));
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, iv, sizeof(iv), &ivSize, &noncePresent);
-    xmlSecBufferFinalize(&aad);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, iv, sizeof(iv), &ivSize, &noncePresent);
+    xmlSecBufferDestroy(aad);
     if((ret < 0) || (ivSize != XMLSEC_CHACHA20_NONCE_SIZE) || (noncePresent != 0) ||
        (memcmp(iv, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", XMLSEC_CHACHA20_NONCE_SIZE) != 0)) {
         testLog("Error: ChaCha20-Poly1305 params read did not accept missing nonce\n");
@@ -602,7 +602,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_aad(void) {
     static const char aadExpected[] = "0123456789abcdef";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte iv[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 0;
@@ -616,35 +616,35 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_aad(void) {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     memset(iv, 0xFF, sizeof(iv));
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, iv, sizeof(iv), &ivSize, &noncePresent);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, iv, sizeof(iv), &ivSize, &noncePresent);
     if((ret < 0) || (ivSize != XMLSEC_CHACHA20_NONCE_SIZE) || (noncePresent != 1) ||
        (memcmp(iv, ivExpected, sizeof(ivExpected)) != 0)) {
         testLog("Error: ChaCha20-Poly1305 params read failed with AAD present\n");
-        xmlSecBufferFinalize(&aad);
+        xmlSecBufferDestroy(aad);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    if((xmlSecBufferGetSize(&aad) != (xmlSecSize)(sizeof(aadExpected) - 1)) ||
-       (memcmp(xmlSecBufferGetData(&aad), aadExpected, sizeof(aadExpected) - 1) != 0)) {
+    if((xmlSecBufferGetSize(aad) != (xmlSecSize)(sizeof(aadExpected) - 1)) ||
+       (memcmp(xmlSecBufferGetData(aad), aadExpected, sizeof(aadExpected) - 1) != 0)) {
         testLog("Error: ChaCha20-Poly1305 params read did not store AAD content into the buffer\n");
-        xmlSecBufferFinalize(&aad);
+        xmlSecBufferDestroy(aad);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&aad);
+    xmlSecBufferDestroy(aad);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -658,7 +658,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_invalid_nonce_hex_odd_length(void
         "</EncryptionMethod>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte iv[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 0;
@@ -672,25 +672,25 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_invalid_nonce_hex_odd_length(void
         return;
     }
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     memset(iv, 0xFF, sizeof(iv));
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, iv, sizeof(iv), &ivSize, &noncePresent);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, iv, sizeof(iv), &ivSize, &noncePresent);
     if(ret >= 0) {
         testLog("Error: ChaCha20-Poly1305 params read accepted nonce with odd-length hex content\n");
-        xmlSecBufferFinalize(&aad);
+        xmlSecBufferDestroy(aad);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&aad);
+    xmlSecBufferDestroy(aad);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -704,7 +704,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_invalid_nonce_size(void) {
         "</EncryptionMethod>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte iv[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 0;
@@ -718,25 +718,25 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_invalid_nonce_size(void) {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     memset(iv, 0xFF, sizeof(iv));
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, iv, sizeof(iv), &ivSize, &noncePresent);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, iv, sizeof(iv), &ivSize, &noncePresent);
     if(ret >= 0) {
         testLog("Error: ChaCha20-Poly1305 params read accepted nonce of wrong size\n");
-        xmlSecBufferFinalize(&aad);
+        xmlSecBufferDestroy(aad);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&aad);
+    xmlSecBufferDestroy(aad);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -752,7 +752,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_unexpected_extra_child(void) {
         "</EncryptionMethod>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte iv[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 0;
@@ -766,25 +766,25 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_unexpected_extra_child(void) {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     memset(iv, 0xFF, sizeof(iv));
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, iv, sizeof(iv), &ivSize, &noncePresent);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, iv, sizeof(iv), &ivSize, &noncePresent);
     if(ret >= 0) {
         testLog("Error: ChaCha20-Poly1305 params read accepted an unexpected extra child element\n");
-        xmlSecBufferFinalize(&aad);
+        xmlSecBufferDestroy(aad);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&aad);
+    xmlSecBufferDestroy(aad);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -799,7 +799,7 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_aad_before_nonce(void) {
         "</EncryptionMethod>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer aad;
+    xmlSecBufferPtr aad = NULL;
     xmlSecByte iv[XMLSEC_CHACHA20_NONCE_SIZE];
     xmlSecSize ivSize = 0;
     int noncePresent = 0;
@@ -813,25 +813,25 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_aad_before_nonce(void) {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&aad, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize AAD buffer\n");
+    aad = xmlSecBufferCreate(0);
+    if(aad == NULL) {
+        testLog("Error: failed to create AAD buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     memset(iv, 0xFF, sizeof(iv));
-    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, &aad, iv, sizeof(iv), &ivSize, &noncePresent);
+    ret = xmlSecTransformChaCha20Poly1305ParamsRead(node, aad, iv, sizeof(iv), &ivSize, &noncePresent);
     if(ret >= 0) {
         testLog("Error: ChaCha20-Poly1305 params read accepted AAD appearing before nonce\n");
-        xmlSecBufferFinalize(&aad);
+        xmlSecBufferDestroy(aad);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&aad);
+    xmlSecBufferDestroy(aad);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -846,88 +846,88 @@ test_xmlSecTransformChaCha20Poly1305ParamsRead_aad_before_nonce(void) {
 static void
 test_xmlSecTransformHmacWriteOutput_empty_full_bytes(void) {
     static const xmlSecByte hmac[3] = { 0x12, 0x34, 0xAB };
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     xmlSecByte* data;
     int ret;
 
     testStart("xmlSecTransformHmacWriteOutput: empty buffer, full byte length");
 
-    ret = xmlSecBufferInitialize(&buf, 16);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(16);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
 
     /* 16 bits => 2 bytes written */
-    ret = xmlSecTransformHmacWriteOutput(hmac, 16, 3, &buf);
+    ret = xmlSecTransformHmacWriteOutput(hmac, 16, 3, buf);
     if(ret < 0) {
         testLog("Error: xmlSecTransformHmacWriteOutput failed\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecBufferGetSize(&buf) != 2) {
-        testLog("Error: expected buffer size 2, got %u\n", (unsigned)xmlSecBufferGetSize(&buf));
-        xmlSecBufferFinalize(&buf);
+    if(xmlSecBufferGetSize(buf) != 2) {
+        testLog("Error: expected buffer size 2, got %u\n", (unsigned)xmlSecBufferGetSize(buf));
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
-    data = xmlSecBufferGetData(&buf);
+    data = xmlSecBufferGetData(buf);
     if((data == NULL) || (data[0] != 0x12) || (data[1] != 0x34)) {
         testLog("Error: expected bytes {0x12,0x34}, got {%02X,%02X}\n",
                 data ? (unsigned)data[0] : 0, data ? (unsigned)data[1] : 0);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
 static void
 test_xmlSecTransformHmacWriteOutput_empty_partial_bytes(void) {
     static const xmlSecByte hmac[3] = { 0x12, 0x34, 0xAB };
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     xmlSecByte* data;
     int ret;
 
     testStart("xmlSecTransformHmacWriteOutput: empty buffer, partial byte masks last byte");
 
-    ret = xmlSecBufferInitialize(&buf, 16);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(16);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
 
     /* 12 bits => 2 bytes written, last byte masked with 0xF0 (0x34 & 0xF0 = 0x30) */
-    ret = xmlSecTransformHmacWriteOutput(hmac, 12, 3, &buf);
+    ret = xmlSecTransformHmacWriteOutput(hmac, 12, 3, buf);
     if(ret < 0) {
         testLog("Error: xmlSecTransformHmacWriteOutput failed\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecBufferGetSize(&buf) != 2) {
-        testLog("Error: expected buffer size 2, got %u\n", (unsigned)xmlSecBufferGetSize(&buf));
-        xmlSecBufferFinalize(&buf);
+    if(xmlSecBufferGetSize(buf) != 2) {
+        testLog("Error: expected buffer size 2, got %u\n", (unsigned)xmlSecBufferGetSize(buf));
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
-    data = xmlSecBufferGetData(&buf);
+    data = xmlSecBufferGetData(buf);
     if((data == NULL) || (data[0] != 0x12) || (data[1] != 0x30)) {
         testLog("Error: expected bytes {0x12,0x30}, got {%02X,%02X}\n",
                 data ? (unsigned)data[0] : 0, data ? (unsigned)data[1] : 0);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -935,23 +935,23 @@ static void
 test_xmlSecTransformHmacWriteOutput_prefilled_partial_bytes(void) {
     static const xmlSecByte hmac[3] = { 0x12, 0x34, 0xAB };
     static const xmlSecByte prefill[2] = { 0xAA, 0xBB };
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     xmlSecByte* data;
     int ret;
 
     testStart("xmlSecTransformHmacWriteOutput: prefilled buffer masks appended last byte only");
 
-    ret = xmlSecBufferInitialize(&buf, 16);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(16);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecBufferAppend(&buf, prefill, sizeof(prefill));
+    ret = xmlSecBufferAppend(buf, prefill, sizeof(prefill));
     if(ret < 0) {
         testLog("Error: failed to prefill buffer\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
@@ -959,32 +959,32 @@ test_xmlSecTransformHmacWriteOutput_prefilled_partial_bytes(void) {
     /* 12 bits => 2 bytes appended after the 2 prefilled bytes.
      * The last byte of the *appended* HMAC (index 3) must be masked with 0xF0,
      * while the prefilled bytes (indices 0..1) must remain untouched. */
-    ret = xmlSecTransformHmacWriteOutput(hmac, 12, 3, &buf);
+    ret = xmlSecTransformHmacWriteOutput(hmac, 12, 3, buf);
     if(ret < 0) {
         testLog("Error: xmlSecTransformHmacWriteOutput failed\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecBufferGetSize(&buf) != 4) {
-        testLog("Error: expected buffer size 4, got %u\n", (unsigned)xmlSecBufferGetSize(&buf));
-        xmlSecBufferFinalize(&buf);
+    if(xmlSecBufferGetSize(buf) != 4) {
+        testLog("Error: expected buffer size 4, got %u\n", (unsigned)xmlSecBufferGetSize(buf));
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
-    data = xmlSecBufferGetData(&buf);
+    data = xmlSecBufferGetData(buf);
     if((data == NULL) || (data[0] != 0xAA) || (data[1] != 0xBB) ||
        (data[2] != 0x12) || (data[3] != 0x30)) {
         testLog("Error: expected bytes {AA,BB,12,30}, got {%02X,%02X,%02X,%02X}\n",
                 data ? (unsigned)data[0] : 0, data ? (unsigned)data[1] : 0,
                 data ? (unsigned)data[2] : 0, data ? (unsigned)data[3] : 0);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -992,66 +992,66 @@ static void
 test_xmlSecTransformHmacWriteOutput_prefilled_full_bytes(void) {
     static const xmlSecByte hmac[2] = { 0x12, 0x34 };
     static const xmlSecByte prefill[1] = { 0xAA };
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     xmlSecByte* data;
     int ret;
 
     testStart("xmlSecTransformHmacWriteOutput: prefilled buffer, full byte length");
 
-    ret = xmlSecBufferInitialize(&buf, 16);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(16);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecBufferAppend(&buf, prefill, sizeof(prefill));
+    ret = xmlSecBufferAppend(buf, prefill, sizeof(prefill));
     if(ret < 0) {
         testLog("Error: failed to prefill buffer\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
     /* 16 bits => 2 bytes appended after the 1 prefilled byte */
-    ret = xmlSecTransformHmacWriteOutput(hmac, 16, 2, &buf);
+    ret = xmlSecTransformHmacWriteOutput(hmac, 16, 2, buf);
     if(ret < 0) {
         testLog("Error: xmlSecTransformHmacWriteOutput failed\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecBufferGetSize(&buf) != 3) {
-        testLog("Error: expected buffer size 3, got %u\n", (unsigned)xmlSecBufferGetSize(&buf));
-        xmlSecBufferFinalize(&buf);
+    if(xmlSecBufferGetSize(buf) != 3) {
+        testLog("Error: expected buffer size 3, got %u\n", (unsigned)xmlSecBufferGetSize(buf));
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
-    data = xmlSecBufferGetData(&buf);
+    data = xmlSecBufferGetData(buf);
     if((data == NULL) || (data[0] != 0xAA) || (data[1] != 0x12) || (data[2] != 0x34)) {
         testLog("Error: expected bytes {AA,12,34}, got {%02X,%02X,%02X}\n",
                 data ? (unsigned)data[0] : 0, data ? (unsigned)data[1] : 0, data ? (unsigned)data[2] : 0);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
 static void
 test_xmlSecTransformHmacWriteOutput_requested_size_above_buffer_errors(void) {
     static const xmlSecByte hmac[2] = { 0x12, 0x34 };
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformHmacWriteOutput: requested size above the available MAC data is an error");
 
-    ret = xmlSecBufferInitialize(&buf, 16);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(16);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
@@ -1059,22 +1059,22 @@ test_xmlSecTransformHmacWriteOutput_requested_size_above_buffer_errors(void) {
     /* the requested size comes from the untrusted document: asking for 3 bytes
      * out of a 2 byte MAC must be reported as an error instead of reading past
      * the end of the MAC */
-    ret = xmlSecTransformHmacWriteOutput(hmac, 24, sizeof(hmac), &buf);
+    ret = xmlSecTransformHmacWriteOutput(hmac, 24, sizeof(hmac), buf);
     if(ret >= 0) {
         testLog("Error: an over-long HMAC was not reported as an error (ret=%d)\n", ret);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
-    if(xmlSecBufferGetSize(&buf) != 0) {
+    if(xmlSecBufferGetSize(buf) != 0) {
         testLog("Error: nothing must be appended on failure, got size %u\n",
-                (unsigned)xmlSecBufferGetSize(&buf));
-        xmlSecBufferFinalize(&buf);
+                (unsigned)xmlSecBufferGetSize(buf));
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -1584,27 +1584,27 @@ xmlSecUnitTestBuildBase64Payload(xmlSecSize size) {
 
 static void
 test_xmlSecTransformSignatureContextRead_null_node() {
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: null node");
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(NULL, &buf);
+    ret = xmlSecTransformReadSignatureContext(NULL, buf);
     if(ret >= 0) {
         testLog("Error: read accepted a NULL node\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     testFinishedSuccess();
 }
 
@@ -1656,7 +1656,7 @@ test_xmlSecTransformSignatureContextRead_no_context() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: no signature context");
@@ -1674,24 +1674,24 @@ test_xmlSecTransformSignatureContextRead_no_context() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
-    if((ret != 0) || !xmlSecBufferIsEmpty(&buf)) {
+    ret = xmlSecTransformReadSignatureContext(node, buf);
+    if((ret != 0) || !xmlSecBufferIsEmpty(buf)) {
         testLog("Error: read of a SignatureMethod without a signature context failed or filled the buffer\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -1702,7 +1702,7 @@ test_xmlSecTransformSignatureContextRead_signature_method() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     const xmlSecByte* data;
     int ret;
 
@@ -1729,41 +1729,41 @@ test_xmlSecTransformSignatureContextRead_signature_method() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret < 0) {
         testLog("Error: failed to read signature context from SignatureMethod\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecBufferGetSize(&buf) != sizeof(g_unitTestContextBytes)) {
+    if(xmlSecBufferGetSize(buf) != sizeof(g_unitTestContextBytes)) {
         testLog("Error: expected buffer size %u, got %u\n",
-            (unsigned)sizeof(g_unitTestContextBytes), (unsigned)xmlSecBufferGetSize(&buf));
-        xmlSecBufferFinalize(&buf);
+            (unsigned)sizeof(g_unitTestContextBytes), (unsigned)xmlSecBufferGetSize(buf));
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    data = xmlSecBufferGetData(&buf);
+    data = xmlSecBufferGetData(buf);
     if((data == NULL) || (memcmp(data, g_unitTestContextBytes, sizeof(g_unitTestContextBytes)) != 0)) {
         testLog("Error: read signature context does not match the expected value\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -1775,7 +1775,7 @@ test_xmlSecTransformSignatureContextRead_signature_method_max_size() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: signature context at max size");
@@ -1811,37 +1811,37 @@ test_xmlSecTransformSignatureContextRead_signature_method_max_size() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFree(contextB64);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret < 0) {
         testLog("Error: failed to read max size signature context from SignatureMethod\n");
         xmlFree(contextB64);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecBufferGetSize(&buf) != XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE) {
+    if(xmlSecBufferGetSize(buf) != XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE) {
         testLog("Error: expected buffer size " XMLSEC_SIZE_FMT ", got " XMLSEC_SIZE_FMT "\n",
-            (xmlSecSize)XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE, xmlSecBufferGetSize(&buf));
+            (xmlSecSize)XMLSEC_SIGNATURE_CONTEXT_MAX_SIZE, xmlSecBufferGetSize(buf));
         xmlFree(contextB64);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     xmlFree(contextB64);
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -1853,7 +1853,7 @@ test_xmlSecTransformSignatureContextRead_signature_method_exceeds_max() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: signature context exceeds max size");
@@ -1889,27 +1889,27 @@ test_xmlSecTransformSignatureContextRead_signature_method_exceeds_max() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFree(contextB64);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret >= 0) {
         testLog("Error: read accepted a signature context exceeding the max size\n");
         xmlFree(contextB64);
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
     xmlFree(contextB64);
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -1920,7 +1920,7 @@ test_xmlSecTransformSignatureContextRead_invalid_base64() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: invalid base64 content in SignatureMethod");
@@ -1946,24 +1946,24 @@ test_xmlSecTransformSignatureContextRead_invalid_base64() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret >= 0) {
         testLog("Error: read accepted invalid base64 content\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -1974,7 +1974,7 @@ test_xmlSecTransformSignatureContextRead_unexpected_first_child() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: unexpected first child in SignatureMethod");
@@ -1992,24 +1992,24 @@ test_xmlSecTransformSignatureContextRead_unexpected_first_child() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret >= 0) {
         testLog("Error: read accepted an unexpected first child element\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2022,7 +2022,7 @@ test_xmlSecTransformSignatureContextRead_extra_child_after_context() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: extra child after signature context in SignatureMethod");
@@ -2055,24 +2055,24 @@ test_xmlSecTransformSignatureContextRead_extra_child_after_context() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret >= 0) {
         testLog("Error: read accepted an extra child element after the signature context\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2083,7 +2083,7 @@ test_xmlSecTransformSignatureContextRead_wrong_namespace() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: signature context with wrong namespace");
@@ -2109,24 +2109,24 @@ test_xmlSecTransformSignatureContextRead_wrong_namespace() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret >= 0) {
         testLog("Error: read accepted a signature context element with a wrong namespace\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2137,7 +2137,7 @@ test_xmlSecTransformSignatureContextRead_non_empty_buffer() {
     char xml[XMLSEC_UNIT_TEST_XML_BUF_SIZE];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecBuffer buf;
+    xmlSecBufferPtr buf = NULL;
     int ret;
 
     testStart("xmlSecTransformReadSignatureContext: non-empty result buffer");
@@ -2155,33 +2155,33 @@ test_xmlSecTransformSignatureContextRead_non_empty_buffer() {
         return;
     }
 
-    ret = xmlSecBufferInitialize(&buf, 0);
-    if(ret < 0) {
-        testLog("Error: failed to initialize buffer\n");
+    buf = xmlSecBufferCreate(0);
+    if(buf == NULL) {
+        testLog("Error: failed to create buffer\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecBufferAppend(&buf, prefill, sizeof(prefill));
+    ret = xmlSecBufferAppend(buf, prefill, sizeof(prefill));
     if(ret < 0) {
         testLog("Error: failed to prefill buffer\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformReadSignatureContext(node, &buf);
+    ret = xmlSecTransformReadSignatureContext(node, buf);
     if(ret >= 0) {
         testLog("Error: read accepted a non-empty result buffer\n");
-        xmlSecBufferFinalize(&buf);
+        xmlSecBufferDestroy(buf);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecBufferFinalize(&buf);
+    xmlSecBufferDestroy(buf);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2207,7 +2207,7 @@ test_xmlSecTransformPbkdf2ParamsRead_valid(void) {
     static const xmlSecByte expectedSalt[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read valid");
@@ -2218,51 +2218,51 @@ test_xmlSecTransformPbkdf2ParamsRead_valid(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret < 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead failed for a valid params node\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    if((params.iterationCount != 1000) || (params.keyLength != 32)) {
+    if((params->iterationCount != 1000) || (params->keyLength != 32)) {
         testLog("Error: unexpected iterationCount=%u / keyLength=%u\n",
-                (unsigned int)params.iterationCount, (unsigned int)params.keyLength);
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+                (unsigned int)params->iterationCount, (unsigned int)params->keyLength);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    if((params.prfAlgorithmHref == NULL) ||
-       (xmlStrcmp(params.prfAlgorithmHref, BAD_CAST expectedHref) != 0)) {
+    if((params->prfAlgorithmHref == NULL) ||
+       (xmlStrcmp(params->prfAlgorithmHref, BAD_CAST expectedHref) != 0)) {
         testLog("Error: unexpected PRF algorithm href '%s'\n",
-                (params.prfAlgorithmHref != NULL) ? (const char*)params.prfAlgorithmHref : "NULL");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+                (params->prfAlgorithmHref != NULL) ? (const char*)params->prfAlgorithmHref : "NULL");
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    if((xmlSecBufferGetSize(&(params.salt)) != sizeof(expectedSalt)) ||
-       (params.salt.data == NULL) ||
-       (memcmp(params.salt.data, expectedSalt, sizeof(expectedSalt)) != 0)) {
+    if((xmlSecBufferGetSize(&(params->salt)) != sizeof(expectedSalt)) ||
+       (params->salt.data == NULL) ||
+       (memcmp(params->salt.data, expectedSalt, sizeof(expectedSalt)) != 0)) {
         testLog("Error: unexpected salt content\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2281,7 +2281,7 @@ test_xmlSecTransformPbkdf2ParamsRead_prf_with_child_fails(void) {
         "</PBKDF2-params>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read PRF with a child element is rejected");
@@ -2292,24 +2292,24 @@ test_xmlSecTransformPbkdf2ParamsRead_prf_with_child_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a PRF node with a child element\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2325,7 +2325,7 @@ test_xmlSecTransformPbkdf2ParamsRead_prf_missing_algorithm_fails(void) {
         "</PBKDF2-params>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read PRF without the Algorithm attribute is rejected");
@@ -2336,24 +2336,24 @@ test_xmlSecTransformPbkdf2ParamsRead_prf_missing_algorithm_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a PRF node without the Algorithm attribute\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2368,7 +2368,7 @@ test_xmlSecTransformPbkdf2ParamsRead_missing_salt_fails(void) {
         "</PBKDF2-params>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read missing Salt is rejected");
@@ -2379,24 +2379,24 @@ test_xmlSecTransformPbkdf2ParamsRead_missing_salt_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a node without the Salt element\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2412,7 +2412,7 @@ test_xmlSecTransformPbkdf2ParamsRead_empty_salt_fails(void) {
         "</PBKDF2-params>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read empty Salt is rejected");
@@ -2423,24 +2423,24 @@ test_xmlSecTransformPbkdf2ParamsRead_empty_salt_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted an empty Salt\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2456,7 +2456,7 @@ test_xmlSecTransformPbkdf2ParamsRead_iteration_count_zero_fails(void) {
         "</PBKDF2-params>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read zero iteration count is rejected");
@@ -2467,24 +2467,24 @@ test_xmlSecTransformPbkdf2ParamsRead_iteration_count_zero_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a zero iteration count\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2496,7 +2496,7 @@ test_xmlSecTransformPbkdf2ParamsRead_iteration_count_too_big_fails(void) {
     char xmlInputBuf[512];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read too big iteration count is rejected");
@@ -2516,24 +2516,24 @@ test_xmlSecTransformPbkdf2ParamsRead_iteration_count_too_big_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted an iteration count above XMLSEC_PBKDF2_MAX_ITERATIONS\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2545,7 +2545,7 @@ test_xmlSecTransformPbkdf2ParamsRead_key_length_too_big_fails(void) {
     char xmlInputBuf[512];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read too big key length is rejected");
@@ -2565,24 +2565,24 @@ test_xmlSecTransformPbkdf2ParamsRead_key_length_too_big_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a key length above XMLSEC_PBKDF2_MAX_KEY_LENGTH\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2603,7 +2603,7 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_too_big_fails(void) {
     size_t saltBytes;
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read salt above the limit is rejected");
@@ -2637,25 +2637,25 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_too_big_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted a " XMLSEC_SIZE_FMT " bytes salt\n",
                 saltBytes);
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2675,7 +2675,7 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_at_limit_ok(void) {
     size_t saltBytes;
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read salt at the limit is accepted");
@@ -2709,25 +2709,25 @@ test_xmlSecTransformPbkdf2ParamsRead_salt_at_limit_ok(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
-    if((ret < 0) || (xmlSecBufferGetSize(&(params.salt)) != saltBytes)) {
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
+    if((ret < 0) || (xmlSecBufferGetSize(&(params->salt)) != saltBytes)) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead rejected a " XMLSEC_SIZE_FMT " bytes salt (ret=%d)\n",
                 saltBytes, ret);
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2744,7 +2744,7 @@ test_xmlSecTransformPbkdf2ParamsRead_unexpected_trailing_node_fails(void) {
         "</PBKDF2-params>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformPbkdf2Params params;
+    xmlSecTransformPbkdf2ParamsPtr params = NULL;
     int ret;
 
     testStart("PBKDF2 params read unexpected node after PRF is rejected");
@@ -2755,24 +2755,24 @@ test_xmlSecTransformPbkdf2ParamsRead_unexpected_trailing_node_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformPbkdf2ParamsInitialize failed\n");
+    params = xmlSecTransformPbkdf2ParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformPbkdf2ParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformPbkdf2ParamsRead(&params, node);
+    ret = xmlSecTransformPbkdf2ParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformPbkdf2ParamsRead accepted an unexpected node after the PRF element\n");
-        xmlSecTransformPbkdf2ParamsFinalize(&params);
+        xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformPbkdf2ParamsFinalize(&params);
+    xmlSecTransformPbkdf2ParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2794,7 +2794,7 @@ test_xmlSecTransformHkdfParamsRead_valid_prf_only(void) {
     static const xmlChar* expectedHref = BAD_CAST "http://www.w3.org/2021/04/xmldsig-more#hmac-sha256";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read valid (PRF only)");
@@ -2805,46 +2805,46 @@ test_xmlSecTransformHkdfParamsRead_valid_prf_only(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret < 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead failed for a valid params node\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    if((params.prfAlgorithmHref == NULL) ||
-       (xmlStrcmp(params.prfAlgorithmHref, BAD_CAST expectedHref) != 0)) {
+    if((params->prfAlgorithmHref == NULL) ||
+       (xmlStrcmp(params->prfAlgorithmHref, BAD_CAST expectedHref) != 0)) {
         testLog("Error: unexpected PRF algorithm href '%s'\n",
-                (params.prfAlgorithmHref != NULL) ? (const char*)params.prfAlgorithmHref : "NULL");
-        xmlSecTransformHkdfParamsFinalize(&params);
+                (params->prfAlgorithmHref != NULL) ? (const char*)params->prfAlgorithmHref : "NULL");
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    if((params.keyLength != 0) ||
-       (xmlSecBufferGetSize(&(params.salt)) != 0) ||
-       (xmlSecBufferGetSize(&(params.info)) != 0)) {
+    if((params->keyLength != 0) ||
+       (xmlSecBufferGetSize(&(params->salt)) != 0) ||
+       (xmlSecBufferGetSize(&(params->info)) != 0)) {
         testLog("Error: unexpected optional params (keyLength=%u, salt size=%u, info size=%u)\n",
-                (unsigned int)params.keyLength,
-                (unsigned int)xmlSecBufferGetSize(&(params.salt)),
-                (unsigned int)xmlSecBufferGetSize(&(params.info)));
-        xmlSecTransformHkdfParamsFinalize(&params);
+                (unsigned int)params->keyLength,
+                (unsigned int)xmlSecBufferGetSize(&(params->salt)),
+                (unsigned int)xmlSecBufferGetSize(&(params->info)));
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2863,7 +2863,7 @@ test_xmlSecTransformHkdfParamsRead_valid_all(void) {
     static const xmlSecByte expectedInfo[] = {0x05, 0x06};
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read valid (all elements)");
@@ -2874,59 +2874,59 @@ test_xmlSecTransformHkdfParamsRead_valid_all(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret < 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead failed for a valid params node\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    if((params.prfAlgorithmHref == NULL) ||
-       (xmlStrcmp(params.prfAlgorithmHref, BAD_CAST expectedHref) != 0)) {
+    if((params->prfAlgorithmHref == NULL) ||
+       (xmlStrcmp(params->prfAlgorithmHref, BAD_CAST expectedHref) != 0)) {
         testLog("Error: unexpected PRF algorithm href '%s'\n",
-                (params.prfAlgorithmHref != NULL) ? (const char*)params.prfAlgorithmHref : "NULL");
-        xmlSecTransformHkdfParamsFinalize(&params);
+                (params->prfAlgorithmHref != NULL) ? (const char*)params->prfAlgorithmHref : "NULL");
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    if(params.keyLength != 64) {
-        testLog("Error: unexpected keyLength=%u\n", (unsigned int)params.keyLength);
-        xmlSecTransformHkdfParamsFinalize(&params);
+    if(params->keyLength != 64) {
+        testLog("Error: unexpected keyLength=%u\n", (unsigned int)params->keyLength);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    if((xmlSecBufferGetSize(&(params.salt)) != sizeof(expectedSalt)) ||
-       (params.salt.data == NULL) ||
-       (memcmp(params.salt.data, expectedSalt, sizeof(expectedSalt)) != 0)) {
+    if((xmlSecBufferGetSize(&(params->salt)) != sizeof(expectedSalt)) ||
+       (params->salt.data == NULL) ||
+       (memcmp(params->salt.data, expectedSalt, sizeof(expectedSalt)) != 0)) {
         testLog("Error: unexpected salt content\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
-    if((xmlSecBufferGetSize(&(params.info)) != sizeof(expectedInfo)) ||
-       (params.info.data == NULL) ||
-       (memcmp(params.info.data, expectedInfo, sizeof(expectedInfo)) != 0)) {
+    if((xmlSecBufferGetSize(&(params->info)) != sizeof(expectedInfo)) ||
+       (params->info.data == NULL) ||
+       (memcmp(params->info.data, expectedInfo, sizeof(expectedInfo)) != 0)) {
         testLog("Error: unexpected info content\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2942,7 +2942,7 @@ test_xmlSecTransformHkdfParamsRead_prf_with_child_fails(void) {
         "</HKDFParams>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read PRF with a child element is rejected");
@@ -2953,24 +2953,24 @@ test_xmlSecTransformHkdfParamsRead_prf_with_child_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a PRF node with a child element\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -2983,7 +2983,7 @@ test_xmlSecTransformHkdfParamsRead_prf_missing_algorithm_fails(void) {
         "</HKDFParams>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read PRF without the Algorithm attribute is rejected");
@@ -2994,24 +2994,24 @@ test_xmlSecTransformHkdfParamsRead_prf_missing_algorithm_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a PRF node without the Algorithm attribute\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -3024,7 +3024,7 @@ test_xmlSecTransformHkdfParamsRead_missing_prf_fails(void) {
         "</HKDFParams>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read missing PRF is rejected");
@@ -3035,24 +3035,24 @@ test_xmlSecTransformHkdfParamsRead_missing_prf_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a node without the PRF element\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -3066,7 +3066,7 @@ test_xmlSecTransformHkdfParamsRead_key_length_zero_fails(void) {
         "</HKDFParams>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read zero key length is rejected");
@@ -3077,24 +3077,24 @@ test_xmlSecTransformHkdfParamsRead_key_length_zero_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a zero key length\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -3106,7 +3106,7 @@ test_xmlSecTransformHkdfParamsRead_key_length_too_big_fails(void) {
     char xmlInputBuf[512];
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read too big key length is rejected");
@@ -3124,24 +3124,24 @@ test_xmlSecTransformHkdfParamsRead_key_length_too_big_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a key length above XMLSEC_HKDF_MAX_KEY_LENGTH\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -3159,7 +3159,7 @@ test_xmlSecTransformHkdfParamsRead_salt_too_big_fails(void) {
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
     xmlNodePtr saltNode;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read salt above the limit is rejected");
@@ -3191,24 +3191,24 @@ test_xmlSecTransformHkdfParamsRead_salt_too_big_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a " XMLSEC_SIZE_FMT " bytes salt\n", saltBytes);
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -3225,7 +3225,7 @@ test_xmlSecTransformHkdfParamsRead_info_too_big_fails(void) {
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
     xmlNodePtr infoNode;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read info above the limit is rejected");
@@ -3256,24 +3256,24 @@ test_xmlSecTransformHkdfParamsRead_info_too_big_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted a " XMLSEC_SIZE_FMT " bytes info\n", infoBytes);
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }
@@ -3287,7 +3287,7 @@ test_xmlSecTransformHkdfParamsRead_unexpected_trailing_node_fails(void) {
         "</HKDFParams>";
     xmlDocPtr doc = NULL;
     xmlNodePtr node;
-    xmlSecTransformHkdfParams params;
+    xmlSecTransformHkdfParamsPtr params = NULL;
     int ret;
 
     testStart("HKDF params read unexpected node after PRF is rejected");
@@ -3298,24 +3298,24 @@ test_xmlSecTransformHkdfParamsRead_unexpected_trailing_node_fails(void) {
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsInitialize(&params);
-    if(ret < 0) {
-        testLog("Error: xmlSecTransformHkdfParamsInitialize failed\n");
+    params = xmlSecTransformHkdfParamsCreate();
+    if(params == NULL) {
+        testLog("Error: xmlSecTransformHkdfParamsCreate failed\n");
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    ret = xmlSecTransformHkdfParamsRead(&params, node);
+    ret = xmlSecTransformHkdfParamsRead(params, node);
     if(ret >= 0) {
         testLog("Error: xmlSecTransformHkdfParamsRead accepted an unexpected node after the PRF element\n");
-        xmlSecTransformHkdfParamsFinalize(&params);
+        xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformHkdfParamsFinalize(&params);
+    xmlSecTransformHkdfParamsDestroy(params);
     xmlFreeDoc(doc);
     testFinishedSuccess();
 }

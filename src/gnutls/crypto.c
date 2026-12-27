@@ -54,6 +54,9 @@ xmlSecGnuTLSIsMlDSASupported(void)
 }
 #endif /* XMLSEC_NO_MLDSA */
 
+XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr
+xmlSecCryptoGetFunctions_gnutls(void);
+
 /**
  * @brief Gets the pointer to xmlsec-gnutls functions table.
  * @details This one-time initialization is not protected by a lock, so a

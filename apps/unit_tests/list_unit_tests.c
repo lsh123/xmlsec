@@ -37,7 +37,7 @@ static void               test_list_reset_default_alloc_mode    (void);
 
 static void               test_ptr_list_default_alloc_mode      (void);
 static void               test_ptr_list_default_alloc_mode_one_and_half (void);
-static void               test_ptr_list_initialize_finalize     (void);
+static void               test_ptr_list_create_destroy            (void);
 static void               test_ptr_list_empty                   (void);
 static void               test_ptr_list_insert                  (void);
 static void               test_ptr_list_set                     (void);
@@ -365,25 +365,22 @@ done:
 }
 
 static void
-test_ptr_list_initialize_finalize(void) {
-    xmlSecPtrList list;
+test_ptr_list_create_destroy(void) {
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
     xmlSecListTestItem* item = NULL;
-    int ret;
 
-    memset(&list, 0, sizeof(list));
-
-    testStart("xmlSecPtrListInitialize/xmlSecPtrListFinalize/xmlSecPtrListAdd/xmlSecPtrListGetSize/xmlSecPtrListGetItem");
+    testStart("xmlSecPtrListCreate/xmlSecPtrListDestroy/xmlSecPtrListAdd/xmlSecPtrListGetSize/xmlSecPtrListGetItem");
     test_list_item_reset_counters();
 
-    ret = xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass);
-    if(ret < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
-    if(list.id != &g_xmlSecListTestKlass) {
-        testLog("Error: xmlSecPtrListInitialize set an unexpected klass\n");
+    if(list->id != &g_xmlSecListTestKlass) {
+        testLog("Error: xmlSecPtrListCreate set an unexpected klass\n");
         goto done;
     }
 
@@ -393,36 +390,37 @@ test_ptr_list_initialize_finalize(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    if(xmlSecPtrListGetSize(&list) != 2) {
-        testLog("Error: unexpected list size, got=" XMLSEC_SIZE_FMT " expected=2\n", xmlSecPtrListGetSize(&list));
+    if(xmlSecPtrListGetSize(list) != 2) {
+        testLog("Error: unexpected list size, got=" XMLSEC_SIZE_FMT " expected=2\n", xmlSecPtrListGetSize(list));
         goto done;
     }
-    item = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 0);
+    item = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 0);
     if((item == NULL) || (item->value != 11)) {
         testLog("Error: xmlSecPtrListGetItem returned unexpected first item\n");
         goto done;
     }
-    item = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 1);
+    item = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 1);
     if((item == NULL) || (item->value != 22)) {
         testLog("Error: xmlSecPtrListGetItem returned unexpected second item\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
-    if((list.id != NULL) || (list.data != NULL) || (list.dataCount != 0) || (list.dataCapacity != 0)) {
-        testLog("Error: xmlSecPtrListFinalize did not reset list state\n");
-        goto done_after_finalize;
+    xmlSecPtrListDestroy(list);
+    list = NULL;
+    if(g_listItemDestroyCount != 2) {
+        testLog("Error: xmlSecPtrListDestroy destroyed %d items instead of 2\n", g_listItemDestroyCount);
+        goto done;
     }
 
     testFinishedSuccess();
@@ -435,26 +433,24 @@ done:
     if(item2 != NULL) {
         test_list_item_destroy(item2);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
     }
-done_after_finalize:
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_empty(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
-
-    memset(&list, 0, sizeof(list));
 
     testStart("xmlSecPtrListClear");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -464,19 +460,19 @@ test_ptr_list_empty(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    xmlSecPtrListClear(&list);
-    if((list.dataCount != 0) || (list.dataCapacity != 0) || (list.data != NULL)) {
+    xmlSecPtrListClear(list);
+    if((list->dataCount != 0) || (list->dataCapacity != 0) || (list->data != NULL)) {
         testLog("Error: xmlSecPtrListClear did not reset list storage\n");
         goto done;
     }
@@ -485,7 +481,8 @@ test_ptr_list_empty(void) {
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -496,80 +493,81 @@ done:
     if(item2 != NULL) {
         test_list_item_destroy(item2);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_insert(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     int value1 = 1;
     int value2 = 2;
     int value3 = 3;
     int value4 = 4;
 
-    memset(&list, 0, sizeof(list));
-
     testStart("xmlSecPtrListInsert");
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListShallowKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListShallowKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, &value1) < 0) {
+    if(xmlSecPtrListAdd(list, &value1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for value1\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, &value3) < 0) {
+    if(xmlSecPtrListAdd(list, &value3) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for value3\n");
         goto done;
     }
-    if(xmlSecPtrListInsert(&list, &value2, 1) < 0) {
+    if(xmlSecPtrListInsert(list, &value2, 1) < 0) {
         testLog("Error: xmlSecPtrListInsert failed for middle insert\n");
         goto done;
     }
-    if(xmlSecPtrListInsert(&list, &value4, 32) < 0) {
+    if(xmlSecPtrListInsert(list, &value4, 32) < 0) {
         testLog("Error: xmlSecPtrListInsert failed for append insert\n");
         goto done;
     }
 
-    if((xmlSecPtrListGetSize(&list) != 4) ||
-       (xmlSecPtrListGetItem(&list, 0) != &value1) ||
-       (xmlSecPtrListGetItem(&list, 1) != &value2) ||
-       (xmlSecPtrListGetItem(&list, 2) != &value3) ||
-       (xmlSecPtrListGetItem(&list, 3) != &value4)) {
+    if((xmlSecPtrListGetSize(list) != 4) ||
+       (xmlSecPtrListGetItem(list, 0) != &value1) ||
+       (xmlSecPtrListGetItem(list, 1) != &value2) ||
+       (xmlSecPtrListGetItem(list, 2) != &value3) ||
+       (xmlSecPtrListGetItem(list, 3) != &value4)) {
         testLog("Error: xmlSecPtrListInsert produced unexpected item order\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
 done:
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_set(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
     xmlSecListTestItem* item3 = NULL;
     xmlSecListTestItem* remaining = NULL;
 
-    memset(&list, 0, sizeof(list));
-
     testStart("xmlSecPtrListSet");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -580,18 +578,18 @@ test_ptr_list_set(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    if(xmlSecPtrListSet(&list, item3, 1) < 0) {
+    if(xmlSecPtrListSet(list, item3, 1) < 0) {
         testLog("Error: xmlSecPtrListSet failed\n");
         goto done;
     }
@@ -601,13 +599,14 @@ test_ptr_list_set(void) {
         testLog("Error: xmlSecPtrListSet destroyed %d items instead of 1\n", g_listItemDestroyCount);
         goto done;
     }
-    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 1);
+    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 1);
     if((remaining == NULL) || (remaining->value != 3)) {
         testLog("Error: xmlSecPtrListSet did not replace the target item\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -621,27 +620,27 @@ done:
     if(item3 != NULL) {
         test_list_item_destroy(item3);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_remove(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
     xmlSecListTestItem* item3 = NULL;
     xmlSecListTestItem* remaining = NULL;
 
-    memset(&list, 0, sizeof(list));
-
     testStart("xmlSecPtrListRemove");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -652,45 +651,46 @@ test_ptr_list_remove(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
-    if(xmlSecPtrListAdd(&list, item3) < 0) {
+    if(xmlSecPtrListAdd(list, item3) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item3\n");
         goto done;
     }
     item3 = NULL;
 
-    if(xmlSecPtrListRemove(&list, 1) < 0) {
+    if(xmlSecPtrListRemove(list, 1) < 0) {
         testLog("Error: xmlSecPtrListRemove failed for middle item\n");
         goto done;
     }
-    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 1);
-    if((g_listItemDestroyCount != 1) || (xmlSecPtrListGetSize(&list) != 2) ||
+    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 1);
+    if((g_listItemDestroyCount != 1) || (xmlSecPtrListGetSize(list) != 2) ||
        (remaining == NULL) || (remaining->value != 3)) {
         testLog("Error: xmlSecPtrListRemove did not shift remaining items as expected\n");
         goto done;
     }
 
-    if(xmlSecPtrListRemove(&list, 1) < 0) {
+    if(xmlSecPtrListRemove(list, 1) < 0) {
         testLog("Error: xmlSecPtrListRemove failed for last item\n");
         goto done;
     }
-    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 0);
-    if((g_listItemDestroyCount != 2) || (xmlSecPtrListGetSize(&list) != 1) ||
+    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 0);
+    if((g_listItemDestroyCount != 2) || (xmlSecPtrListGetSize(list) != 1) ||
        (remaining == NULL) || (remaining->value != 1)) {
         testLog("Error: xmlSecPtrListRemove of the last item did not update list state as expected\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -704,28 +704,28 @@ done:
     if(item3 != NULL) {
         test_list_item_destroy(item3);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_remove_and_return(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
     xmlSecListTestItem* item3 = NULL;
     xmlSecListTestItem* removed = NULL;
     xmlSecListTestItem* remaining = NULL;
 
-    memset(&list, 0, sizeof(list));
-
     testStart("xmlSecPtrListRemoveAndReturn");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -736,29 +736,29 @@ test_ptr_list_remove_and_return(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
-    if(xmlSecPtrListAdd(&list, item3) < 0) {
+    if(xmlSecPtrListAdd(list, item3) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item3\n");
         goto done;
     }
     item3 = NULL;
 
-    removed = (xmlSecListTestItem*)xmlSecPtrListRemoveAndReturn(&list, 1);
+    removed = (xmlSecListTestItem*)xmlSecPtrListRemoveAndReturn(list, 1);
     if((removed == NULL) || (removed->value != 8)) {
         testLog("Error: xmlSecPtrListRemoveAndReturn returned unexpected item\n");
         goto done;
     }
-    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 1);
-    if((g_listItemDestroyCount != 0) || (xmlSecPtrListGetSize(&list) != 2) ||
+    remaining = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 1);
+    if((g_listItemDestroyCount != 0) || (xmlSecPtrListGetSize(list) != 2) ||
        (remaining == NULL) || (remaining->value != 9)) {
         testLog("Error: xmlSecPtrListRemoveAndReturn changed list state unexpectedly\n");
         goto done;
@@ -767,7 +767,8 @@ test_ptr_list_remove_and_return(void) {
     test_list_item_destroy(removed);
     removed = NULL;
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -784,29 +785,29 @@ done:
     if(removed != NULL) {
         test_list_item_destroy(removed);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_pop_last(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
     xmlSecListTestItem* popped = NULL;
 
-    memset(&list, 0, sizeof(list));
-
     testStart("xmlSecPtrListPopLast");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
-    if(xmlSecPtrListPopLast(&list) != NULL) {
+    if(xmlSecPtrListPopLast(list) != NULL) {
         testLog("Error: xmlSecPtrListPopLast should return NULL for an empty list\n");
         goto done;
     }
@@ -817,23 +818,23 @@ test_ptr_list_pop_last(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    popped = (xmlSecListTestItem*)xmlSecPtrListPopLast(&list);
+    popped = (xmlSecListTestItem*)xmlSecPtrListPopLast(list);
     if((popped == NULL) || (popped->value != 20)) {
         testLog("Error: xmlSecPtrListPopLast returned unexpected item\n");
         goto done;
     }
-    if((g_listItemDestroyCount != 0) || (xmlSecPtrListGetSize(&list) != 1)) {
+    if((g_listItemDestroyCount != 0) || (xmlSecPtrListGetSize(list) != 1)) {
         testLog("Error: xmlSecPtrListPopLast changed list state unexpectedly\n");
         goto done;
     }
@@ -841,7 +842,8 @@ test_ptr_list_pop_last(void) {
     test_list_item_destroy(popped);
     popped = NULL;
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -855,8 +857,9 @@ done:
     if(popped != NULL) {
         test_list_item_destroy(popped);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
@@ -902,156 +905,166 @@ test_ptr_list_sort_verify_sorted(xmlSecPtrListPtr list) {
  */
 static int
 test_ptr_list_sort_fill_and_verify(int* values, int size) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     int counts[50] = {0};
     int ii;
     xmlSecSize pos;
     const int* item;
 
-    memset(&list, 0, sizeof(list));
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListShallowKlass) < 0) {
+    list = xmlSecPtrListCreate(&g_xmlSecListShallowKlass);
+    if(list == NULL) {
         return(0);
     }
     for(ii = 0; ii < size; ++ii) {
         if((values[ii] < 0) || (values[ii] > 49)) {
-            xmlSecPtrListFinalize(&list);
+            xmlSecPtrListDestroy(list);
+            list = NULL;
             return(0);
         }
         ++counts[values[ii]];
-        if(xmlSecPtrListAdd(&list, (xmlSecPtr)&values[ii]) < 0) {
-            xmlSecPtrListFinalize(&list);
+        if(xmlSecPtrListAdd(list, (xmlSecPtr)&values[ii]) < 0) {
+            xmlSecPtrListDestroy(list);
+            list = NULL;
             return(0);
         }
     }
 
-    if(xmlSecPtrListSort(&list, test_ptr_list_sort_compare) < 0) {
-        xmlSecPtrListFinalize(&list);
+    if(xmlSecPtrListSort(list, test_ptr_list_sort_compare) < 0) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
         return(0);
     }
-    if(!test_ptr_list_sort_verify_sorted(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(!test_ptr_list_sort_verify_sorted(list)) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
         return(0);
     }
 
     /* the sorted list must contain exactly the input values */
-    for(pos = 0; pos < xmlSecPtrListGetSize(&list); ++pos) {
-        item = (const int*)xmlSecPtrListGetItem(&list, pos);
+    for(pos = 0; pos < xmlSecPtrListGetSize(list); ++pos) {
+        item = (const int*)xmlSecPtrListGetItem(list, pos);
         if((item == NULL) || (counts[*item] == 0)) {
-            xmlSecPtrListFinalize(&list);
+            xmlSecPtrListDestroy(list);
+            list = NULL;
             return(0);
         }
         --counts[*item];
     }
     for(ii = 0; ii < 50; ++ii) {
         if(counts[ii] != 0) {
-            xmlSecPtrListFinalize(&list);
+            xmlSecPtrListDestroy(list);
+            list = NULL;
             return(0);
         }
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     return(1);
 }
 
 static void
 test_ptr_list_sort_null_compare(void) {
-    xmlSecPtrList list;
-
-    memset(&list, 0, sizeof(list));
+    xmlSecPtrListPtr list = NULL;
 
     testStart("xmlSecPtrListSort(NULL compare)");
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListShallowKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListShallowKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
     /* a NULL comparison function must be rejected */
-    if(xmlSecPtrListSort(&list, NULL) >= 0) {
+    if(xmlSecPtrListSort(list, NULL) >= 0) {
         testLog("Error: xmlSecPtrListSort accepted a NULL comparison function\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
 done:
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_sort_empty(void) {
-    xmlSecPtrList list;
-
-    memset(&list, 0, sizeof(list));
+    xmlSecPtrListPtr list = NULL;
 
     testStart("xmlSecPtrListSort(empty list)");
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListShallowKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListShallowKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
     /* sorting an empty list is a no-op */
-    if(xmlSecPtrListSort(&list, test_ptr_list_sort_compare) < 0) {
+    if(xmlSecPtrListSort(list, test_ptr_list_sort_compare) < 0) {
         testLog("Error: xmlSecPtrListSort failed for an empty list\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
 done:
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_sort_single(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     int singleItem = 7;
-
-    memset(&list, 0, sizeof(list));
 
     testStart("xmlSecPtrListSort(single item)");
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListShallowKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListShallowKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
     /* a single item list is a no-op */
-    if(xmlSecPtrListAdd(&list, (xmlSecPtr)&singleItem) < 0) {
+    if(xmlSecPtrListAdd(list, (xmlSecPtr)&singleItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed\n");
         goto done;
     }
-    if(xmlSecPtrListSort(&list, test_ptr_list_sort_compare) < 0) {
+    if(xmlSecPtrListSort(list, test_ptr_list_sort_compare) < 0) {
         testLog("Error: xmlSecPtrListSort failed for a single-item list\n");
         goto done;
     }
-    if(xmlSecPtrListGetItem(&list, 0) != (xmlSecPtr)&singleItem) {
+    if(xmlSecPtrListGetItem(list, 0) != (xmlSecPtr)&singleItem) {
         testLog("Error: xmlSecPtrListSort changed a single-item list\n");
         goto done;
     }
-    if(xmlSecPtrListRemove(&list, 0) < 0) {
+    if(xmlSecPtrListRemove(list, 0) < 0) {
         testLog("Error: xmlSecPtrListRemove failed\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
 done:
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
@@ -1148,70 +1161,69 @@ test_ptr_list_sort_duplicates(void) {
 
 static void
 test_ptr_list_sort_exact_order(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     int shuffled[50];
     int ii;
     const int* item;
 
-    memset(&list, 0, sizeof(list));
-
     testStart("xmlSecPtrListSort(exact order)");
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListShallowKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListShallowKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
     for(ii = 0; ii < 50; ++ii) {
         shuffled[ii] = (int)((ii * 37) % 50);  /* a permutation of 0..49 */
-        if(xmlSecPtrListAdd(&list, (xmlSecPtr)&shuffled[ii]) < 0) {
+        if(xmlSecPtrListAdd(list, (xmlSecPtr)&shuffled[ii]) < 0) {
             testLog("Error: xmlSecPtrListAdd failed\n");
             goto done;
         }
     }
-    if(xmlSecPtrListSort(&list, test_ptr_list_sort_compare) < 0) {
+    if(xmlSecPtrListSort(list, test_ptr_list_sort_compare) < 0) {
         testLog("Error: xmlSecPtrListSort failed\n");
         goto done;
     }
 
     /* verify the exact order of the sorted shuffled permutation */
     for(ii = 0; ii < 50; ++ii) {
-        item = (const int*)xmlSecPtrListGetItem(&list, (xmlSecSize)ii);
+        item = (const int*)xmlSecPtrListGetItem(list, (xmlSecSize)ii);
         if((item == NULL) || (*item != ii)) {
             testLog("Error: xmlSecPtrListSort produced unexpected item order\n");
             goto done;
         }
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
 done:
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_copy_duplicate(void) {
-    xmlSecPtrList src;
-    xmlSecPtrList dst;
+    xmlSecPtrListPtr src = NULL;
+    xmlSecPtrListPtr dst = NULL;
     xmlSecPtrListPtr dup = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
     xmlSecListTestItem* dstItem1;
     xmlSecListTestItem* dupItem1;
 
-    memset(&src, 0, sizeof(src));
-    memset(&dst, 0, sizeof(dst));
-
     testStart("xmlSecPtrListCopyAndReplace/xmlSecPtrListDuplicate");
     test_list_item_reset_counters();
 
-    if((xmlSecPtrListInitialize(&src, &g_xmlSecListTestKlass) < 0) ||
-       (xmlSecPtrListInitialize(&dst, &g_xmlSecListTestKlass) < 0)) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    src = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    dst = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if((src == NULL) || (dst == NULL)) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1221,32 +1233,32 @@ test_ptr_list_copy_duplicate(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&src, item1) < 0) {
+    if(xmlSecPtrListAdd(src, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&src, item2) < 0) {
+    if(xmlSecPtrListAdd(src, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    if(xmlSecPtrListCopyAndReplace(&dst, &src) < 0) {
+    if(xmlSecPtrListCopyAndReplace(dst, src) < 0) {
         testLog("Error: xmlSecPtrListCopyAndReplace failed\n");
         goto done;
     }
-    if((g_listItemDuplicateCount != 2) || (xmlSecPtrListGetSize(&dst) != 2)) {
+    if((g_listItemDuplicateCount != 2) || (xmlSecPtrListGetSize(dst) != 2)) {
         testLog("Error: xmlSecPtrListCopyAndReplace did not duplicate all source items\n");
         goto done;
     }
-    dstItem1 = (xmlSecListTestItem*)xmlSecPtrListGetItem(&dst, 0);
-    if((dstItem1 == NULL) || (dstItem1 == xmlSecPtrListGetItem(&src, 0)) || (dstItem1->value != 100)) {
+    dstItem1 = (xmlSecListTestItem*)xmlSecPtrListGetItem(dst, 0);
+    if((dstItem1 == NULL) || (dstItem1 == xmlSecPtrListGetItem(src, 0)) || (dstItem1->value != 100)) {
         testLog("Error: xmlSecPtrListCopyAndReplace produced unexpected destination items\n");
         goto done;
     }
 
-    dup = xmlSecPtrListDuplicate(&src);
+    dup = xmlSecPtrListDuplicate(src);
     if(dup == NULL) {
         testLog("Error: xmlSecPtrListDuplicate failed\n");
         goto done;
@@ -1256,15 +1268,17 @@ test_ptr_list_copy_duplicate(void) {
         goto done;
     }
     dupItem1 = (xmlSecListTestItem*)xmlSecPtrListGetItem(dup, 0);
-    if((dupItem1 == NULL) || (dupItem1 == xmlSecPtrListGetItem(&src, 0)) || (dupItem1->value != 100)) {
+    if((dupItem1 == NULL) || (dupItem1 == xmlSecPtrListGetItem(src, 0)) || (dupItem1->value != 100)) {
         testLog("Error: xmlSecPtrListDuplicate produced unexpected duplicate items\n");
         goto done;
     }
 
     xmlSecPtrListDestroy(dup);
     dup = NULL;
-    xmlSecPtrListFinalize(&dst);
-    xmlSecPtrListFinalize(&src);
+    xmlSecPtrListDestroy(dst);
+    dst = NULL;
+    xmlSecPtrListDestroy(src);
+    src = NULL;
     testFinishedSuccess();
     return;
 
@@ -1278,33 +1292,33 @@ done:
     if(dup != NULL) {
         xmlSecPtrListDestroy(dup);
     }
-    if(xmlSecPtrListIsValid(&dst)) {
-        xmlSecPtrListFinalize(&dst);
+    if(dst != NULL) {
+        xmlSecPtrListDestroy(dst);
+        dst = NULL;
     }
-    if(xmlSecPtrListIsValid(&src)) {
-        xmlSecPtrListFinalize(&src);
+    if(src != NULL) {
+        xmlSecPtrListDestroy(src);
+        src = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_copy_replace(void) {
-    xmlSecPtrList src;
-    xmlSecPtrList dst;
+    xmlSecPtrListPtr src = NULL;
+    xmlSecPtrListPtr dst = NULL;
     xmlSecListTestItem* dstItem = NULL;
     xmlSecListTestItem* srcItem1 = NULL;
     xmlSecListTestItem* srcItem2 = NULL;
     xmlSecListTestItem* copiedItem;
 
-    memset(&src, 0, sizeof(src));
-    memset(&dst, 0, sizeof(dst));
-
     testStart("xmlSecPtrListCopyAndReplace replaces the destination contents");
     test_list_item_reset_counters();
 
-    if((xmlSecPtrListInitialize(&src, &g_xmlSecListTestKlass) < 0) ||
-       (xmlSecPtrListInitialize(&dst, &g_xmlSecListTestKlass) < 0)) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    src = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    dst = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if((src == NULL) || (dst == NULL)) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1315,30 +1329,30 @@ test_ptr_list_copy_replace(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&dst, dstItem) < 0) {
+    if(xmlSecPtrListAdd(dst, dstItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for dstItem\n");
         goto done;
     }
     dstItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem1) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem1\n");
         goto done;
     }
     srcItem1 = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem2) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem2\n");
         goto done;
     }
     srcItem2 = NULL;
 
-    if(xmlSecPtrListCopyAndReplace(&dst, &src) < 0) {
+    if(xmlSecPtrListCopyAndReplace(dst, src) < 0) {
         testLog("Error: xmlSecPtrListCopyAndReplace failed\n");
         goto done;
     }
 
     /* the destination must hold only the duplicated source items:
      * its previous contents are replaced (and destroyed) */
-    if(xmlSecPtrListGetSize(&dst) != 2) {
+    if(xmlSecPtrListGetSize(dst) != 2) {
         testLog("Error: xmlSecPtrListCopyAndReplace should replace the destination contents\n");
         goto done;
     }
@@ -1347,19 +1361,21 @@ test_ptr_list_copy_replace(void) {
                 g_listItemDuplicateCount, g_listItemDestroyCount);
         goto done;
     }
-    copiedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(&dst, 0);
+    copiedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(dst, 0);
     if((copiedItem == NULL) || (copiedItem->value != 100)) {
         testLog("Error: the first destination item should be a copy of the first source item\n");
         goto done;
     }
-    copiedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(&dst, 1);
+    copiedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(dst, 1);
     if((copiedItem == NULL) || (copiedItem->value != 200)) {
         testLog("Error: the second destination item should be a copy of the second source item\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&dst);
-    xmlSecPtrListFinalize(&src);
+    xmlSecPtrListDestroy(dst);
+    dst = NULL;
+    xmlSecPtrListDestroy(src);
+    src = NULL;
     testFinishedSuccess();
     return;
 
@@ -1373,28 +1389,29 @@ done:
     if(srcItem2 != NULL) {
         test_list_item_destroy(srcItem2);
     }
-    if(xmlSecPtrListIsValid(&dst)) {
-        xmlSecPtrListFinalize(&dst);
+    if(dst != NULL) {
+        xmlSecPtrListDestroy(dst);
+        dst = NULL;
     }
-    if(xmlSecPtrListIsValid(&src)) {
-        xmlSecPtrListFinalize(&src);
+    if(src != NULL) {
+        xmlSecPtrListDestroy(src);
+        src = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_copy_self(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
-
-    memset(&list, 0, sizeof(list));
 
     testStart("xmlSecPtrListCopyAndReplace to itself is a no-op");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1404,27 +1421,28 @@ test_ptr_list_copy_self(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    if(xmlSecPtrListCopyAndReplace(&list, &list) != 0) {
+    if(xmlSecPtrListCopyAndReplace(list, list) != 0) {
         testLog("Error: copying a list to itself should succeed\n");
         goto done;
     }
-    if((xmlSecPtrListGetSize(&list) != 2) || (g_listItemDuplicateCount != 0)) {
+    if((xmlSecPtrListGetSize(list) != 2) || (g_listItemDuplicateCount != 0)) {
         testLog("Error: copying a list to itself should be a no-op\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -1435,30 +1453,29 @@ done:
     if(item2 != NULL) {
         test_list_item_destroy(item2);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_append(void) {
-    xmlSecPtrList src;
-    xmlSecPtrList dst;
+    xmlSecPtrListPtr src = NULL;
+    xmlSecPtrListPtr dst = NULL;
     xmlSecListTestItem* dstItem = NULL;
     xmlSecListTestItem* srcItem1 = NULL;
     xmlSecListTestItem* srcItem2 = NULL;
     xmlSecListTestItem* appendedItem;
 
-    memset(&src, 0, sizeof(src));
-    memset(&dst, 0, sizeof(dst));
-
     testStart("xmlSecPtrListCopy appends the source items");
     test_list_item_reset_counters();
 
-    if((xmlSecPtrListInitialize(&src, &g_xmlSecListTestKlass) < 0) ||
-       (xmlSecPtrListInitialize(&dst, &g_xmlSecListTestKlass) < 0)) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    src = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    dst = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if((src == NULL) || (dst == NULL)) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1469,44 +1486,44 @@ test_ptr_list_append(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&dst, dstItem) < 0) {
+    if(xmlSecPtrListAdd(dst, dstItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for dstItem\n");
         goto done;
     }
     dstItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem1) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem1\n");
         goto done;
     }
     srcItem1 = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem2) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem2\n");
         goto done;
     }
     srcItem2 = NULL;
 
-    if(xmlSecPtrListCopy(&dst, &src) < 0) {
+    if(xmlSecPtrListCopy(dst, src) < 0) {
         testLog("Error: xmlSecPtrListCopy failed\n");
         goto done;
     }
 
     /* the destination must keep its own item first and then hold the
      * duplicated source items */
-    if(xmlSecPtrListGetSize(&dst) != 3) {
+    if(xmlSecPtrListGetSize(dst) != 3) {
         testLog("Error: xmlSecPtrListCopy should keep the destination items and append the source items\n");
         goto done;
     }
-    appendedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(&dst, 0);
+    appendedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(dst, 0);
     if((appendedItem == NULL) || (appendedItem->value != 1)) {
         testLog("Error: xmlSecPtrListCopy should keep the destination item in place\n");
         goto done;
     }
-    appendedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(&dst, 1);
+    appendedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(dst, 1);
     if((appendedItem == NULL) || (appendedItem->value != 100)) {
         testLog("Error: the first appended item should be a copy of the first source item\n");
         goto done;
     }
-    appendedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(&dst, 2);
+    appendedItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(dst, 2);
     if((appendedItem == NULL) || (appendedItem->value != 200)) {
         testLog("Error: the second appended item should be a copy of the second source item\n");
         goto done;
@@ -1517,8 +1534,10 @@ test_ptr_list_append(void) {
         goto done;
     }
 
-    xmlSecPtrListFinalize(&dst);
-    xmlSecPtrListFinalize(&src);
+    xmlSecPtrListDestroy(dst);
+    dst = NULL;
+    xmlSecPtrListDestroy(src);
+    src = NULL;
     testFinishedSuccess();
     return;
 
@@ -1532,28 +1551,29 @@ done:
     if(srcItem2 != NULL) {
         test_list_item_destroy(srcItem2);
     }
-    if(xmlSecPtrListIsValid(&dst)) {
-        xmlSecPtrListFinalize(&dst);
+    if(dst != NULL) {
+        xmlSecPtrListDestroy(dst);
+        dst = NULL;
     }
-    if(xmlSecPtrListIsValid(&src)) {
-        xmlSecPtrListFinalize(&src);
+    if(src != NULL) {
+        xmlSecPtrListDestroy(src);
+        src = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_append_self(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
-
-    memset(&list, 0, sizeof(list));
 
     testStart("xmlSecPtrListCopy to itself is a no-op");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1563,27 +1583,28 @@ test_ptr_list_append_self(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
-    if(xmlSecPtrListCopy(&list, &list) != 0) {
+    if(xmlSecPtrListCopy(list, list) != 0) {
         testLog("Error: appending a list to itself should succeed\n");
         goto done;
     }
-    if((xmlSecPtrListGetSize(&list) != 2) || (g_listItemDuplicateCount != 0)) {
+    if((xmlSecPtrListGetSize(list) != 2) || (g_listItemDuplicateCount != 0)) {
         testLog("Error: appending a list to itself should be a no-op\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -1594,29 +1615,28 @@ done:
     if(item2 != NULL) {
         test_list_item_destroy(item2);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_append_duplicate_failure(void) {
-    xmlSecPtrList src;
-    xmlSecPtrList dst;
+    xmlSecPtrListPtr src = NULL;
+    xmlSecPtrListPtr dst = NULL;
     xmlSecListTestItem* dstItem = NULL;
     xmlSecListTestItem* srcItem = NULL;
     xmlSecListTestItem* srcFailItem = NULL;
 
-    memset(&src, 0, sizeof(src));
-    memset(&dst, 0, sizeof(dst));
-
     testStart("xmlSecPtrListCopy rolls back on duplicateItem failure");
     test_list_item_reset_counters();
 
-    if((xmlSecPtrListInitialize(&src, &g_xmlSecListTestFailKlass) < 0) ||
-       (xmlSecPtrListInitialize(&dst, &g_xmlSecListTestFailKlass) < 0)) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    src = xmlSecPtrListCreate(&g_xmlSecListTestFailKlass);
+    dst = xmlSecPtrListCreate(&g_xmlSecListTestFailKlass);
+    if((src == NULL) || (dst == NULL)) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1627,17 +1647,17 @@ test_ptr_list_append_duplicate_failure(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&dst, dstItem) < 0) {
+    if(xmlSecPtrListAdd(dst, dstItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for dstItem\n");
         goto done;
     }
     dstItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem\n");
         goto done;
     }
     srcItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcFailItem) < 0) {
+    if(xmlSecPtrListAdd(src, srcFailItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcFailItem\n");
         goto done;
     }
@@ -1645,11 +1665,11 @@ test_ptr_list_append_duplicate_failure(void) {
 
     /* the second source item fails to duplicate: the append must fail and
      * the destination must be left unchanged */
-    if(xmlSecPtrListCopy(&dst, &src) >= 0) {
+    if(xmlSecPtrListCopy(dst, src) >= 0) {
         testLog("Error: xmlSecPtrListCopy should fail when duplicateItem fails\n");
         goto done;
     }
-    if(xmlSecPtrListGetSize(&dst) != 1) {
+    if(xmlSecPtrListGetSize(dst) != 1) {
         testLog("Error: xmlSecPtrListCopy should restore the destination size on failure\n");
         goto done;
     }
@@ -1659,8 +1679,10 @@ test_ptr_list_append_duplicate_failure(void) {
         goto done;
     }
 
-    xmlSecPtrListFinalize(&dst);
-    xmlSecPtrListFinalize(&src);
+    xmlSecPtrListDestroy(dst);
+    dst = NULL;
+    xmlSecPtrListDestroy(src);
+    src = NULL;
     testFinishedSuccess();
     return;
 
@@ -1674,32 +1696,32 @@ done:
     if(srcFailItem != NULL) {
         test_list_item_destroy(srcFailItem);
     }
-    if(xmlSecPtrListIsValid(&dst)) {
-        xmlSecPtrListFinalize(&dst);
+    if(dst != NULL) {
+        xmlSecPtrListDestroy(dst);
+        dst = NULL;
     }
-    if(xmlSecPtrListIsValid(&src)) {
-        xmlSecPtrListFinalize(&src);
+    if(src != NULL) {
+        xmlSecPtrListDestroy(src);
+        src = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_copy_duplicate_failure(void) {
-    xmlSecPtrList src;
-    xmlSecPtrList dst;
+    xmlSecPtrListPtr src = NULL;
+    xmlSecPtrListPtr dst = NULL;
     xmlSecListTestItem* dstItem = NULL;
     xmlSecListTestItem* srcItem = NULL;
     xmlSecListTestItem* srcFailItem = NULL;
 
-    memset(&src, 0, sizeof(src));
-    memset(&dst, 0, sizeof(dst));
-
     testStart("xmlSecPtrListCopyAndReplace leaves the destination empty on failure");
     test_list_item_reset_counters();
 
-    if((xmlSecPtrListInitialize(&src, &g_xmlSecListTestFailKlass) < 0) ||
-       (xmlSecPtrListInitialize(&dst, &g_xmlSecListTestFailKlass) < 0)) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    src = xmlSecPtrListCreate(&g_xmlSecListTestFailKlass);
+    dst = xmlSecPtrListCreate(&g_xmlSecListTestFailKlass);
+    if((src == NULL) || (dst == NULL)) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1710,17 +1732,17 @@ test_ptr_list_copy_duplicate_failure(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&dst, dstItem) < 0) {
+    if(xmlSecPtrListAdd(dst, dstItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for dstItem\n");
         goto done;
     }
     dstItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem\n");
         goto done;
     }
     srcItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcFailItem) < 0) {
+    if(xmlSecPtrListAdd(src, srcFailItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcFailItem\n");
         goto done;
     }
@@ -1729,11 +1751,11 @@ test_ptr_list_copy_duplicate_failure(void) {
     /* the copy must fail and the destination must be left empty: it is
      * reset before the copy starts and the partially copied items are
      * released */
-    if(xmlSecPtrListCopyAndReplace(&dst, &src) >= 0) {
+    if(xmlSecPtrListCopyAndReplace(dst, src) >= 0) {
         testLog("Error: xmlSecPtrListCopyAndReplace should fail when duplicateItem fails\n");
         goto done;
     }
-    if(xmlSecPtrListGetSize(&dst) != 0) {
+    if(xmlSecPtrListGetSize(dst) != 0) {
         testLog("Error: xmlSecPtrListCopyAndReplace should leave the destination empty on failure\n");
         goto done;
     }
@@ -1743,8 +1765,10 @@ test_ptr_list_copy_duplicate_failure(void) {
         goto done;
     }
 
-    xmlSecPtrListFinalize(&dst);
-    xmlSecPtrListFinalize(&src);
+    xmlSecPtrListDestroy(dst);
+    dst = NULL;
+    xmlSecPtrListDestroy(src);
+    src = NULL;
     testFinishedSuccess();
     return;
 
@@ -1758,31 +1782,31 @@ done:
     if(srcFailItem != NULL) {
         test_list_item_destroy(srcFailItem);
     }
-    if(xmlSecPtrListIsValid(&dst)) {
-        xmlSecPtrListFinalize(&dst);
+    if(dst != NULL) {
+        xmlSecPtrListDestroy(dst);
+        dst = NULL;
     }
-    if(xmlSecPtrListIsValid(&src)) {
-        xmlSecPtrListFinalize(&src);
+    if(src != NULL) {
+        xmlSecPtrListDestroy(src);
+        src = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_copy_append_reject_klass(void) {
-    xmlSecPtrList src;
-    xmlSecPtrList dst;
+    xmlSecPtrListPtr src = NULL;
+    xmlSecPtrListPtr dst = NULL;
     xmlSecListTestItem* dstItem = NULL;
     xmlSecListTestItem* srcItem = NULL;
-
-    memset(&src, 0, sizeof(src));
-    memset(&dst, 0, sizeof(dst));
 
     testStart("xmlSecPtrListCopyAndReplace/xmlSecPtrListCopy reject klasses that cannot duplicate items");
     test_list_item_reset_counters();
 
-    if((xmlSecPtrListInitialize(&src, &g_xmlSecListTestNoDupKlass) < 0) ||
-       (xmlSecPtrListInitialize(&dst, &g_xmlSecListTestNoDupKlass) < 0)) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    src = xmlSecPtrListCreate(&g_xmlSecListTestNoDupKlass);
+    dst = xmlSecPtrListCreate(&g_xmlSecListTestNoDupKlass);
+    if((src == NULL) || (dst == NULL)) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1792,33 +1816,35 @@ test_ptr_list_copy_append_reject_klass(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&dst, dstItem) < 0) {
+    if(xmlSecPtrListAdd(dst, dstItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for dstItem\n");
         goto done;
     }
     dstItem = NULL;
-    if(xmlSecPtrListAdd(&src, srcItem) < 0) {
+    if(xmlSecPtrListAdd(src, srcItem) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for srcItem\n");
         goto done;
     }
     srcItem = NULL;
 
     /* both functions must reject the klass before touching the destination */
-    if(xmlSecPtrListCopyAndReplace(&dst, &src) >= 0) {
+    if(xmlSecPtrListCopyAndReplace(dst, src) >= 0) {
         testLog("Error: xmlSecPtrListCopyAndReplace should reject a klass with destroyItem but no duplicateItem\n");
         goto done;
     }
-    if(xmlSecPtrListCopy(&dst, &src) >= 0) {
+    if(xmlSecPtrListCopy(dst, src) >= 0) {
         testLog("Error: xmlSecPtrListCopy should reject a klass with destroyItem but no duplicateItem\n");
         goto done;
     }
-    if((xmlSecPtrListGetSize(&dst) != 1) || (g_listItemDuplicateCount != 0) || (g_listItemDestroyCount != 0)) {
+    if((xmlSecPtrListGetSize(dst) != 1) || (g_listItemDuplicateCount != 0) || (g_listItemDestroyCount != 0)) {
         testLog("Error: the destination should be untouched when the klass is rejected\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&dst);
-    xmlSecPtrListFinalize(&src);
+    xmlSecPtrListDestroy(dst);
+    dst = NULL;
+    xmlSecPtrListDestroy(src);
+    src = NULL;
     testFinishedSuccess();
     return;
 
@@ -1829,28 +1855,29 @@ done:
     if(srcItem != NULL) {
         test_list_item_destroy(srcItem);
     }
-    if(xmlSecPtrListIsValid(&dst)) {
-        xmlSecPtrListFinalize(&dst);
+    if(dst != NULL) {
+        xmlSecPtrListDestroy(dst);
+        dst = NULL;
     }
-    if(xmlSecPtrListIsValid(&src)) {
-        xmlSecPtrListFinalize(&src);
+    if(src != NULL) {
+        xmlSecPtrListDestroy(src);
+        src = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_get_item_out_of_range(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item = NULL;
     xmlSecListTestItem* firstItem;
-
-    memset(&list, 0, sizeof(list));
 
     testStart("xmlSecPtrListGetItem out-of-range returns NULL");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListTestKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1859,30 +1886,31 @@ test_ptr_list_get_item_out_of_range(void) {
         testLog("Error: failed to create test item\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item) < 0) {
+    if(xmlSecPtrListAdd(list, item) < 0) {
         testLog("Error: xmlSecPtrListAdd failed\n");
         goto done;
     }
     item = NULL;
 
     /* in-bounds access must still work */
-    firstItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(&list, 0);
+    firstItem = (xmlSecListTestItem*)xmlSecPtrListGetItem(list, 0);
     if((firstItem == NULL) || (firstItem->value != 42)) {
         testLog("Error: xmlSecPtrListGetItem(0) returned unexpected item\n");
         goto done;
     }
 
     /* out-of-range access (pos == use and pos > use) must return NULL */
-    if(xmlSecPtrListGetItem(&list, 1) != NULL) {
+    if(xmlSecPtrListGetItem(list, 1) != NULL) {
         testLog("Error: xmlSecPtrListGetItem(pos==use) should return NULL\n");
         goto done;
     }
-    if(xmlSecPtrListGetItem(&list, 5) != NULL) {
+    if(xmlSecPtrListGetItem(list, 5) != NULL) {
         testLog("Error: xmlSecPtrListGetItem(pos>use) should return NULL\n");
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -1890,25 +1918,25 @@ done:
     if(item != NULL) {
         test_list_item_destroy(item);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
 
 static void
 test_ptr_list_debug_dump(void) {
-    xmlSecPtrList list;
+    xmlSecPtrListPtr list = NULL;
     xmlSecListTestItem* item1 = NULL;
     xmlSecListTestItem* item2 = NULL;
-
-    memset(&list, 0, sizeof(list));
 
     testStart("xmlSecPtrListDebugDump/xmlSecPtrListDebugXmlDump");
     test_list_item_reset_counters();
 
-    if(xmlSecPtrListInitialize(&list, &g_xmlSecListDebugKlass) < 0) {
-        testLog("Error: xmlSecPtrListInitialize failed\n");
+    list = xmlSecPtrListCreate(&g_xmlSecListDebugKlass);
+    if(list == NULL) {
+        testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
 
@@ -1918,19 +1946,19 @@ test_ptr_list_debug_dump(void) {
         testLog("Error: failed to create test items\n");
         goto done;
     }
-    if(xmlSecPtrListAdd(&list, item1) < 0) {
+    if(xmlSecPtrListAdd(list, item1) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item1\n");
         goto done;
     }
     item1 = NULL;
-    if(xmlSecPtrListAdd(&list, item2) < 0) {
+    if(xmlSecPtrListAdd(list, item2) < 0) {
         testLog("Error: xmlSecPtrListAdd failed for item2\n");
         goto done;
     }
     item2 = NULL;
 
     /* DebugDump must invoke the per-item debug dump method once per item */
-    xmlSecPtrListDebugDump(&list, stdout);
+    xmlSecPtrListDebugDump(list, stdout);
     if(g_listItemDebugDumpCount != 2) {
         testLog("Error: xmlSecPtrListDebugDump invoked the item dump %d times instead of 2\n",
             g_listItemDebugDumpCount);
@@ -1938,14 +1966,15 @@ test_ptr_list_debug_dump(void) {
     }
 
     /* DebugXmlDump must invoke the per-item XML dump method once per item */
-    xmlSecPtrListDebugXmlDump(&list, stdout);
+    xmlSecPtrListDebugXmlDump(list, stdout);
     if(g_listItemDebugXmlDumpCount != 2) {
         testLog("Error: xmlSecPtrListDebugXmlDump invoked the item XML dump %d times instead of 2\n",
             g_listItemDebugXmlDumpCount);
         goto done;
     }
 
-    xmlSecPtrListFinalize(&list);
+    xmlSecPtrListDestroy(list);
+    list = NULL;
     testFinishedSuccess();
     return;
 
@@ -1956,8 +1985,9 @@ done:
     if(item2 != NULL) {
         test_list_item_destroy(item2);
     }
-    if(xmlSecPtrListIsValid(&list)) {
-        xmlSecPtrListFinalize(&list);
+    if(list != NULL) {
+        xmlSecPtrListDestroy(list);
+        list = NULL;
     }
     testFinishedFailure();
 }
@@ -2107,7 +2137,7 @@ int test_list(void) {
 
     test_ptr_list_default_alloc_mode();
     test_ptr_list_default_alloc_mode_one_and_half();
-    test_ptr_list_initialize_finalize();
+    test_ptr_list_create_destroy();
     test_ptr_list_empty();
     test_ptr_list_insert();
     test_ptr_list_set();

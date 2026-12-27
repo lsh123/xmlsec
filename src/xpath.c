@@ -20,7 +20,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/private.h>
-#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hashset.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/transforms.h>

@@ -55,7 +55,7 @@
 #endif /* XMLSEC_ENABLED_KEY_DATA_IDS_HASH_SIZE */
 
 static xmlSecPtrList xmlSecAllKeyDataIds;
-static xmlSecEnabledKeyDataList xmlSecEnabledKeyDataIds;
+static xmlSecEnabledKeyData xmlSecEnabledKeyDataIds;
 static int xmlSecImportPersistKey = 0;
 
 /**
@@ -157,7 +157,7 @@ xmlSecKeyDataIdsGetAllEnabled(void) {
 
 /******************************************************************************
  *
- * xmlSecEnabledKeyDataList functions
+ * xmlSecEnabledKeyData functions
  *
  *****************************************************************************/
 /* Both href and the (dataNodeName, dataNodeNs) pair are unique among the
@@ -168,7 +168,7 @@ xmlSecKeyDataIdsGetAllEnabled(void) {
  * Klasses with no href or no dataNodeName are not present in the
  * corresponding index. */
 static int
-xmlSecEnabledKeyDataListCreateIndexes(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataCreateIndexes(xmlSecEnabledKeyDataPtr list) {
     xmlSecAssert2(list != NULL, -1);
     xmlSecAssert2(list->byHref == NULL, -1);
     xmlSecAssert2(list->byNode == NULL, -1);
@@ -189,7 +189,7 @@ xmlSecEnabledKeyDataListCreateIndexes(xmlSecEnabledKeyDataListPtr list) {
 }
 
 static void
-xmlSecEnabledKeyDataListFreeIndexes(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataFreeIndexes(xmlSecEnabledKeyDataPtr list) {
     if(list->byHref != NULL) {
         xmlHashFree(list->byHref, NULL);
         list->byHref = NULL;
@@ -203,7 +203,7 @@ xmlSecEnabledKeyDataListFreeIndexes(xmlSecEnabledKeyDataListPtr list) {
 /* returns 1 if the id was added to the index, 0 if the id was already present,
  * and a negative value if an error occurs */
 static int
-xmlSecEnabledKeyDataListIndexByHref(xmlSecEnabledKeyDataListPtr list, xmlSecKeyDataId id) {
+xmlSecEnabledKeyDataIndexByHref(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId id) {
     int ret;
 
     xmlSecAssert2(list != NULL, -1);
@@ -226,7 +226,7 @@ xmlSecEnabledKeyDataListIndexByHref(xmlSecEnabledKeyDataListPtr list, xmlSecKeyD
 /* returns 1 if the id was added to the index, 0 if the id was already present,
  * and a negative value if an error occurs */
 static int
-xmlSecEnabledKeyDataListIndexByNode(xmlSecEnabledKeyDataListPtr list, xmlSecKeyDataId id) {
+xmlSecEnabledKeyDataIndexByNode(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId id) {
     int ret;
 
     xmlSecAssert2(list != NULL, -1);
@@ -247,33 +247,77 @@ xmlSecEnabledKeyDataListIndexByNode(xmlSecEnabledKeyDataListPtr list, xmlSecKeyD
 }
 
 /**
+ * @brief Creates a new enabled key data list.
+ * @details Creates a new enabled key data list. The caller is responsible for
+ * destroying it by calling #xmlSecEnabledKeyDataDestroy function.
+ * @return the new enabled key data list or NULL if an error occurs.
+ */
+xmlSecEnabledKeyDataPtr
+xmlSecEnabledKeyDataCreate(void) {
+    xmlSecEnabledKeyDataPtr list;
+    int ret;
+
+    list = (xmlSecEnabledKeyDataPtr)xmlMalloc(sizeof(xmlSecEnabledKeyData));
+    if(list == NULL) {
+        xmlSecMallocError(sizeof(xmlSecEnabledKeyData), NULL);
+        return(NULL);
+    }
+
+    /* Initialize() asserts that the indexes are still NULL */
+    memset(list, 0, sizeof(xmlSecEnabledKeyData));
+
+    ret = xmlSecEnabledKeyDataInitialize(list);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecEnabledKeyDataInitialize", NULL);
+        xmlFree(list);
+        return(NULL);
+    }
+
+    return(list);
+}
+
+/**
+ * @brief Destroys an enabled key data list.
+ * @details Destroys an enabled key data list created with
+ * #xmlSecEnabledKeyDataCreate function.
+ * @param list the pointer to the enabled key data list.
+ */
+void
+xmlSecEnabledKeyDataDestroy(xmlSecEnabledKeyDataPtr list) {
+    xmlSecAssert(list != NULL);
+
+    xmlSecEnabledKeyDataFinalize(list);
+    xmlFree(list);
+}
+
+/**
  * @brief Initializes an enabled key data list.
  * @details Initializes @p list (its underlying list and both lookup indexes).
  * On failure everything initialized before the error is cleaned up and the
- * caller does not need to call #xmlSecEnabledKeyDataListFinalize().
+ * caller does not need to call #xmlSecEnabledKeyDataFinalize().
  *
  * @param list the pointer to the enabled key data list.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecEnabledKeyDataListInitialize(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataInitialize(xmlSecEnabledKeyDataPtr list) {
     int ret;
 
     xmlSecAssert2(list != NULL, -1);
     xmlSecAssert2(list->byHref == NULL, -1);
     xmlSecAssert2(list->byNode == NULL, -1);
 
-    memset(list, 0, sizeof(xmlSecEnabledKeyDataList));
+    memset(list, 0, sizeof(xmlSecEnabledKeyData));
 
     ret = xmlSecPtrListInitialize(&(list->list), xmlSecKeyDataIdListId);
     if(ret < 0) {
         xmlSecInternalError("xmlSecPtrListInitialize", NULL);
         return(-1);
     }
-    ret = xmlSecEnabledKeyDataListCreateIndexes(list);
+    ret = xmlSecEnabledKeyDataCreateIndexes(list);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListCreateIndexes", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataCreateIndexes", NULL);
         xmlSecPtrListFinalize(&(list->list));
         return(-1);
     }
@@ -283,15 +327,15 @@ xmlSecEnabledKeyDataListInitialize(xmlSecEnabledKeyDataListPtr list) {
 /**
  * @brief Finalizes an enabled key data list.
  * @details Frees both lookup indexes and the underlying list. The list must
- * have been initialized with #xmlSecEnabledKeyDataListInitialize().
+ * have been initialized with #xmlSecEnabledKeyDataInitialize().
  *
  * @param list the pointer to the enabled key data list.
  */
 void
-xmlSecEnabledKeyDataListFinalize(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataFinalize(xmlSecEnabledKeyDataPtr list) {
     xmlSecAssert(list != NULL);
 
-    xmlSecEnabledKeyDataListFreeIndexes(list);
+    xmlSecEnabledKeyDataFreeIndexes(list);
     xmlSecPtrListFinalize(&(list->list));
 }
 
@@ -308,7 +352,7 @@ xmlSecEnabledKeyDataListFinalize(xmlSecEnabledKeyDataListPtr list) {
  * the list and its indexes are unchanged).
  */
 int
-xmlSecEnabledKeyDataListAdd(xmlSecEnabledKeyDataListPtr list, xmlSecKeyDataId dataId) {
+xmlSecEnabledKeyDataAdd(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId dataId) {
     int ret;
     int hrefAdded = 0;
     int nodeAdded = 0;
@@ -323,17 +367,17 @@ xmlSecEnabledKeyDataListAdd(xmlSecEnabledKeyDataListPtr list, xmlSecKeyDataId da
     xmlSecAssert2(dataId->name != NULL, -1);
 
     if(dataId->href != NULL) {
-        ret = xmlSecEnabledKeyDataListIndexByHref(list, dataId);
+        ret = xmlSecEnabledKeyDataIndexByHref(list, dataId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecEnabledKeyDataListIndexByHref", xmlSecKeyDataKlassGetName(dataId));
+            xmlSecInternalError("xmlSecEnabledKeyDataIndexByHref", xmlSecKeyDataKlassGetName(dataId));
             return(-1);
         }
         hrefAdded = (ret == 1) ? 1 : 0;
     }
     if(dataId->dataNodeName != NULL) {
-        ret = xmlSecEnabledKeyDataListIndexByNode(list, dataId);
+        ret = xmlSecEnabledKeyDataIndexByNode(list, dataId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecEnabledKeyDataListIndexByNode", xmlSecKeyDataKlassGetName(dataId));
+            xmlSecInternalError("xmlSecEnabledKeyDataIndexByNode", xmlSecKeyDataKlassGetName(dataId));
             if(hrefAdded == 1) {
                 /* drop the href entry just added so the indexes stay in
                  * sync with the list */
@@ -369,7 +413,7 @@ xmlSecEnabledKeyDataListAdd(xmlSecEnabledKeyDataListPtr list, xmlSecKeyDataId da
  * state of the list is undefined and the list should not be used).
  */
 int
-xmlSecEnabledKeyDataListClear(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataClear(xmlSecEnabledKeyDataPtr list) {
     int ret;
 
     xmlSecAssert2(list != NULL, -1);
@@ -378,11 +422,11 @@ xmlSecEnabledKeyDataListClear(xmlSecEnabledKeyDataListPtr list) {
     xmlSecAssert2(list->byNode != NULL, -1);
 
     xmlSecPtrListClear(&(list->list));
-    xmlSecEnabledKeyDataListFreeIndexes(list);
+    xmlSecEnabledKeyDataFreeIndexes(list);
 
-    ret = xmlSecEnabledKeyDataListCreateIndexes(list);
+    ret = xmlSecEnabledKeyDataCreateIndexes(list);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListCreateIndexes", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataCreateIndexes", NULL);
         return(-1);
     }
     return(0);
@@ -396,7 +440,7 @@ xmlSecEnabledKeyDataListClear(xmlSecEnabledKeyDataListPtr list) {
  * @returns 1 if list is empty, 1 otherwise, or a negative value if an error occurs.
  */
 int
-xmlSecEnabledKeyDataListIsEmpty(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataIsEmpty(xmlSecEnabledKeyDataPtr list) {
     xmlSecAssert2(list != NULL, -1);
     return(xmlSecPtrListGetSize(&(list->list)) == 0);
 }
@@ -413,7 +457,7 @@ xmlSecEnabledKeyDataListIsEmpty(xmlSecEnabledKeyDataListPtr list) {
  * of the @p dst is undefined and the list should not be used).
  */
 int
-xmlSecEnabledKeyDataListCopy(xmlSecEnabledKeyDataListPtr dst, xmlSecEnabledKeyDataListPtr src) {
+xmlSecEnabledKeyDataCopy(xmlSecEnabledKeyDataPtr dst, xmlSecEnabledKeyDataPtr src) {
     xmlSecSize ii, size;
     int ret;
 
@@ -426,9 +470,9 @@ xmlSecEnabledKeyDataListCopy(xmlSecEnabledKeyDataListPtr dst, xmlSecEnabledKeyDa
         return(0);
     }
 
-    ret = xmlSecEnabledKeyDataListClear(dst);
+    ret = xmlSecEnabledKeyDataClear(dst);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListClear", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataClear", NULL);
         return(-1);
     }
 
@@ -437,9 +481,9 @@ xmlSecEnabledKeyDataListCopy(xmlSecEnabledKeyDataListPtr dst, xmlSecEnabledKeyDa
         xmlSecKeyDataId dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(&(src->list), ii);
         xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, -1);
 
-        ret = xmlSecEnabledKeyDataListAdd(dst, dataId);
+        ret = xmlSecEnabledKeyDataAdd(dst, dataId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecEnabledKeyDataListAdd", NULL);
+            xmlSecInternalError("xmlSecEnabledKeyDataAdd", NULL);
             return(-1);
         }
     }
@@ -451,14 +495,14 @@ xmlSecEnabledKeyDataListCopy(xmlSecEnabledKeyDataListPtr dst, xmlSecEnabledKeyDa
  * @details Returns the list of enabled klasses in addition order. The list
  * is owned by @p list; adding, replacing or removing items through it
  * directly leaves the href and node indexes out of sync, so use
- * #xmlSecEnabledKeyDataListAdd() to add klasses.
+ * #xmlSecEnabledKeyDataAdd() to add klasses.
  *
  * @param list the pointer to the enabled key data list.
  *
  * @return the pointer to the underlying list, or NULL if @p list is NULL.
  */
 xmlSecPtrListPtr
-xmlSecEnabledKeyDataListGetList(xmlSecEnabledKeyDataListPtr list) {
+xmlSecEnabledKeyDataGetList(xmlSecEnabledKeyDataPtr list) {
     xmlSecAssert2(list != NULL, NULL);
     return(&(list->list));
 }
@@ -467,6 +511,8 @@ xmlSecEnabledKeyDataListGetList(xmlSecEnabledKeyDataListPtr list) {
  * @brief Looks up a key data klass in an enabled list by XML node name, namespace, and usage.
  * @details Uses the (dataNodeName, dataNodeNs) hash index instead of scanning
  * the list. A @p nodeNs of NULL only matches klasses with no XML node namespace.
+ * A list whose index has not been created (for example a zeroed, never
+ * initialized list) has no entries and reports no match.
  *
  * @param list the pointer to the enabled key data list.
  * @param nodeName the desired key data klass XML node name.
@@ -477,8 +523,8 @@ xmlSecEnabledKeyDataListGetList(xmlSecEnabledKeyDataListPtr list) {
  * @return the key data klass if found and xmlSecKeyDataIdUnknown otherwise.
  */
 xmlSecKeyDataId
-xmlSecEnabledKeyDataListFindByNode(
-    xmlSecEnabledKeyDataListPtr list,
+xmlSecEnabledKeyDataFindByNode(
+    xmlSecEnabledKeyDataPtr list,
     const xmlChar* nodeName,
     const xmlChar* nodeNs,
     xmlSecKeyDataUsage usage
@@ -487,7 +533,10 @@ xmlSecEnabledKeyDataListFindByNode(
 
     xmlSecAssert2(list != NULL, xmlSecKeyDataIdUnknown);
     xmlSecAssert2(nodeName != NULL, xmlSecKeyDataIdUnknown);
-    xmlSecAssert2(list->byNode != NULL, xmlSecKeyDataIdUnknown);
+
+    if(list->byNode == NULL) {
+        return(xmlSecKeyDataIdUnknown);
+    }
 
     dataId = (xmlSecKeyDataId)xmlHashLookup2(list->byNode, nodeName, nodeNs);
     if(dataId == xmlSecKeyDataIdUnknown) {
@@ -502,6 +551,8 @@ xmlSecEnabledKeyDataListFindByNode(
 /**
  * @brief Looks up a key data klass in an enabled list by href and usage.
  * @details Uses the href hash index instead of scanning the list.
+ * A list whose index has not been created (for example a zeroed, never
+ * initialized list) has no entries and reports no match.
  *
  * @param list the pointer to the enabled key data list.
  * @param href the desired key data klass href.
@@ -510,8 +561,8 @@ xmlSecEnabledKeyDataListFindByNode(
  * @return the key data klass if found and xmlSecKeyDataIdUnknown otherwise.
  */
 xmlSecKeyDataId
-xmlSecEnabledKeyDataListFindByHref(
-    xmlSecEnabledKeyDataListPtr list,
+xmlSecEnabledKeyDataFindByHref(
+    xmlSecEnabledKeyDataPtr list,
     const xmlChar* href,
     xmlSecKeyDataUsage usage
 ) {
@@ -519,7 +570,10 @@ xmlSecEnabledKeyDataListFindByHref(
 
     xmlSecAssert2(list != NULL, xmlSecKeyDataIdUnknown);
     xmlSecAssert2(href != NULL, xmlSecKeyDataIdUnknown);
-    xmlSecAssert2(list->byHref != NULL, xmlSecKeyDataIdUnknown);
+
+    if(list->byHref == NULL) {
+        return(xmlSecKeyDataIdUnknown);
+    }
 
     dataId = (xmlSecKeyDataId)xmlHashLookup(list->byHref, href);
     if(dataId == xmlSecKeyDataIdUnknown) {
@@ -557,9 +611,9 @@ xmlSecKeyDataIdsInit(void) {
         return(-1);
     }
 
-    ret = xmlSecEnabledKeyDataListInitialize(&xmlSecEnabledKeyDataIds);
+    ret = xmlSecEnabledKeyDataInitialize(&xmlSecEnabledKeyDataIds);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListInitialize(&xmlSecEnabledKeyDataIds)", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataInitialize(&xmlSecEnabledKeyDataIds)", NULL);
         xmlSecPtrListFinalize(&xmlSecAllKeyDataIds);
         return(-1);
     }
@@ -571,7 +625,7 @@ xmlSecKeyDataIdsInit(void) {
         /* undo the list and index initialization: xmlSecShutdown() does not run
          * when xmlSecInit() fails, so the list arrays and the hash tables
          * would leak otherwise */
-        xmlSecEnabledKeyDataListFinalize(&xmlSecEnabledKeyDataIds);
+        xmlSecEnabledKeyDataFinalize(&xmlSecEnabledKeyDataIds);
         xmlSecPtrListFinalize(&xmlSecAllKeyDataIds);
         return(-1);
     }
@@ -590,7 +644,7 @@ xmlSecKeyDataIdsInit(void) {
  */
 void
 xmlSecKeyDataIdsShutdown(void) {
-    xmlSecEnabledKeyDataListFinalize(&xmlSecEnabledKeyDataIds);
+    xmlSecEnabledKeyDataFinalize(&xmlSecEnabledKeyDataIds);
     xmlSecPtrListFinalize(&xmlSecAllKeyDataIds);
 }
 
@@ -629,9 +683,9 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
         return(-1);
     }
 
-    ret = xmlSecEnabledKeyDataListAdd(&xmlSecEnabledKeyDataIds, id);
+    ret = xmlSecEnabledKeyDataAdd(&xmlSecEnabledKeyDataIds, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListAdd(&xmlSecEnabledKeyDataIds)", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecEnabledKeyDataAdd(&xmlSecEnabledKeyDataIds)", xmlSecKeyDataKlassGetName(id));
 
         /* roll back the add to the "all" list: the klass was just appended,
          * so it is the last item in the list (callers must serialize
@@ -701,7 +755,7 @@ xmlSecKeyDataIdsFindEnabledByNode(
     const xmlChar* nodeNs,
     xmlSecKeyDataUsage usage
 ) {
-    return(xmlSecEnabledKeyDataListFindByNode(&xmlSecEnabledKeyDataIds, nodeName, nodeNs, usage));
+    return(xmlSecEnabledKeyDataFindByNode(&xmlSecEnabledKeyDataIds, nodeName, nodeNs, usage));
 }
 
 /**
@@ -723,7 +777,7 @@ xmlSecKeyDataIdsFindEnabledByHref(
     const xmlChar* href,
     xmlSecKeyDataUsage usage
 ) {
-    return(xmlSecEnabledKeyDataListFindByHref(&xmlSecEnabledKeyDataIds, href, usage));
+    return(xmlSecEnabledKeyDataFindByHref(&xmlSecEnabledKeyDataIds, href, usage));
 }
 
 /**

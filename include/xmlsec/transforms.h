@@ -25,8 +25,6 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 
-#include <xmlsec/private/nodeset.h>
-
 #ifndef XMLSEC_NO_XSLT
 #include <libxslt/security.h>
 #endif /* XMLSEC_NO_XSLT */
@@ -478,10 +476,6 @@ XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXPath2GetKlass           (void);
 #define xmlSecTransformXPointerId \
         xmlSecTransformXPointerGetKlass()
 XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXPointerGetKlass         (void);
-XMLSEC_EXPORT int               xmlSecTransformXPointerSetExpr          (xmlSecTransformPtr transform,
-                                                                         const xmlChar* expr,
-                                                                         xmlSecNodeSetType nodeSetType,
-                                                                         xmlNodePtr hereNode);
 
 /**
  * @brief Deprecated. The legacy (RFC 4051) XPointer transform klass.

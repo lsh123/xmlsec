@@ -96,6 +96,9 @@ xmlSecMSCngIsAlgorithmSupported(LPCWSTR pszAlgId, DWORD dwMinLength, LPCWSTR cur
     return(1);
 }
 
+XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr
+xmlSecCryptoGetFunctions_mscng(void);
+
 /**
  * @brief Gets the pointer to xmlsec-mscng functions table.
  * @return the xmlsec-mscng functions table.

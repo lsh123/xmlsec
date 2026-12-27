@@ -53,6 +53,20 @@ int                     xmlSecGnuTLSAsymKeyDataIsValidId        (xmlSecKeyDataId
 
 /******************************************************************************
  *
+ * x509 store
+ *
+ *****************************************************************************/
+
+gnutls_x509_crt_t  xmlSecGnuTLSX509StoreVerify                  (xmlSecKeyDataStorePtr store,
+                                                                 xmlSecPtrListPtr certs,
+                                                                 xmlSecPtrListPtr crls,
+                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
+int                xmlSecGnuTLSX509StoreVerifyCrl               (xmlSecKeyDataStorePtr store,
+                                                                 gnutls_x509_crl_t crl,
+                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
+
+/******************************************************************************
+ *
  * x509 certs list
  *
  *****************************************************************************/

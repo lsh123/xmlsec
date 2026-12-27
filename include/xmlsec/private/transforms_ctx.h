@@ -16,8 +16,9 @@
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/transforms.h>
-#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hashset.h>
 #include <xmlsec/private/list.h>
+#include <xmlsec/private/nodeset.h>
 
 #ifdef __cplusplus
 extern "C" {

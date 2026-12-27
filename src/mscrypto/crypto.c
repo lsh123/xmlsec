@@ -41,6 +41,9 @@
 
 static xmlSecCryptoDLFunctionsPtr gXmlSecMSCryptoFunctions = NULL;
 
+XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr
+xmlSecCryptoGetFunctions_mscrypto(void);
+
 /**
  * @brief Gets MSCrypto specific functions table.
  * @return xmlsec-mscrypto functions table.

@@ -1970,7 +1970,7 @@ done:
 static int
 xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
     xmlSecAppXmlDataPtr data = NULL;
-    xmlSecDSigCtx dsigCtx;
+    xmlSecDSigCtxPtr dsigCtx = NULL;
     clock_t start_time;
     int res = -1;
 
@@ -1979,12 +1979,13 @@ xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
         return(-1);
     }
 
-    if(xmlSecDSigCtxInitialize(&dsigCtx, g_keysManager) < 0) {
-        fprintf(stderr, "Error: dsig context initialization failed\n");
+    dsigCtx = xmlSecDSigCtxCreate(g_keysManager);
+    if(dsigCtx == NULL) {
+        fprintf(stderr, "Error: dsig context creation failed\n");
         return(-1);
     }
 
-    if(xmlSecAppPrepareDSigCtx(&dsigCtx) < 0) {
+    if(xmlSecAppPrepareDSigCtx(dsigCtx) < 0) {
         fprintf(stderr, "Error: dsig context preparation failed\n");
         goto done;
     }
@@ -1999,14 +2000,14 @@ xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
 
     /* sign */
     start_time = clock();
-    if(xmlSecDSigCtxSign(&dsigCtx, data->startNode) < 0) {
+    if(xmlSecDSigCtxSign(dsigCtx, data->startNode) < 0) {
         /* caller will print the error */
         goto done;
     }
     g_totalTime += clock() - start_time;
 
     /* return an error if signature failed */
-    if(dsigCtx.status != xmlSecDSigStatusSucceeded) {
+    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
         goto done;
     }
 
@@ -2022,17 +2023,18 @@ xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
     res = 0;
 
 done:
+    if(dsigCtx != NULL) {
+        fprintf(stderr, "Signature status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx->status));
+        if((dsigCtx->status == xmlSecDSigStatusInvalid) && (dsigCtx->failureReason != xmlSecDSigFailureReasonUnknown)) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
+        }
 
-    fprintf(stderr, "Signature status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx.status));
-    if((dsigCtx.status == xmlSecDSigStatusInvalid) && (dsigCtx.failureReason != xmlSecDSigFailureReasonUnknown)) {
-        fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx.failureReason));
+        /* print debug info if requested */
+        if(xmlSecAppDebugOutputRequested()) {
+            xmlSecAppPrintDSigCtx(dsigCtx);
+        }
+        xmlSecDSigCtxDestroy(dsigCtx);
     }
-
-    /* print debug info if requested */
-    if(xmlSecAppDebugOutputRequested()) {
-        xmlSecAppPrintDSigCtx(&dsigCtx);
-    }
-    xmlSecDSigCtxFinalize(&dsigCtx);
     if(data != NULL) {
         xmlSecAppXmlDataDestroy(data);
     }
@@ -2042,7 +2044,7 @@ done:
 static int
 xmlSecAppVerifyFile(const char* inputFileName) {
     xmlSecAppXmlDataPtr data = NULL;
-    xmlSecDSigCtx dsigCtx;
+    xmlSecDSigCtxPtr dsigCtx = NULL;
     clock_t start_time;
     int res = -1;
 
@@ -2051,11 +2053,12 @@ xmlSecAppVerifyFile(const char* inputFileName) {
         return(-1);
     }
 
-    if(xmlSecDSigCtxInitialize(&dsigCtx, g_keysManager) < 0) {
-        fprintf(stderr, "Error: dsig context initialization failed\n");
+    dsigCtx = xmlSecDSigCtxCreate(g_keysManager);
+    if(dsigCtx == NULL) {
+        fprintf(stderr, "Error: dsig context creation failed\n");
         return(-1);
     }
-    if(xmlSecAppPrepareDSigCtx(&dsigCtx) < 0) {
+    if(xmlSecAppPrepareDSigCtx(dsigCtx) < 0) {
         fprintf(stderr, "Error: dsig context preparation failed\n");
         goto done;
     }
@@ -2069,64 +2072,68 @@ xmlSecAppVerifyFile(const char* inputFileName) {
 
     /* verify */
     start_time = clock();
-    if(xmlSecDSigCtxVerify(&dsigCtx, data->startNode) < 0) {
+    if(xmlSecDSigCtxVerify(dsigCtx, data->startNode) < 0) {
         /* caller will print the error */
         goto done;
     }
     g_totalTime += clock() - start_time;
 
     /* return an error if verification failed */
-    if(dsigCtx.status != xmlSecDSigStatusSucceeded) {
+    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
         goto done;
     }
 
     res = 0;
 
 done:
-    fprintf(stderr, "Verification status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx.status));
-    if((dsigCtx.status == xmlSecDSigStatusInvalid) && (dsigCtx.failureReason != xmlSecDSigFailureReasonUnknown)) {
-        fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx.failureReason));
-    }
-
-    /* print debug info if requested */
-    if(xmlSecAppDebugOutputRequested()) {
-        xmlSecDSigReferenceCtxPtr dsigRefCtx;
-        xmlSecSize good, i, size;
-
-        /* print stats about # of good/bad references/manifests */
-        size = xmlSecDSigCtxSignedInfoReferencesGetSize(&dsigCtx);
-        for(i = good = 0; i < size; ++i) {
-            dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(&dsigCtx, i);
-            if(dsigRefCtx == NULL) {
-                fprintf(stderr, "Error: reference ctx is null\n");
-                goto done2;
-            }
-            if(dsigRefCtx->status == xmlSecDSigStatusSucceeded) {
-                ++good;
-            }
+    if(dsigCtx != NULL) {
+        fprintf(stderr, "Verification status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx->status));
+        if((dsigCtx->status == xmlSecDSigStatusInvalid) && (dsigCtx->failureReason != xmlSecDSigFailureReasonUnknown)) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
         }
-        fprintf(stderr, "SignedInfo References (ok/all): " XMLSEC_SIZE_FMT "/" XMLSEC_SIZE_FMT "\n",
-            good, size);
 
-        size = xmlSecDSigCtxManifestReferencesGetSize(&dsigCtx);
-        for(i = good = 0; i < size; ++i) {
-            dsigRefCtx = xmlSecDSigCtxManifestReferencesGetAt(&dsigCtx, i);
-            if(dsigRefCtx == NULL) {
-                fprintf(stderr, "Error: reference ctx is null\n");
-                goto done2;
+        /* print debug info if requested */
+        if(xmlSecAppDebugOutputRequested()) {
+            xmlSecDSigReferenceCtxPtr dsigRefCtx;
+            xmlSecSize good, i, size;
+
+            /* print stats about # of good/bad references/manifests */
+            size = xmlSecDSigCtxSignedInfoReferencesGetSize(dsigCtx);
+            for(i = good = 0; i < size; ++i) {
+                dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(dsigCtx, i);
+                if(dsigRefCtx == NULL) {
+                    fprintf(stderr, "Error: reference ctx is null\n");
+                    goto done2;
+                }
+                if(dsigRefCtx->status == xmlSecDSigStatusSucceeded) {
+                    ++good;
+                }
             }
-            if(dsigRefCtx->status == xmlSecDSigStatusSucceeded) {
-                ++good;
+            fprintf(stderr, "SignedInfo References (ok/all): " XMLSEC_SIZE_FMT "/" XMLSEC_SIZE_FMT "\n",
+                good, size);
+
+            size = xmlSecDSigCtxManifestReferencesGetSize(dsigCtx);
+            for(i = good = 0; i < size; ++i) {
+                dsigRefCtx = xmlSecDSigCtxManifestReferencesGetAt(dsigCtx, i);
+                if(dsigRefCtx == NULL) {
+                    fprintf(stderr, "Error: reference ctx is null\n");
+                    goto done2;
+                }
+                if(dsigRefCtx->status == xmlSecDSigStatusSucceeded) {
+                    ++good;
+                }
             }
+            fprintf(stderr, "Manifests References (ok/all): " XMLSEC_SIZE_FMT "/" XMLSEC_SIZE_FMT "\n",
+                good, size);
+
+            xmlSecAppPrintDSigCtx(dsigCtx);
         }
-        fprintf(stderr, "Manifests References (ok/all): " XMLSEC_SIZE_FMT "/" XMLSEC_SIZE_FMT "\n",
-            good, size);
-
-        xmlSecAppPrintDSigCtx(&dsigCtx);
     }
 
 done2:
-    xmlSecDSigCtxFinalize(&dsigCtx);
+    if(dsigCtx != NULL) {
+        xmlSecDSigCtxDestroy(dsigCtx);
+    }
     if(data != NULL) {
         xmlSecAppXmlDataDestroy(data);
     }
@@ -2250,7 +2257,7 @@ xmlSecAppPrintDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
 static int
 xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) {
     xmlSecAppXmlDataPtr data = NULL;
-    xmlSecEncCtx encCtx;
+    xmlSecEncCtxPtr encCtx = NULL;
     xmlDocPtr doc = NULL;
     xmlNodePtr startTmplNode;
     clock_t start_time;
@@ -2261,11 +2268,12 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
         return(-1);
     }
 
-    if(xmlSecEncCtxInitialize(&encCtx, g_keysManager) < 0) {
-        fprintf(stderr, "Error: enc context initialization failed\n");
+    encCtx = xmlSecEncCtxCreate(g_keysManager);
+    if(encCtx == NULL) {
+        fprintf(stderr, "Error: enc context creation failed\n");
         return(-1);
     }
-    if(xmlSecAppPrepareEncCtx(&encCtx) < 0) {
+    if(xmlSecAppPrepareEncCtx(encCtx) < 0) {
         fprintf(stderr, "Error: enc context preparation failed\n");
         goto done;
     }
@@ -2291,7 +2299,7 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
     if(xmlSecAppCmdLineParamGetString(&binaryDataParam) != NULL) {
         /* encrypt */
         start_time = clock();
-        if(xmlSecEncCtxUriEncrypt(&encCtx, startTmplNode, BAD_CAST xmlSecAppCmdLineParamGetString(&binaryDataParam)) < 0) {
+        if(xmlSecEncCtxUriEncrypt(encCtx, startTmplNode, BAD_CAST xmlSecAppCmdLineParamGetString(&binaryDataParam)) < 0) {
             fprintf(stderr, "Error: failed to encrypt file \"%s\"\n", xmlSecAppCmdLineParamGetString(&binaryDataParam));
             goto done;
         }
@@ -2306,7 +2314,7 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
         /* encrypt */
         start_time = clock();
-        if(xmlSecEncCtxXmlEncrypt(&encCtx, startTmplNode, data->startNode) < 0) {
+        if(xmlSecEncCtxXmlEncrypt(encCtx, startTmplNode, data->startNode) < 0) {
             fprintf(stderr, "Error: failed to encrypt xml file \"%s\"\n", xmlSecAppCmdLineParamGetString(&xmlDataParam));
             xmlUnlinkNode(startTmplNode);
             xmlFreeNode(startTmplNode);
@@ -2320,13 +2328,13 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
     /* print out result only once per execution */
     if(g_repeats <= 1) {
-        if(encCtx.resultReplaced) {
+        if(encCtx->resultReplaced) {
             if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, (data != NULL) ? data->doc : doc, NULL, (data != NULL) ? data->doc->encoding : doc->encoding) < 0) {
                 goto done;
             }
         } else {
             /* raw binary results must be written without charset conversion */
-            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, encCtx.result, NULL) < 0) {
+            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, encCtx->result, NULL) < 0) {
                 goto done;
             }
         }
@@ -2334,15 +2342,17 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
     res = 0;
 
 done:
-    if(encCtx.failureReason != xmlSecEncFailureReasonUnknown) {
-        fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx.failureReason));
-    }
+    if(encCtx != NULL) {
+        if(encCtx->failureReason != xmlSecEncFailureReasonUnknown) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx->failureReason));
+        }
 
-    /* print debug info if requested */
-    if(xmlSecAppDebugOutputRequested()) {
-        xmlSecAppPrintEncCtx(&encCtx);
+        /* print debug info if requested */
+        if(xmlSecAppDebugOutputRequested()) {
+            xmlSecAppPrintEncCtx(encCtx);
+        }
+        xmlSecEncCtxDestroy(encCtx);
     }
-    xmlSecEncCtxFinalize(&encCtx);
 
     if(data != NULL) {
         xmlSecAppXmlDataDestroy(data);
@@ -2356,7 +2366,7 @@ done:
 static int
 xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) {
     xmlSecAppXmlDataPtr data = NULL;
-    xmlSecEncCtx encCtx;
+    xmlSecEncCtxPtr encCtx = NULL;
     clock_t start_time;
     int res = -1;
 
@@ -2365,11 +2375,12 @@ xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
         return(-1);
     }
 
-    if(xmlSecEncCtxInitialize(&encCtx, g_keysManager) < 0) {
-        fprintf(stderr, "Error: enc context initialization failed\n");
+    encCtx = xmlSecEncCtxCreate(g_keysManager);
+    if(encCtx == NULL) {
+        fprintf(stderr, "Error: enc context creation failed\n");
         return(-1);
     }
-    if(xmlSecAppPrepareEncCtx(&encCtx) < 0) {
+    if(xmlSecAppPrepareEncCtx(encCtx) < 0) {
         fprintf(stderr, "Error: enc context preparation failed\n");
         goto done;
     }
@@ -2382,7 +2393,7 @@ xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
     }
 
     start_time = clock();
-    if(xmlSecEncCtxDecrypt(&encCtx, data->startNode) < 0) {
+    if(xmlSecEncCtxDecrypt(encCtx, data->startNode) < 0) {
         fprintf(stderr, "Error: failed to decrypt file\n");
         goto done;
     }
@@ -2390,13 +2401,13 @@ xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
     /* print out result only once per execution */
     if(g_repeats <= 1) {
-        if(encCtx.resultReplaced) {
+        if(encCtx->resultReplaced) {
             if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, data->doc, NULL, data->doc->encoding) < 0) {
                 goto done;
             }
         } else {
             /* raw binary results must be written without charset conversion */
-            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, encCtx.result, NULL) < 0) {
+            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, encCtx->result, NULL) < 0) {
                 goto done;
             }
         }
@@ -2404,15 +2415,17 @@ xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
     res = 0;
 
 done:
-    if(encCtx.failureReason != xmlSecEncFailureReasonUnknown) {
-        fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx.failureReason));
-    }
+    if(encCtx != NULL) {
+        if(encCtx->failureReason != xmlSecEncFailureReasonUnknown) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx->failureReason));
+        }
 
-    /* print debug info if requested */
-    if(xmlSecAppDebugOutputRequested()) {
-        xmlSecAppPrintEncCtx(&encCtx);
+        /* print debug info if requested */
+        if(xmlSecAppDebugOutputRequested()) {
+            xmlSecAppPrintEncCtx(encCtx);
+        }
+        xmlSecEncCtxDestroy(encCtx);
     }
-    xmlSecEncCtxFinalize(&encCtx);
 
     if(data != NULL) {
         xmlSecAppXmlDataDestroy(data);

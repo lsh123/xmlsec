@@ -24,7 +24,6 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/private/dl.h>
 
 /* \cond Exclude from Doxygen */
 
@@ -282,7 +281,6 @@ extern "C" {
  * Common functions
  *
  *****************************************************************************/
-XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr xmlSecCryptoGetFunctions_openssl(void);
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLInit               (void);
 XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLShutdown           (void);

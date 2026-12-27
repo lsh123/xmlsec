@@ -24,7 +24,6 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/private/dl.h>
 #include <gnutls/gnutls.h>
 
 #ifdef __cplusplus
@@ -63,8 +62,6 @@ XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSGenerateRandom      (xmlSecB
                                                                          xmlSecSize size);
 
 
-/* Get the function pointers for the GnuTLS crypto engine */
-XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr xmlSecCryptoGetFunctions_gnutls(void);
 
 /******************************************************************************
  *

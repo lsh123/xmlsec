@@ -415,13 +415,6 @@ typedef const struct _xmlSecTransformKlass {
     void*                               reserved1;  /**< reserved for the future. */
 } xmlSecTransformKlass;
 
-/**
- * @brief Macro. Returns transform klass name.
- * @param klass the transform's klass.
- */
-#define xmlSecTransformKlassGetName(klass) \
-        (((klass)) ? ((klass)->name) : NULL)
-
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecTransformIdsGet           (void);
 XMLSEC_EXPORT int               xmlSecTransformIdsInit          (void);
 XMLSEC_EXPORT void              xmlSecTransformIdsShutdown      (void);

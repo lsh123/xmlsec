@@ -374,11 +374,10 @@ xmlSecEncCtxSetMode(xmlSecEncCtxPtr encCtx, xmlSecEncCtxMode mode) {
  * @brief Gets the reading key info context of an enc:EncryptedData processing context.
  * @details The returned context is embedded in @p encCtx and owned by it: do
  * not destroy or finalize it. Its address is stable until @p encCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecEncCtxSetKeyInfoReadCtx() for copying user preferences from another
- * context instead).
+ * finalized or destroyed.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @return the pointer to the reading key info context, or NULL if an error occurs.
+ * @return the pointer to the reading key info context; never NULL for a
+ * non-NULL @p encCtx.
  */
 xmlSecKeyInfoCtxPtr
 xmlSecEncCtxGetKeyInfoReadCtx(xmlSecEncCtxPtr encCtx) {
@@ -387,34 +386,15 @@ xmlSecEncCtxGetKeyInfoReadCtx(xmlSecEncCtxPtr encCtx) {
     return(&(encCtx->keyInfoReadCtx));
 }
 
-/**
- * @brief Copies user preferences from another key info context into the reading
- * key info context of an enc:EncryptedData processing context.
- * @details The user preferences are copied with
- * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
- * transferred, the embedded reading key info context keeps its address, and
- * its mode, operation and key requirements are preserved.
- * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @param keyInfoCtx the source key info context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecEncCtxSetKeyInfoReadCtx(xmlSecEncCtxPtr encCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert2(encCtx != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
-
-    return(xmlSecKeyInfoCtxCopyUserPref(&(encCtx->keyInfoReadCtx), keyInfoCtx));
-}
 
 /**
  * @brief Gets the writing key info context of an enc:EncryptedData processing context.
  * @details The returned context is embedded in @p encCtx and owned by it: do
  * not destroy or finalize it. Its address is stable until @p encCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecEncCtxSetKeyInfoWriteCtx() for copying user preferences from another
- * context instead).
+ * finalized or destroyed.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @return the pointer to the writing key info context, or NULL if an error occurs.
+ * @return the pointer to the writing key info context; never NULL for a
+ * non-NULL @p encCtx.
  */
 xmlSecKeyInfoCtxPtr
 xmlSecEncCtxGetKeyInfoWriteCtx(xmlSecEncCtxPtr encCtx) {
@@ -423,34 +403,15 @@ xmlSecEncCtxGetKeyInfoWriteCtx(xmlSecEncCtxPtr encCtx) {
     return(&(encCtx->keyInfoWriteCtx));
 }
 
-/**
- * @brief Copies user preferences from another key info context into the writing
- * key info context of an enc:EncryptedData processing context.
- * @details The user preferences are copied with
- * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
- * transferred, the embedded writing key info context keeps its address, and
- * its mode, operation and key requirements are preserved.
- * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @param keyInfoCtx the source key info context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecEncCtxSetKeyInfoWriteCtx(xmlSecEncCtxPtr encCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert2(encCtx != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
-
-    return(xmlSecKeyInfoCtxCopyUserPref(&(encCtx->keyInfoWriteCtx), keyInfoCtx));
-}
 
 /**
  * @brief Gets the transforms processing context of an enc:EncryptedData processing context.
  * @details The returned context is embedded in @p encCtx and owned by it: do
  * not destroy or finalize it. Its address is stable until @p encCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecEncCtxSetTransformCtx() for copying user settings from another
- * context instead).
+ * finalized or destroyed.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @return the pointer to the transform context, or NULL if an error occurs.
+ * @return the pointer to the transform context; never NULL for a non-NULL
+ * @p encCtx.
  */
 xmlSecTransformCtxPtr
 xmlSecEncCtxGetTransformCtx(xmlSecEncCtxPtr encCtx) {
@@ -459,24 +420,6 @@ xmlSecEncCtxGetTransformCtx(xmlSecEncCtxPtr encCtx) {
     return(&(encCtx->transformCtx));
 }
 
-/**
- * @brief Copies user settings from another transform context into the
- * transforms processing context of an enc:EncryptedData processing context.
- * @details The user settings are copied with
- * #xmlSecTransformCtxCopyUserPref(): ownership of @p transformCtx is not
- * transferred, the embedded transform context keeps its address, and its
- * transform chain and result are not copied.
- * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
- * @param transformCtx the source transform context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecEncCtxSetTransformCtx(xmlSecEncCtxPtr encCtx, xmlSecTransformCtxPtr transformCtx) {
-    xmlSecAssert2(encCtx != NULL, -1);
-    xmlSecAssert2(transformCtx != NULL, -1);
-
-    return(xmlSecTransformCtxCopyUserPref(&(encCtx->transformCtx), transformCtx));
-}
 
 /**
  * @brief Gets the default encryption method klass of a context.

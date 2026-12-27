@@ -22,7 +22,6 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private/keymngr.h>
 #include <xmlsec/private.h>
 
 #ifndef XMLSEC_NO_X509

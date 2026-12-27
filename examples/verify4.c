@@ -43,8 +43,6 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
 
 xmlSecKeysMngrPtr load_trusted_certs(char** files, int files_size);
 int verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file, const char* id_attr);
@@ -325,7 +323,10 @@ done:
 int
 verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
     xmlSecDSigReferenceCtxPtr dsigRefCtx;
+    xmlSecTransformCtxPtr transformCtx;
     xmlSecTransformPtr transform;
+    const xmlChar* transformName;
+    uintptr_t transformFlags;
     char uri[1024];
 
     assert(dsigCtx);
@@ -361,13 +362,16 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
     }
 
     /* check transforms: all transforms should be inserted by XMLSec */
-    transform = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx)->first;
+    transformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    transform = xmlSecTransformCtxGetFirst(transformCtx);
     while(transform != NULL) {
-        if((transform->flags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
-            fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transform->id->name);
+        transformFlags = xmlSecTransformGetFlags(transform);
+        if((transformFlags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
+            transformName = xmlSecTransformKlassGetName(xmlSecTransformGetId(transform));
+            fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transformName);
             return(-1);
         }
-        transform = transform->next;
+        transform = xmlSecTransformGetNext(transform);
     }
 
     /* all good! */

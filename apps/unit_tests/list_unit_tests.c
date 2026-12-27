@@ -227,9 +227,9 @@ test_ptr_list_default_alloc_mode(void) {
         testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
-    if(list->allocMode != xmlSecAllocModeExact) {
+    if(xmlSecPtrListGetAllocMode(list) != xmlSecAllocModeExact) {
         testLog("Error: unexpected alloc mode, got=%d expected=%d\n",
-            (int)list->allocMode, (int)xmlSecAllocModeExact);
+            (int)xmlSecPtrListGetAllocMode(list), (int)xmlSecAllocModeExact);
         goto done;
     }
     if(xmlSecPtrListGetSize(list) != 0) {
@@ -291,9 +291,9 @@ test_ptr_list_default_alloc_mode_one_and_half(void) {
         testLog("Error: xmlSecPtrListCreate failed\n");
         goto done;
     }
-    if(list->allocMode != xmlSecAllocModeOneAndHalf) {
+    if(xmlSecPtrListGetAllocMode(list) != xmlSecAllocModeOneAndHalf) {
         testLog("Error: unexpected alloc mode, got=%d expected=%d\n",
-            (int)list->allocMode, (int)xmlSecAllocModeOneAndHalf);
+            (int)xmlSecPtrListGetAllocMode(list), (int)xmlSecAllocModeOneAndHalf);
         goto done;
     }
 
@@ -472,7 +472,7 @@ test_ptr_list_empty(void) {
     item2 = NULL;
 
     xmlSecPtrListClear(list);
-    if((list->dataCount != 0) || (list->dataCapacity != 0) || (list->data != NULL)) {
+    if((xmlSecPtrListGetSize(list) != 0) || (list->dataCapacity != 0) || (list->data != NULL)) {
         testLog("Error: xmlSecPtrListClear did not reset list storage\n");
         goto done;
     }
@@ -2093,7 +2093,7 @@ test_ptr_list_invalid_alloc_mode(void) {
      * zero size returned for an invalid allocation mode (which would allow an
      * out-of-bounds write) */
     list->dataCapacity = 0;
-    list->allocMode = (xmlSecAllocMode)99;
+    (void)xmlSecPtrListSetAllocMode(list, (xmlSecAllocMode)99);
 
     item = test_list_item_create(42);
     if(item == NULL) {

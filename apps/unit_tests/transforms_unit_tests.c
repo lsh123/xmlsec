@@ -25,8 +25,6 @@
 #include <xmlsec/io.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/hashset.h>
 
 /******************************************************************************
  * helpers
@@ -78,6 +76,9 @@ test_xmlSecTransformCtxSetUri_empty_uri(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri empty uri");
 
@@ -108,10 +109,13 @@ test_xmlSecTransformCtxSetUri_empty_uri(void) {
         return;
     }
 
-    if((ctx->uri != expectedUri) || (ctx->xptrExpr != expectedXptrExpr) || (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri != expectedUri) || (actualXptrExpr != expectedXptrExpr) || (first != NULL)) {
         testLog("Error: unexpected ctx state for an empty uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -129,6 +133,9 @@ test_xmlSecTransformCtxSetUri_null_uri(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri NULL uri");
 
@@ -159,10 +166,13 @@ test_xmlSecTransformCtxSetUri_null_uri(void) {
         return;
     }
 
-    if((ctx->uri != expectedUri) || (ctx->xptrExpr != expectedXptrExpr) || (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri != expectedUri) || (actualXptrExpr != expectedXptrExpr) || (first != NULL)) {
         testLog("Error: unexpected ctx state for a NULL uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -181,6 +191,9 @@ test_xmlSecTransformCtxSetUri_plain_uri(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri plain uri without fragment");
 
@@ -202,7 +215,7 @@ test_xmlSecTransformCtxSetUri_plain_uri(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -212,11 +225,14 @@ test_xmlSecTransformCtxSetUri_plain_uri(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       (ctx->xptrExpr != expectedXptrExpr) || (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       (actualXptrExpr != expectedXptrExpr) || (first != NULL)) {
         testLog("Error: unexpected ctx state for a plain uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -238,6 +254,9 @@ test_xmlSecTransformCtxSetUri_trailing_empty_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri trailing empty fragment is treated as the uri without a fragment");
 
@@ -259,7 +278,7 @@ test_xmlSecTransformCtxSetUri_trailing_empty_fragment(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -269,11 +288,14 @@ test_xmlSecTransformCtxSetUri_trailing_empty_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       (ctx->xptrExpr != expectedXptrExpr) || (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       (actualXptrExpr != expectedXptrExpr) || (first != NULL)) {
         testLog("Error: unexpected ctx state for a trailing empty fragment (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -292,6 +314,9 @@ test_xmlSecTransformCtxSetUri_bare_empty_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri bare empty fragment is accepted");
 
@@ -322,11 +347,14 @@ test_xmlSecTransformCtxSetUri_bare_empty_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (ctx->uri[0] != '\0') ||
-       (ctx->xptrExpr != NULL) || (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (actualUri[0] != '\0') ||
+       (actualXptrExpr != NULL) || (first != NULL)) {
         testLog("Error: unexpected ctx state for a bare empty fragment (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -344,6 +372,9 @@ test_xmlSecTransformCtxSetUri_xpointer_root_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri #xpointer(/) fragment");
 
@@ -374,12 +405,15 @@ test_xmlSecTransformCtxSetUri_xpointer_root_fragment(void) {
         return;
     }
 
-    if((ctx->uri != NULL) ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri != NULL) ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first != NULL)) {
         testLog("Error: unexpected ctx state for a #xpointer(/) uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -397,6 +431,9 @@ test_xmlSecTransformCtxSetUri_bare_id_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri bare id fragment creates the XPointer transform");
 
@@ -427,12 +464,15 @@ test_xmlSecTransformCtxSetUri_bare_id_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (ctx->uri[0] != '\0') ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first == NULL) || (!xmlSecTransformCheckId(ctx->first, xmlSecTransformXPointerId))) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (actualUri[0] != '\0') ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformXPointerId))) {
         testLog("Error: unexpected ctx state for a bare id fragment (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -451,6 +491,9 @@ test_xmlSecTransformCtxSetUri_uri_with_id_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri uri with id fragment creates the XPointer transform");
 
@@ -472,7 +515,7 @@ test_xmlSecTransformCtxSetUri_uri_with_id_fragment(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -482,12 +525,15 @@ test_xmlSecTransformCtxSetUri_uri_with_id_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first == NULL) || (!xmlSecTransformCheckId(ctx->first, xmlSecTransformXPointerId))) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformXPointerId))) {
         testLog("Error: unexpected ctx state for a uri with an id fragment (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -506,6 +552,9 @@ test_xmlSecTransformCtxSetUri_uri_with_xpointer_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri uri with xpointer fragment creates the XPointer transform");
 
@@ -527,7 +576,7 @@ test_xmlSecTransformCtxSetUri_uri_with_xpointer_fragment(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -537,12 +586,15 @@ test_xmlSecTransformCtxSetUri_uri_with_xpointer_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first == NULL) || (!xmlSecTransformCheckId(ctx->first, xmlSecTransformXPointerId))) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformXPointerId))) {
         testLog("Error: unexpected ctx state for a uri with an xpointer fragment (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -559,6 +611,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    xmlSecTransformPtr first;
 
     testStart("SetUri uri with xpointer fragment is rejected when the XPointer transform is not enabled");
 
@@ -580,7 +633,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
     /* a non-empty enabled transforms list that does not contain the XPointer transform */
     if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
@@ -597,7 +650,8 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled(void) {
         return;
     }
 
-    if(ctx->first != NULL) {
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if(first != NULL) {
         testLog("Error: a transform was created for a rejected uri with an xpointer fragment\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -617,6 +671,9 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_enabled(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri uri with xpointer fragment is accepted when the XPointer transform is enabled");
 
@@ -638,7 +695,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_enabled(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
     /* a non-empty enabled transforms list that contains the XPointer transform */
     if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformXPointerId) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
@@ -655,12 +712,15 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_enabled(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first == NULL) || (!xmlSecTransformCheckId(ctx->first, xmlSecTransformXPointerId))) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformXPointerId))) {
         testLog("Error: unexpected ctx state for a uri with an xpointer fragment and the XPointer transform enabled (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -677,6 +737,8 @@ test_xmlSecTransformCtxSetUri_remote_uri_disabled_by_default(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
 
     testStart("SetUri remote uri is rejected by the default uri type mask");
 
@@ -708,10 +770,12 @@ test_xmlSecTransformCtxSetUri_remote_uri_disabled_by_default(void) {
         return;
     }
 
-    if((ctx->uri != NULL) || (ctx->xptrExpr != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    if((actualUri != NULL) || (actualXptrExpr != NULL)) {
         testLog("Error: unexpected ctx state after a rejected remote uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -728,6 +792,8 @@ test_xmlSecTransformCtxSetUri_local_uri_disabled_by_default(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
 
     testStart("SetUri local uri is rejected by the default uri type mask");
 
@@ -759,10 +825,12 @@ test_xmlSecTransformCtxSetUri_local_uri_disabled_by_default(void) {
         return;
     }
 
-    if((ctx->uri != NULL) || (ctx->xptrExpr != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    if((actualUri != NULL) || (actualXptrExpr != NULL)) {
         testLog("Error: unexpected ctx state after a rejected local uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -780,6 +848,9 @@ test_xmlSecTransformCtxSetUri_local_uri_enabled(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
 
     testStart("SetUri local uri is accepted when the local uri type is enabled");
 
@@ -801,8 +872,8 @@ test_xmlSecTransformCtxSetUri_local_uri_enabled(void) {
         testFinishedFailure();
         return;
     }
-    ctx->enabledUris = xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument |
-        xmlSecTransformUriTypeLocal;
+    (void)xmlSecTransformCtxSetEnabledUris(ctx,
+        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument | xmlSecTransformUriTypeLocal);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -812,11 +883,14 @@ test_xmlSecTransformCtxSetUri_local_uri_enabled(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       (ctx->xptrExpr != NULL) || (ctx->first != NULL)) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       (actualXptrExpr != NULL) || (first != NULL)) {
         testLog("Error: unexpected ctx state for a local uri (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -834,6 +908,10 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_bare_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
+    unsigned int flags;
 
     testStart("SetUri visa3d hack creates the Visa3DHack transform for a bare fragment");
 
@@ -855,7 +933,9 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_bare_fragment(void) {
         testFinishedFailure();
         return;
     }
-    ctx->flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
+    flags = xmlSecTransformCtxGetFlags(ctx);
+    flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
+    (void)xmlSecTransformCtxSetFlags(ctx, flags);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -865,12 +945,15 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_bare_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (ctx->uri[0] != '\0') ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first == NULL) || (!xmlSecTransformCheckId(ctx->first, xmlSecTransformVisa3DHackId))) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (actualUri[0] != '\0') ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformVisa3DHackId))) {
         testLog("Error: unexpected ctx state for a bare fragment with the visa3d hack (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -889,6 +972,10 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_uri_with_fragment(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    const xmlChar* actualUri;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
+    unsigned int flags;
 
     testStart("SetUri visa3d hack creates the Visa3DHack transform for a uri with a fragment");
 
@@ -910,8 +997,10 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_uri_with_fragment(void) {
         testFinishedFailure();
         return;
     }
-    ctx->flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
-    ctx->enabledUris = xmlSecTransformUriTypeAny;
+    flags = xmlSecTransformCtxGetFlags(ctx);
+    flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
+    (void)xmlSecTransformCtxSetFlags(ctx, flags);
+    (void)xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny);
 
     ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
     if(ret < 0) {
@@ -921,12 +1010,15 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_uri_with_fragment(void) {
         return;
     }
 
-    if((ctx->uri == NULL) || (xmlStrcmp(ctx->uri, expectedUri) != 0) ||
-       ((ctx->xptrExpr == NULL) || (xmlStrcmp(ctx->xptrExpr, expectedXptrExpr) != 0)) ||
-       (ctx->first == NULL) || (!xmlSecTransformCheckId(ctx->first, xmlSecTransformVisa3DHackId))) {
+    actualUri = xmlSecTransformCtxGetUri(ctx);
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((actualUri == NULL) || (xmlStrcmp(actualUri, expectedUri) != 0) ||
+       ((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformVisa3DHackId))) {
         testLog("Error: unexpected ctx state for a uri with a fragment and the visa3d hack (uri='%s', xptrExpr='%s')\n",
-                (ctx->uri != NULL) ? (const char*)ctx->uri : "NULL",
-                (ctx->xptrExpr != NULL) ? (const char*)ctx->xptrExpr : "NULL");
+                (actualUri != NULL) ? (const char*)actualUri : "NULL",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
         return;
@@ -943,6 +1035,8 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled(void) {
     xmlSecTransformCtxPtr ctx;
     xmlNodePtr hereNode;
     int ret;
+    xmlSecTransformPtr first;
+    unsigned int flags;
 
     testStart("SetUri bare fragment is rejected when the Visa3DHack transform is not enabled");
 
@@ -964,7 +1058,9 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled(void) {
         testFinishedFailure();
         return;
     }
-    ctx->flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
+    flags = xmlSecTransformCtxGetFlags(ctx);
+    flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
+    (void)xmlSecTransformCtxSetFlags(ctx, flags);
     /* a non-empty enabled transforms list that does not contain the Visa3DHack transform */
     if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
@@ -981,7 +1077,8 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled(void) {
         return;
     }
 
-    if(ctx->first != NULL) {
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if(first != NULL) {
         testLog("Error: a transform was created for a rejected bare fragment\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -1754,9 +1851,9 @@ test_xmlSecTransformCtxAppend_transformAlreadyInChainFails(void) {
     }
 
     /* the rejected operations must not have damaged the chain */
-    if((ctx->first != first) || (ctx->last != second) ||
-       (first->next != second) || (second->prev != first) ||
-       (second->next != NULL) || (first->prev != NULL)) {
+    if((xmlSecTransformCtxGetFirst(ctx) != first) || (xmlSecTransformCtxGetLast(ctx) != second) ||
+       (xmlSecTransformGetNext(first) != second) || (xmlSecTransformGetPrev(second) != first) ||
+       (xmlSecTransformGetNext(second) != NULL) || (xmlSecTransformGetPrev(first) != NULL)) {
         testLog("Error: the transforms chain was damaged by a rejected Append/Prepend\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
@@ -1835,7 +1932,7 @@ test_xmlSecTransformXPath2_subtractNullInputUsesFullDocument(void) {
         goto done;
     }
 
-    ret = (transform->id->readNode)(transform,
+    ret = (xmlSecTransformGetId(transform)->readNode)(transform,
         xmlDocGetRootElement(transformDoc), transformCtx);
     if(ret < 0) {
         testLog("Error: failed to read the XPath2 transform node\n");
@@ -1937,7 +2034,7 @@ test_xmlSecTransformXslt_emptyStylesheetRejected(void) {
         goto done;
     }
 
-    ret = (transform->id->readNode)(transform, xmlDocGetRootElement(doc),
+    ret = (xmlSecTransformGetId(transform)->readNode)(transform, xmlDocGetRootElement(doc),
         transformCtx);
     if(ret >= 0) {
         testLog("Error: an empty stylesheet was accepted\n");
@@ -2005,6 +2102,184 @@ XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformSameHrefKlass,
 XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformNoHrefKlass,
     BAD_CAST "test-transform-no-href", NULL,
     xmlSecTransformUsageDSigTransform)
+
+static int
+transformsTestDummyPreExecCallback(xmlSecTransformCtxPtr ctx) {
+    (void)ctx;
+    return(0);
+}
+
+static void
+test_xmlSecTransform_accessors(void) {
+    xmlSecTransformPtr transform;
+
+    testStart("xmlSecTransformGet*/Set*: field accessors");
+
+    transform = xmlSecTransformCreate(xmlSecTransformBase64Id);
+    if(transform == NULL) {
+        testLog("Error: xmlSecTransformCreate failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformGetId(transform) != xmlSecTransformBase64Id ||
+       xmlSecTransformGetOperation(transform) != xmlSecTransformOperationDecode ||
+       xmlSecTransformGetStatus(transform) != xmlSecTransformStatusNone ||
+       xmlSecTransformGetFlags(transform) != (uintptr_t)0 ||
+       xmlSecTransformGetNext(transform) != NULL ||
+       xmlSecTransformGetPrev(transform) != NULL) {
+        testLog("Error: unexpected defaults of a new transform\n");
+        xmlSecTransformDestroy(transform);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformSetFlags(transform, XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) < 0 ||
+       xmlSecTransformGetFlags(transform) != XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) {
+        testLog("Error: the transform flags accessor should round-trip its value\n");
+        xmlSecTransformDestroy(transform);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformGetId(NULL) != xmlSecTransformIdUnknown ||
+       xmlSecTransformGetOperation(NULL) != xmlSecTransformOperationNone ||
+       xmlSecTransformGetStatus(NULL) != xmlSecTransformStatusNone ||
+       xmlSecTransformGetFlags(NULL) != (uintptr_t)0 ||
+       xmlSecTransformGetNext(NULL) != NULL ||
+       xmlSecTransformGetPrev(NULL) != NULL ||
+       xmlSecTransformSetFlags(NULL, 0) >= 0) {
+        testLog("Error: the transform accessors should reject NULL\n");
+        xmlSecTransformDestroy(transform);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecTransformDestroy(transform);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformCtx_accessors(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr transform;
+    int dummyUserData;
+
+    testStart("xmlSecTransformCtxGet*/Set*: field accessors");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxGetUserData(ctx) != NULL ||
+       xmlSecTransformCtxGetFlags(ctx) != XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT ||
+       xmlSecTransformCtxGetMaxDepth(ctx) != XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_DEPTH ||
+       xmlSecTransformCtxGetBinaryChunkSize(ctx) != XMLSEC_TRANSFORM_CTX_DEFAULT_BINARY_CHUNK_SIZE ||
+       xmlSecTransformCtxGetUriReadBytesLimit(ctx) != XMLSEC_TRANSFORM_CTX_DEFAULT_URI_READ_BYTES_LIMIT ||
+       xmlSecTransformCtxGetXpathOpsLimit(ctx) != XMLSEC_TRANSFORM_CTX_DEFAULT_XPATH_OPS_LIMIT ||
+       xmlSecTransformCtxGetMaxTransforms(ctx) != XMLSEC_TRANSFORM_CTX_DEFAULT_MAX_TRANSFORMS_CHILDREN ||
+       xmlSecTransformCtxGetEnabledUris(ctx) !=
+            (xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument) ||
+       xmlSecTransformCtxGetPreExecCallback(ctx) != NULL ||
+       xmlSecTransformCtxGetResult(ctx) != NULL ||
+       xmlSecTransformCtxGetStatus(ctx) != xmlSecTransformStatusNone ||
+       xmlSecTransformCtxGetUri(ctx) != NULL ||
+       xmlSecTransformCtxGetXptrExpr(ctx) != NULL ||
+       xmlSecTransformCtxGetFirst(ctx) != NULL ||
+       xmlSecTransformCtxGetLast(ctx) != NULL) {
+        testLog("Error: unexpected defaults of a new transform context\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxSetUserData(ctx, &dummyUserData) < 0 ||
+       xmlSecTransformCtxSetFlags(ctx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) < 0 ||
+       xmlSecTransformCtxSetMaxDepth(ctx, 3) < 0 ||
+       xmlSecTransformCtxSetBinaryChunkSize(ctx, 1024) < 0 ||
+       xmlSecTransformCtxSetUriReadBytesLimit(ctx, 4096) < 0 ||
+       xmlSecTransformCtxSetXpathOpsLimit(ctx, 42) < 0 ||
+       xmlSecTransformCtxSetMaxTransforms(ctx, 5) < 0 ||
+       xmlSecTransformCtxSetEnabledUris(ctx, xmlSecTransformUriTypeAny) < 0 ||
+       xmlSecTransformCtxSetPreExecCallback(ctx, transformsTestDummyPreExecCallback) < 0 ||
+       xmlSecTransformCtxGetUserData(ctx) != &dummyUserData ||
+       xmlSecTransformCtxGetFlags(ctx) != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT ||
+       xmlSecTransformCtxGetMaxDepth(ctx) != 3 ||
+       xmlSecTransformCtxGetBinaryChunkSize(ctx) != 1024 ||
+       xmlSecTransformCtxGetUriReadBytesLimit(ctx) != 4096 ||
+       xmlSecTransformCtxGetXpathOpsLimit(ctx) != 42 ||
+       xmlSecTransformCtxGetMaxTransforms(ctx) != 5 ||
+       xmlSecTransformCtxGetEnabledUris(ctx) != xmlSecTransformUriTypeAny ||
+       xmlSecTransformCtxGetPreExecCallback(ctx) != transformsTestDummyPreExecCallback) {
+        testLog("Error: the transform context accessors should round-trip their values\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformCtxGetUserData(NULL) != NULL ||
+       xmlSecTransformCtxGetFlags(NULL) != 0 ||
+       xmlSecTransformCtxGetMaxDepth(NULL) != 0 ||
+       xmlSecTransformCtxGetBinaryChunkSize(NULL) != 0 ||
+       xmlSecTransformCtxGetUriReadBytesLimit(NULL) != 0 ||
+       xmlSecTransformCtxGetXpathOpsLimit(NULL) != 0 ||
+       xmlSecTransformCtxGetMaxTransforms(NULL) != 0 ||
+       xmlSecTransformCtxGetEnabledUris(NULL) != xmlSecTransformUriTypeNone ||
+       xmlSecTransformCtxGetPreExecCallback(NULL) != NULL ||
+       xmlSecTransformCtxGetResult(NULL) != NULL ||
+       xmlSecTransformCtxGetStatus(NULL) != xmlSecTransformStatusNone ||
+       xmlSecTransformCtxGetUri(NULL) != NULL ||
+       xmlSecTransformCtxGetXptrExpr(NULL) != NULL ||
+       xmlSecTransformCtxGetFirst(NULL) != NULL ||
+       xmlSecTransformCtxGetLast(NULL) != NULL ||
+       xmlSecTransformCtxSetUserData(NULL, NULL) >= 0) {
+        testLog("Error: the transform context accessors should reject NULL\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    transform = xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformBase64Id);
+    if(transform == NULL ||
+       xmlSecTransformCtxGetFirst(ctx) != transform ||
+       xmlSecTransformCtxGetLast(ctx) != transform ||
+       xmlSecTransformGetNext(transform) != NULL ||
+       xmlSecTransformGetPrev(transform) != NULL) {
+        testLog("Error: GetFirst/GetLast should report the appended transform\n");
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformKlass_get_name_and_href(void) {
+    testStart("xmlSecTransformKlassGetName/GetHref: name and href accessors");
+
+    if(xmlSecTransformKlassGetName(xmlSecTransformBase64Id) != xmlSecNameBase64 ||
+       xmlSecTransformKlassGetHref(xmlSecTransformBase64Id) != xmlSecHrefBase64) {
+        testLog("Error: the Base64 klass should report its name and href\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlStrcmp(xmlSecTransformKlassGetName((xmlSecTransformId)&xmlSecTestTransformKlass),
+            BAD_CAST "test-transform") != 0 ||
+       xmlStrcmp(xmlSecTransformKlassGetHref((xmlSecTransformId)&xmlSecTestTransformKlass),
+            BAD_CAST "urn:xmlsec:test:transform") != 0) {
+        testLog("Error: a custom klass should report its name and href\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformKlassGetHref((xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) != NULL) {
+        testLog("Error: a klass without an href should report NULL\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecTransformKlassGetName(xmlSecTransformIdUnknown) != NULL ||
+       xmlSecTransformKlassGetHref(xmlSecTransformIdUnknown) != NULL) {
+        testLog("Error: an unknown klass should report NULL name and href\n");
+        testFinishedFailure();
+        return;
+    }
+    testFinishedSuccess();
+}
 
 static void
 test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
@@ -2361,7 +2636,7 @@ testRelationshipReadNodeCase(xmlSecSize count, int expectSuccess) {
         return(-1);
     }
 
-    ret = (transform->id->readNode)(transform, xmlDocGetRootElement(doc), transformCtx);
+    ret = (xmlSecTransformGetId(transform)->readNode)(transform, xmlDocGetRootElement(doc), transformCtx);
     if(((expectSuccess != 0) && (ret >= 0)) || ((expectSuccess == 0) && (ret < 0))) {
         ok = 1;
     } else {
@@ -2460,6 +2735,18 @@ test_transforms(void) {
 
     testGroupStart("xmlSecTransformCtxEnabledTransforms");
     test_xmlSecTransformCtxEnabledTransforms_helpers();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformKlassGetName/GetHref");
+    test_xmlSecTransformKlass_get_name_and_href();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformGet*/Set*");
+    test_xmlSecTransform_accessors();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformCtxGet*/Set*");
+    test_xmlSecTransformCtx_accessors();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformIdsFindByHref");

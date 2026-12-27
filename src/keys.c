@@ -153,6 +153,111 @@ xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
 }
 
 /**
+ * @brief Gets the desired key data klass of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @return the desired key data klass, or #xmlSecKeyDataIdUnknown if @p keyReq
+ * is NULL or no klass is set.
+ */
+xmlSecKeyDataId
+xmlSecKeyReqGetKeyId(xmlSecKeyReqPtr keyReq) {
+    xmlSecAssert2(keyReq != NULL, xmlSecKeyDataIdUnknown);
+
+    return(keyReq->keyId);
+}
+
+/**
+ * @brief Sets the desired key data klass of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @param keyId the desired key data klass, or #xmlSecKeyDataIdUnknown.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyReqSetKeyId(xmlSecKeyReqPtr keyReq, xmlSecKeyDataId keyId) {
+    xmlSecAssert2(keyReq != NULL, -1);
+
+    keyReq->keyId = keyId;
+    return(0);
+}
+
+/**
+ * @brief Gets the desired key type of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @return the desired key type, or #xmlSecKeyDataTypeUnknown if @p keyReq is NULL.
+ */
+xmlSecKeyDataType
+xmlSecKeyReqGetKeyType(xmlSecKeyReqPtr keyReq) {
+    xmlSecAssert2(keyReq != NULL, xmlSecKeyDataTypeUnknown);
+
+    return(keyReq->keyType);
+}
+
+/**
+ * @brief Sets the desired key type of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @param keyType the desired key type.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyReqSetKeyType(xmlSecKeyReqPtr keyReq, xmlSecKeyDataType keyType) {
+    xmlSecAssert2(keyReq != NULL, -1);
+
+    keyReq->keyType = keyType;
+    return(0);
+}
+
+/**
+ * @brief Gets the desired key usage of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @return the desired key usage, or #xmlSecKeyUsageUnknown if @p keyReq is NULL.
+ */
+xmlSecKeyUsage
+xmlSecKeyReqGetKeyUsage(xmlSecKeyReqPtr keyReq) {
+    xmlSecAssert2(keyReq != NULL, xmlSecKeyUsageUnknown);
+
+    return(keyReq->keyUsage);
+}
+
+/**
+ * @brief Sets the desired key usage of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @param keyUsage the desired key usage.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyReqSetKeyUsage(xmlSecKeyReqPtr keyReq, xmlSecKeyUsage keyUsage) {
+    xmlSecAssert2(keyReq != NULL, -1);
+
+    keyReq->keyUsage = keyUsage;
+    return(0);
+}
+
+/**
+ * @brief Gets the desired key size in bits of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @return the desired key size in bits, or 0 if @p keyReq is NULL.
+ */
+xmlSecSize
+xmlSecKeyReqGetKeyBitsSize(xmlSecKeyReqPtr keyReq) {
+    xmlSecAssert2(keyReq != NULL, 0);
+
+    return(keyReq->keyBitsSize);
+}
+
+/**
+ * @brief Sets the desired key size in bits of a key requirements object.
+ * @param keyReq the pointer to key requirements object.
+ * @param keyBitsSize the desired key size in bits.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyReqSetKeyBitsSize(xmlSecKeyReqPtr keyReq, xmlSecSize keyBitsSize) {
+    xmlSecAssert2(keyReq != NULL, -1);
+
+    keyReq->keyBitsSize = keyBitsSize;
+    return(0);
+}
+
+/**
  * @brief Checks whether a key matches the given requirements.
  * @details Checks whether @p key matches key requirements @p keyReq.
  * @param keyReq the pointer to key requirements object.
@@ -494,6 +599,86 @@ xmlSecKeyGetType(xmlSecKeyPtr key) {
         return(xmlSecKeyDataTypeUnknown);
     }
     return(xmlSecKeyDataGetType(data));
+}
+
+/**
+ * @brief Gets the usage of a key.
+ * @param key the pointer to key.
+ * @return the key usage, or #xmlSecKeyUsageUnknown if @p key is NULL.
+ */
+xmlSecKeyUsage
+xmlSecKeyGetUsage(xmlSecKeyPtr key) {
+    xmlSecAssert2(key != NULL, xmlSecKeyUsageUnknown);
+
+    return(key->usage);
+}
+
+/**
+ * @brief Sets the usage of a key.
+ * @param key the pointer to key.
+ * @param usage the key usage.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeySetUsage(xmlSecKeyPtr key, xmlSecKeyUsage usage) {
+    xmlSecAssert2(key != NULL, -1);
+
+    key->usage = usage;
+    return(0);
+}
+
+/**
+ * @brief Gets the start of a key's validity interval.
+ * @param key the pointer to key.
+ * @return the start of the validity interval, or 0 if @p key is NULL or
+ * the start is not set.
+ */
+time_t
+xmlSecKeyGetNotValidBefore(xmlSecKeyPtr key) {
+    xmlSecAssert2(key != NULL, (time_t)0);
+
+    return(key->notValidBefore);
+}
+
+/**
+ * @brief Sets the start of a key's validity interval.
+ * @param key the pointer to key.
+ * @param notValidBefore the start of the validity interval.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeySetNotValidBefore(xmlSecKeyPtr key, time_t notValidBefore) {
+    xmlSecAssert2(key != NULL, -1);
+
+    key->notValidBefore = notValidBefore;
+    return(0);
+}
+
+/**
+ * @brief Gets the end of a key's validity interval.
+ * @param key the pointer to key.
+ * @return the end of the validity interval, or 0 if @p key is NULL or
+ * the end is not set.
+ */
+time_t
+xmlSecKeyGetNotValidAfter(xmlSecKeyPtr key) {
+    xmlSecAssert2(key != NULL, (time_t)0);
+
+    return(key->notValidAfter);
+}
+
+/**
+ * @brief Sets the end of a key's validity interval.
+ * @param key the pointer to key.
+ * @param notValidAfter the end of the validity interval.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeySetNotValidAfter(xmlSecKeyPtr key, time_t notValidAfter) {
+    xmlSecAssert2(key != NULL, -1);
+
+    key->notValidAfter = notValidAfter;
+    return(0);
 }
 
 /**

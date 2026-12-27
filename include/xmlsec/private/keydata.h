@@ -149,8 +149,6 @@ XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByNode
 XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByHref
                                                                 (const xmlChar* href,
                                                                  xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* name,
-                                                                 xmlSecKeyDataUsage usage);
 
 /******************************************************************************
  *
@@ -316,13 +314,6 @@ struct _xmlSecKeyDataKlass {
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
 };
-
-/**
- * @brief Macro. Returns data klass name.
- * @param klass the pointer to data klass.
- */
-#define xmlSecKeyDataKlassGetName(klass) \
-        (((klass)) ? ((klass)->name) : NULL)
 
 /**
  * @brief Macro. Returns the key data name.

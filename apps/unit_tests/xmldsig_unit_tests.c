@@ -17,8 +17,6 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmldsig.h>
-#include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/xmldsig.h>
 
 #ifndef XMLSEC_NO_XMLDSIG
@@ -142,11 +140,9 @@ test_xmlSecDSigCtxAccessors_preExecuteCallback(xmlSecTransformCtxPtr transformCt
 static void
 test_xmlSecDSigCtxAccessors(void) {
     xmlSecDSigCtxPtr dsigCtx;
-    xmlSecKeyInfoCtxPtr keyInfoCtx;
     xmlSecKeyInfoCtxPtr keyInfoReadCtx;
     xmlSecKeyInfoCtxPtr keyInfoWriteCtx;
     xmlSecTransformCtxPtr transformCtx;
-    xmlSecTransformCtxPtr srcTransformCtx;
     xmlSecKeyPtr key;
     int sentinel = 42;
 
@@ -252,54 +248,25 @@ test_xmlSecDSigCtxAccessors(void) {
         return;
     }
 
-    /* embedded context setters copy user preferences, not ownership */
-    keyInfoCtx = xmlSecKeyInfoCtxCreate(NULL);
-    srcTransformCtx = xmlSecTransformCtxCreate();
-    if((keyInfoCtx == NULL) || (srcTransformCtx == NULL)) {
-        testLog("Error: failed to create source contexts\n");
-        if(keyInfoCtx != NULL) {
-            xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-        }
-        if(srcTransformCtx != NULL) {
-            xmlSecTransformCtxDestroy(srcTransformCtx);
-        }
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    keyInfoCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
-    keyInfoCtx->userData = &sentinel;
-    srcTransformCtx->flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
-    srcTransformCtx->enabledUris = xmlSecTransformUriTypeLocal;
-    srcTransformCtx->maxDepth = 7;
-    if((xmlSecDSigCtxSetKeyInfoReadCtx(dsigCtx, keyInfoCtx) < 0) ||
-       (xmlSecDSigCtxSetKeyInfoWriteCtx(dsigCtx, keyInfoCtx) < 0) ||
-       (xmlSecDSigCtxSetTransformCtx(dsigCtx, srcTransformCtx) < 0)) {
-        testLog("Error: an embedded context setter failed\n");
-        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-        xmlSecTransformCtxDestroy(srcTransformCtx);
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
+    /* embedded contexts are modified directly through their getters */
+    keyInfoReadCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
+    keyInfoWriteCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
+    (void)xmlSecTransformCtxSetFlags(transformCtx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT);
+    (void)xmlSecTransformCtxSetEnabledUris(transformCtx, xmlSecTransformUriTypeLocal);
+    (void)xmlSecTransformCtxSetMaxDepth(transformCtx, 7);
     if((xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx) != keyInfoReadCtx) ||
        (xmlSecDSigCtxGetTransformCtx(dsigCtx) != transformCtx) ||
        (keyInfoReadCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
        (keyInfoWriteCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
-       (keyInfoReadCtx->userData != &sentinel) ||
-       (transformCtx->flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
-       (transformCtx->enabledUris != xmlSecTransformUriTypeLocal) ||
-       (transformCtx->maxDepth != 7)) {
-        testLog("Error: embedded context setter did not copy user preferences\n");
-        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-        xmlSecTransformCtxDestroy(srcTransformCtx);
+       (xmlSecTransformCtxGetFlags(transformCtx) != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
+       (xmlSecTransformCtxGetEnabledUris(transformCtx) != xmlSecTransformUriTypeLocal) ||
+       (xmlSecTransformCtxGetMaxDepth(transformCtx) != 7)) {
+        testLog("Error: direct modification of an embedded context did not stick\n");
         xmlSecDSigCtxDestroy(dsigCtx);
         testFinishedFailure();
         return;
     }
 
-    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-    xmlSecTransformCtxDestroy(srcTransformCtx);
     xmlSecDSigCtxDestroy(dsigCtx);
     testFinishedSuccess();
 }
@@ -314,7 +281,6 @@ test_xmlSecDSigReferenceCtxAccessors(void) {
     xmlSecDSigCtxPtr dsigCtx;
     xmlSecDSigReferenceCtxPtr dsigRefCtx;
     xmlSecTransformCtxPtr transformCtx;
-    xmlSecTransformCtxPtr srcTransformCtx;
     int sentinel = 42;
     int otherSentinel = 7;
 
@@ -379,39 +345,17 @@ test_xmlSecDSigReferenceCtxAccessors(void) {
         return;
     }
 
-    /* transformCtx setter copies user settings, not ownership */
-    srcTransformCtx = xmlSecTransformCtxCreate();
-    if(srcTransformCtx == NULL) {
-        testLog("Error: xmlSecTransformCtxCreate failed\n");
-        xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    srcTransformCtx->flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
-    srcTransformCtx->enabledUris = xmlSecTransformUriTypeLocal;
-    srcTransformCtx->maxDepth = 7;
-    if(xmlSecDSigReferenceCtxSetTransformCtx(dsigRefCtx, srcTransformCtx) < 0) {
-        testLog("Error: xmlSecDSigReferenceCtxSetTransformCtx failed\n");
-        xmlSecTransformCtxDestroy(srcTransformCtx);
-        xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
+    /* the transform context is modified directly through its getter */
+    (void)xmlSecTransformCtxSetMaxDepth(transformCtx, 7);
     if((xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx) != transformCtx) ||
-       (transformCtx->flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
-       (transformCtx->enabledUris != xmlSecTransformUriTypeLocal) ||
-       (transformCtx->maxDepth != 7)) {
-        testLog("Error: transformCtx setter did not copy user settings\n");
-        xmlSecTransformCtxDestroy(srcTransformCtx);
+       (xmlSecTransformCtxGetMaxDepth(transformCtx) != 7)) {
+        testLog("Error: direct modification of the transform context did not stick\n");
         xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
         xmlSecDSigCtxDestroy(dsigCtx);
         testFinishedFailure();
         return;
     }
 
-    xmlSecTransformCtxDestroy(srcTransformCtx);
     xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
     xmlSecDSigCtxDestroy(dsigCtx);
     testFinishedSuccess();

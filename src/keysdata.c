@@ -853,9 +853,51 @@ xmlSecKeyDataIdsRegisterDefault(void) {
 
 /******************************************************************************
  *
+ * xmlSecKeyDataKlass accessors
+ *
+ *****************************************************************************/
+
+/**
+ * @brief Gets the name of a key data klass.
+ * @param klass the key data klass.
+ * @return the key data klass name, or NULL if @p klass is
+ * #xmlSecKeyDataIdUnknown. The returned string is owned by the klass
+ * and must not be modified or freed.
+ */
+const xmlChar*
+xmlSecKeyDataKlassGetName(xmlSecKeyDataId klass) {
+    return((klass != NULL) ? klass->name : NULL);
+}
+
+/**
+ * @brief Gets the href of a key data klass.
+ * @param klass the key data klass.
+ * @return the key data klass href, or NULL if @p klass is
+ * #xmlSecKeyDataIdUnknown or the klass has no href. The returned string
+ * is owned by the klass and must not be modified or freed.
+ */
+const xmlChar*
+xmlSecKeyDataKlassGetHref(xmlSecKeyDataId klass) {
+    return((klass != NULL) ? klass->href : NULL);
+}
+
+/******************************************************************************
+ *
  * xmlSecKeyData functions
  *
  *****************************************************************************/
+/**
+ * @brief Gets the id (klass) of a key data object.
+ * @param data the pointer to key data.
+ * @return the key data id, or #xmlSecKeyDataIdUnknown if @p data is NULL.
+ */
+xmlSecKeyDataId
+xmlSecKeyDataGetId(xmlSecKeyDataPtr data) {
+    xmlSecAssert2(data != NULL, xmlSecKeyDataIdUnknown);
+
+    return(data->id);
+}
+
 /**
  * @brief Allocates and initializes new key data of the specified type.
  * @details Allocates and initializes new key data of the specified type @p id.

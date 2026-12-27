@@ -71,6 +71,36 @@
 
 /******************************************************************************
  *
+ * xmlSecTransformKlass accessors
+ *
+ *****************************************************************************/
+
+/**
+ * @brief Gets the name of a transform klass.
+ * @param klass the transform klass.
+ * @return the transform klass name, or NULL if @p klass is
+ * #xmlSecTransformIdUnknown. The returned string is owned by the klass
+ * and must not be modified or freed.
+ */
+const xmlChar*
+xmlSecTransformKlassGetName(xmlSecTransformId klass) {
+    return((klass != NULL) ? klass->name : NULL);
+}
+
+/**
+ * @brief Gets the href of a transform klass.
+ * @param klass the transform klass.
+ * @return the transform klass href, or NULL if @p klass is
+ * #xmlSecTransformIdUnknown or the klass has no href. The returned string
+ * is owned by the klass and must not be modified or freed.
+ */
+const xmlChar*
+xmlSecTransformKlassGetHref(xmlSecTransformId klass) {
+    return((klass != NULL) ? klass->href : NULL);
+}
+
+/******************************************************************************
+ *
  * Global xmlSecTransformIds list functions
  *
  *****************************************************************************/
@@ -505,6 +535,95 @@ xmlSecTransformDestroy(xmlSecTransformPtr transform) {
     }
     memset(transform, 0, transform->id->objSize);
     xmlFree(transform);
+}
+
+/**
+ * @brief Gets the id (klass) of a transform.
+ * @param transform the pointer to transform.
+ * @return the transform id, or #xmlSecTransformIdUnknown if @p transform is NULL.
+ */
+xmlSecTransformId
+xmlSecTransformGetId(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, xmlSecTransformIdUnknown);
+
+    return(transform->id);
+}
+
+/**
+ * @brief Gets the operation of a transform.
+ * @param transform the pointer to transform.
+ * @return the transform operation, or #xmlSecTransformOperationNone if @p transform is NULL.
+ */
+xmlSecTransformOperation
+xmlSecTransformGetOperation(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, xmlSecTransformOperationNone);
+
+    return(transform->operation);
+}
+
+/**
+ * @brief Gets the status of a transform.
+ * @param transform the pointer to transform.
+ * @return the transform status, or #xmlSecTransformStatusNone if @p transform is NULL.
+ */
+xmlSecTransformStatus
+xmlSecTransformGetStatus(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, xmlSecTransformStatusNone);
+
+    return(transform->status);
+}
+
+/**
+ * @brief Gets the flags of a transform.
+ * @param transform the pointer to transform.
+ * @return the transform flags, or 0 if @p transform is NULL.
+ */
+uintptr_t
+xmlSecTransformGetFlags(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, (uintptr_t)0);
+
+    return(transform->flags);
+}
+
+/**
+ * @brief Sets the flags of a transform.
+ * @param transform the pointer to transform.
+ * @param flags the transform flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformSetFlags(xmlSecTransformPtr transform, uintptr_t flags) {
+    xmlSecAssert2(transform != NULL, -1);
+
+    transform->flags = flags;
+    return(0);
+}
+
+/**
+ * @brief Gets the next transform in the chain.
+ * @param transform the pointer to transform.
+ * @return the next transform, or NULL if @p transform is NULL or has no next transform.
+ * The returned transform is owned by the transforms chain; do not destroy it.
+ */
+xmlSecTransformPtr
+xmlSecTransformGetNext(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, NULL);
+
+    return(transform->next);
+}
+
+/**
+ * @brief Gets the previous transform in the chain.
+ * @param transform the pointer to transform.
+ * @return the previous transform, or NULL if @p transform is NULL or has no
+ * previous transform. The returned transform is owned by the transforms chain;
+ * do not destroy it.
+ */
+xmlSecTransformPtr
+xmlSecTransformGetPrev(xmlSecTransformPtr transform) {
+    xmlSecAssert2(transform != NULL, NULL);
+
+    return(transform->prev);
 }
 
 /**

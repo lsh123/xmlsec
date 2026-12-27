@@ -32,7 +32,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/errors.h>
 #include <xmlsec/strings.h>
 #include <xmlsec/templates.h>
-#include <xmlsec/private/transforms_ctx.h>
 
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>
@@ -148,9 +147,9 @@ static void write_key(xmlSecKeyPtr key) {
         return;
     }
     ctx->mode = xmlSecKeyInfoModeWrite;
-    ctx->keyReq.keyId = xmlSecKeyDataIdUnknown;
-    ctx->keyReq.keyType = xmlSecKeyDataTypeAny;
-    ctx->keyReq.keyUsage = xmlSecKeyUsageAny;
+    (void)xmlSecKeyReqSetKeyId(&ctx->keyReq, xmlSecKeyDataIdUnknown);
+    (void)xmlSecKeyReqSetKeyType(&ctx->keyReq, xmlSecKeyDataTypeAny);
+    (void)xmlSecKeyReqSetKeyUsage(&ctx->keyReq, xmlSecKeyUsageAny);
     (void)xmlSecKeyInfoNodeWrite(keyInfoNode, key, ctx);
     xmlSecKeyInfoCtxDestroy(ctx);
     xmlFreeDoc(doc);
@@ -170,11 +169,11 @@ static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
         return;
     }
     ctx->mode = xmlSecKeyInfoModeRead;
-    ctx->keyReq.keyId = keyId;
-    ctx->keyReq.keyType = xmlSecKeyDataTypeAny;
-    ctx->keyReq.keyUsage = xmlSecKeyUsageAny;
-    ctx->retrievalMethodCtx.enabledUris =
-        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
+    (void)xmlSecKeyReqSetKeyId(&ctx->keyReq, keyId);
+    (void)xmlSecKeyReqSetKeyType(&ctx->keyReq, xmlSecKeyDataTypeAny);
+    (void)xmlSecKeyReqSetKeyUsage(&ctx->keyReq, xmlSecKeyUsageAny);
+    (void)xmlSecTransformCtxSetEnabledUris(&ctx->retrievalMethodCtx,
+        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     (void)xmlSecKeyInfoNodeRead(node, key, ctx);
     xmlSecKeyInfoCtxDestroy(ctx);
     write_key(key);

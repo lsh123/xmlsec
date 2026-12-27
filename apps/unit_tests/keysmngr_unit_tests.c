@@ -15,9 +15,7 @@
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/private/keydata.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
@@ -99,7 +97,7 @@ xmlSecTestKeyDataGetMarker(xmlSecKeyPtr key) {
         return(-1);
     }
     data = xmlSecKeyGetValue(key);
-    if(data->id != xmlSecTestKeyDataId) {
+    if(xmlSecKeyDataGetId(data) != xmlSecTestKeyDataId) {
         return(-1);
     }
     return(((xmlSecTestKeyData*)data)->marker);
@@ -153,10 +151,10 @@ testInitKeyInfoCtx(xmlSecKeysMngrPtr keysMngr) {
     if(keyInfoCtx == NULL) {
         return(NULL);
     }
-    keyInfoCtx->keyReq.keyId     = xmlSecKeyDataIdUnknown;
-    keyInfoCtx->keyReq.keyType   = xmlSecKeyDataTypeUnknown;
-    keyInfoCtx->keyReq.keyUsage  = xmlSecKeyUsageAny;
-    keyInfoCtx->keyReq.keyBitsSize = 0;
+    (void)xmlSecKeyReqSetKeyId(&keyInfoCtx->keyReq, xmlSecKeyDataIdUnknown);
+    (void)xmlSecKeyReqSetKeyType(&keyInfoCtx->keyReq, xmlSecKeyDataTypeUnknown);
+    (void)xmlSecKeyReqSetKeyUsage(&keyInfoCtx->keyReq, xmlSecKeyUsageAny);
+    (void)xmlSecKeyReqSetKeyBitsSize(&keyInfoCtx->keyReq, 0);
     return(keyInfoCtx);
 }
 
@@ -724,7 +722,7 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     }
 
     /* the test key data is symmetric, so a public-key request must miss */
-    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypePublic;
+    (void)xmlSecKeyReqSetKeyType(&keyInfoCtx->keyReq, xmlSecKeyDataTypePublic);
     if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx) != NULL) {
         testLog("Error: a public-key request matched a symmetric key\n");
         xmlSecKeyInfoCtxDestroy(keyInfoCtx);
@@ -734,8 +732,8 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     }
 
     /* a request for a different key data klass must miss as well */
-    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypeUnknown;
-    keyInfoCtx->keyReq.keyId = xmlSecKeyDataNameId;
+    (void)xmlSecKeyReqSetKeyType(&keyInfoCtx->keyReq, xmlSecKeyDataTypeUnknown);
+    (void)xmlSecKeyReqSetKeyId(&keyInfoCtx->keyReq, xmlSecKeyDataNameId);
     if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx) != NULL) {
         testLog("Error: a KeyName request matched a test key\n");
         xmlSecKeyInfoCtxDestroy(keyInfoCtx);
@@ -744,7 +742,7 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
         return;
     }
 
-    keyInfoCtx->keyReq.keyId = xmlSecTestKeyDataId;
+    (void)xmlSecKeyReqSetKeyId(&keyInfoCtx->keyReq, xmlSecTestKeyDataId);
     found = xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 5)) {
         testLog("Error: a matching request did not find the key\n");

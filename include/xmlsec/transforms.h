@@ -49,6 +49,10 @@ typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
  */
 #define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
 
+/* field accessors (the xmlSecTransformKlass struct itself is defined in the private header) */
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformKlassGetName     (xmlSecTransformId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformKlassGetHref     (xmlSecTransformId klass);
+
 /******************************************************************************
  *
  * xmlSecTransform enums
@@ -312,6 +316,42 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxReset                 
 XMLSEC_EXPORT int                       xmlSecTransformCtxCopyUserPref          (xmlSecTransformCtxPtr dst,
                                                                                  xmlSecTransformCtxPtr src);
 
+/* field accessors (the xmlSecTransformCtx struct itself is defined in the private header) */
+XMLSEC_EXPORT void*                     xmlSecTransformCtxGetUserData           (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetUserData           (xmlSecTransformCtxPtr ctx,
+                                                                                 void* userData);
+XMLSEC_EXPORT unsigned int              xmlSecTransformCtxGetFlags              (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetFlags              (xmlSecTransformCtxPtr ctx,
+                                                                                 unsigned int flags);
+XMLSEC_EXPORT unsigned int              xmlSecTransformCtxGetMaxDepth           (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetMaxDepth           (xmlSecTransformCtxPtr ctx,
+                                                                                 unsigned int maxDepth);
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetBinaryChunkSize    (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetBinaryChunkSize    (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecSize binaryChunkSize);
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetUriReadBytesLimit  (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetUriReadBytesLimit  (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecSize uriReadBytesLimit);
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetXpathOpsLimit      (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetXpathOpsLimit      (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecSize xpathOpsLimit);
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxGetMaxTransforms      (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetMaxTransforms      (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecSize maxTransforms);
+XMLSEC_EXPORT xmlSecTransformUriType    xmlSecTransformCtxGetEnabledUris        (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetEnabledUris        (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecTransformUriType enabledUris);
+XMLSEC_EXPORT xmlSecTransformCtxPreExecuteCallback
+                                         xmlSecTransformCtxGetPreExecCallback    (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxSetPreExecCallback    (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecTransformCtxPreExecuteCallback preExecCallback);
+XMLSEC_EXPORT xmlSecBufferPtr           xmlSecTransformCtxGetResult             (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT xmlSecTransformStatus     xmlSecTransformCtxGetStatus             (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT const xmlChar*            xmlSecTransformCtxGetUri                (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT const xmlChar*            xmlSecTransformCtxGetXptrExpr           (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxGetFirst              (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformCtxGetLast               (xmlSecTransformCtxPtr ctx);
+
 /* Enabled transforms */
 XMLSEC_EXPORT int                       xmlSecTransformCtxEnabledTransformsAdd  (xmlSecTransformCtxPtr ctx,
                                                                                  xmlSecTransformId transformId);
@@ -384,6 +424,16 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultMaxTransform
 
 
 
+
+/* field accessors (the xmlSecTransform struct itself is defined in the private header) */
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformGetId            (xmlSecTransformPtr transform);
+XMLSEC_EXPORT xmlSecTransformOperation  xmlSecTransformGetOperation     (xmlSecTransformPtr transform);
+XMLSEC_EXPORT xmlSecTransformStatus     xmlSecTransformGetStatus        (xmlSecTransformPtr transform);
+XMLSEC_EXPORT uintptr_t                 xmlSecTransformGetFlags         (xmlSecTransformPtr transform);
+XMLSEC_EXPORT int                       xmlSecTransformSetFlags         (xmlSecTransformPtr transform,
+                                                                         uintptr_t flags);
+XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformGetNext          (xmlSecTransformPtr transform);
+XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformGetPrev          (xmlSecTransformPtr transform);
 
 XMLSEC_EXPORT void                      xmlSecTransformDebugDump        (xmlSecTransformPtr transform,
                                                                          FILE* output);

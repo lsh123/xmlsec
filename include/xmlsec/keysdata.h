@@ -228,11 +228,16 @@ typedef const struct _xmlSecKeyDataKlass                *xmlSecKeyDataId;
  */
 #define xmlSecKeyDataIdUnknown                          ((xmlSecKeyDataId)NULL)
 
+/* field accessors (the xmlSecKeyDataKlass struct itself is defined in the private header) */
+XMLSEC_EXPORT const xmlChar*    xmlSecKeyDataKlassGetName     (xmlSecKeyDataId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecKeyDataKlassGetHref     (xmlSecKeyDataId klass);
 
 XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllRegistered(void);
 XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllEnabled   (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegister        (xmlSecKeyDataId id);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* name,
+                                                                 xmlSecKeyDataUsage usage);
 
 /******************************************************************************
  *
@@ -242,6 +247,9 @@ XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataCreate             (xmlSecKeyDataId id);
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataDuplicate          (xmlSecKeyDataPtr data);
 XMLSEC_EXPORT void              xmlSecKeyDataDestroy            (xmlSecKeyDataPtr data);
+
+/* field accessors (the xmlSecKeyData struct itself is defined in the private header) */
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataGetId              (xmlSecKeyDataPtr data);
 
 XMLSEC_EXPORT xmlSecKeyDataType xmlSecKeyDataGetType            (xmlSecKeyDataPtr data);
 XMLSEC_EXPORT xmlSecSize        xmlSecKeyDataGetSize            (xmlSecKeyDataPtr data);

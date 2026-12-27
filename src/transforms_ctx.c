@@ -464,6 +464,325 @@ xmlSecTransformCtxFinalize(xmlSecTransformCtxPtr ctx) {
 }
 
 /**
+ * @brief Gets the user data pointer of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the user data pointer set with #xmlSecTransformCtxSetUserData, or NULL.
+ */
+void*
+xmlSecTransformCtxGetUserData(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->userData);
+}
+
+/**
+ * @brief Sets the user data pointer of a transforms context.
+ * @details The library does not modify the pointed-to data and does not take
+ * ownership of the pointer.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param userData the pointer to user data.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetUserData(xmlSecTransformCtxPtr ctx, void* userData) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->userData = userData;
+    return(0);
+}
+
+/**
+ * @brief Gets the flags of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the flags set with #xmlSecTransformCtxSetFlags, or 0 if @p ctx is NULL.
+ */
+unsigned int
+xmlSecTransformCtxGetFlags(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    return(ctx->flags);
+}
+
+/**
+ * @brief Sets the flags of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param flags the transforms execution flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetFlags(xmlSecTransformCtxPtr ctx, unsigned int flags) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->flags = flags;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum depth of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the maximum depth, or 0 if @p ctx is NULL or the depth check is disabled.
+ */
+unsigned int
+xmlSecTransformCtxGetMaxDepth(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    return(ctx->maxDepth);
+}
+
+/**
+ * @brief Sets the maximum depth of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param maxDepth the maximum depth; 0 disables the depth check.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetMaxDepth(xmlSecTransformCtxPtr ctx, unsigned int maxDepth) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->maxDepth = maxDepth;
+    return(0);
+}
+
+/**
+ * @brief Gets the binary chunk size of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the binary chunk size, or 0 if @p ctx is NULL.
+ */
+xmlSecSize
+xmlSecTransformCtxGetBinaryChunkSize(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    return(ctx->binaryChunkSize);
+}
+
+/**
+ * @brief Sets the binary chunk size of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param binaryChunkSize the binary chunk size.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetBinaryChunkSize(xmlSecTransformCtxPtr ctx, xmlSecSize binaryChunkSize) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->binaryChunkSize = binaryChunkSize;
+    return(0);
+}
+
+/**
+ * @brief Gets the URI read bytes limit of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the URI read bytes limit, or 0 if @p ctx is NULL or the limit is disabled.
+ */
+xmlSecSize
+xmlSecTransformCtxGetUriReadBytesLimit(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    return(ctx->uriReadBytesLimit);
+}
+
+/**
+ * @brief Sets the URI read bytes limit of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param uriReadBytesLimit the URI read bytes limit; 0 disables the limit.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetUriReadBytesLimit(xmlSecTransformCtxPtr ctx, xmlSecSize uriReadBytesLimit) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->uriReadBytesLimit = uriReadBytesLimit;
+    return(0);
+}
+
+/**
+ * @brief Gets the XPath operations limit of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the XPath operations limit, or 0 if @p ctx is NULL or the limit is disabled.
+ */
+xmlSecSize
+xmlSecTransformCtxGetXpathOpsLimit(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    return(ctx->xpathOpsLimit);
+}
+
+/**
+ * @brief Sets the XPath operations limit of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param xpathOpsLimit the XPath operations limit; 0 disables the limit.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetXpathOpsLimit(xmlSecTransformCtxPtr ctx, xmlSecSize xpathOpsLimit) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->xpathOpsLimit = xpathOpsLimit;
+    return(0);
+}
+
+/**
+ * @brief Gets the maximum number of transforms of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the maximum number of transforms, or 0 if @p ctx is NULL or the
+ * limit check is disabled.
+ */
+xmlSecSize
+xmlSecTransformCtxGetMaxTransforms(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    return(ctx->maxTransforms);
+}
+
+/**
+ * @brief Sets the maximum number of transforms of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param maxTransforms the maximum number of transforms; 0 disables the limit check.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetMaxTransforms(xmlSecTransformCtxPtr ctx, xmlSecSize maxTransforms) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->maxTransforms = maxTransforms;
+    return(0);
+}
+
+/**
+ * @brief Gets the allowed URI types of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the enabled URI types, or #xmlSecTransformUriTypeNone if @p ctx is NULL.
+ */
+xmlSecTransformUriType
+xmlSecTransformCtxGetEnabledUris(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, xmlSecTransformUriTypeNone);
+
+    return(ctx->enabledUris);
+}
+
+/**
+ * @brief Sets the allowed URI types of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param enabledUris the allowed URI types.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetEnabledUris(xmlSecTransformCtxPtr ctx, xmlSecTransformUriType enabledUris) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->enabledUris = enabledUris;
+    return(0);
+}
+
+/**
+ * @brief Gets the pre-execute callback of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the callback set with #xmlSecTransformCtxSetPreExecCallback, or NULL
+ * if @p ctx is NULL or no callback is set.
+ */
+xmlSecTransformCtxPreExecuteCallback
+xmlSecTransformCtxGetPreExecCallback(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->preExecCallback);
+}
+
+/**
+ * @brief Sets the pre-execute callback of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param preExecCallback the callback, or NULL to clear it.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxSetPreExecCallback(xmlSecTransformCtxPtr ctx,
+                                     xmlSecTransformCtxPreExecuteCallback preExecCallback) {
+    xmlSecAssert2(ctx != NULL, -1);
+
+    ctx->preExecCallback = preExecCallback;
+    return(0);
+}
+
+/**
+ * @brief Gets the result buffer of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the pointer to the result buffer owned by @p ctx, or NULL if @p ctx
+ * is NULL or there is no result. Do not destroy the returned buffer.
+ */
+xmlSecBufferPtr
+xmlSecTransformCtxGetResult(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->result);
+}
+
+/**
+ * @brief Gets the status of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the transforms chain processing status, or #xmlSecTransformStatusNone
+ * if @p ctx is NULL.
+ */
+xmlSecTransformStatus
+xmlSecTransformCtxGetStatus(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, xmlSecTransformStatusNone);
+
+    return(ctx->status);
+}
+
+/**
+ * @brief Gets the data source URI of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the data source URI without the XPointer expression, or NULL if @p ctx
+ * is NULL or no URI is set. The returned string is owned by @p ctx and must
+ * not be modified or freed.
+ */
+const xmlChar*
+xmlSecTransformCtxGetUri(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->uri);
+}
+
+/**
+ * @brief Gets the XPointer expression of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the XPointer expression from the data source URI, or NULL if @p ctx
+ * is NULL or the URI has no XPointer expression. The returned string is owned
+ * by @p ctx and must not be modified or freed.
+ */
+const xmlChar*
+xmlSecTransformCtxGetXptrExpr(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->xptrExpr);
+}
+
+/**
+ * @brief Gets the first transform in the chain of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the first transform, or NULL if @p ctx is NULL or the chain is empty.
+ * The returned transform is owned by @p ctx; do not destroy it.
+ */
+xmlSecTransformPtr
+xmlSecTransformCtxGetFirst(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->first);
+}
+
+/**
+ * @brief Gets the last transform in the chain of a transforms context.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the last transform, or NULL if @p ctx is NULL or the chain is empty.
+ * The returned transform is owned by @p ctx; do not destroy it.
+ */
+xmlSecTransformPtr
+xmlSecTransformCtxGetLast(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->last);
+}
+
+/**
  * @brief Adds a transform to the enabled transforms of a transforms context.
  * @details Adds @p transformId to @p ctx->enabledTransforms. Adding the same
  * transform twice is a no-op.

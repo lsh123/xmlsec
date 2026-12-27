@@ -18,9 +18,6 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/crypto.h>
 
-#include <xmlsec/private/keys.h>
-#include <xmlsec/private/keydata.h>
-
 #include "crypto.h"
 
 /**
@@ -473,6 +470,7 @@ xmlSecAppCryptoSimpleKeysMngrKeyGenerate(xmlSecKeysMngrPtr mngr, const char* key
 xmlSecKeyPtr
 xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSecKeyDataType type) {
     xmlSecKeyPtr key;
+    xmlSecKeyDataId dataId;
     char* buf;
     char* p;
     char* end = NULL;
@@ -514,9 +512,17 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
         return(NULL);
     }
 
-    key = xmlSecKeyGenerateByName(BAD_CAST buf, (xmlSecSize)size, type);
+    dataId = xmlSecKeyDataIdsFindByName(BAD_CAST buf, xmlSecKeyDataUsageAny);
+    if(dataId == xmlSecKeyDataIdUnknown) {
+        fprintf(stderr, "Error: xmlSecKeyDataIdsFindByName failed: name=%s;size=%d;type=%d\n",
+                xmlSecErrorsSafeString(buf), size, (int)type);
+        xmlFree(buf);
+        return(NULL);
+    }
+
+    key = xmlSecKeyGenerate(dataId, (xmlSecSize)size, type);
     if(key == NULL) {
-        fprintf(stderr, "Error: xmlSecKeyGenerateByName failed: name=%s;size=%d;type=%d\n",
+        fprintf(stderr, "Error: xmlSecKeyGenerate failed: name=%s;size=%d;type=%d\n",
                 xmlSecErrorsSafeString(buf), size, (int)type);
         xmlFree(buf);
         return(NULL);

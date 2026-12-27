@@ -266,11 +266,10 @@ xmlSecDSigCtxSetFlags(xmlSecDSigCtxPtr dsigCtx, unsigned int flags) {
  * @brief Gets the reading key info context of a dsig:Signature processing context.
  * @details The returned context is embedded in @p dsigCtx and owned by it: do
  * not destroy or finalize it. Its address is stable until @p dsigCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecDSigCtxSetKeyInfoReadCtx() for copying user preferences from another
- * context instead).
+ * finalized or destroyed.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @return the pointer to the reading key info context, or NULL if an error occurs.
+ * @return the pointer to the reading key info context; never NULL for a
+ * non-NULL @p dsigCtx.
  */
 xmlSecKeyInfoCtxPtr
 xmlSecDSigCtxGetKeyInfoReadCtx(xmlSecDSigCtxPtr dsigCtx) {
@@ -279,34 +278,15 @@ xmlSecDSigCtxGetKeyInfoReadCtx(xmlSecDSigCtxPtr dsigCtx) {
     return(&(dsigCtx->keyInfoReadCtx));
 }
 
-/**
- * @brief Copies user preferences from another key info context into the reading
- * key info context of a dsig:Signature processing context.
- * @details The user preferences are copied with
- * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
- * transferred, the embedded reading key info context keeps its address, and
- * its mode, operation and key requirements are preserved.
- * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param keyInfoCtx the source key info context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecDSigCtxSetKeyInfoReadCtx(xmlSecDSigCtxPtr dsigCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert2(dsigCtx != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
-
-    return(xmlSecKeyInfoCtxCopyUserPref(&(dsigCtx->keyInfoReadCtx), keyInfoCtx));
-}
 
 /**
  * @brief Gets the writing key info context of a dsig:Signature processing context.
  * @details The returned context is embedded in @p dsigCtx and owned by it: do
  * not destroy or finalize it. Its address is stable until @p dsigCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecDSigCtxSetKeyInfoWriteCtx() for copying user preferences from another
- * context instead).
+ * finalized or destroyed.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @return the pointer to the writing key info context, or NULL if an error occurs.
+ * @return the pointer to the writing key info context; never NULL for a
+ * non-NULL @p dsigCtx.
  */
 xmlSecKeyInfoCtxPtr
 xmlSecDSigCtxGetKeyInfoWriteCtx(xmlSecDSigCtxPtr dsigCtx) {
@@ -315,35 +295,16 @@ xmlSecDSigCtxGetKeyInfoWriteCtx(xmlSecDSigCtxPtr dsigCtx) {
     return(&(dsigCtx->keyInfoWriteCtx));
 }
 
-/**
- * @brief Copies user preferences from another key info context into the writing
- * key info context of a dsig:Signature processing context.
- * @details The user preferences are copied with
- * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
- * transferred, the embedded writing key info context keeps its address, and
- * its mode, operation and key requirements are preserved.
- * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param keyInfoCtx the source key info context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecDSigCtxSetKeyInfoWriteCtx(xmlSecDSigCtxPtr dsigCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert2(dsigCtx != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
-
-    return(xmlSecKeyInfoCtxCopyUserPref(&(dsigCtx->keyInfoWriteCtx), keyInfoCtx));
-}
 
 /**
  * @brief Gets the &lt;dsig:SignedInfo/&gt; processing context of a dsig:Signature
  * processing context.
  * @details The returned context is embedded in @p dsigCtx and owned by it: do
  * not destroy or finalize it. Its address is stable until @p dsigCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecDSigCtxSetTransformCtx() for copying user settings from another
- * context instead).
+ * finalized or destroyed.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @return the pointer to the transform context, or NULL if an error occurs.
+ * @return the pointer to the transform context; never NULL for a non-NULL
+ * @p dsigCtx.
  */
 xmlSecTransformCtxPtr
 xmlSecDSigCtxGetTransformCtx(xmlSecDSigCtxPtr dsigCtx) {
@@ -352,24 +313,6 @@ xmlSecDSigCtxGetTransformCtx(xmlSecDSigCtxPtr dsigCtx) {
     return(&(dsigCtx->transformCtx));
 }
 
-/**
- * @brief Copies user settings from another transform context into the
- * &lt;dsig:SignedInfo/&gt; processing context of a dsig:Signature processing context.
- * @details The user settings are copied with
- * #xmlSecTransformCtxCopyUserPref(): ownership of @p transformCtx is not
- * transferred, the embedded transform context keeps its address, and its
- * transform chain and result are not copied.
- * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
- * @param transformCtx the source transform context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecDSigCtxSetTransformCtx(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformCtxPtr transformCtx) {
-    xmlSecAssert2(dsigCtx != NULL, -1);
-    xmlSecAssert2(transformCtx != NULL, -1);
-
-    return(xmlSecTransformCtxCopyUserPref(&(dsigCtx->transformCtx), transformCtx));
-}
 
 /**
  * @brief Gets the URI types allowed for &lt;dsig:Reference/&gt; nodes.
@@ -2263,11 +2206,12 @@ xmlSecDSigReferenceCtxSetOrigin(xmlSecDSigReferenceCtxPtr dsigRefCtx,
  * context.
  * @details The returned context is embedded in @p dsigRefCtx and owned by it:
  * do not destroy or finalize it. Its address is stable until @p dsigRefCtx is
- * finalized or destroyed, and its subfields can be modified directly (see
- * #xmlSecDSigReferenceCtxSetTransformCtx() for copying user settings from
- * another context instead).
+ * finalized or destroyed. It is initialized from the parent
+ * &lt;dsig:Signature/&gt; processing context when this context is created;
+ * later changes to the parent do not propagate.
  * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
- * @return the pointer to the transform context, or NULL if an error occurs.
+ * @return the pointer to the transform context; never NULL for a non-NULL
+ * @p dsigRefCtx.
  */
 xmlSecTransformCtxPtr
 xmlSecDSigReferenceCtxGetTransformCtx(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
@@ -2276,25 +2220,6 @@ xmlSecDSigReferenceCtxGetTransformCtx(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
     return(&(dsigRefCtx->transformCtx));
 }
 
-/**
- * @brief Copies user settings from another transform context into the
- * transforms processing context of a dsig:Reference processing context.
- * @details The user settings are copied with
- * #xmlSecTransformCtxCopyUserPref(): ownership of @p transformCtx is not
- * transferred, the embedded transform context keeps its address, and its
- * transform chain and result are not copied.
- * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
- * @param transformCtx the source transform context.
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecDSigReferenceCtxSetTransformCtx(xmlSecDSigReferenceCtxPtr dsigRefCtx,
-                                      xmlSecTransformCtxPtr transformCtx) {
-    xmlSecAssert2(dsigRefCtx != NULL, -1);
-    xmlSecAssert2(transformCtx != NULL, -1);
-
-    return(xmlSecTransformCtxCopyUserPref(&(dsigRefCtx->transformCtx), transformCtx));
-}
 
 /**
  * @brief Gets the digest transform of a dsig:Reference processing context.

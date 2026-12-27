@@ -57,9 +57,6 @@ typedef struct _xmlSecTransformCtx {
     xmlSecTransformPtr                          first;  /**< the first transform in the chain. */
     xmlSecTransformPtr                          last;  /**< the last transform in the chain. */
     xmlSecPtrListPtr                            extraKeyData;  /**< the pointer to extra key data list (NULL by default; owned by this context). */
-
-    /* for the future */
-    void*                                       reserved0;  /**< reserved for the future. */
 } xmlSecTransformCtx;
 
 XMLSEC_EXPORT int                       xmlSecTransformCtxInitialize    (xmlSecTransformCtxPtr ctx);

@@ -40,7 +40,6 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/io.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/xmlenc.h>
@@ -2140,6 +2139,7 @@ done2:
 
 static int
 xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecTransformCtxPtr transformCtx;
     xmlSecKeyPtr signKey = NULL;
     unsigned int flags;
 
@@ -2175,9 +2175,17 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     }
 
     /* set dsig params */
+    transformCtx = xmlSecDSigCtxGetTransformCtx(dsigCtx);
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
-        /* skip pre-computing node-set hash tables in C14N and other transforms to save memory */
-        xmlSecDSigCtxGetTransformCtx(dsigCtx)->flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        unsigned int transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+
+        /* skip pre-computing node-set hash tables in C14N and other transforms to
+         * save memory */
+        transformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecTransformCtxSetFlags(transformCtx, transformCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set transform context flags\n");
+            return(-1);
+        }
     }
 
     flags = xmlSecDSigCtxGetFlags(dsigCtx);
@@ -2455,6 +2463,7 @@ done:
 
 static int
 xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
+    xmlSecTransformCtxPtr transformCtx;
     xmlSecKeyPtr encKey = NULL;
 
     if(encCtx == NULL) {
@@ -2488,15 +2497,25 @@ xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
         }
     }
 
+     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
+        unsigned int transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+
         /* skip pre-computing node-set hash tables in transforms to save memory */
-        xmlSecEncCtxGetTransformCtx(encCtx)->flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        transformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecTransformCtxSetFlags(transformCtx, transformCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set transform context flags\n");
+            return(-1);
+        }
     }
 
     if(xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam) != NULL) {
         xmlSecTransformUriType enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
-        xmlSecEncCtxGetTransformCtx(encCtx)->enabledUris = enabledUris;
+        if(xmlSecTransformCtxSetEnabledUris(transformCtx, enabledUris) < 0) {
+            fprintf(stderr, "Error: failed to set transform context enabled URIs\n");
+            return(-1);
+        }
         if(enabledUris == xmlSecTransformUriTypeNone) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));

@@ -556,9 +556,9 @@ static void
 xmlSecKeyX509DataValueReset(xmlSecKeyX509DataValuePtr x509Value, int writeMode) {
     xmlSecAssert(x509Value != NULL);
 
-    xmlSecBufferEmpty(&(x509Value->cert));
-    xmlSecBufferEmpty(&(x509Value->crl));
-    xmlSecBufferEmpty(&(x509Value->ski));
+    xmlSecBufferClear(&(x509Value->cert));
+    xmlSecBufferClear(&(x509Value->crl));
+    xmlSecBufferClear(&(x509Value->ski));
 
     if(x509Value->subject != NULL) {
         xmlFree(x509Value->subject);
@@ -579,7 +579,7 @@ xmlSecKeyX509DataValueReset(xmlSecKeyX509DataValuePtr x509Value, int writeMode) 
         xmlFree(x509Value->digestAlgorithm);
         x509Value->digestAlgorithm = NULL;
     }
-    xmlSecBufferEmpty(&(x509Value->digest));
+    xmlSecBufferClear(&(x509Value->digest));
 
 }
 

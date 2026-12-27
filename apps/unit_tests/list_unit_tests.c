@@ -450,7 +450,7 @@ test_ptr_list_empty(void) {
 
     memset(&list, 0, sizeof(list));
 
-    testStart("xmlSecPtrListEmpty");
+    testStart("xmlSecPtrListClear");
     test_list_item_reset_counters();
 
     if(xmlSecPtrListInitialize(&list, &g_xmlSecListTestKlass) < 0) {
@@ -475,13 +475,13 @@ test_ptr_list_empty(void) {
     }
     item2 = NULL;
 
-    xmlSecPtrListEmpty(&list);
+    xmlSecPtrListClear(&list);
     if((list.dataCount != 0) || (list.dataCapacity != 0) || (list.data != NULL)) {
-        testLog("Error: xmlSecPtrListEmpty did not reset list storage\n");
+        testLog("Error: xmlSecPtrListClear did not reset list storage\n");
         goto done;
     }
     if(g_listItemDestroyCount != 2) {
-        testLog("Error: xmlSecPtrListEmpty destroyed %d items instead of 2\n", g_listItemDestroyCount);
+        testLog("Error: xmlSecPtrListClear destroyed %d items instead of 2\n", g_listItemDestroyCount);
         goto done;
     }
 

@@ -141,7 +141,7 @@ void
 xmlSecBufferFinalize(xmlSecBufferPtr buf) {
     xmlSecAssert(buf != NULL);
 
-    xmlSecBufferEmpty(buf);
+    xmlSecBufferClear(buf);
 
     if(buf->data != NULL) {
         xmlFree(buf->data);
@@ -182,7 +182,7 @@ xmlSecBufferIsSecure(xmlSecBufferPtr buf) {
  * @param buf the pointer to buffer object.
  */
 void
-xmlSecBufferEmpty(xmlSecBufferPtr buf) {
+xmlSecBufferClear(xmlSecBufferPtr buf) {
     xmlSecAssert(buf != NULL);
 
     if(buf->data != NULL) {
@@ -205,6 +205,10 @@ xmlSecBufferIsEmpty(xmlSecBufferPtr buf) {
 
 /**
  * @brief Gets pointer to buffer's data.
+ * @details Returns a borrowed pointer to the buffer's data; the caller must
+ * not free it. The pointer becomes invalid when the buffer is cleared,
+ * resized, or destroyed, and writing through it changes the buffer contents
+ * directly (only within #xmlSecBufferGetSize() bytes).
  * @param buf the pointer to buffer object.
  * @return pointer to buffer's data.
  */
@@ -233,7 +237,7 @@ xmlSecBufferSetData(xmlSecBufferPtr buf, const xmlSecByte* data, xmlSecSize size
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2((data != NULL) || (size == 0), -1);
 
-    xmlSecBufferEmpty(buf);
+    xmlSecBufferClear(buf);
 
     if((data != NULL) && (size > 0)) {
         ret = xmlSecBufferSetMaxSize(buf, size);
@@ -718,7 +722,7 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferSetSize", NULL);
             /* wipe buffer */
-            xmlSecBufferEmpty(buf);
+            xmlSecBufferClear(buf);
             goto done;
         }
         res = 0;
@@ -731,7 +735,7 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferSetMaxSize", NULL);
         /* wipe buffer */
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         goto done;
     }
 
@@ -740,7 +744,7 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
     if(ret < 0) {
         xmlSecInternalError("xmlSecBase64Decode_ex", NULL);
         /* wipe the partially-decoded content; the buffer capacity remains unchanged */
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         goto done;
     }
 
@@ -748,7 +752,7 @@ xmlSecBufferBase64NodeContentRead(xmlSecBufferPtr buf, xmlNodePtr node) {
     if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferSetSize", NULL, "size=" XMLSEC_SIZE_FMT, outWritten);
         /* wipe the decoded content; the buffer capacity remains unchanged */
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         goto done;
     }
 
@@ -801,7 +805,7 @@ xmlSecBufferBase64NodeContentReadWithMaxSize(
         if(ret < 0) {
             xmlSecInternalError("xmlSecBufferSetSize", NULL);
             /* wipe buffer */
-            xmlSecBufferEmpty(buf);
+            xmlSecBufferClear(buf);
             goto done;
         }
         res = 0;
@@ -812,7 +816,7 @@ xmlSecBufferBase64NodeContentReadWithMaxSize(
     if(ret < 0) {
         xmlSecInternalError("xmlSecBufferSetMaxSize", NULL);
         /* wipe buffer */
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         goto done;
     }
 
@@ -820,7 +824,7 @@ xmlSecBufferBase64NodeContentReadWithMaxSize(
     if(ret < 0) {
         xmlSecInternalError("xmlSecBase64Decode_ex", NULL);
         /* wipe the partially-decoded content; the buffer capacity remains unchanged */
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         goto done;
     }
 
@@ -828,7 +832,7 @@ xmlSecBufferBase64NodeContentReadWithMaxSize(
     if(ret < 0) {
         xmlSecInternalError2("xmlSecBufferSetSize", NULL, "size=" XMLSEC_SIZE_FMT, outWritten);
         /* wipe the decoded content; the buffer capacity remains unchanged */
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         goto done;
     }
 
@@ -906,7 +910,7 @@ xmlSecBufferHexRead(xmlSecBufferPtr buf, const xmlChar* hexStr) {
     /* trivial case */
     hexStrSize = xmlSecStrlen(hexStr);
     if(hexStrSize == 0) {
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         return(0);
     }
 
@@ -933,7 +937,7 @@ xmlSecBufferHexRead(xmlSecBufferPtr buf, const xmlChar* hexStr) {
         if(!xmlSecIsHex(ch1) || !xmlSecIsHex(ch2)) {
             xmlSecInvalidDataError("Unexpected character (not hex)", NULL);
             /* wipe the partially-decoded content; the buffer capacity remains unchanged */
-            xmlSecBufferEmpty(buf);
+            xmlSecBufferClear(buf);
             return(-1);
         }
         (*data) = xmlSecFromHex2(ch1, ch2);

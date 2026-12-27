@@ -1551,7 +1551,7 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
          * close pushes the partial data into its input buffer, which is
          * harmless here: the whole operation is aborted */
         (void)xmlOutputBufferClose(buf);
-        xmlSecBufferEmpty(&(transform->outBuf));
+        xmlSecBufferClear(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
@@ -1559,7 +1559,7 @@ xmlSecTransformRelationshipPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPt
     ret = xmlOutputBufferClose(buf);
     if(ret < 0) {
         xmlSecXmlError("xmlOutputBufferClose", xmlSecTransformGetName(transform));
-        xmlSecBufferEmpty(&(transform->outBuf));
+        xmlSecBufferClear(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }

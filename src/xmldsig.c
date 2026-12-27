@@ -209,15 +209,77 @@ xmlSecDSigCtxFinalize(xmlSecDSigCtxPtr dsigCtx) {
 }
 
 /**
- * @brief Enables a transform for dsig:Reference processing.
- * @details Enables @p transformId for &lt;dsig:Reference/&gt; elements processing.
+ * @brief Gets the number of &lt;dsig:Reference/&gt; processing contexts in the SignedInfo references list.
+ * @details Read-only: the list is populated during #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the number of &lt;dsig:Reference/&gt; processing contexts in the
+ * dsigCtx-&gt;signedInfoReferences list.
+ */
+xmlSecSize
+xmlSecDSigCtxSignedInfoReferencesGetSize(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, 0);
+
+    return(xmlSecPtrListGetSize(&(dsigCtx->signedInfoReferences)));
+}
+
+/**
+ * @brief Gets a &lt;dsig:Reference/&gt; processing context from the SignedInfo references list by position.
+ * @details The returned context is owned by the dsigCtx; do not destroy it.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param pos the 0-based position of the &lt;dsig:Reference/&gt; processing
+ * context in the dsigCtx-&gt;signedInfoReferences list.
+ * @return the pointer to the &lt;dsig:Reference/&gt; processing context at @p pos
+ * or NULL if @p pos is out of range.
+ */
+xmlSecDSigReferenceCtxPtr
+xmlSecDSigCtxSignedInfoReferencesGetAt(xmlSecDSigCtxPtr dsigCtx, xmlSecSize pos) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return((xmlSecDSigReferenceCtxPtr)xmlSecPtrListGetItem(&(dsigCtx->signedInfoReferences), pos));
+}
+
+/**
+ * @brief Gets the number of &lt;dsig:Reference/&gt; processing contexts in the Manifest references list.
+ * @details Read-only: the list is populated during #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the number of &lt;dsig:Reference/&gt; processing contexts in the
+ * dsigCtx-&gt;manifestReferences list.
+ */
+xmlSecSize
+xmlSecDSigCtxManifestReferencesGetSize(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, 0);
+
+    return(xmlSecPtrListGetSize(&(dsigCtx->manifestReferences)));
+}
+
+/**
+ * @brief Gets a &lt;dsig:Reference/&gt; processing context from the Manifest references list by position.
+ * @details The returned context is owned by the dsigCtx; do not destroy it.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param pos the 0-based position of the &lt;dsig:Reference/&gt; processing
+ * context in the dsigCtx-&gt;manifestReferences list.
+ * @return the pointer to the &lt;dsig:Reference/&gt; processing context at @p pos
+ * or NULL if @p pos is out of range.
+ */
+xmlSecDSigReferenceCtxPtr
+xmlSecDSigCtxManifestReferencesGetAt(xmlSecDSigCtxPtr dsigCtx, xmlSecSize pos) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return((xmlSecDSigReferenceCtxPtr)xmlSecPtrListGetItem(&(dsigCtx->manifestReferences), pos));
+}
+
+/**
+ * @brief Adds a transform to the enabled reference transforms of a Signature context.
+ * @details Adds @p transformId to the per-reference enabled transforms set of
+ * @p dsigCtx (see #xmlSecDSigCtxEnabledReferenceTransformsContains() for the
+ * membership check). Adding the same transform twice is a no-op.
  * Must be called before #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param transformId the transform klass.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
+xmlSecDSigCtxEnabledReferenceTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
     int ret;
 
     xmlSecAssert2(dsigCtx != NULL, -1);
@@ -241,27 +303,197 @@ xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformI
 }
 
 /**
- * @brief Enables a transform for dsig:SignedInfo processing.
- * @details Enables @p transformId for &lt;dsig:SignedInfo/&gt; element processing.
+ * @brief Adds a transform to the enabled signature transforms of a Signature context.
+ * @details Adds @p transformId to the signature-level enabled transforms set of
+ * @p dsigCtx (the local #xmlSecTransformCtx.enabledTransforms set of its
+ * #xmlSecDSigCtx.transformCtx). Adding the same transform twice is a no-op.
+ * These transforms also apply to &lt;dsig:Reference/&gt; processing unless a
+ * per-reference enabled transforms set is configured (see
+ * #xmlSecDSigCtxEnabledReferenceTransformsAdd()).
  * Must be called before #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param transformId the transform klass.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecDSigCtxEnableSignatureTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
+xmlSecDSigCtxEnabledSignatureTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
     xmlSecAssert2(dsigCtx != NULL, -1);
     xmlSecAssert2(dsigCtx->status == xmlSecDSigStatusUnknown, -1);
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
-    return(xmlSecTransformCtxAddEnabledTransform(&(dsigCtx->transformCtx), transformId));
+    return(xmlSecTransformCtxEnabledTransformsAdd(&(dsigCtx->transformCtx), transformId));
+}
+
+/**
+ * @brief Checks whether a transform is in the enabled signature transforms set.
+ * @details Returns 1 only if @p transformId was explicitly added to the
+ * signature-level enabled transforms set of @p dsigCtx (see
+ * #xmlSecDSigCtxEnabledSignatureTransformsAdd()), 0 otherwise (including
+ * when no signature-level transforms were enabled). This function only
+ * operates on the local signature-level set of @p dsigCtx (the
+ * #xmlSecTransformCtx.enabledTransforms set of its #xmlSecDSigCtx.transformCtx):
+ * it does not check the per-reference enabled transforms set (see
+ * #xmlSecDSigCtxEnabledReferenceTransformsContains()) and does not apply
+ * the default rule that an empty set enables all transforms during
+ * processing.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param transformId the transform klass to check.
+ * @return 1 if the transform is present, 0 if it is not present, or a
+ * negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxEnabledSignatureTransformsContains(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
+
+    return(xmlSecTransformCtxEnabledTransformsContains(&(dsigCtx->transformCtx), transformId));
+}
+
+/**
+ * @brief Clears the enabled signature transforms set.
+ * @details Removes all explicitly enabled signature-level transforms from
+ * @p dsigCtx (see #xmlSecDSigCtxEnabledSignatureTransformsAdd()); afterwards
+ * #xmlSecDSigCtxEnabledSignatureTransformsContains() returns 0 and
+ * #xmlSecDSigCtxEnabledSignatureTransformsGetAll() returns an empty array
+ * for @p dsigCtx. Only the local signature-level set is cleared: the
+ * per-reference enabled transforms set (see
+ * #xmlSecDSigCtxEnabledReferenceTransformsAdd()) is not affected. The
+ * transform klasses are static objects and are not destroyed (the set does
+ * not own them). Must be called before #xmlSecDSigCtxSign or
+ * #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ */
+void
+xmlSecDSigCtxEnabledSignatureTransformsClear(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert(dsigCtx != NULL);
+    xmlSecAssert(dsigCtx->status == xmlSecDSigStatusUnknown);
+
+    xmlSecTransformCtxEnabledTransformsClear(&(dsigCtx->transformCtx));
+}
+
+/**
+ * @brief Gets the NULL terminated array of all explicitly enabled signature transforms.
+ * @details Returns the NULL terminated array of the transform klasses
+ * explicitly added with #xmlSecDSigCtxEnabledSignatureTransformsAdd() in
+ * unspecified order; an empty array (only the NULL terminator) is returned
+ * when no signature-level transforms were explicitly enabled. Only the
+ * local signature-level set is returned: per-reference enabled transforms
+ * (see #xmlSecDSigCtxEnabledReferenceTransformsAdd()) are not included.
+ * The transform klasses are static objects and must not be freed; the
+ * caller is responsible for deallocating the returned array with
+ * xmlFree() function.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the NULL terminated array of all explicitly enabled
+ * signature transform klasses, or NULL if an error occurs.
+ */
+xmlSecTransformId*
+xmlSecDSigCtxEnabledSignatureTransformsGetAll(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(xmlSecTransformCtxEnabledTransformsGetAll(&(dsigCtx->transformCtx)));
+}
+
+/**
+ * @brief Checks whether a transform is in the enabled reference transforms set.
+ * @details Returns 1 if @p transformId is present in the per-reference enabled
+ * transforms set of @p dsigCtx (see
+ * #xmlSecDSigCtxEnabledReferenceTransformsAdd()), 0 otherwise. Only the local
+ * per-reference set is checked: this function returns 0 when no per-reference
+ * transforms were enabled and does not check the signature-level enabled
+ * transforms (see #xmlSecDSigCtxEnabledSignatureTransformsAdd()).
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param transformId the transform klass to check.
+ * @return 1 if the transform is present, 0 if it is not present or no
+ * per-reference transforms were enabled, or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxEnabledReferenceTransformsContains(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId transformId) {
+    int ret;
+
+    xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
+
+    if(dsigCtx->enabledReferenceTransforms == NULL) {
+        return(0);
+    }
+    ret = xmlSecPtrHashSetContains(dsigCtx->enabledReferenceTransforms, (xmlSecPtr)transformId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetContains", xmlSecTransformKlassGetName(transformId));
+        return(-1);
+    }
+    return(ret);
+}
+
+/**
+ * @brief Clears the enabled reference transforms set.
+ * @details Removes all explicitly enabled per-reference transforms from
+ * @p dsigCtx (see #xmlSecDSigCtxEnabledReferenceTransformsAdd()); after this
+ * call no per-reference transforms are explicitly enabled (see
+ * #xmlSecDSigCtxEnabledReferenceTransformsContains()). Reference processing
+ * then falls back to the signature-level enabled transforms, if any (see
+ * #xmlSecDSigCtxEnabledSignatureTransformsAdd()). The set itself is kept
+ * (only its contents are cleared with #xmlSecPtrHashSetClear()), and the
+ * transform klasses are static objects and are not destroyed (the set does
+ * not own them). Must be called before #xmlSecDSigCtxSign or
+ * #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ */
+void
+xmlSecDSigCtxEnabledReferenceTransformsClear(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert(dsigCtx != NULL);
+    xmlSecAssert(dsigCtx->status == xmlSecDSigStatusUnknown);
+
+    if(dsigCtx->enabledReferenceTransforms != NULL) {
+        xmlSecPtrHashSetClear(dsigCtx->enabledReferenceTransforms);
+    }
+}
+
+/**
+ * @brief Gets the NULL terminated array of all explicitly enabled reference transforms.
+ * @details Returns the NULL terminated array of the transform klasses
+ * explicitly added with #xmlSecDSigCtxEnabledReferenceTransformsAdd() in
+ * unspecified order; an empty array (only the NULL terminator) is returned
+ * when no per-reference transforms were explicitly enabled (an empty array
+ * does not mean all transforms are allowed). Only the local per-reference set
+ * is returned: signature-level enabled transforms (see
+ * #xmlSecDSigCtxEnabledSignatureTransformsAdd()) are not included. The
+ * transform klasses are static objects and must not be freed; the caller is
+ * responsible for deallocating the returned array with xmlFree() function.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the NULL terminated array of all explicitly enabled
+ * reference transform klasses, or NULL if an error occurs.
+ */
+xmlSecTransformId*
+xmlSecDSigCtxEnabledReferenceTransformsGetAll(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecPtr* items;
+
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    if(dsigCtx->enabledReferenceTransforms == NULL) {
+        items = (xmlSecPtr*)xmlMalloc(sizeof(xmlSecPtr));
+        if(items == NULL) {
+            xmlSecMallocError(sizeof(xmlSecPtr), NULL);
+            return(NULL);
+        }
+        items[0] = NULL;
+        return((xmlSecTransformId*)items);
+    }
+
+    items = xmlSecPtrHashSetGetAll(dsigCtx->enabledReferenceTransforms);
+    if(items == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetGetAll", NULL);
+        return(NULL);
+    }
+    return((xmlSecTransformId*)items);
 }
 
 /**
  * @brief Gets the pre-signature buffer for the SignedInfo element.
  * @details Gets pointer to the buffer with serialized &lt;dsig:SignedInfo/&gt; element
  * just before signature calculation (valid if and only if
- * #XMLSEC_DSIG_FLAGS_STORE_SIGNATURE context flag is set).
+ * #XMLSEC_DSIG_FLAGS_STORE_SIGNATURE context flag is set). The returned
+ * buffer is owned by @p dsigCtx; do not destroy it, and treat it as
+ * read-only: modifying it changes the stored SignedInfo snapshot.
  *
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @return the pointer to the pre-signature buffer or NULL if an error occurs.
@@ -1469,7 +1701,9 @@ xmlSecDSigReferenceCtxFinalize(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
  * @details Gets the results of &lt;dsig:Reference/&gt; node processing just before digesting
  * (valid only if #XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES or
  * #XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES flags of signature context
- * are set).
+ * are set). The returned buffer is owned by @p dsigRefCtx; do not destroy
+ * it, and treat it as read-only: modifying it changes the stored digest
+ * input snapshot.
  *
  * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
  * @return pointer to the buffer or NULL if an error occurs.

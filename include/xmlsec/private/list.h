@@ -15,14 +15,88 @@
 #endif /* XMLSEC_PRIVATE */
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
+#include <stdio.h>
+
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/exports.h>
 #include <xmlsec/buffer.h>
-#include <xmlsec/list.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
+
+/**
+ * @brief Compares two list items.
+ * @details A comparison function used by #xmlSecPtrListSort.
+ * @param item1 the first list item.
+ * @param item2 the second list item.
+ * @return a value less than zero, zero, or greater than zero depending on
+ * whether @p item1 should sort before, is equal to, or should sort after
+ * @p item2, respectively.
+ */
+typedef int                     (*xmlSecPtrListCompareMethod) (xmlSecPtr item1,
+                                                               xmlSecPtr item2);
+
+/**
+ * @brief Pointer to xmlSecPtrListKlass.
+ */
+typedef const struct _xmlSecPtrListKlass    *xmlSecPtrListId;
+
+/**
+ * @brief Pointer to xmlSecPtrList.
+ */
+typedef struct _xmlSecPtrList               *xmlSecPtrListPtr;
+
+
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecPtrListCreate             (xmlSecPtrListId id);
+XMLSEC_EXPORT void              xmlSecPtrListDestroy            (xmlSecPtrListPtr list);
+XMLSEC_EXPORT void              xmlSecPtrListClear              (xmlSecPtrListPtr list);
+XMLSEC_EXPORT int               xmlSecPtrListCopy               (xmlSecPtrListPtr dst,
+                                                                 xmlSecPtrListPtr src);
+XMLSEC_EXPORT int               xmlSecPtrListCopyAndReplace     (xmlSecPtrListPtr dst,
+                                                                 xmlSecPtrListPtr src);
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecPtrListDuplicate          (xmlSecPtrListPtr list);
+
+XMLSEC_EXPORT xmlSecSize        xmlSecPtrListGetSize            (xmlSecPtrListPtr list);
+XMLSEC_EXPORT xmlSecPtr         xmlSecPtrListGetItem            (xmlSecPtrListPtr list,
+                                                                 xmlSecSize pos);
+XMLSEC_EXPORT xmlSecPtr*        xmlSecPtrListGetAll             (xmlSecPtrListPtr list);
+
+XMLSEC_EXPORT xmlSecAllocMode   xmlSecPtrListGetAllocMode       (xmlSecPtrListPtr list);
+XMLSEC_EXPORT int               xmlSecPtrListSetAllocMode       (xmlSecPtrListPtr list,
+                                                                 xmlSecAllocMode allocMode);
+XMLSEC_EXPORT int               xmlSecPtrListAdd                (xmlSecPtrListPtr list,
+                                                                 xmlSecPtr item);
+XMLSEC_EXPORT int               xmlSecPtrListInsert             (xmlSecPtrListPtr list,
+                                                                 xmlSecPtr item,
+                                                                 xmlSecSize pos);
+XMLSEC_EXPORT int               xmlSecPtrListSet                (xmlSecPtrListPtr list,
+                                                                 xmlSecPtr item,
+                                                                 xmlSecSize pos);
+XMLSEC_EXPORT int               xmlSecPtrListRemove             (xmlSecPtrListPtr list,
+                                                                 xmlSecSize pos);
+XMLSEC_EXPORT xmlSecPtr         xmlSecPtrListRemoveAndReturn    (xmlSecPtrListPtr list,
+                                                                 xmlSecSize pos);
+XMLSEC_EXPORT xmlSecPtr         xmlSecPtrListPopLast            (xmlSecPtrListPtr list);
+XMLSEC_EXPORT int               xmlSecPtrListSort               (xmlSecPtrListPtr list,
+                                                                 xmlSecPtrListCompareMethod compare);
+XMLSEC_EXPORT void              xmlSecPtrListDebugDump          (xmlSecPtrListPtr list,
+                                                                 FILE* output);
+XMLSEC_EXPORT void              xmlSecPtrListDebugXmlDump       (xmlSecPtrListPtr list,
+                                                                 FILE* output);
+
+
+/******************************************************************************
+ *
+ * xmlSecStringListKlass
+ *
+ *****************************************************************************/
+/**
+ * @brief Strings list klass.
+ */
+#define xmlSecStringListId      xmlSecStringListGetKlass()
+XMLSEC_EXPORT xmlSecPtrListId   xmlSecStringListGetKlass        (void);
+
 
 #ifndef XMLSEC_PTR_LIST_GROW_MIN_SIZE_DELTA
 /**
@@ -65,7 +139,7 @@ XMLSEC_EXPORT void              xmlSecPtrListFinalize           (xmlSecPtrListPt
  * @param list the pointer to list.
  */
 #define xmlSecPtrListGetName(list) \
-        (((list) != NULL) ? xmlSecPtrListKlassGetName((list)->id) : NULL)
+    (((list) != NULL) ? xmlSecPtrListKlassGetName((list)->id) : NULL)
 
 /**
  * @brief Macro. Returns 1 if @p list is valid.
@@ -74,7 +148,17 @@ XMLSEC_EXPORT void              xmlSecPtrListFinalize           (xmlSecPtrListPt
  * @param list the pointer to list.
  */
 #define xmlSecPtrListIsValid(list) \
-        ((( list ) != NULL) && ((( list )->id) != NULL))
+    ((( list ) != NULL) && ((( list )->id) != NULL))
+
+/**
+ * @brief Macro. Returns 1 if @p list data is valid.
+ * @details Macro. Returns 1 if @p list is not NULL and @p list data is not
+ * NULL or @p list->dataCount is zero, or 0 otherwise.
+ * @param list the pointer to list.
+ */
+#define xmlSecPtrListDataIsValid(list) \
+   ((( list ) != NULL) && ((( list )->dataCount == 0) || (( list )->data != NULL)))
+
 /**
  * @brief Macro. Returns 1 if @p list's id equals @p listId.
  * @details Macro. Returns 1 if @p list is valid and @p list's id is equal to @p listId.

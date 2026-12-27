@@ -645,7 +645,7 @@ xmlSecNssMLKEMProcess(xmlSecTransformPtr transform, xmlSecTransformCtxPtr transf
     }
 
     /* the input has been consumed */
-    xmlSecBufferEmpty(in);
+    xmlSecBufferClear(in);
 
     /*
      * Truncate the shared secret to the expected content-decryption key size

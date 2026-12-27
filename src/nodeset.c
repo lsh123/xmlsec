@@ -396,7 +396,7 @@ xmlSecNodeSetMaterializedSeedNsAdd(xmlSecPtrHashMapPtr map, xmlNodePtr node) {
     return(0);
 }
 
-/* The context for the xmlSecPtrHashMapGetAll() callback that looks for a
+/* The context for the xmlSecPtrHashMapGetMulti() callback that looks for a
  * seed namespace node matching the namespace node being checked. */
 typedef struct {
     xmlNsPtr      nsToCheck;  /**< the namespace node being checked. */
@@ -404,7 +404,7 @@ typedef struct {
     int           found;  /**< set to 1 when a matching seed namespace node is found. */
 } xmlSecNodeSetSeedNsCheckCtx;
 
-/* The xmlSecPtrHashMapGetAll() callback that checks a seed namespace node
+/* The xmlSecPtrHashMapGetMulti() callback that checks a seed namespace node
  * from the nset->materializedSeedNsNodes hash map against the namespace
  * node being checked: the seed must be hosted on the same element and have
  * the same prefix and namespace URI (the same check as
@@ -427,18 +427,18 @@ xmlSecNodeSetSeedNsCheckCallback(xmlSecPtr value, void* callbackCtx) {
      * the hosting element; this is a libxml2 hack! check xpath.c for
      * details) */
     if((xmlNodePtr)ns->next != ctx->hostingNode) {
-        return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+        return(XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE);
     }
     if(xmlStrEqual(ns->prefix, ctx->nsToCheck->prefix) == 0) {
-        return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+        return(XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE);
     }
     if(xmlStrEqual(ns->href, ctx->nsToCheck->href) == 0) {
-        return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+        return(XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE);
     }
 
     /* found! */
     ctx->found = 1;
-    return(XMLSEC_PTR_HASH_MAP_GET_ALL_STOP);
+    return(XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP);
 }
 
 /* Checks @p node (a namespace node) against the seed namespace nodes in the
@@ -473,10 +473,10 @@ xmlSecNodeSetCheckSeedNsNodes(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr
         return(-1);
     }
 
-    ret = xmlSecPtrHashMapGetAll(nset->materializedSeedNsNodes, key,
+    ret = xmlSecPtrHashMapGetMulti(nset->materializedSeedNsNodes, key,
         xmlSecNodeSetSeedNsCheckCallback, &ctx);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrHashMapGetAll", NULL);
+        xmlSecInternalError("xmlSecPtrHashMapGetMulti", NULL);
         return(-1);
     }
 

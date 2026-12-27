@@ -533,9 +533,9 @@ xmlSecMSCryptoKeysStoreFindKey(xmlSecKeyStorePtr store, const xmlChar* name,
         data = NULL;
 
 #ifndef XMLSEC_NO_X509
-        ret = xmlSecKeyAdoptData(key, x509Data);
+        ret = xmlSecKeyDataListAdopt(key, x509Data);
         if (ret < 0) {
-            xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyStoreGetName(store));
+            xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyStoreGetName(store));
             goto done;
         }
         x509Data = NULL;

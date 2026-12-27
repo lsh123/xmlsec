@@ -1270,9 +1270,9 @@ xmlSecNssAppKeyCertLoadSECItem(xmlSecKeyPtr key, SECItem* secItem, xmlSecKeyData
     xmlSecAssert2(cert != NULL, -1);
 
     /* add cert to the key */
-    x509Data = xmlSecKeyEnsureData(key, xmlSecNssKeyDataX509Id);
+    x509Data = xmlSecKeyDataListEnsure(key, xmlSecNssKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData(xmlSecNssKeyDataX509Id)", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecNssKeyDataX509Id)", NULL);
         goto done;
     }
 
@@ -1644,9 +1644,9 @@ xmlSecNssAppPkcs12LoadSECItem(
     }
     keyValueData = NULL; /* owned by key now */
 
-    ret = xmlSecKeyAdoptData(key, x509Data);
+    ret = xmlSecKeyDataListAdopt(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListAdopt", NULL);
         goto done;
     }
     x509Data = NULL; /* owned by key now */
@@ -1785,9 +1785,9 @@ xmlSecNssAppKeyFromCertLoadSECItem(SECItem* secItem, xmlSecKeyDataFormat format)
     keyData = NULL; /* owned by key now */
 
     /* create cert data put key's cert into it */
-    certData = xmlSecKeyEnsureData(key, xmlSecNssKeyDataX509Id);
+    certData = xmlSecKeyDataListEnsure(key, xmlSecNssKeyDataX509Id);
     if(certData == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
         goto done;
     }
     ret = xmlSecNssKeyDataX509AdoptKeyCert(certData, cert);
@@ -1951,9 +1951,9 @@ xmlSecNssAppKeysMngrCertLoadSECItem(
         break;
     }
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecNssX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecNssX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecNssX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecNssX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2018,9 +2018,9 @@ xmlSecNssAppKeysMngrCrlLoad(xmlSecKeysMngrPtr mngr, const char *filename, xmlSec
     xmlSecAssert2(filename != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecNssX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecNssX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecNssX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecNssX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2089,9 +2089,9 @@ xmlSecNssAppKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *filenam
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     /* Get X509 store from keys manager */
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecNssX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecNssX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecNssX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecNssX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2175,9 +2175,9 @@ xmlSecNssAppKeysMngrCrlLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte* data
     xmlSecAssert2(data != NULL, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecNssX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecNssX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecNssX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecNssX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2318,9 +2318,9 @@ xmlSecNssAppDefaultKeysMngrVerifyKey(xmlSecKeysMngrPtr mngr, xmlSecKeyPtr key, x
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecNssX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecNssX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecNssX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecNssX509StoreId)", NULL);
         return(-1);
     }
 

@@ -442,7 +442,7 @@ xmlSecMSCngMLKEMEncapsulate(xmlSecMSCngMLKEMCtxPtr ctx, xmlSecBufferPtr cipherTe
 
 done:
     if(res < 0) {
-        xmlSecBufferEmpty(cipherTextOut);
+        xmlSecBufferClear(cipherTextOut);
     }
     xmlSecBufferFinalize(&ssBuf);
     return(res);
@@ -645,7 +645,7 @@ xmlSecMSCngMLKEMProcess(xmlSecTransformPtr transform, xmlSecTransformCtxPtr tran
     }
 
     /* the input has been consumed */
-    xmlSecBufferEmpty(in);
+    xmlSecBufferClear(in);
 
     /*
      * Truncate the shared secret to the expected content-decryption key size

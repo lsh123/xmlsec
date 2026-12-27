@@ -224,7 +224,7 @@ xmlSecIOShutdown(void) {
 void
 xmlSecIOCleanupCallbacks(void) {
     if(xmlSecPtrListIsValid(&xmlSecAllIOCallbacks)) {
-        xmlSecPtrListEmpty(&xmlSecAllIOCallbacks);
+        xmlSecPtrListClear(&xmlSecAllIOCallbacks);
     }
 }
 

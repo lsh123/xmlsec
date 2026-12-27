@@ -308,7 +308,7 @@ xmlSecMSCngKeyDataSetDhQ(xmlSecKeyDataPtr data, const xmlSecByte* q, DWORD qLen)
     xmlSecAssert2(ctx != NULL, -1);
 
     if((q == NULL) || (qLen == 0)) {
-        xmlSecBufferEmpty(&(ctx->dhQ));
+        xmlSecBufferClear(&(ctx->dhQ));
         return(0);
     }
 

@@ -79,7 +79,7 @@ static int
 test_ptr_hash_map_count_value(xmlSecPtr value, xmlSecPtr ctx) {
     (void)value;
     ++*(xmlSecSize*)ctx;
-    return(XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE);
+    return(XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE);
 }
 
 /* counts visited values in *ctx and stops after the first one */
@@ -87,7 +87,7 @@ static int
 test_ptr_hash_map_stop_value(xmlSecPtr value, xmlSecPtr ctx) {
     (void)value;
     ++*(xmlSecSize*)ctx;
-    return(XMLSEC_PTR_HASH_MAP_GET_ALL_STOP);
+    return(XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP);
 }
 
 /* counts visited values in *ctx and reports an error on the first one */
@@ -117,7 +117,7 @@ test_ptr_hash_map_get_all_matches_ints(xmlSecPtrHashMapPtr map, xmlSecPtr key,
     if(xmlSecPtrListInitialize(&values, &test_ptr_hash_map_list_klass) < 0) {
         return(0);
     }
-    ret = xmlSecPtrHashMapGetAll(map, key, test_ptr_hash_map_collect_value, (xmlSecPtr)&values);
+    ret = xmlSecPtrHashMapGetMulti(map, key, test_ptr_hash_map_collect_value, (xmlSecPtr)&values);
     if(ret != ((expectedCount == 0) ? 0 : 1)) {
         xmlSecPtrListFinalize(&values);
         return(0);
@@ -486,24 +486,24 @@ test_ptr_hash_map_null_arguments(void) {
         testLog("Error: xmlSecPtrHashMapContains(map, NULL) should return -1\n");
         goto done;
     }
-    if(xmlSecPtrHashMapGetAll(NULL, (xmlSecPtr)&key, test_ptr_hash_map_collect_value, (xmlSecPtr)&values) != -1) {
-        testLog("Error: xmlSecPtrHashMapGetAll(NULL, key, callback, ctx) should return -1\n");
+    if(xmlSecPtrHashMapGetMulti(NULL, (xmlSecPtr)&key, test_ptr_hash_map_collect_value, (xmlSecPtr)&values) != -1) {
+        testLog("Error: xmlSecPtrHashMapGetMulti(NULL, key, callback, ctx) should return -1\n");
         goto done;
     }
-    if(xmlSecPtrHashMapGetAll(&map, NULL, test_ptr_hash_map_collect_value, (xmlSecPtr)&values) != -1) {
-        testLog("Error: xmlSecPtrHashMapGetAll(map, NULL, callback, ctx) should return -1\n");
+    if(xmlSecPtrHashMapGetMulti(&map, NULL, test_ptr_hash_map_collect_value, (xmlSecPtr)&values) != -1) {
+        testLog("Error: xmlSecPtrHashMapGetMulti(map, NULL, callback, ctx) should return -1\n");
         goto done;
     }
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&key, NULL, NULL) != -1) {
-        testLog("Error: xmlSecPtrHashMapGetAll(map, key, NULL, ctx) should return -1\n");
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&key, NULL, NULL) != -1) {
+        testLog("Error: xmlSecPtrHashMapGetMulti(map, key, NULL, ctx) should return -1\n");
         goto done;
     }
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&key, test_ptr_hash_map_collect_value, (xmlSecPtr)&values) != 0) {
-        testLog("Error: xmlSecPtrHashMapGetAll on an absent key should return 0\n");
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&key, test_ptr_hash_map_collect_value, (xmlSecPtr)&values) != 0) {
+        testLog("Error: xmlSecPtrHashMapGetMulti on an absent key should return 0\n");
         goto done;
     }
     if(xmlSecPtrListGetSize(&values) != 0) {
-        testLog("Error: xmlSecPtrHashMapGetAll on an absent key added values\n");
+        testLog("Error: xmlSecPtrHashMapGetMulti on an absent key added values\n");
         goto done;
     }
     /* void entry points assert on NULL and return without crashing */
@@ -1002,7 +1002,7 @@ test_ptr_hash_map_multi_set_appends(void) {
     }
     /* GetAll returns every value stored for the key */
     if(!test_ptr_hash_map_get_all_matches_ints(&map, (xmlSecPtr)&key, values, 3)) {
-        testLog("Error: multi-value xmlSecPtrHashMapGetAll did not return all values\n");
+        testLog("Error: multi-value xmlSecPtrHashMapGetMulti did not return all values\n");
         goto done;
     }
     if(xmlSecPtrHashMapContains(&map, (xmlSecPtr)&key) != 1) {
@@ -1059,11 +1059,11 @@ test_ptr_hash_map_multi_distinct_keys(void) {
     }
     /* each key returns its own values */
     if(!test_ptr_hash_map_get_all_matches_ints(&map, (xmlSecPtr)&keys[0], &values[0], 2)) {
-        testLog("Error: multi-value xmlSecPtrHashMapGetAll missed values of keys[0]\n");
+        testLog("Error: multi-value xmlSecPtrHashMapGetMulti missed values of keys[0]\n");
         goto done;
     }
     if(!test_ptr_hash_map_get_all_matches_ints(&map, (xmlSecPtr)&keys[1], &values[2], 3)) {
-        testLog("Error: multi-value xmlSecPtrHashMapGetAll missed values of keys[1]\n");
+        testLog("Error: multi-value xmlSecPtrHashMapGetMulti missed values of keys[1]\n");
         goto done;
     }
     /* Get returns one of the values stored for each key */
@@ -1202,7 +1202,7 @@ test_ptr_hash_map_multi_many_values_one_key(void) {
     /* GetAll returns every stored value (growth may reorder the pairs
      * within the probe chain) */
     if(!test_ptr_hash_map_get_all_matches_ints(&map, (xmlSecPtr)&key, values, 200)) {
-        testLog("Error: multi-value xmlSecPtrHashMapGetAll did not return all 200 values\n");
+        testLog("Error: multi-value xmlSecPtrHashMapGetMulti did not return all 200 values\n");
         goto done;
     }
     /* Get returns one of the stored values */
@@ -1301,7 +1301,7 @@ test_ptr_hash_map_get_all_callback(void) {
 
     memset(&map, 0, sizeof(map));
 
-    testStart("xmlSecPtrHashMapGetAll callback iteration, early stop, and error");
+    testStart("xmlSecPtrHashMapGetMulti callback iteration, early stop, and error");
 
     if(xmlSecPtrHashMapInitializeEx(&map, NULL, NULL, XMLSEC_PTR_HASH_MAP_FLAGS_MULTI) < 0) {
         testLog("Error: xmlSecPtrHashMapInitializeEx with the multi-value flag failed\n");
@@ -1317,40 +1317,40 @@ test_ptr_hash_map_get_all_callback(void) {
     /* stopping after the first value visits exactly one value but
      * still reports the key as present */
     calls = 0;
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&key, test_ptr_hash_map_stop_value, (xmlSecPtr)&calls) != 1 ||
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&key, test_ptr_hash_map_stop_value, (xmlSecPtr)&calls) != 1 ||
        (calls != 1)) {
-        testLog("Error: xmlSecPtrHashMapGetAll early stop should return 1 after one call, got calls="
+        testLog("Error: xmlSecPtrHashMapGetMulti early stop should return 1 after one call, got calls="
             XMLSEC_SIZE_FMT "\n", calls);
         goto done;
     }
     /* a negative callback return stops iteration with an error */
     calls = 0;
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&key, test_ptr_hash_map_error_value, (xmlSecPtr)&calls) != -1 ||
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&key, test_ptr_hash_map_error_value, (xmlSecPtr)&calls) != -1 ||
        (calls != 1)) {
-        testLog("Error: xmlSecPtrHashMapGetAll callback error should return -1 after one call, got calls="
+        testLog("Error: xmlSecPtrHashMapGetMulti callback error should return -1 after one call, got calls="
             XMLSEC_SIZE_FMT "\n", calls);
         goto done;
     }
     /* an invalid positive callback return is an error */
     calls = 0;
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&key, test_ptr_hash_map_invalid_value, (xmlSecPtr)&calls) != -1 ||
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&key, test_ptr_hash_map_invalid_value, (xmlSecPtr)&calls) != -1 ||
        (calls != 1)) {
-        testLog("Error: xmlSecPtrHashMapGetAll callback invalid return should return -1 after one call, got calls="
+        testLog("Error: xmlSecPtrHashMapGetMulti callback invalid return should return -1 after one call, got calls="
             XMLSEC_SIZE_FMT "\n", calls);
         goto done;
     }
     /* an absent key never invokes the callback and returns 0 */
     calls = 0;
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&absentKey, test_ptr_hash_map_count_value, (xmlSecPtr)&calls) != 0 ||
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&absentKey, test_ptr_hash_map_count_value, (xmlSecPtr)&calls) != 0 ||
        (calls != 0)) {
-        testLog("Error: xmlSecPtrHashMapGetAll on an absent key should return 0 without invoking the callback\n");
+        testLog("Error: xmlSecPtrHashMapGetMulti on an absent key should return 0 without invoking the callback\n");
         goto done;
     }
     /* a full iteration visits every value exactly once */
     calls = 0;
-    if(xmlSecPtrHashMapGetAll(&map, (xmlSecPtr)&key, test_ptr_hash_map_count_value, (xmlSecPtr)&calls) != 1 ||
+    if(xmlSecPtrHashMapGetMulti(&map, (xmlSecPtr)&key, test_ptr_hash_map_count_value, (xmlSecPtr)&calls) != 1 ||
        (calls != 3)) {
-        testLog("Error: xmlSecPtrHashMapGetAll should visit all 3 values, got calls=" XMLSEC_SIZE_FMT "\n", calls);
+        testLog("Error: xmlSecPtrHashMapGetMulti should visit all 3 values, got calls=" XMLSEC_SIZE_FMT "\n", calls);
         goto done;
     }
 

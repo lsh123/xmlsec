@@ -453,9 +453,9 @@ xmlSecGnuTLSAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSe
     }
 
     /* add cert to key */
-    x509Data = xmlSecKeyEnsureData(key, xmlSecGnuTLSKeyDataX509Id);
+    x509Data = xmlSecKeyDataListEnsure(key, xmlSecGnuTLSKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
         goto done;
     }
 
@@ -653,9 +653,9 @@ xmlSecGnuTLSAppPkcs12LoadMemory(
         }
 
         /* set in the key */
-        ret = xmlSecKeyAdoptData(key, x509Data);
+        ret = xmlSecKeyDataListAdopt(key, x509Data);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyAdoptData",
+            xmlSecInternalError("xmlSecKeyDataListAdopt",
                                 xmlSecKeyDataGetName(x509Data));
             goto done;
         }
@@ -1007,9 +1007,9 @@ xmlSecGnuTLSAppKeyFromCertLoadMemory(const xmlSecByte* data, xmlSecSize dataSize
     keyData = NULL; /* owned by key now */
 
     /* create x509 data and add key cert */
-    x509Data = xmlSecKeyEnsureData(key, xmlSecGnuTLSKeyDataX509Id);
+    x509Data = xmlSecKeyDataListEnsure(key, xmlSecGnuTLSKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
         goto done;
     }
     ret = xmlSecGnuTLSKeyDataX509AdoptKeyCert(x509Data, cert);
@@ -1141,9 +1141,9 @@ xmlSecGnuTLSAppKeysMngrCertLoadMemory(
         break;
     }
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecGnuTLSX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecGnuTLSX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecGnuTLSX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecGnuTLSX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1250,9 +1250,9 @@ xmlSecGnuTLSAppKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *file
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     /* Get X509 store from keys manager */
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecGnuTLSX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecGnuTLSX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecGnuTLSX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecGnuTLSX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1344,9 +1344,9 @@ xmlSecGnuTLSAppKeysMngrCrlLoadMemory(xmlSecKeysMngrPtr mngr,
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecGnuTLSX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecGnuTLSX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecGnuTLSX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecGnuTLSX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1464,9 +1464,9 @@ xmlSecGnuTLSAppDefaultKeysMngrVerifyKey(xmlSecKeysMngrPtr mngr, xmlSecKeyPtr key
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecGnuTLSX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecGnuTLSX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecGnuTLSX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecGnuTLSX509StoreId)", NULL);
         return(-1);
     }
 

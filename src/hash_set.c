@@ -414,6 +414,28 @@ xmlSecPtrHashSetAdd(xmlSecPtrHashSetPtr set, xmlSecPtr ptr) {
 }
 
 /**
+ * @brief Clears the hash set.
+ * @details Removes all pointers from @p set and releases the hash table: the
+ * capacity grown by earlier #xmlSecPtrHashSetAdd() calls is discarded and the
+ * stored pointers are erased along with it, which is deliberate for a security
+ * library. The set does not own the pointers and does not free them. The set
+ * remains initialized and usable (the callbacks, flags and allocation mode
+ * are preserved).
+ * @param set the pointer to the hash set.
+ */
+void
+xmlSecPtrHashSetClear(xmlSecPtrHashSetPtr set) {
+    xmlSecAssert(set != NULL);
+
+    if(set->data != NULL) {
+        xmlFree(set->data);
+        set->data = NULL;
+    }
+    set->size = 0;
+    set->count = 0;
+}
+
+/**
  * @brief Checks whether @p ptr is in the hash set.
  * @param set the pointer to the hash set.
  * @param ptr the pointer to look up.
@@ -461,6 +483,49 @@ xmlSecPtrHashSetGetSize(xmlSecPtrHashSetPtr set) {
 int
 xmlSecPtrHashSetIsEmpty(xmlSecPtrHashSetPtr set) {
     return(((set == NULL) || (set->count == 0)) ? 1 : 0);
+}
+
+/**
+ * @brief Gets the NULL terminated array of all pointers in the @p set.
+ * @details Returns the NULL terminated array of all pointers stored in @p set
+ * in unspecified order (the hash table slots order); the pointers themselves
+ * are not copied or duplicated. The caller is responsible for deallocating
+ * the returned array with xmlFree() function.
+ * @param set the pointer to the hash set.
+ * @return the pointer to the NULL terminated array of all pointers in @p set
+ * (an array with only the NULL terminator if @p set is empty), or NULL if an
+ * error occurs.
+ */
+xmlSecPtr*
+xmlSecPtrHashSetGetAll(xmlSecPtrHashSetPtr set) {
+    xmlSecSize ii, jj;
+    xmlSecPtr* res;
+
+    xmlSecAssert2(set != NULL, NULL);
+    xmlSecAssert2((set->size == 0) || (set->data != NULL), NULL);
+
+    /* the result needs count + 1 slots: guard both the + 1 and the
+     * sizeof(xmlSecPtr) multiplication against overflow */
+    if(set->count >= (XMLSEC_SIZE_MAX / sizeof(xmlSecPtr))) {
+        xmlSecInvalidSizeMoreThanError("hash set size", set->count,
+            (XMLSEC_SIZE_MAX / sizeof(xmlSecPtr)) - 1, NULL);
+        return(NULL);
+    }
+    res = (xmlSecPtr*)xmlMalloc(sizeof(xmlSecPtr) * (set->count + 1));
+    if(res == NULL) {
+        xmlSecMallocError(sizeof(xmlSecPtr) * (set->count + 1), NULL);
+        return(NULL);
+    }
+    for(ii = jj = 0; ii < set->size; ++ii) {
+        if(set->data[ii] == NULL) {
+            continue;
+        }
+        res[jj++] = set->data[ii];
+    }
+    res[jj] = NULL; /* NULL terminated */
+
+    /* done */
+    return(res);
 }
 
 /**

@@ -642,13 +642,13 @@ xmlSecNssX509StoreVerifyKey(
     xmlSecAssert2(ctx->certDb != NULL, -1);
 
     /* retrieve X509 data and get key cert, other certs and crls */
-    x509Data = xmlSecKeyGetData(key, xmlSecNssKeyDataX509Id);
+    x509Data = xmlSecKeyDataListGet(key, xmlSecNssKeyDataX509Id);
     if(x509Data == NULL) {
         /* policy note: a key without the X509 key-data component is an internal
          * error (-1) while a component without a key cert is "not verified"
          * (0). Both fail closed; the distinction reflects that this function
          * is only expected to run for keys that carry X509 data. */
-        xmlSecInternalError("xmlSecKeyGetData(xmlSecNssKeyDataX509Id)", xmlSecKeyDataStoreGetName(store));
+        xmlSecInternalError("xmlSecKeyDataListGet(xmlSecNssKeyDataX509Id)", xmlSecKeyDataStoreGetName(store));
         return(-1);
     }
     key_cert = xmlSecNssKeyDataX509GetKeyCert(x509Data);
@@ -1418,7 +1418,7 @@ xmlSecNssX509FindKeyByValue(CERTCertDBHandle *certDb, xmlSecPtrListPtr keysList,
         if(key == NULL) {
             continue;
         }
-        keyData = xmlSecKeyGetData(key, xmlSecNssKeyDataX509Id);
+        keyData = xmlSecKeyDataListGet(key, xmlSecNssKeyDataX509Id);
         if(keyData == NULL) {
             continue;
         }

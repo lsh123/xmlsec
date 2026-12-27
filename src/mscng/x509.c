@@ -430,9 +430,9 @@ xmlSecMSCngVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xm
     xmlSecAssert2(ctx->keyCert == NULL, -1);
 
     /* let's find a cert we can verify */
-    x509Store = xmlSecKeysMngrGetDataStore(keyInfoCtx->keysMngr, xmlSecMSCngX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(keyInfoCtx->keysMngr, xmlSecMSCngX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
         return(-1);
     }
     cert = xmlSecMSCngX509StoreVerify(x509Store, ctx->hMemStore, keyInfoCtx);
@@ -512,9 +512,9 @@ xmlSecMSCngVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, xm
     /* THIS MUST BE THE LAST THING WE DO: add data to the key
      * if we do it sooner and fail later then both the caller and the key will free data
      * which would lead to double free */
-    ret = xmlSecKeyAdoptData(key, data);
+    ret = xmlSecKeyDataListAdopt(key, data);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(data));
         return(-1);
     }
 
@@ -559,9 +559,9 @@ xmlSecMSCngKeyDataX509Read(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x509
         xmlSecKeyDataStorePtr x509Store;
         int stopOnUnknownCert = 0;
 
-        x509Store = xmlSecKeysMngrGetDataStore(keysMngr, xmlSecMSCngX509StoreId);
+        x509Store = xmlSecKeysMngrDataStoresGet(keysMngr, xmlSecMSCngX509StoreId);
         if (x509Store == NULL) {
-            xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+            xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
             goto done;
         }
         /* determine what to do */
@@ -988,7 +988,7 @@ xmlSecMSCngKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(key != NULL, -1);
 
     /* get x509 data */
-    data = xmlSecKeyGetData(key, id);
+    data = xmlSecKeyDataListGet(key, id);
     if (data == NULL) {
         /* no x509 data in the key */
         return(0);

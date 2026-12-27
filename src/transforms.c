@@ -563,9 +563,9 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     }
 
     /* check with enabled transforms list */
-    ret = xmlSecTransformCtxIsEnabledTransform(transformCtx, id);
+    ret = xmlSecTransformCtxEnabledTransformsIsEnabled(transformCtx, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxIsEnabledTransform", xmlSecTransformKlassGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled", xmlSecTransformKlassGetName(id));
         xmlFree(href);
         return(NULL);
     } else if(ret == 0) {

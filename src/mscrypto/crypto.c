@@ -327,7 +327,7 @@ xmlSecMSCryptoKeysMngrInit(xmlSecKeysMngrPtr mngr) {
 
 #ifndef XMLSEC_NO_X509
     /* create x509 store if needed */
-    if(xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCryptoX509StoreId) == NULL) {
+    if(xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCryptoX509StoreId) == NULL) {
         xmlSecKeyDataStorePtr x509Store;
 
         x509Store = xmlSecKeyDataStoreCreate(xmlSecMSCryptoX509StoreId);
@@ -336,9 +336,9 @@ xmlSecMSCryptoKeysMngrInit(xmlSecKeysMngrPtr mngr) {
             return(-1);
         }
 
-        ret = xmlSecKeysMngrAdoptDataStore(mngr, x509Store);
+        ret = xmlSecKeysMngrDataStoresAdopt(mngr, x509Store);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeysMngrAdoptDataStore", NULL);
+            xmlSecInternalError("xmlSecKeysMngrDataStoresAdopt", NULL);
             xmlSecKeyDataStoreDestroy(x509Store);
             return(-1);
         }

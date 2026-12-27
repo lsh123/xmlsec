@@ -565,7 +565,7 @@ xmlSecXsltPushBin(
              * input, so the partial data left there is not cleared, but the
              * whole operation is aborted, so it is of no use) and mark the
              * transform as failed */
-            xmlSecBufferEmpty(&(transform->outBuf));
+            xmlSecBufferClear(&(transform->outBuf));
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
@@ -575,7 +575,7 @@ xmlSecXsltPushBin(
             xmlFreeDoc(docOut);
             /* discard any partial output and mark the transform as failed
              * (see the comment in the 'xsltSaveResultTo' error handler above) */
-            xmlSecBufferEmpty(&(transform->outBuf));
+            xmlSecBufferClear(&(transform->outBuf));
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
@@ -623,7 +623,7 @@ xmlSecXsltExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr 
             xmlSecInternalError("xmlSecXsltProcess", xmlSecTransformGetName(transform));
             /* discard any partial output so it cannot be picked up by a
              * later operation and mark the transform as failed */
-            xmlSecBufferEmpty(out);
+            xmlSecBufferClear(out);
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }
@@ -634,7 +634,7 @@ xmlSecXsltExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr 
                 "size=" XMLSEC_SIZE_FMT, inSize);
             /* the input was not consumed, so the output cannot be used;
              * discard it and mark the transform as failed */
-            xmlSecBufferEmpty(out);
+            xmlSecBufferClear(out);
             transform->status = xmlSecTransformStatusFail;
             return(-1);
         }

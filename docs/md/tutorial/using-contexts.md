@@ -100,17 +100,17 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file) {
     dsigCtx->enabledReferenceUris = xmlSecTransformUriTypeEmpty;
 
     /* limit allowed transforms for signature and reference processing */
-    if((xmlSecDSigCtxEnableSignatureTransform(dsigCtx, xmlSecTransformInclC14NId) < 0) ||
-       (xmlSecDSigCtxEnableSignatureTransform(dsigCtx, xmlSecTransformExclC14NId) < 0) ||
-       (xmlSecDSigCtxEnableSignatureTransform(dsigCtx, xmlSecTransformRsaSha1Id) < 0)) {
+    if((xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformInclC14NId) < 0) ||
+       (xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformExclC14NId) < 0) ||
+       (xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformRsaSha1Id) < 0)) {
 
         fprintf(stderr, "Error: failed to limit allowed signature transforms\n");
         goto done;
     }
-    if((xmlSecDSigCtxEnableReferenceTransform(dsigCtx, xmlSecTransformInclC14NId) < 0) ||
-       (xmlSecDSigCtxEnableReferenceTransform(dsigCtx, xmlSecTransformExclC14NId) < 0) ||
-       (xmlSecDSigCtxEnableReferenceTransform(dsigCtx, xmlSecTransformSha1Id) < 0) ||
-       (xmlSecDSigCtxEnableReferenceTransform(dsigCtx, xmlSecTransformEnvelopedId) < 0)) {
+    if((xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformInclC14NId) < 0) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformExclC14NId) < 0) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformSha1Id) < 0) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformEnvelopedId) < 0)) {
 
         fprintf(stderr, "Error: failed to limit allowed reference transforms\n");
         goto done;

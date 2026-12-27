@@ -305,7 +305,7 @@ xmlSecOpenSSLX509FindKeyByValue(xmlSecPtrListPtr keysList, xmlSecKeyX509DataValu
         if(key == NULL) {
             continue;
         }
-        keyData = xmlSecKeyGetData(key, xmlSecOpenSSLKeyDataX509Id);
+        keyData = xmlSecKeyDataListGet(key, xmlSecOpenSSLKeyDataX509Id);
         if(keyData == NULL) {
             continue;
         }
@@ -1323,13 +1323,13 @@ xmlSecOpenSSLX509StoreVerifyKey(
     xmlSecAssert2(ctx->xst != NULL, -1);
 
     /* retrieve X509 data and get key cert */
-    x509Data = xmlSecKeyGetData(key, xmlSecOpenSSLKeyDataX509Id);
+    x509Data = xmlSecKeyDataListGet(key, xmlSecOpenSSLKeyDataX509Id);
     if(x509Data == NULL) {
         /* policy note: a key without the X509 key-data component is an internal
          * error (-1) while a component without a key cert is "not verified"
          * (0). Both fail closed; the distinction reflects that this function
          * is only expected to run for keys that carry X509 data. */
-        xmlSecInternalError("xmlSecKeyGetData(xmlSecOpenSSLKeyDataX509Id)",
+        xmlSecInternalError("xmlSecKeyDataListGet(xmlSecOpenSSLKeyDataX509Id)",
             xmlSecKeyDataStoreGetName(store));
         return(-1);
     }

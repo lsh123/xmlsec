@@ -35,7 +35,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/errors.h>
 
@@ -156,7 +155,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         xmlSecKeysMngrDestroy(mngr);
         return 0;
     }
-    store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
 
     /* xmlsec's own untrusted-input loaders (src/openssl/app.c). */
     (void)xmlSecOpenSSLAppKeysMngrCertLoadMemory(mngr, data + 3, certLen,

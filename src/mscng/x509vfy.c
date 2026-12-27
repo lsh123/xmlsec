@@ -1818,14 +1818,14 @@ xmlSecMSCngX509StoreVerifyKey(xmlSecKeyDataStorePtr store, xmlSecKeyPtr key, xml
     xmlSecAssert2(ctx != NULL, -1);
 
     /* retrieve X509 data and get key cert */
-    x509Data = xmlSecKeyGetData(key, xmlSecMSCngKeyDataX509Id);
+    x509Data = xmlSecKeyDataListGet(key, xmlSecMSCngKeyDataX509Id);
     if (x509Data == NULL) {
         /* policy note (matches the OpenSSL backend): a key without the X509
          * key-data component is an internal error (-1) while a component
          * without a key cert is "not verified" (0). Both fail closed; the
          * distinction reflects that this function is only expected to run for
          * keys that carry X509 data. */
-        xmlSecInternalError("xmlSecKeyGetData(xmlSecMSCngKeyDataX509Id)", xmlSecKeyDataStoreGetName(store));
+        xmlSecInternalError("xmlSecKeyDataListGet(xmlSecMSCngKeyDataX509Id)", xmlSecKeyDataStoreGetName(store));
         return(-1);
     }
     keyCert = xmlSecMSCngKeyDataX509GetKeyCert(x509Data);

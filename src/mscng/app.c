@@ -425,9 +425,9 @@ xmlSecMSCngAppKeyLoadMemory(const xmlSecByte* data, xmlSecSize dataSize, xmlSecK
     }
     pKeyCert = NULL; /* owned by x509Data now */
 
-    ret = xmlSecKeyAdoptData(key, x509Data);
+    ret = xmlSecKeyDataListAdopt(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListAdopt", NULL);
         goto done;
     }
     x509Data = NULL;
@@ -563,9 +563,9 @@ xmlSecMSCngAppKeyCertLoadMemory(
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    kdata = xmlSecKeyEnsureData(key, xmlSecMSCngKeyDataX509Id);
+    kdata = xmlSecKeyDataListEnsure(key, xmlSecMSCngKeyDataX509Id);
     if(kdata == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData(xmlSecMSCngKeyDataX509Id)", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecMSCngKeyDataX509Id)", NULL);
         return(-1);
     }
 
@@ -890,9 +890,9 @@ xmlSecMSCngAppPkcs12LoadMemory(
     }
     privKeyData = NULL;
 
-    ret = xmlSecKeyAdoptData(key, keyData);
+    ret = xmlSecKeyDataListAdopt(key, keyData);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListAdopt", NULL);
         xmlSecKeyDestroy(key);
         key = NULL;
         goto cleanup;
@@ -1031,9 +1031,9 @@ xmlSecMSCngAppKeysMngrCertLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte* d
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCngX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCngX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCngX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCngX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1184,9 +1184,9 @@ xmlSecMSCngAppKeysMngrCrlLoadAndVerify(
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCngX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCngX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCngX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCngX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1261,9 +1261,9 @@ xmlSecMSCngAppKeysMngrCrlLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte* da
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCngX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCngX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCngX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCngX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1381,9 +1381,9 @@ xmlSecMSCngAppDefaultKeysMngrVerifyKey(xmlSecKeysMngrPtr mngr, xmlSecKeyPtr key,
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCngX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCngX509StoreId);
     if (x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCngX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCngX509StoreId)", NULL);
         return(-1);
     }
 

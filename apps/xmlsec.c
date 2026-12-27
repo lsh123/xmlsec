@@ -2094,9 +2094,9 @@ done:
         xmlSecSize good, i, size;
 
         /* print stats about # of good/bad references/manifests */
-        size = xmlSecPtrListGetSize(&(dsigCtx.signedInfoReferences));
+        size = xmlSecDSigCtxSignedInfoReferencesGetSize(&dsigCtx);
         for(i = good = 0; i < size; ++i) {
-            dsigRefCtx = (xmlSecDSigReferenceCtxPtr)xmlSecPtrListGetItem(&(dsigCtx.signedInfoReferences), i);
+            dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(&dsigCtx, i);
             if(dsigRefCtx == NULL) {
                 fprintf(stderr, "Error: reference ctx is null\n");
                 goto done2;
@@ -2108,9 +2108,9 @@ done:
         fprintf(stderr, "SignedInfo References (ok/all): " XMLSEC_SIZE_FMT "/" XMLSEC_SIZE_FMT "\n",
             good, size);
 
-        size = xmlSecPtrListGetSize(&(dsigCtx.manifestReferences));
+        size = xmlSecDSigCtxManifestReferencesGetSize(&dsigCtx);
         for(i = good = 0; i < size; ++i) {
-            dsigRefCtx = (xmlSecDSigReferenceCtxPtr)xmlSecPtrListGetItem(&(dsigCtx.manifestReferences), i);
+            dsigRefCtx = xmlSecDSigCtxManifestReferencesGetAt(&dsigCtx, i);
             if(dsigRefCtx == NULL) {
                 fprintf(stderr, "Error: reference ctx is null\n");
                 goto done2;

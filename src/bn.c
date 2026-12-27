@@ -149,7 +149,7 @@ xmlSecBnGetSize(xmlSecBnPtr bn) {
  */
 void
 xmlSecBnZero(xmlSecBnPtr bn) {
-    xmlSecBufferEmpty(bn);
+    xmlSecBufferClear(bn);
 }
 
 /**

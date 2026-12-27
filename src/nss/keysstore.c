@@ -310,9 +310,9 @@ xmlSecNssKeysStoreFindKey(xmlSecKeyStorePtr store, const xmlChar* name, xmlSecKe
 
         cert = NULL; /* owned by x509 data */
 
-        ret = xmlSecKeyAdoptData(key, x509Data);
+        ret = xmlSecKeyDataListAdopt(key, x509Data);
         if (ret < 0) {
-            xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyStoreGetName(store));
+            xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyStoreGetName(store));
             goto done;
         }
         x509Data = NULL;

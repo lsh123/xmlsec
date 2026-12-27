@@ -50,7 +50,6 @@
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/templates.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/xmldsig.h>
 
 int sign_file(const char* xml_file, const char* id_attr, const char* key_file, const char* cert_file);
 
@@ -198,6 +197,7 @@ sign_file(const char* xml_file, const char* id_attr, const char* key_file, const
     xmlNodePtr keyInfoNode = NULL;
     xmlNodePtr x509DataNode = NULL;
     xmlSecDSigCtxPtr dsigCtx = NULL;
+    xmlSecKeyPtr key = NULL;
     char uri[1024];
     const xmlChar* id_attributes[] = { BAD_CAST "id", BAD_CAST "ID", NULL };
     int res = -1;
@@ -284,25 +284,30 @@ sign_file(const char* xml_file, const char* id_attr, const char* key_file, const
     }
 
     /* load private key, assuming that there is no password */
-    dsigCtx->signKey = xmlSecCryptoAppKeyLoadEx(key_file,
+    key = xmlSecCryptoAppKeyLoadEx(key_file,
         xmlSecKeyDataTypePrivate,
         xmlSecKeyDataFormatPem,
         NULL,
         NULL,
         NULL);
-    if(dsigCtx->signKey == NULL) {
+    if(key == NULL) {
         fprintf(stderr, "Error: failed to load private PEM key from \"%s\"\n", key_file);
+        goto done;
+    }
+    if(xmlSecDSigCtxSetSignKey(dsigCtx, key) < 0) {
+        fprintf(stderr, "Error: failed to set the key \"%s\"\n", key_file);
+        xmlSecKeyDestroy(key);
         goto done;
     }
 
     /* load certificate and add to the key */
-    if(xmlSecCryptoAppKeyCertLoad(dsigCtx->signKey, cert_file, xmlSecKeyDataFormatPem) < 0) {
+    if(xmlSecCryptoAppKeyCertLoad(xmlSecDSigCtxGetSignKey(dsigCtx), cert_file, xmlSecKeyDataFormatPem) < 0) {
         fprintf(stderr, "Error: failed to load PEM certificate \"%s\"\n", cert_file);
         goto done;
     }
 
     /* set the key name to the file name; this is only an example */
-    if(xmlSecKeySetName(dsigCtx->signKey, BAD_CAST key_file) < 0) {
+    if(xmlSecKeySetName(xmlSecDSigCtxGetSignKey(dsigCtx), BAD_CAST key_file) < 0) {
         fprintf(stderr, "Error: failed to set key name for key from \"%s\"\n", key_file);
         goto done;
     }

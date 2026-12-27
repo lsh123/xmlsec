@@ -43,9 +43,7 @@
 #include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmldsig.h>
-#include <xmlsec/private/xmldsig.h>
 #include <xmlsec/xmlenc.h>
-#include <xmlsec/private/xmlenc.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
 
@@ -2007,7 +2005,7 @@ xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
     g_totalTime += clock() - start_time;
 
     /* return an error if signature failed */
-    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
+    if(xmlSecDSigCtxGetStatus(dsigCtx) != xmlSecDSigStatusSucceeded) {
         goto done;
     }
 
@@ -2024,9 +2022,9 @@ xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
 
 done:
     if(dsigCtx != NULL) {
-        fprintf(stderr, "Signature status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx->status));
-        if((dsigCtx->status == xmlSecDSigStatusInvalid) && (dsigCtx->failureReason != xmlSecDSigFailureReasonUnknown)) {
-            fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
+        fprintf(stderr, "Signature status: %s\n", xmlSecDSigCtxGetStatusString(xmlSecDSigCtxGetStatus(dsigCtx)));
+        if((xmlSecDSigCtxGetStatus(dsigCtx) == xmlSecDSigStatusInvalid) && (xmlSecDSigCtxGetFailureReason(dsigCtx) != xmlSecDSigFailureReasonUnknown)) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(xmlSecDSigCtxGetFailureReason(dsigCtx)));
         }
 
         /* print debug info if requested */
@@ -2079,7 +2077,7 @@ xmlSecAppVerifyFile(const char* inputFileName) {
     g_totalTime += clock() - start_time;
 
     /* return an error if verification failed */
-    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
+    if(xmlSecDSigCtxGetStatus(dsigCtx) != xmlSecDSigStatusSucceeded) {
         goto done;
     }
 
@@ -2087,9 +2085,9 @@ xmlSecAppVerifyFile(const char* inputFileName) {
 
 done:
     if(dsigCtx != NULL) {
-        fprintf(stderr, "Verification status: %s\n", xmlSecDSigCtxGetStatusString(dsigCtx->status));
-        if((dsigCtx->status == xmlSecDSigStatusInvalid) && (dsigCtx->failureReason != xmlSecDSigFailureReasonUnknown)) {
-            fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(dsigCtx->failureReason));
+        fprintf(stderr, "Verification status: %s\n", xmlSecDSigCtxGetStatusString(xmlSecDSigCtxGetStatus(dsigCtx)));
+        if((xmlSecDSigCtxGetStatus(dsigCtx) == xmlSecDSigStatusInvalid) && (xmlSecDSigCtxGetFailureReason(dsigCtx) != xmlSecDSigFailureReasonUnknown)) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecDSigCtxGetFailureReasonString(xmlSecDSigCtxGetFailureReason(dsigCtx)));
         }
 
         /* print debug info if requested */
@@ -2105,7 +2103,7 @@ done:
                     fprintf(stderr, "Error: reference ctx is null\n");
                     goto done2;
                 }
-                if(dsigRefCtx->status == xmlSecDSigStatusSucceeded) {
+                if(xmlSecDSigReferenceCtxGetStatus(dsigRefCtx) == xmlSecDSigStatusSucceeded) {
                     ++good;
                 }
             }
@@ -2119,7 +2117,7 @@ done:
                     fprintf(stderr, "Error: reference ctx is null\n");
                     goto done2;
                 }
-                if(dsigRefCtx->status == xmlSecDSigStatusSucceeded) {
+                if(xmlSecDSigReferenceCtxGetStatus(dsigRefCtx) == xmlSecDSigStatusSucceeded) {
                     ++good;
                 }
             }
@@ -2142,27 +2140,36 @@ done2:
 
 static int
 xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecKeyPtr signKey = NULL;
+    unsigned int flags;
+
     if(dsigCtx == NULL) {
         fprintf(stderr, "Error: dsig context is null\n");
         return(-1);
     }
 
     /* set key info params */
-    if(xmlSecAppPrepareKeyInfoCtx(&(dsigCtx->keyInfoReadCtx)) < 0) {
+    if(xmlSecAppPrepareKeyInfoCtx(xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx)) < 0) {
         fprintf(stderr, "Error: failed to prepare read key info context\n");
         return(-1);
     }
-    if(xmlSecAppPrepareKeyInfoCtx(&(dsigCtx->keyInfoWriteCtx)) < 0) {
+    if(xmlSecAppPrepareKeyInfoCtx(xmlSecDSigCtxGetKeyInfoWriteCtx(dsigCtx)) < 0) {
         fprintf(stderr, "Error: failed to prepare write key info context\n");
         return(-1);
     }
 
     if(xmlSecAppCmdLineParamGetString(&sessionKeyParam) != NULL) {
-        dsigCtx->signKey = xmlSecAppCryptoKeyGenerate(xmlSecAppCmdLineParamGetString(&sessionKeyParam),
+        signKey = xmlSecAppCryptoKeyGenerate(xmlSecAppCmdLineParamGetString(&sessionKeyParam),
                                 NULL, xmlSecKeyDataTypeSession);
-        if(dsigCtx->signKey == NULL) {
+        if(signKey == NULL) {
             fprintf(stderr, "Error: failed to generate a session key \"%s\"\n",
                     xmlSecAppCmdLineParamGetString(&sessionKeyParam));
+            return(-1);
+        }
+        if(xmlSecDSigCtxSetSignKey(dsigCtx, signKey) < 0) {
+            fprintf(stderr, "Error: failed to set the session key \"%s\"\n",
+                    xmlSecAppCmdLineParamGetString(&sessionKeyParam));
+            xmlSecKeyDestroy(signKey);
             return(-1);
         }
     }
@@ -2170,34 +2177,40 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     /* set dsig params */
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
         /* skip pre-computing node-set hash tables in C14N and other transforms to save memory */
-        dsigCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        xmlSecDSigCtxGetTransformCtx(dsigCtx)->flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
     }
+
+    flags = xmlSecDSigCtxGetFlags(dsigCtx);
     if(xmlSecAppCmdLineParamIsSet(&ignoreManifestsParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS;
+        flags |= XMLSEC_DSIG_FLAGS_IGNORE_MANIFESTS;
     }
     if(xmlSecAppCmdLineParamIsSet(&storeReferencesParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES |
-                          XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES;
+        flags |= XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES |
+                 XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES;
         g_printDebug = 1;
     }
     if(xmlSecAppCmdLineParamIsSet(&storeSignaturesParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_STORE_SIGNATURE;
+        flags |= XMLSEC_DSIG_FLAGS_STORE_SIGNATURE;
         g_printDebug = 1;
     }
     if(xmlSecAppCmdLineParamIsSet(&enableVisa3DHackParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK;
+        flags |= XMLSEC_DSIG_FLAGS_USE_VISA3D_HACK;
     }
     if(xmlSecAppCmdLineParamIsSet(&enableAsn1SignaturesHackParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_USE_ASN1_SIGNATURE_VALUES;
+        flags |= XMLSEC_DSIG_FLAGS_USE_ASN1_SIGNATURE_VALUES;
     }
     if(xmlSecAppCmdLineParamIsSet(&relationshipLegacyParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_RELATIONSHIP_LEGACY;
+        flags |= XMLSEC_DSIG_FLAGS_RELATIONSHIP_LEGACY;
     }
     if(xmlSecAppCmdLineParamIsSet(&allowEmptyInputParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT;
+        flags |= XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT;
     }
     if(xmlSecAppCmdLineParamIsSet(&rsaPkcs1AllowAbsentDigestParamsParam)) {
-        dsigCtx->flags |= XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS;
+        flags |= XMLSEC_DSIG_FLAGS_RSA_PKCS1_ALLOW_ABSENT_DIGEST_PARAMS;
+    }
+    if(xmlSecDSigCtxSetFlags(dsigCtx, flags) < 0) {
+        fprintf(stderr, "Error: failed to set dsig context flags\n");
+        return(-1);
     }
 
 #ifndef XMLSEC_NO_HMAC
@@ -2214,9 +2227,13 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
 #endif  /* XMLSEC_NO_HMAC */
 
     if(xmlSecAppCmdLineParamGetStringList(&enabledRefUrisParam) != NULL) {
-        dsigCtx->enabledReferenceUris = xmlSecAppGetUriType(
+        xmlSecTransformUriType enabledReferenceUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledRefUrisParam));
-        if(dsigCtx->enabledReferenceUris == xmlSecTransformUriTypeNone) {
+        if(xmlSecDSigCtxSetEnabledReferenceUris(dsigCtx, enabledReferenceUris) < 0) {
+            fprintf(stderr, "Error: failed to set enabled reference URIs\n");
+            return(-1);
+        }
+        if(enabledReferenceUris == xmlSecTransformUriTypeNone) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledRefUrisParam));
             return(-1);
@@ -2229,7 +2246,10 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
             fprintf(stderr, "Error: max number of references should be greater than or equal to zero\n");
             return(-1);
         }
-        dsigCtx->maxReferences = (xmlSecSize)maxReferences;
+        if(xmlSecDSigCtxSetMaxReferences(dsigCtx, (xmlSecSize)maxReferences) < 0) {
+            fprintf(stderr, "Error: failed to set max number of references\n");
+            return(-1);
+        }
     }
 
     return(0);
@@ -2328,13 +2348,13 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
     /* print out result only once per execution */
     if(g_repeats <= 1) {
-        if(encCtx->resultReplaced) {
+        if(xmlSecEncCtxGetResultReplaced(encCtx)) {
             if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, (data != NULL) ? data->doc : doc, NULL, (data != NULL) ? data->doc->encoding : doc->encoding) < 0) {
                 goto done;
             }
         } else {
             /* raw binary results must be written without charset conversion */
-            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, encCtx->result, NULL) < 0) {
+            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, xmlSecEncCtxGetResult(encCtx), NULL) < 0) {
                 goto done;
             }
         }
@@ -2343,8 +2363,8 @@ xmlSecAppEncryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
 done:
     if(encCtx != NULL) {
-        if(encCtx->failureReason != xmlSecEncFailureReasonUnknown) {
-            fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx->failureReason));
+        if(xmlSecEncCtxGetFailureReason(encCtx) != xmlSecEncFailureReasonUnknown) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(xmlSecEncCtxGetFailureReason(encCtx)));
         }
 
         /* print debug info if requested */
@@ -2401,13 +2421,13 @@ xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
     /* print out result only once per execution */
     if(g_repeats <= 1) {
-        if(encCtx->resultReplaced) {
+        if(xmlSecEncCtxGetResultReplaced(encCtx)) {
             if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, data->doc, NULL, data->doc->encoding) < 0) {
                 goto done;
             }
         } else {
             /* raw binary results must be written without charset conversion */
-            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, encCtx->result, NULL) < 0) {
+            if(xmlSecAppWriteResult(inputFileName, outputFileNameTmpl, NULL, xmlSecEncCtxGetResult(encCtx), NULL) < 0) {
                 goto done;
             }
         }
@@ -2416,8 +2436,8 @@ xmlSecAppDecryptFile(const char* inputFileName, const char* outputFileNameTmpl) 
 
 done:
     if(encCtx != NULL) {
-        if(encCtx->failureReason != xmlSecEncFailureReasonUnknown) {
-            fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(encCtx->failureReason));
+        if(xmlSecEncCtxGetFailureReason(encCtx) != xmlSecEncFailureReasonUnknown) {
+            fprintf(stderr, "Failure reason: %s\n", xmlSecEncCtxGetFailureReasonString(xmlSecEncCtxGetFailureReason(encCtx)));
         }
 
         /* print debug info if requested */
@@ -2435,40 +2455,49 @@ done:
 
 static int
 xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
+    xmlSecKeyPtr encKey = NULL;
+
     if(encCtx == NULL) {
         fprintf(stderr, "Error: enc context is null\n");
         return(-1);
     }
 
     /* set key info params */
-    if(xmlSecAppPrepareKeyInfoCtx(&(encCtx->keyInfoReadCtx)) < 0) {
+    if(xmlSecAppPrepareKeyInfoCtx(xmlSecEncCtxGetKeyInfoReadCtx(encCtx)) < 0) {
         fprintf(stderr, "Error: failed to prepare read key info context\n");
         return(-1);
     }
-    if(xmlSecAppPrepareKeyInfoCtx(&(encCtx->keyInfoWriteCtx)) < 0) {
+    if(xmlSecAppPrepareKeyInfoCtx(xmlSecEncCtxGetKeyInfoWriteCtx(encCtx)) < 0) {
         fprintf(stderr, "Error: failed to prepare write key info context\n");
         return(-1);
     }
 
     if(xmlSecAppCmdLineParamGetString(&sessionKeyParam) != NULL) {
-        encCtx->encKey = xmlSecAppCryptoKeyGenerate(xmlSecAppCmdLineParamGetString(&sessionKeyParam),
+        encKey = xmlSecAppCryptoKeyGenerate(xmlSecAppCmdLineParamGetString(&sessionKeyParam),
                                 NULL, xmlSecKeyDataTypeSession);
-        if(encCtx->encKey == NULL) {
+        if(encKey == NULL) {
             fprintf(stderr, "Error: failed to generate a session key \"%s\"\n",
                     xmlSecAppCmdLineParamGetString(&sessionKeyParam));
+            return(-1);
+        }
+        if(xmlSecEncCtxSetEncKey(encCtx, encKey) < 0) {
+            fprintf(stderr, "Error: failed to set the session key \"%s\"\n",
+                    xmlSecAppCmdLineParamGetString(&sessionKeyParam));
+            xmlSecKeyDestroy(encKey);
             return(-1);
         }
     }
 
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
         /* skip pre-computing node-set hash tables in transforms to save memory */
-        encCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        xmlSecEncCtxGetTransformCtx(encCtx)->flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
     }
 
     if(xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam) != NULL) {
-        encCtx->transformCtx.enabledUris = xmlSecAppGetUriType(
+        xmlSecTransformUriType enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
-        if(encCtx->transformCtx.enabledUris == xmlSecTransformUriTypeNone) {
+        xmlSecEncCtxGetTransformCtx(encCtx)->enabledUris = enabledUris;
+        if(enabledUris == xmlSecTransformUriTypeNone) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
             return(-1);

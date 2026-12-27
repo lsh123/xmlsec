@@ -6,10 +6,10 @@
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
 /**
- * @brief XML Security Library unit test helpers and per-group test runners.
+ * @brief XML Security Library unit test framework helpers and per-group test runners.
  */
-#ifndef XMLSEC_UNIT_TESTS_H
-#define XMLSEC_UNIT_TESTS_H
+#ifndef UNIT_TESTS_H
+#define UNIT_TESTS_H
 
 #ifndef XMLSEC_PRIVATE
 #define XMLSEC_PRIVATE
@@ -36,6 +36,11 @@ void testLog(const char * fmt, ...) __attribute__ ((format (printf, 1, 2)));
 void testLog(const char * fmt, ...);
 #endif /* __GNUC__ */
 
+/* the error callback installed by the framework in main(); per-module tests
+ * may temporarily replace it and restore it with this function */
+void testXmlSecErrorsCallback(const char* file, int line, const char* func,
+        const char* errorObject, const char* errorSubject,
+        int reason, const char* msg);
 
 /* variadic helper functions */
 const char* testGetTempDir(void);
@@ -62,6 +67,8 @@ int test_xmlSecX509DataGetNodeContent(void);
 int test_nodeset(void);
 int test_xmltree(void);
 int test_templates(void);
+int test_xmldsig(void);
+int test_xmlenc(void);
 int test_keys(void);
 int test_keysdata(void);
 int test_keysmngr(void);
@@ -70,4 +77,4 @@ int test_keysmngr(void);
 }
 #endif /* __cplusplus */
 
-#endif /* XMLSEC_UNIT_TESTS_H */
+#endif /* UNIT_TESTS_H */

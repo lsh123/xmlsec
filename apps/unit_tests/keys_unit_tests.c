@@ -14,7 +14,7 @@
 #include <libxml/tree.h>
 
 /* must be included before any other xmlsec header */
-#include "xmlsec_unit_tests.h"
+#include "unit_tests.h"
 #include <xmlsec/keys.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/keysdata.h>
@@ -22,7 +22,6 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmlenc.h>
-#include <xmlsec/private/xmlenc.h>
 #include <xmlsec/app.h>
 #include <xmlsec/private/transforms_ctx.h>
 
@@ -753,7 +752,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     }
 
     if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 || (ctxCopy->encCtx == NULL) ||
-       ((ctxCopy->encCtx->transformCtx.flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
+       ((xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
         testLog("Error: CreateEncCtx did not apply encCtxTransformCtxFlags\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -766,7 +765,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
      * applied to it, since the user could have changed them directly */
     ctxCopy->encCtxTransformCtxFlags = 0;
     if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
-       ((ctxCopy->encCtx->transformCtx.flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
+       ((xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
         testLog("Error: CreateEncCtx overwrote encCtx transform flags on re-creation\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -774,11 +773,11 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
         return;
     }
 
-    /* a direct change to encCtx->transformCtx.flags is likewise kept on
+    /* a direct change to the encCtx transform context flags is likewise kept on
      * re-creation instead of being replaced by the stored flags */
-    ctxCopy->encCtx->transformCtx.flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
+    xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
     if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
-       (ctxCopy->encCtx->transformCtx.flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT)) {
+       (xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT)) {
         testLog("Error: CreateEncCtx did not keep the directly changed encCtx transform flags\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);

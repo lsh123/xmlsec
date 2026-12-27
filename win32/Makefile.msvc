@@ -212,6 +212,7 @@ XMLSEC_UNIT_TESTS_OBJS = \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\bn_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\buffer_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\cast_helpers_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR)\unit_tests\errors_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\hashmap_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\hashset_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\keys_unit_tests.obj \
@@ -222,13 +223,17 @@ XMLSEC_UNIT_TESTS_OBJS = \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\transform_helpers_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\transforms_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\x509_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR)\unit_tests\xmldsig_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR)\unit_tests\xmlenc_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\xmltree_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR)\unit_tests\unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR)\unit_tests\xmlsec_unit_tests.obj
 XMLSEC_UNIT_TESTS_OBJS_A = \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\base64_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\bn_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\buffer_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\cast_helpers_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR_A)\unit_tests\errors_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\hashmap_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\hashset_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\keys_unit_tests.obj \
@@ -239,7 +244,10 @@ XMLSEC_UNIT_TESTS_OBJS_A = \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\transform_helpers_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\transforms_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\x509_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR_A)\unit_tests\xmldsig_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR_A)\unit_tests\xmlenc_unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\xmltree_unit_tests.obj \
+	$(XMLSEC_APPS_INTDIR_A)\unit_tests\unit_tests.obj \
 	$(XMLSEC_APPS_INTDIR_A)\unit_tests\xmlsec_unit_tests.obj
 
 XMLSEC_FUZZER_OBJS = \

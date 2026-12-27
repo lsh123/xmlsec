@@ -40,7 +40,6 @@
 #include <xmlsec/crypto.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/xmldsig.h>
 
 int verify_file(const char* xml_file, const char* key_file, const char* key_name);
 int verify_signature_results(xmlSecDSigCtxPtr dsigCtx);
@@ -186,6 +185,7 @@ verify_file(const char* xml_file, const char* key_file, const char* key_name) {
     xmlDocPtr doc = NULL;
     xmlNodePtr node = NULL;
     xmlSecDSigCtxPtr dsigCtx = NULL;
+    xmlSecKeyPtr key = NULL;
     int res = -1;
 
     assert(xml_file);
@@ -218,19 +218,24 @@ verify_file(const char* xml_file, const char* key_file, const char* key_name) {
     }
 
     /* load key (the type mask is ignored by the backends' file-based key loaders) */
-    dsigCtx->signKey = xmlSecCryptoAppKeyLoadEx(key_file,
+    key = xmlSecCryptoAppKeyLoadEx(key_file,
         xmlSecKeyDataTypePrivate | xmlSecKeyDataTypePublic,
         xmlSecKeyDataFormatPem,
         NULL,
         NULL,
         NULL);
-    if(dsigCtx->signKey == NULL) {
+    if(key == NULL) {
         fprintf(stderr, "Error: failed to load PEM key from \"%s\"\n", key_file);
+        goto done;
+    }
+    if(xmlSecDSigCtxSetSignKey(dsigCtx, key) < 0) {
+        fprintf(stderr, "Error: failed to set the key \"%s\"\n", key_file);
+        xmlSecKeyDestroy(key);
         goto done;
     }
 
     /* set the key name */
-    if(xmlSecKeySetName(dsigCtx->signKey, BAD_CAST key_name) < 0) {
+    if(xmlSecKeySetName(xmlSecDSigCtxGetSignKey(dsigCtx), BAD_CAST key_name) < 0) {
         fprintf(stderr, "Error: failed to set key name for key from \"%s\"\n", key_file);
         goto done;
     }
@@ -279,7 +284,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
     assert(dsigCtx);
 
     /* check that signature verification succeeded */
-    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
+    if(xmlSecDSigCtxGetStatus(dsigCtx) != xmlSecDSigStatusSucceeded) {
         fprintf(stderr, "Error: Signature verification result is not SUCCESS\n");
         return(-1);
     }
@@ -291,20 +296,20 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
         return(-1);
     }
     dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(dsigCtx, 0);
-    if((dsigRefCtx == NULL) || (dsigRefCtx->status != xmlSecDSigStatusSucceeded)) {
+    if((dsigRefCtx == NULL) || (xmlSecDSigReferenceCtxGetStatus(dsigRefCtx) != xmlSecDSigStatusSucceeded)) {
         fprintf(stderr, "Error: Reference verification result is not SUCCESS\n");
         return(-1);
     }
 
     /* check URI: a NULL URI (Reference without a URI attribute) means the whole document,
      * which xmlsec treats the same as an empty URI */
-    if((dsigRefCtx->uri != NULL) && (!xmlStrEqual(dsigRefCtx->uri, BAD_CAST ""))) {
+    if((xmlSecDSigReferenceCtxGetUri(dsigRefCtx) != NULL) && (!xmlStrEqual(xmlSecDSigReferenceCtxGetUri(dsigRefCtx), BAD_CAST ""))) {
         fprintf(stderr, "Error: Reference URI value doesn't match expected one\n");
         return(-1);
     }
 
     /* check transforms: we expect only one "enveloped signature" transform */
-    transform = dsigRefCtx->transformCtx.first;
+    transform = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx)->first;
     if((transform == NULL) || (!xmlStrEqual(transform->id->name, xmlSecNameEnveloped))) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", (transform != NULL ? transform->id->name : BAD_CAST "NULL"), xmlSecNameEnveloped);
         return(-1);

@@ -59,7 +59,6 @@
 #include <xmlsec/crypto.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/xmldsig.h>
 
 xmlSecKeysMngrPtr load_trusted_certs(char** files, int files_size);
 int verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file);
@@ -311,7 +310,10 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file) {
     }
 
     /* limit the Reference URI attributes to empty or NULL */
-    dsigCtx->enabledReferenceUris = xmlSecTransformUriTypeEmpty;
+    if(xmlSecDSigCtxSetEnabledReferenceUris(dsigCtx, xmlSecTransformUriTypeEmpty) < 0) {
+        fprintf(stderr, "Error: failed to set enabled reference URIs\n");
+        goto done;
+    }
 
     /* limit allowed transforms for signature and reference processing */
     if((xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformInclC14NId) < 0) ||
@@ -331,11 +333,11 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file) {
     }
 
     /* in addition, limit possible key data to valid X.509 certificates and key names */
-    if(xmlSecKeyInfoCtxAddEnabledKeyData(&(dsigCtx->keyInfoReadCtx), xmlSecKeyDataX509Id) < 0) {
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx), xmlSecKeyDataX509Id) < 0) {
         fprintf(stderr, "Error: failed to limit allowed key data\n");
         goto done;
     }
-    if(xmlSecKeyInfoCtxAddEnabledKeyData(&(dsigCtx->keyInfoReadCtx), xmlSecKeyDataNameId) < 0) {
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx), xmlSecKeyDataNameId) < 0) {
         fprintf(stderr, "Error: failed to limit allowed key data\n");
         goto done;
     }
@@ -385,7 +387,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
     assert(dsigCtx);
 
     /* check that signature verification succeeded */
-    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
+    if(xmlSecDSigCtxGetStatus(dsigCtx) != xmlSecDSigStatusSucceeded) {
         fprintf(stderr, "Error: Signature verification result is not SUCCESS\n");
         return(-1);
     }
@@ -397,19 +399,19 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
         return(-1);
     }
     dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(dsigCtx, 0);
-    if((dsigRefCtx == NULL) || (dsigRefCtx->status != xmlSecDSigStatusSucceeded)) {
+    if((dsigRefCtx == NULL) || (xmlSecDSigReferenceCtxGetStatus(dsigRefCtx) != xmlSecDSigStatusSucceeded)) {
         fprintf(stderr, "Error: Reference verification result is not SUCCESS\n");
         return(-1);
     }
 
     /* check URI */
-    if((dsigRefCtx->uri != NULL) && (!xmlStrEqual(dsigRefCtx->uri, BAD_CAST ""))) {
+    if((xmlSecDSigReferenceCtxGetUri(dsigRefCtx) != NULL) && (!xmlStrEqual(xmlSecDSigReferenceCtxGetUri(dsigRefCtx), BAD_CAST ""))) {
         fprintf(stderr, "Error: Reference URI value doesn't match expected one\n");
         return(-1);
     }
 
     /* check transforms: we expect only one "enveloped signature" transform */
-    transform = dsigRefCtx->transformCtx.first;
+    transform = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx)->first;
     if((transform == NULL) || (!xmlStrEqual(transform->id->name, xmlSecNameEnveloped))) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", (transform != NULL ? transform->id->name : BAD_CAST "NULL"), xmlSecNameEnveloped);
         return(-1);

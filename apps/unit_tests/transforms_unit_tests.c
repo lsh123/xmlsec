@@ -21,13 +21,11 @@
 #include <libxml/parser.h>
 #include <libxml/tree.h>
 
-#include "xmlsec_unit_tests.h"
+#include "unit_tests.h"
 #include <xmlsec/io.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/xmldsig.h>
-#include <xmlsec/private/xmldsig.h>
 #include <xmlsec/private/hashset.h>
 
 /******************************************************************************
@@ -2283,111 +2281,6 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
 }
 
 /******************************************************************************
- *
- * xmlSecDSigCtxEnabledSignatureTransforms*() /
- * xmlSecDSigCtxEnabledReferenceTransforms*()
- *
- *****************************************************************************/
-static void
-test_xmlSecDSigCtxEnabledTransforms_local_only(void) {
-    xmlSecDSigCtxPtr dsigCtx;
-    xmlSecTransformId* all;
-
-    testStart("xmlSecDSigCtxEnabledSignature/ReferenceTransforms: local sets only");
-
-    dsigCtx = xmlSecDSigCtxCreate(NULL);
-    if(dsigCtx == NULL) {
-        testLog("Error: xmlSecDSigCtxCreate failed\n");
-        testFinishedFailure();
-        return;
-    }
-
-    /* both local sets start empty: Contains reports only local membership */
-    if((xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0) ||
-       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0)) {
-        testLog("Error: a fresh context should have no explicitly enabled transforms\n");
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-
-    if(xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformBase64Id) < 0) {
-        testLog("Error: failed to add a signature transform\n");
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    if(xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformXPointerId) < 0) {
-        testLog("Error: failed to add a reference transform\n");
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-
-    /* each Contains only sees its own local set */
-    if((xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 1) ||
-       (xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 0) ||
-       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 1) ||
-       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0)) {
-        testLog("Error: signature and reference enabled sets are not independent\n");
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-
-    all = xmlSecDSigCtxEnabledSignatureTransformsGetAll(dsigCtx);
-    if((all == NULL) || (all[0] != xmlSecTransformBase64Id) ||
-       (all[1] != xmlSecTransformIdUnknown)) {
-        testLog("Error: signature GetAll should return only the signature transform\n");
-        xmlFree(all);
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    xmlFree(all);
-    all = xmlSecDSigCtxEnabledReferenceTransformsGetAll(dsigCtx);
-    if((all == NULL) || (all[0] != xmlSecTransformXPointerId) ||
-       (all[1] != xmlSecTransformIdUnknown)) {
-        testLog("Error: reference GetAll should return only the reference transform\n");
-        xmlFree(all);
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    xmlFree(all);
-
-    /* clearing one local set leaves the other untouched */
-    xmlSecDSigCtxEnabledSignatureTransformsClear(dsigCtx);
-    if((xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0) ||
-       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 1)) {
-        testLog("Error: clearing the signature set affected the reference set\n");
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    all = xmlSecDSigCtxEnabledSignatureTransformsGetAll(dsigCtx);
-    if((all == NULL) || (all[0] != xmlSecTransformIdUnknown)) {
-        testLog("Error: signature GetAll after Clear should return only the NULL terminator\n");
-        xmlFree(all);
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-    xmlFree(all);
-
-    xmlSecDSigCtxEnabledReferenceTransformsClear(dsigCtx);
-    if(xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 0) {
-        testLog("Error: clearing the reference set did not empty it\n");
-        xmlSecDSigCtxDestroy(dsigCtx);
-        testFinishedFailure();
-        return;
-    }
-
-    xmlSecDSigCtxDestroy(dsigCtx);
-    testFinishedSuccess();
-}
-
-/******************************************************************************
  * Relationship transform: the number of distinct SourceId values is capped
  * at XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS
  *
@@ -2567,10 +2460,6 @@ test_transforms(void) {
 
     testGroupStart("xmlSecTransformCtxEnabledTransforms");
     test_xmlSecTransformCtxEnabledTransforms_helpers();
-    if(testGroupFinished() != 1) { success = 0; }
-
-    testGroupStart("xmlSecDSigCtxEnabledTransforms");
-    test_xmlSecDSigCtxEnabledTransforms_local_only();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformIdsFindByHref");

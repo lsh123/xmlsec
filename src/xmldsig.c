@@ -209,6 +209,507 @@ xmlSecDSigCtxFinalize(xmlSecDSigCtxPtr dsigCtx) {
 }
 
 /**
+ * @brief Gets the user data pointer of a dsig:Signature processing context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the user data pointer set with #xmlSecDSigCtxSetUserData, or NULL.
+ */
+void*
+xmlSecDSigCtxGetUserData(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->userData);
+}
+
+/**
+ * @brief Sets the user data pointer of a dsig:Signature processing context.
+ * @details The library does not modify the pointed-to data and does not take
+ * ownership of the pointer.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param userData the pointer to user data.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetUserData(xmlSecDSigCtxPtr dsigCtx, void* userData) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->userData = userData;
+    return(0);
+}
+
+/**
+ * @brief Gets the XML Digital Signature processing flags of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the flags set with #xmlSecDSigCtxSetFlags.
+ */
+unsigned int
+xmlSecDSigCtxGetFlags(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, 0);
+
+    return(dsigCtx->flags);
+}
+
+/**
+ * @brief Sets the XML Digital Signature processing flags of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param flags the XML Digital Signature processing flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetFlags(xmlSecDSigCtxPtr dsigCtx, unsigned int flags) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->flags = flags;
+    return(0);
+}
+
+/**
+ * @brief Gets the reading key info context of a dsig:Signature processing context.
+ * @details The returned context is embedded in @p dsigCtx and owned by it: do
+ * not destroy or finalize it. Its address is stable until @p dsigCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecDSigCtxSetKeyInfoReadCtx() for copying user preferences from another
+ * context instead).
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the reading key info context, or NULL if an error occurs.
+ */
+xmlSecKeyInfoCtxPtr
+xmlSecDSigCtxGetKeyInfoReadCtx(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(&(dsigCtx->keyInfoReadCtx));
+}
+
+/**
+ * @brief Copies user preferences from another key info context into the reading
+ * key info context of a dsig:Signature processing context.
+ * @details The user preferences are copied with
+ * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
+ * transferred, the embedded reading key info context keeps its address, and
+ * its mode, operation and key requirements are preserved.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param keyInfoCtx the source key info context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetKeyInfoReadCtx(xmlSecDSigCtxPtr dsigCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(xmlSecKeyInfoCtxCopyUserPref(&(dsigCtx->keyInfoReadCtx), keyInfoCtx));
+}
+
+/**
+ * @brief Gets the writing key info context of a dsig:Signature processing context.
+ * @details The returned context is embedded in @p dsigCtx and owned by it: do
+ * not destroy or finalize it. Its address is stable until @p dsigCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecDSigCtxSetKeyInfoWriteCtx() for copying user preferences from another
+ * context instead).
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the writing key info context, or NULL if an error occurs.
+ */
+xmlSecKeyInfoCtxPtr
+xmlSecDSigCtxGetKeyInfoWriteCtx(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(&(dsigCtx->keyInfoWriteCtx));
+}
+
+/**
+ * @brief Copies user preferences from another key info context into the writing
+ * key info context of a dsig:Signature processing context.
+ * @details The user preferences are copied with
+ * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
+ * transferred, the embedded writing key info context keeps its address, and
+ * its mode, operation and key requirements are preserved.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param keyInfoCtx the source key info context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetKeyInfoWriteCtx(xmlSecDSigCtxPtr dsigCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(xmlSecKeyInfoCtxCopyUserPref(&(dsigCtx->keyInfoWriteCtx), keyInfoCtx));
+}
+
+/**
+ * @brief Gets the &lt;dsig:SignedInfo/&gt; processing context of a dsig:Signature
+ * processing context.
+ * @details The returned context is embedded in @p dsigCtx and owned by it: do
+ * not destroy or finalize it. Its address is stable until @p dsigCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecDSigCtxSetTransformCtx() for copying user settings from another
+ * context instead).
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the transform context, or NULL if an error occurs.
+ */
+xmlSecTransformCtxPtr
+xmlSecDSigCtxGetTransformCtx(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(&(dsigCtx->transformCtx));
+}
+
+/**
+ * @brief Copies user settings from another transform context into the
+ * &lt;dsig:SignedInfo/&gt; processing context of a dsig:Signature processing context.
+ * @details The user settings are copied with
+ * #xmlSecTransformCtxCopyUserPref(): ownership of @p transformCtx is not
+ * transferred, the embedded transform context keeps its address, and its
+ * transform chain and result are not copied.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param transformCtx the source transform context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetTransformCtx(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformCtxPtr transformCtx) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    return(xmlSecTransformCtxCopyUserPref(&(dsigCtx->transformCtx), transformCtx));
+}
+
+/**
+ * @brief Gets the URI types allowed for &lt;dsig:Reference/&gt; nodes.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the enabled reference URI types set with
+ * #xmlSecDSigCtxSetEnabledReferenceUris.
+ */
+xmlSecTransformUriType
+xmlSecDSigCtxGetEnabledReferenceUris(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecTransformUriTypeNone);
+
+    return(dsigCtx->enabledReferenceUris);
+}
+
+/**
+ * @brief Sets the URI types allowed for &lt;dsig:Reference/&gt; nodes.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param enabledReferenceUris the allowed reference URI types.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetEnabledReferenceUris(xmlSecDSigCtxPtr dsigCtx,
+                                     xmlSecTransformUriType enabledReferenceUris) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->enabledReferenceUris = enabledReferenceUris;
+    return(0);
+}
+
+/**
+ * @brief Gets the &lt;dsig:Reference/&gt; pre-execute callback of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the callback set with #xmlSecDSigCtxSetReferencePreExecuteCallback,
+ * or NULL if none is set.
+ */
+xmlSecTransformCtxPreExecuteCallback
+xmlSecDSigCtxGetReferencePreExecuteCallback(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->referencePreExecuteCallback);
+}
+
+/**
+ * @brief Sets the &lt;dsig:Reference/&gt; pre-execute callback of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param referencePreExecuteCallback the callback, or NULL to clear it.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetReferencePreExecuteCallback(xmlSecDSigCtxPtr dsigCtx,
+                                            xmlSecTransformCtxPreExecuteCallback referencePreExecuteCallback) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->referencePreExecuteCallback = referencePreExecuteCallback;
+    return(0);
+}
+
+/**
+ * @brief Gets the default signing method klass of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the default signing method klass set with
+ * #xmlSecDSigCtxSetDefSignMethodId.
+ */
+xmlSecTransformId
+xmlSecDSigCtxGetDefSignMethodId(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecTransformIdUnknown);
+
+    return(dsigCtx->defSignMethodId);
+}
+
+/**
+ * @brief Sets the default signing method klass of a context.
+ * @details The default is used when the &lt;dsig:Signature/&gt; node does not
+ * specify a &lt;dsig:SignatureMethod/&gt; element.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param defSignMethodId the default signing method klass.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetDefSignMethodId(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId defSignMethodId) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->defSignMethodId = defSignMethodId;
+    return(0);
+}
+
+/**
+ * @brief Gets the default c14n method klass of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the default c14n method klass set with
+ * #xmlSecDSigCtxSetDefC14NMethodId.
+ */
+xmlSecTransformId
+xmlSecDSigCtxGetDefC14NMethodId(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecTransformIdUnknown);
+
+    return(dsigCtx->defC14NMethodId);
+}
+
+/**
+ * @brief Sets the default c14n method klass of a context.
+ * @details The default is used when the &lt;dsig:Signature/&gt; node does not
+ * specify a &lt;dsig:CanonicalizationMethod/&gt; element.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param defC14NMethodId the default c14n method klass.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetDefC14NMethodId(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId defC14NMethodId) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->defC14NMethodId = defC14NMethodId;
+    return(0);
+}
+
+/**
+ * @brief Gets the default digest method klass of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the default digest method klass set with
+ * #xmlSecDSigCtxSetDefDigestMethodId.
+ */
+xmlSecTransformId
+xmlSecDSigCtxGetDefDigestMethodId(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecTransformIdUnknown);
+
+    return(dsigCtx->defDigestMethodId);
+}
+
+/**
+ * @brief Sets the default digest method klass of a context.
+ * @details The default is used when a &lt;dsig:Reference/&gt; node does not
+ * specify a &lt;dsig:DigestMethod/&gt; element.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param defDigestMethodId the default digest method klass.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetDefDigestMethodId(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformId defDigestMethodId) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->defDigestMethodId = defDigestMethodId;
+    return(0);
+}
+
+/**
+ * @brief Gets the signature key of a dsig:Signature processing context.
+ * @details The returned key is owned by @p dsigCtx; do not destroy it. It is
+ * set with #xmlSecDSigCtxSetSignKey or obtained from the keys manager during
+ * #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the signature key, or NULL if no key is set.
+ */
+xmlSecKeyPtr
+xmlSecDSigCtxGetSignKey(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->signKey);
+}
+
+/**
+ * @brief Sets the signature key of a dsig:Signature processing context.
+ * @details The context takes ownership of @p signKey and destroys it when the
+ * context is finalized or destroyed (see #xmlSecDSigCtxFinalize and
+ * #xmlSecDSigCtxDestroy); a previously set key is destroyed. Set @p signKey
+ * to NULL to clear the key.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param signKey the signature key.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetSignKey(xmlSecDSigCtxPtr dsigCtx, xmlSecKeyPtr signKey) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    if(dsigCtx->signKey != signKey) {
+        if(dsigCtx->signKey != NULL) {
+            xmlSecKeyDestroy(dsigCtx->signKey);
+        }
+        dsigCtx->signKey = signKey;
+    }
+    return(0);
+}
+
+/**
+ * @brief Gets the operation (sign or verify) of a dsig:Signature processing context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the operation set by #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify,
+ * or #xmlSecTransformOperationNone before either is called.
+ */
+xmlSecTransformOperation
+xmlSecDSigCtxGetOperation(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecTransformOperationNone);
+
+    return(dsigCtx->operation);
+}
+
+/**
+ * @brief Gets the signature result buffer of a dsig:Signature processing context.
+ * @details The returned buffer is owned by @p dsigCtx and is only populated
+ * by signing (not by verification); do not destroy it. It becomes invalid
+ * when the context is finalized or destroyed.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the signature result buffer, or NULL if there is none.
+ */
+xmlSecBufferPtr
+xmlSecDSigCtxGetResult(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->result);
+}
+
+/**
+ * @brief Gets the &lt;dsig:Signature/&gt; processing status of a context.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the processing status.
+ */
+xmlSecDSigStatus
+xmlSecDSigCtxGetStatus(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecDSigStatusUnknown);
+
+    return(dsigCtx->status);
+}
+
+/**
+ * @brief Gets the detailed failure reason of a dsig:Signature processing context.
+ * @details Check the status with #xmlSecDSigCtxGetStatus first.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the failure reason.
+ */
+xmlSecDSigFailureReason
+xmlSecDSigCtxGetFailureReason(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, xmlSecDSigFailureReasonUnknown);
+
+    return(dsigCtx->failureReason);
+}
+
+/**
+ * @brief Gets the signature transform of a dsig:Signature processing context.
+ * @details The returned transform is owned by the transform context of @p
+ * dsigCtx; do not destroy it. It is populated by #xmlSecDSigCtxSign or
+ * #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the signature transform, or NULL if none is set.
+ */
+xmlSecTransformPtr
+xmlSecDSigCtxGetSignMethod(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->signMethod);
+}
+
+/**
+ * @brief Gets the c14n transform of a dsig:Signature processing context.
+ * @details The returned transform is owned by the transform context of @p
+ * dsigCtx; do not destroy it. It is populated by #xmlSecDSigCtxSign or
+ * #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the c14n transform, or NULL if none is set.
+ */
+xmlSecTransformPtr
+xmlSecDSigCtxGetC14NMethod(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->c14nMethod);
+}
+
+/**
+ * @brief Gets the &lt;dsig:SignatureValue/&gt; node of a dsig:Signature processing context.
+ * @details The returned node belongs to the document being signed or
+ * verified; do not free it. It is populated by #xmlSecDSigCtxSign or
+ * #xmlSecDSigCtxVerify.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the pointer to the &lt;dsig:SignatureValue/&gt; node, or NULL if none is set.
+ */
+xmlNodePtr
+xmlSecDSigCtxGetSignValueNode(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->signValueNode);
+}
+
+/**
+ * @brief Gets the Id attribute of the &lt;dsig:Signature/&gt; node of a context.
+ * @details The returned string is owned by @p dsigCtx and becomes invalid
+ * when the context is finalized or destroyed.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the Id attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecDSigCtxGetId(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, NULL);
+
+    return(dsigCtx->id);
+}
+
+/**
+ * @brief Gets the max total number of &lt;dsig:Reference/&gt; elements per signature.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the limit set with #xmlSecDSigCtxSetMaxReferences; 0 disables the limit.
+ */
+xmlSecSize
+xmlSecDSigCtxGetMaxReferences(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, 0);
+
+    return(dsigCtx->maxReferences);
+}
+
+/**
+ * @brief Sets the max total number of &lt;dsig:Reference/&gt; elements per signature.
+ * @details The limit covers both &lt;dsig:SignedInfo/&gt; and &lt;dsig:Manifest/&gt;
+ * references. Processing is aborted when the limit is reached. Set
+ * @p maxReferences to 0 to disable the limit.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @param maxReferences the max total number of references.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigCtxSetMaxReferences(xmlSecDSigCtxPtr dsigCtx, xmlSecSize maxReferences) {
+    xmlSecAssert2(dsigCtx != NULL, -1);
+
+    dsigCtx->maxReferences = maxReferences;
+    return(0);
+}
+
+/**
+ * @brief Gets the current total number of &lt;dsig:Reference/&gt; elements processed
+ * for a signature.
+ * @details The counter is incremented during #xmlSecDSigCtxSign or
+ * #xmlSecDSigCtxVerify and is used to enforce the limit set with
+ * #xmlSecDSigCtxSetMaxReferences; the initial value is 0.
+ * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
+ * @return the current total number of processed references.
+ */
+xmlSecSize
+xmlSecDSigCtxGetCurReferences(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecAssert2(dsigCtx != NULL, 0);
+
+    return(dsigCtx->curReferences);
+}
+
+/**
  * @brief Gets the number of &lt;dsig:Reference/&gt; processing contexts in the SignedInfo references list.
  * @details Read-only: the list is populated during #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
@@ -1694,6 +2195,188 @@ xmlSecDSigReferenceCtxFinalize(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
         xmlFree(dsigRefCtx->type);
     }
     memset(dsigRefCtx, 0, sizeof(xmlSecDSigReferenceCtx));
+}
+
+/**
+ * @brief Gets the user data pointer of a dsig:Reference processing context.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the user data pointer set with #xmlSecDSigReferenceCtxSetUserData,
+ * or NULL.
+ */
+void*
+xmlSecDSigReferenceCtxGetUserData(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(dsigRefCtx->userData);
+}
+
+/**
+ * @brief Sets the user data pointer of a dsig:Reference processing context.
+ * @details The library does not modify the pointed-to data and does not take
+ * ownership of the pointer. A fresh context inherits the user data pointer
+ * of its parent &lt;dsig:Signature/&gt; processing context.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @param userData the pointer to user data.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigReferenceCtxSetUserData(xmlSecDSigReferenceCtxPtr dsigRefCtx, void* userData) {
+    xmlSecAssert2(dsigRefCtx != NULL, -1);
+
+    dsigRefCtx->userData = userData;
+    return(0);
+}
+
+/**
+ * @brief Gets the reference origin of a dsig:Reference processing context.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the reference origin set with #xmlSecDSigReferenceCtxSetOrigin or
+ * passed to #xmlSecDSigReferenceCtxCreate.
+ */
+xmlSecDSigReferenceOrigin
+xmlSecDSigReferenceCtxGetOrigin(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, xmlSecDSigReferenceOriginSignedInfo);
+
+    return(dsigRefCtx->origin);
+}
+
+/**
+ * @brief Sets the reference origin of a dsig:Reference processing context.
+ * @details Set before #xmlSecDSigReferenceCtxProcessNode: the origin selects
+ * which pre-digest store flag (see #XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES
+ * and #XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES) applies to this reference.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @param origin the reference origin (&lt;dsig:SignedInfo/&gt; or &lt;dsig:Manifest/&gt;).
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigReferenceCtxSetOrigin(xmlSecDSigReferenceCtxPtr dsigRefCtx,
+                                xmlSecDSigReferenceOrigin origin) {
+    xmlSecAssert2(dsigRefCtx != NULL, -1);
+
+    dsigRefCtx->origin = origin;
+    return(0);
+}
+
+/**
+ * @brief Gets the transforms processing context of a dsig:Reference processing
+ * context.
+ * @details The returned context is embedded in @p dsigRefCtx and owned by it:
+ * do not destroy or finalize it. Its address is stable until @p dsigRefCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecDSigReferenceCtxSetTransformCtx() for copying user settings from
+ * another context instead).
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the pointer to the transform context, or NULL if an error occurs.
+ */
+xmlSecTransformCtxPtr
+xmlSecDSigReferenceCtxGetTransformCtx(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(&(dsigRefCtx->transformCtx));
+}
+
+/**
+ * @brief Copies user settings from another transform context into the
+ * transforms processing context of a dsig:Reference processing context.
+ * @details The user settings are copied with
+ * #xmlSecTransformCtxCopyUserPref(): ownership of @p transformCtx is not
+ * transferred, the embedded transform context keeps its address, and its
+ * transform chain and result are not copied.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @param transformCtx the source transform context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecDSigReferenceCtxSetTransformCtx(xmlSecDSigReferenceCtxPtr dsigRefCtx,
+                                      xmlSecTransformCtxPtr transformCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    return(xmlSecTransformCtxCopyUserPref(&(dsigRefCtx->transformCtx), transformCtx));
+}
+
+/**
+ * @brief Gets the digest transform of a dsig:Reference processing context.
+ * @details The returned transform is owned by the transform context of @p
+ * dsigRefCtx; do not destroy it. It is populated by
+ * #xmlSecDSigReferenceCtxProcessNode.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the pointer to the digest transform, or NULL if none is set.
+ */
+xmlSecTransformPtr
+xmlSecDSigReferenceCtxGetDigestMethod(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(dsigRefCtx->digestMethod);
+}
+
+/**
+ * @brief Gets the digest result buffer of a dsig:Reference processing context.
+ * @details The returned buffer is owned by @p dsigRefCtx and becomes invalid
+ * when the context is finalized or destroyed.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the pointer to the digest result buffer, or NULL if there is none.
+ */
+xmlSecBufferPtr
+xmlSecDSigReferenceCtxGetResult(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(dsigRefCtx->result);
+}
+
+/**
+ * @brief Gets the &lt;dsig:Reference/&gt; processing status of a context.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the processing status.
+ */
+xmlSecDSigStatus
+xmlSecDSigReferenceCtxGetStatus(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, xmlSecDSigStatusUnknown);
+
+    return(dsigRefCtx->status);
+}
+
+/**
+ * @brief Gets the Id attribute of the &lt;dsig:Reference/&gt; node of a context.
+ * @details The returned string is owned by @p dsigRefCtx and becomes invalid
+ * when the context is finalized or destroyed.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the Id attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecDSigReferenceCtxGetId(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(dsigRefCtx->id);
+}
+
+/**
+ * @brief Gets the URI attribute of the &lt;dsig:Reference/&gt; node of a context.
+ * @details The returned string is owned by @p dsigRefCtx and becomes invalid
+ * when the context is finalized or destroyed.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the URI attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecDSigReferenceCtxGetUri(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(dsigRefCtx->uri);
+}
+
+/**
+ * @brief Gets the Type attribute of the &lt;dsig:Reference/&gt; node of a context.
+ * @details The returned string is owned by @p dsigRefCtx and becomes invalid
+ * when the context is finalized or destroyed.
+ * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
+ * @return the Type attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecDSigReferenceCtxGetType(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
+    xmlSecAssert2(dsigRefCtx != NULL, NULL);
+
+    return(dsigRefCtx->type);
 }
 
 /**

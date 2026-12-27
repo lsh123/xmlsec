@@ -14,7 +14,7 @@
 #include <libxml/parser.h>
 #include <libxml/tree.h>
 
-#include "xmlsec_unit_tests.h"
+#include "unit_tests.h"
 #include <xmlsec/private/base64.h>
 #include <xmlsec/strings.h>
 #include <xmlsec/xmltree.h>

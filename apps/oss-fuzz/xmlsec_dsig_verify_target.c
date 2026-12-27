@@ -22,7 +22,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmldsig.h>
-#include <xmlsec/private/xmldsig.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/private/transforms_ctx.h>
@@ -213,13 +212,13 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     /* Restrict reference URIs to same-document / empty: never fetch remote or
      * local files. The library defaults already impose the same
      * restrictions, so these assignments are defensive redundancy. */
-    dsigCtx->enabledReferenceUris =
-        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
+    (void)xmlSecDSigCtxSetEnabledReferenceUris(dsigCtx,
+        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     /* Also restrict key-info reference / retrieval-method processing so that
      * <RetrievalMethod>/<KeyInfoReference> cannot fetch remote or local data. */
-    dsigCtx->keyInfoReadCtx.retrievalMethodCtx.enabledUris =
+    xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx)->retrievalMethodCtx.enabledUris =
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
-    dsigCtx->keyInfoReadCtx.keyInfoReferenceCtx.enabledUris =
+    xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx)->keyInfoReferenceCtx.enabledUris =
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
 
     /* Drive verification. Return value / status are intentionally ignored:

@@ -35,7 +35,6 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/xmlenc.h>
 
 xmlSecKeysMngrPtr load_aes_keys(char** files, int files_size);
 int decrypt_file(xmlSecKeysMngrPtr mngr, const char* enc_file);
@@ -248,13 +247,13 @@ decrypt_file(xmlSecKeysMngrPtr mngr, const char* enc_file) {
     }
 
     /* decrypt the data */
-    if((xmlSecEncCtxDecrypt(encCtx, node) < 0) || (encCtx->result == NULL)) {
+    if((xmlSecEncCtxDecrypt(encCtx, node) < 0) || (xmlSecEncCtxGetResult(encCtx) == NULL)) {
         fprintf(stderr, "Error: decryption failed\n");
         goto done;
     }
 
     /* print decrypted data to stdout */
-    if(encCtx->resultReplaced != 0) {
+    if(xmlSecEncCtxGetResultReplaced(encCtx) != 0) {
         fprintf(stdout, "Decrypted XML data:\n");
         if(xmlDocDump(stdout, doc) < 0) {
             fprintf(stderr, "Error: failed to write the decrypted document to stdout\n");
@@ -262,12 +261,12 @@ decrypt_file(xmlSecKeysMngrPtr mngr, const char* enc_file) {
         }
     } else {
         fprintf(stdout, "Decrypted binary data (" XMLSEC_SIZE_FMT " bytes):\n",
-            xmlSecBufferGetSize(encCtx->result));
-        if(xmlSecBufferGetData(encCtx->result) != NULL) {
-            if(fwrite(xmlSecBufferGetData(encCtx->result),
+            xmlSecBufferGetSize(xmlSecEncCtxGetResult(encCtx)));
+        if(xmlSecBufferGetData(xmlSecEncCtxGetResult(encCtx)) != NULL) {
+            if(fwrite(xmlSecBufferGetData(xmlSecEncCtxGetResult(encCtx)),
                       1,
-                      xmlSecBufferGetSize(encCtx->result),
-                      stdout) != xmlSecBufferGetSize(encCtx->result)) {
+                      xmlSecBufferGetSize(xmlSecEncCtxGetResult(encCtx)),
+                      stdout) != xmlSecBufferGetSize(xmlSecEncCtxGetResult(encCtx))) {
                 fprintf(stderr, "Error: failed to write the decrypted data to stdout\n");
                 goto done;
             }

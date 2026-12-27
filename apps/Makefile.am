@@ -107,6 +107,7 @@ xmlsec_unit_tests_SOURCES = \
 	unit_tests/bn_unit_tests.c \
 	unit_tests/buffer_unit_tests.c \
 	unit_tests/cast_helpers_unit_tests.c \
+	unit_tests/errors_unit_tests.c \
 	unit_tests/keys_unit_tests.c \
 	unit_tests/keysmngr_unit_tests.c \
 	unit_tests/hashmap_unit_tests.c \
@@ -118,7 +119,10 @@ xmlsec_unit_tests_SOURCES = \
 	unit_tests/x509_unit_tests.c \
 	unit_tests/xmltree_unit_tests.c \
 	unit_tests/templates_unit_tests.c \
-	unit_tests/xmlsec_unit_tests.h \
+	unit_tests/xmldsig_unit_tests.c \
+	unit_tests/xmlenc_unit_tests.c \
+	unit_tests/unit_tests.h \
+	unit_tests/unit_tests.c \
 	unit_tests/xmlsec_unit_tests.c \
 	$(NULL)
 

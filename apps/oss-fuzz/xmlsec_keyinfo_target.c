@@ -14,6 +14,7 @@
  *
  * External fetches are disabled, so the target stays offline.
  */
+#include <assert.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <limits.h>
@@ -28,7 +29,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/keysdata.h>
@@ -37,6 +37,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>
+
+/* needed for internal functions tested in this file */
+#define XMLSEC_ALLOW_PRIVATE_HEADERS    1
+#include <xmlsec/private/keyinfo.h>
+
 
 static int g_initialized = 0;
 /* Set when do_init() fails, so a failed one-time init is not retried on
@@ -126,8 +131,11 @@ static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
         return;
     }
     keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
-    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
-    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyReq);
+    retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+    assert(retrievalMethodCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyInfoReferenceCtx);
 
     (void)xmlSecKeyInfoCtxSetMode(keyInfoCtx, xmlSecKeyInfoModeRead);
     (void)xmlSecKeyReqSetKeyId(keyReq, keyId);

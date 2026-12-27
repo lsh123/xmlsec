@@ -60,7 +60,6 @@ endif
 
 AM_CFLAGS = \
 	-DPACKAGE=\"@PACKAGE@\" \
-	-DXMLSEC_ALLOW_PRIVATE_HEADERS=1 \
 	-I../include \
 	-I$(top_srcdir)/include \
 	$(XMLSEC_DEFINES) \
@@ -155,7 +154,6 @@ xmlsec_unit_tests_DEPENDENCIES = \
 	$(NULL)
 
 OSS_FUZZ_CFLAGS = \
-	-DXMLSEC_ALLOW_PRIVATE_HEADERS \
 	$(NULL)
 
 # xmlsec fuzzer (OSS-Fuzz harness — XML parsing surface, no crypto dependency)

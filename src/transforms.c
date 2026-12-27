@@ -49,19 +49,19 @@
 #include <libxml/xpointer.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/buffer.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/base64.h>
 #include <xmlsec/io.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/buffer.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transforms_ctx.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"
@@ -342,6 +342,25 @@ xmlSecTransformIdsFindByHref(const xmlChar* href, xmlSecTransformUsage usage) {
         return(xmlSecTransformIdUnknown);
     }
     return(transformId);
+}
+
+/**
+ * @brief Looks up a global transform klass by name and usage.
+ * @details Looks up a klass in the global list (see
+ * #xmlSecTransformIdsGet()) with the given @p name and @p usage,
+ * scanning the list (there is no by-name hash index).
+ *
+ * @param name the desired transform klass name.
+ * @param usage the desired transform usage.
+ *
+ * @return the transform klass if found or xmlSecTransformIdUnknown otherwise.
+ */
+xmlSecTransformId
+xmlSecTransformIdsFindByName(
+    const xmlChar* name,
+    xmlSecTransformUsage usage
+) {
+    return(xmlSecTransformIdListFindByName(xmlSecTransformIdsGet(), name, usage));
 }
 
 /**

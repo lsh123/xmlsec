@@ -20,12 +20,10 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private/dl.h>
-#include <xmlsec/private.h>
-
 #include <xmlsec/gcrypt/app.h>
 #include <xmlsec/gcrypt/crypto.h>
-
+#include <xmlsec/private/dl.h>
+#include <xmlsec/private.h>
 static xmlSecCryptoDLFunctionsPtr gXmlSecGCryptFunctions = NULL;
 
 XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr

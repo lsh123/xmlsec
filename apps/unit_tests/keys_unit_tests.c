@@ -8,6 +8,7 @@
 /**
  * @brief XML Security Library keys and keys data unit tests.
  */
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,12 +16,13 @@
 
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
+
 #include <xmlsec/keys.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/app.h>
+#include <xmlsec/private/keyinfo.h>
 
 /******************************************************************************
  *
@@ -545,6 +547,7 @@ test_xmlSecEnabledKeyData_indexed_lookups(void) {
         } \
     } while(0)
 
+    assert(xmlSecEnabledKeyDataGetList(list) != NULL);
     TEST_LIST_CHECK(xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(list)) == 0,
         "a new list should be empty");
     TEST_LIST_CHECK(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) == 0,
@@ -556,6 +559,7 @@ test_xmlSecEnabledKeyData_indexed_lookups(void) {
     /* a second klass for the same node key: the first added keeps the index entry */
     TEST_LIST_CHECK(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeWriteOnlyKlass)) == 0,
         "failed to add the second klass for the same node key");
+    assert(xmlSecEnabledKeyDataGetList(list) != NULL);
     TEST_LIST_CHECK(xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(list)) == 4,
         "all four klasses should be in the list");
     TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
@@ -595,6 +599,7 @@ test_xmlSecEnabledKeyData_indexed_lookups(void) {
         testFinishedFailure();
         return;
     }
+    assert(xmlSecEnabledKeyDataGetList(copy) != NULL);
     if((xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(copy)) != 4) ||
        (xmlSecEnabledKeyDataFindByHref(copy, BAD_CAST "urn:xmlsec:test:href",
             xmlSecKeyDataUsageRetrievalMethodNode) != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass))) {
@@ -613,6 +618,7 @@ test_xmlSecEnabledKeyData_indexed_lookups(void) {
         testFinishedFailure();
         return;
     }
+    assert(xmlSecEnabledKeyDataGetList(list) != NULL);
     if((xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(list)) != 0) ||
        (xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
             xmlSecKeyDataUsageKeyInfoNodeRead) != xmlSecKeyDataIdUnknown)) {
@@ -766,6 +772,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     }
     encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
     if((transformCtxFlags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
         testLog("Error: CreateEncCtx did not apply encCtxTransformCtxFlags\n");
@@ -794,6 +801,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     }
     encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
     if((transformCtxFlags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
         testLog("Error: CreateEncCtx overwrote encCtx transform flags on re-creation\n");
@@ -807,6 +815,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
      * re-creation instead of being replaced by the stored flags */
     encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     (void)xmlSecTransformCtxSetFlags(transformCtx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT);
     if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0) {
         testLog("Error: CreateEncCtx did not keep the directly changed encCtx transform flags\n");
@@ -817,6 +826,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     }
     encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
     if(transformCtxFlags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) {
         testLog("Error: CreateEncCtx did not keep the directly changed encCtx transform flags\n");
@@ -1034,13 +1044,41 @@ test_xmlSecKeyInfoCtx_accessors(void) {
        (xmlSecKeyInfoCtxGetMode(ctx) != xmlSecKeyInfoModeRead) ||
        (xmlSecKeyInfoCtxGetBase64LineSize(ctx) != xmlSecBase64GetDefaultLineSize()) ||
        (xmlSecKeyInfoCtxGetMaxKeyInfoChildren(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_CHILDREN) ||
-       (xmlSecKeyInfoCtxGetRetrievalMethodCtx(ctx) != &(ctx->retrievalMethodCtx)) ||
+       (xmlSecKeyInfoCtxGetRetrievalMethodCtx(ctx) != NULL) ||
        (xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_RETRIEVAL_METHOD_LEVEL) ||
-       (xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(ctx) != &(ctx->keyInfoReferenceCtx)) ||
+       (xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(ctx) != NULL) ||
        (xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_REFERENCE_LEVEL) ||
        (xmlSecKeyInfoCtxGetOperation(ctx) != xmlSecTransformOperationNone) ||
        (xmlSecKeyInfoCtxGetKeyReq(ctx) != &(ctx->keyReq))) {
         testLog("Error: a fresh context does not have the expected defaults\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the RetrievalMethod transforms context is created on demand: Get
+     * returns NULL for a fresh context, Ensure creates it once and returns
+     * the same pointer on every subsequent call */
+    if((xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(ctx) == NULL) ||
+       (xmlSecKeyInfoCtxGetRetrievalMethodCtx(ctx) != ctx->retrievalMethodCtx) ||
+       (xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(ctx) != ctx->retrievalMethodCtx) ||
+       (xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(NULL) != NULL)) {
+        testLog("Error: xmlSecKeyInfoCtxEnsureRetrievalMethodCtx should create the context on demand\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+
+    /* the KeyInfoReference transforms context is created on demand too: Get
+     * returns NULL for a fresh context, Ensure creates it once and returns
+     * the same pointer on every subsequent call */
+    if((xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(ctx) == NULL) ||
+       (xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(ctx) != ctx->keyInfoReferenceCtx) ||
+       (xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(ctx) != ctx->keyInfoReferenceCtx) ||
+       (xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(NULL) != NULL)) {
+        testLog("Error: xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx should create the context on demand\n");
         xmlSecKeyInfoCtxDestroy(ctx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();

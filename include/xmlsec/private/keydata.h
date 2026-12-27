@@ -39,14 +39,12 @@ extern "C" {
  * through the xmlSecEnabledKeyData* functions below instead of
  * touching the list directly.
  */
-typedef struct _xmlSecEnabledKeyData       xmlSecEnabledKeyData;
-typedef struct _xmlSecEnabledKeyData       *xmlSecEnabledKeyDataPtr;
-
-struct _xmlSecEnabledKeyData {
+typedef struct _xmlSecEnabledKeyData {
     xmlSecPtrList          list;  /**< the enabled key data klasses, in addition order. */
     xmlHashTablePtr        byHref;  /**< klasses indexed by href; NULL until initialized. */
     xmlHashTablePtr        byNode;  /**< klasses indexed by (dataNodeName, dataNodeNs); NULL until initialized. */
-};
+} xmlSecEnabledKeyData;
+typedef struct _xmlSecEnabledKeyData       *xmlSecEnabledKeyDataPtr;
 
 XMLSEC_EXPORT xmlSecEnabledKeyDataPtr xmlSecEnabledKeyDataCreate(void);
 XMLSEC_EXPORT void              xmlSecEnabledKeyDataDestroy     (xmlSecEnabledKeyDataPtr list);

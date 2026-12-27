@@ -12,6 +12,7 @@
  * Expected bugs: memory-safety in base64 decode, bignum import and XML
  * serialization of key material. External fetches stay disabled.
  */
+#include <assert.h>
 #include <stdint.h>
 #include <stddef.h>
 
@@ -25,7 +26,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
@@ -34,6 +34,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>
+
+/* needed for internal functions tested in this file */
+#define XMLSEC_ALLOW_PRIVATE_HEADERS    1
+#include <xmlsec/private/keyinfo.h>
 
 static int g_initialized = 0;
 static int g_init_failed = 0;
@@ -147,6 +151,7 @@ static void write_key(xmlSecKeyPtr key) {
         return;
     }
     keyReq = xmlSecKeyInfoCtxGetKeyReq(ctx);
+    assert(keyReq);
     (void)xmlSecKeyInfoCtxSetMode(ctx, xmlSecKeyInfoModeWrite);
     (void)xmlSecKeyReqSetKeyId(keyReq, xmlSecKeyDataIdUnknown);
     (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeAny);
@@ -172,7 +177,9 @@ static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
         return;
     }
     keyReq = xmlSecKeyInfoCtxGetKeyReq(ctx);
-    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(ctx);
+    assert(keyReq);
+    retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(ctx);
+    assert(retrievalMethodCtx);
     (void)xmlSecKeyInfoCtxSetMode(ctx, xmlSecKeyInfoModeRead);
     (void)xmlSecKeyReqSetKeyId(keyReq, keyId);
     (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeAny);

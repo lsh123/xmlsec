@@ -11,6 +11,7 @@
  * that decryption can succeed rather than stopping at key lookup. Network and
  * external data loading are disabled so the harness stays offline.
  */
+#include <assert.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
@@ -228,11 +229,15 @@ static void restrict_uris(xmlSecEncCtxPtr encCtx) {
     xmlSecTransformCtxPtr keyInfoReferenceCtx;
 
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     (void)xmlSecTransformCtxSetEnabledUris(transformCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     keyInfoCtx = xmlSecEncCtxGetKeyInfoReadCtx(encCtx);
-    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
-    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyInfoCtx);
+    retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+    assert(retrievalMethodCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyInfoReferenceCtx);
     (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     (void)xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx,

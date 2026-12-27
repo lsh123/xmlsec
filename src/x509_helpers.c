@@ -16,9 +16,8 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
-
+#include <xmlsec/private.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keydata.h>
@@ -126,7 +125,11 @@
  * ]]></programlisting>
  *
  *****************************************************************************/
-#define XMLSEC_KEY_DATA_X509_INIT_BUF_SIZE     2048
+
+/* don't pre-allocate any buffers */
+#ifndef XMLSEC_KEY_DATA_X509_INIT_BUF_SIZE
+#define XMLSEC_KEY_DATA_X509_INIT_BUF_SIZE     0
+#endif /* XMLSEC_KEY_DATA_X509_INIT_BUF_SIZE */
 
 static int                      xmlSecKeyX509DataValueInitialize            (xmlSecKeyX509DataValuePtr x509Value);
 static void                     xmlSecKeyX509DataValueFinalize              (xmlSecKeyX509DataValuePtr x509Value);

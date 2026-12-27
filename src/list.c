@@ -16,9 +16,8 @@
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/list.h>
 #include <xmlsec/errors.h>
-
+#include <xmlsec/private/list.h>
 static int              xmlSecPtrListEnsureSize                 (xmlSecPtrListPtr list,
                                                                  xmlSecSize size);
 

@@ -14,11 +14,10 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/keymngr.h>
-#include <xmlsec/private.h>
-
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/keysstore.h>
+#include <xmlsec/private/keymngr.h>
+#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

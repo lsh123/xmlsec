@@ -18,8 +18,8 @@
 #include <libxml/xmlstring.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private.h>
 
 #define XMLSEC_ERRORS_BUFFER_SIZE       1024
 

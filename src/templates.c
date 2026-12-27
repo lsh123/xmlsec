@@ -18,12 +18,12 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/private/transforms.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/private/base64.h>
 #include <xmlsec/templates.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/base64.h>
 
 /* The XSLT stylesheet namespace defined by the XSLT specification: the root
  * element of a real stylesheet must be named "stylesheet" or "transform" in

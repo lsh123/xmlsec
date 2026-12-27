@@ -16,8 +16,8 @@
 #include <string.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/buffer.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keys.h>

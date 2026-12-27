@@ -7,6 +7,7 @@
  * cert is loaded as trusted so the key-resolution paths run. Network and
  * external-entity loading are disabled so the harness stays offline.
  */
+#include <assert.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -218,8 +219,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     /* Also restrict key-info reference / retrieval-method processing so that
      * <RetrievalMethod>/<KeyInfoReference> cannot fetch remote or local data. */
     keyInfoCtx = xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx);
-    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
-    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyInfoCtx);
+    retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+    assert(retrievalMethodCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyInfoReferenceCtx);
     (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     (void)xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx,

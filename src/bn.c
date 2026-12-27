@@ -20,9 +20,9 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/errors.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/bn.h>
-#include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"

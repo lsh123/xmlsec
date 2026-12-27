@@ -22,10 +22,9 @@
 #include <cert.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
-
+#include <xmlsec/private/list.h>
 #ifndef XMLSEC_NO_X509
 #include <xmlsec/private/x509.h>
 #endif /* XMLSEC_NO_X509 */

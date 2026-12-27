@@ -20,10 +20,9 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/nss/crypto.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
-
-#include <xmlsec/nss/crypto.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

@@ -22,21 +22,21 @@
 #include <libxml/parser.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private.h>
-#include <xmlsec/private/base64.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/keyinfo.h>
+#include <xmlsec/xmlenc.h>
+#include <xmlsec/errors.h>
+#include <xmlsec/private.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/private/keymngr.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
-#include <xmlsec/xmlenc.h>
 #include <xmlsec/private/xmlenc.h>
-#include <xmlsec/errors.h>
 #include <xmlsec/private/keydata.h>
 
 #include "cast_helpers.h"

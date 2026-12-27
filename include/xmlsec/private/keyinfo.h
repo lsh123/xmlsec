@@ -42,16 +42,16 @@ typedef struct _xmlSecKeyInfoCtx {
     unsigned int                        flags;  /**< the bit mask for flags that control processing. */
     xmlSecKeysMngrPtr                   keysMngr;  /**< the pointer to current keys manager. */
     xmlSecKeyInfoMode                   mode;  /**< do we read or write <dsig:KeyInfo /> element. */
-    xmlSecEnabledKeyData                enabledKeyData;  /**< the enabled #xmlSecKeyDataId klasses with their href and node lookup indexes (if empty then all data ids are enabled). */
+    xmlSecEnabledKeyDataPtr             enabledKeyData;  /**< the enabled #xmlSecKeyDataId klasses with their href and node lookup indexes; NULL until created on demand by the first addition (if NULL or empty then all data ids are enabled). */
     int                                 base64LineSize;  /**< the maximum column size for base64 encoding. */
     xmlSecSize                          maxKeyInfoChildren;  /**< the max number of child elements of the <dsig:KeyInfo /> element processed when reading; the remaining child elements are ignored and the #XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
 
     /* RetrievalMethod */
-    xmlSecTransformCtx                  retrievalMethodCtx;  /**< the transforms context for <dsig:RetrievalMethod /> element processing. */
+    xmlSecTransformCtxPtr               retrievalMethodCtx;  /**< the transforms context for <dsig:RetrievalMethod /> element processing; NULL until created on demand by xmlSecKeyInfoCtxEnsureRetrievalMethodCtx() or by <dsig:RetrievalMethod /> processing. */
     int                                 maxRetrievalMethodLevel;  /**< the max recursion level when processing &lt;dsig:RetrievalMethod/&gt; element; default level is 1 (see also #curRetrievalMethodLevel). */
 
     /* KeyInfoReference */
-    xmlSecTransformCtx                  keyInfoReferenceCtx;  /**< the transforms context for &lt;dsig11:KeyInfoReference/&gt; element processing. */
+    xmlSecTransformCtxPtr               keyInfoReferenceCtx;  /**< the transforms context for &lt;dsig11:KeyInfoReference/&gt; element processing; NULL until created on demand by xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx() or by &lt;dsig11:KeyInfoReference/&gt; processing. */
     int                                 maxKeyInfoReferenceLevel;  /**< the max recursion level when processing &lt;dsig11:KeyInfoReference/&gt; element; default level is 1 (see also #curKeyInfoReferenceLevel). */
 
 #ifndef XMLSEC_NO_XMLENC

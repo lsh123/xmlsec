@@ -341,6 +341,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
 
     /* check transforms: we expect only one "enveloped signature" transform */
     transformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    assert(transformCtx);
     transform = xmlSecTransformCtxGetFirst(transformCtx);
     if(transform == NULL) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", "NULL", xmlSecNameEnveloped);

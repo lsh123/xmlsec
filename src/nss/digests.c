@@ -22,12 +22,11 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
-
 #include <xmlsec/nss/app.h>
 #include <xmlsec/nss/crypto.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

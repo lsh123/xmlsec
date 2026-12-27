@@ -16,13 +16,13 @@
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/dl.h>
 #include <xmlsec/io.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/dl.h>
 
 #include "cast_helpers.h"
 

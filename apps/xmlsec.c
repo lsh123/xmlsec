@@ -2145,6 +2145,7 @@ done2:
 static int
 xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     xmlSecTransformCtxPtr transformCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
     xmlSecKeyPtr signKey = NULL;
     unsigned int flags;
 
@@ -2154,11 +2155,15 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     }
 
     /* set key info params */
-    if(xmlSecAppPrepareKeyInfoCtx(xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx)) < 0) {
+    keyInfoCtx = xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx);
+    assert(keyInfoCtx);
+    if(xmlSecAppPrepareKeyInfoCtx(keyInfoCtx) < 0) {
         fprintf(stderr, "Error: failed to prepare read key info context\n");
         return(-1);
     }
-    if(xmlSecAppPrepareKeyInfoCtx(xmlSecDSigCtxGetKeyInfoWriteCtx(dsigCtx)) < 0) {
+    keyInfoCtx = xmlSecDSigCtxGetKeyInfoWriteCtx(dsigCtx);
+    assert(keyInfoCtx);
+    if(xmlSecAppPrepareKeyInfoCtx(keyInfoCtx) < 0) {
         fprintf(stderr, "Error: failed to prepare write key info context\n");
         return(-1);
     }
@@ -2181,6 +2186,7 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
 
     /* set dsig params */
     transformCtx = xmlSecDSigCtxGetTransformCtx(dsigCtx);
+    assert(transformCtx);
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
         unsigned int transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
 
@@ -2469,6 +2475,7 @@ done:
 static int
 xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
     xmlSecTransformCtxPtr transformCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
     xmlSecKeyPtr encKey = NULL;
 
     if(encCtx == NULL) {
@@ -2477,11 +2484,15 @@ xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
     }
 
     /* set key info params */
-    if(xmlSecAppPrepareKeyInfoCtx(xmlSecEncCtxGetKeyInfoReadCtx(encCtx)) < 0) {
+    keyInfoCtx = xmlSecEncCtxGetKeyInfoReadCtx(encCtx);
+    assert(keyInfoCtx);
+    if(xmlSecAppPrepareKeyInfoCtx(keyInfoCtx) < 0) {
         fprintf(stderr, "Error: failed to prepare read key info context\n");
         return(-1);
     }
-    if(xmlSecAppPrepareKeyInfoCtx(xmlSecEncCtxGetKeyInfoWriteCtx(encCtx)) < 0) {
+    keyInfoCtx = xmlSecEncCtxGetKeyInfoWriteCtx(encCtx);
+    assert(keyInfoCtx);
+    if(xmlSecAppPrepareKeyInfoCtx(keyInfoCtx) < 0) {
         fprintf(stderr, "Error: failed to prepare write key info context\n");
         return(-1);
     }
@@ -2503,6 +2514,7 @@ xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
     }
 
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
         unsigned int transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
 
@@ -2616,29 +2628,15 @@ xmlSecAppListTransforms(void) {
 
 static int
 xmlSecAppCheckTransform(const char * name) {
-    xmlSecTransformId* ids;
-    xmlSecTransformId* cur;
-    int found = 0;
-
-    ids = xmlSecTransformIdsGetRegistered();
-    if(ids == NULL) {
-        return(-1);
+    if(xmlSecTransformIdsFindByName(BAD_CAST name, xmlSecTransformUsageAny) == xmlSecTransformIdUnknown) {
+        return -1;
     }
-    for(cur = ids; *cur != NULL; ++cur) {
-        if(xmlStrEqual(BAD_CAST name, xmlSecTransformIdGetName(*cur))) {
-            found = 1;
-            break;
-        }
-    }
-    xmlFree(ids);
-    return(found ? 0 : -1);
+    return 0;
 }
 
 static int
 xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecAppCmdLineValuePtr value;
-    xmlSecTransformCtxPtr retrievalMethodCtx;
-    xmlSecTransformCtxPtr keyInfoReferenceCtx;
     xmlSecTransformUriType enabledUris;
     unsigned int flags;
     unsigned int retrievalMethodCtxFlags;
@@ -2651,10 +2649,7 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
         fprintf(stderr, "Error: key info context is null\n");
         return(-1);
     }
-    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
-    assert(retrievalMethodCtx);
-    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
-    assert(keyInfoReferenceCtx);
+
 
     flags = xmlSecKeyInfoCtxGetFlags(keyInfoCtx);
 #ifndef XMLSEC_NO_X509
@@ -2718,9 +2713,23 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 #endif /* XMLSEC_NO_X509 */
 
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
+        xmlSecTransformCtxPtr retrievalMethodCtx;
+        xmlSecTransformCtxPtr keyInfoReferenceCtx;
+
 #ifndef XMLSEC_NO_XMLENC
         unsigned int encCtxTransformCtxFlags;
 #endif /* XMLSEC_NO_XMLENC */
+
+        retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+        if(retrievalMethodCtx == NULL) {
+            fprintf(stderr, "Error: failed to create RetrievalMethod transform context\n");
+            return(-1);
+        }
+        keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+        if(keyInfoReferenceCtx == NULL) {
+            fprintf(stderr, "Error: failed to create KeyInfoReference transform context\n");
+            return(-1);
+        }
 
         /* skip pre-computing node-set hash tables in KeyInfo transforms to save memory */
         retrievalMethodCtxFlags = xmlSecTransformCtxGetFlags(retrievalMethodCtx);
@@ -2817,6 +2826,14 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 
     /* read enabled RetrievalMethod uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam) != NULL) {
+        xmlSecTransformCtxPtr retrievalMethodCtx;
+
+        retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+        if(retrievalMethodCtx == NULL) {
+            fprintf(stderr, "Error: failed to create RetrievalMethod transform context\n");
+            return(-1);
+        }
+
         enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam));
         if(xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx, enabledUris) < 0) {
@@ -2832,6 +2849,14 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 
     /* read enabled KeyInfoReference uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam) != NULL) {
+        xmlSecTransformCtxPtr keyInfoReferenceCtx;
+
+        keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+        if(keyInfoReferenceCtx == NULL) {
+            fprintf(stderr, "Error: failed to create KeyInfoReference transform context\n");
+            return(-1);
+        }
+
         enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam));
         if(xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx, enabledUris) < 0) {

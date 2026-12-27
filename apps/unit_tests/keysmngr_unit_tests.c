@@ -8,6 +8,7 @@
 /**
  * @brief XML Security Library simple keys store and keys manager unit tests.
  */
+#include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -153,6 +154,7 @@ testInitKeyInfoCtx(xmlSecKeysMngrPtr keysMngr) {
         return(NULL);
     }
     keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+    assert(keyReq);
     (void)xmlSecKeyReqSetKeyId(keyReq, xmlSecKeyDataIdUnknown);
     (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeUnknown);
     (void)xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageAny);
@@ -235,6 +237,7 @@ testStoreSize(xmlSecKeyStorePtr store) {
     xmlSecPtrListPtr keys;
 
     keys = xmlSecSimpleKeysStoreGetKeys(store);
+    assert(keys);
     if(keys == NULL) {
         return((xmlSecSize)-1);
     }
@@ -278,6 +281,7 @@ test_SimpleKeysStoreAdoptKey_namedKey(void) {
     }
 
     keys = xmlSecSimpleKeysStoreGetKeys(store);
+    assert(keys);
     if((keys == NULL) || (xmlSecPtrListGetSize(keys) != 1) ||
        (xmlSecPtrListGetItem(keys, 0) != (xmlSecPtr)key)) {
         testLog("Error: the adopted key is not the only item in the store\n");
@@ -536,6 +540,7 @@ test_SimpleKeysStoreGetKeys_preservesAdoptionOrder(void) {
     }
 
     keys = xmlSecSimpleKeysStoreGetKeys(store);
+    assert(keys);
     if((keys == NULL) || (xmlSecPtrListGetSize(keys) != 2) ||
        (xmlSecPtrListGetItem(keys, 0) != (xmlSecPtr)first) ||
        (xmlSecPtrListGetItem(keys, 1) != (xmlSecPtr)second)) {
@@ -656,6 +661,7 @@ test_SimpleKeysStoreFindKey_byName(void) {
         return;
     }
     /* the caller owns a duplicate, not the stored key itself */
+    assert(xmlSecSimpleKeysStoreGetKeys(store) != NULL);
     if(xmlSecPtrListGetItem(xmlSecSimpleKeysStoreGetKeys(store), 1) == (xmlSecPtr)found) {
         testLog("Error: lookup by name returned the stored key instead of a duplicate\n");
         xmlSecKeyDestroy(found);
@@ -790,6 +796,7 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     }
 
     keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+    assert(keyReq);
 
     /* the test key data is symmetric, so a public-key request must miss */
     (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypePublic);

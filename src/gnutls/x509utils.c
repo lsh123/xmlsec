@@ -25,14 +25,13 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/x509.h>
-#include <xmlsec/private/base64.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
-
 #include <xmlsec/gnutls/crypto.h>
 #include <xmlsec/gnutls/x509.h>
+#include <xmlsec/private/x509.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private.h>
 
 #include "private.h"
 #include "../cast_helpers.h"

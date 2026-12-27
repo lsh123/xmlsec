@@ -363,6 +363,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
 
     /* check transforms: all transforms should be inserted by XMLSec */
     transformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    assert(transformCtx);
     transform = xmlSecTransformCtxGetFirst(transformCtx);
     while(transform != NULL) {
         transformFlags = xmlSecTransformGetFlags(transform);

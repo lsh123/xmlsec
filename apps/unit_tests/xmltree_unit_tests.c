@@ -3827,6 +3827,61 @@ test_xmlSecAddIDsWithNodeName_null_ns_registers_any_namespace(void) {
     testFinishedSuccess();
 }
 
+static void
+test_xmlSecAddIDsWithNodeName_empty_ns_registers_only_no_namespace_elements(void) {
+    static const char xml[] =
+        "<test>"
+        "<child Id=\"plain-id\"/>"
+        "<child xmlns=\"\" Id=\"empty-ns-id\"/>"
+        "<p:child xmlns:p=\"http://test.ns\" Id=\"prefixed-id\"/>"
+        "<other Id=\"other-id\"/>"
+        "</test>";
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNodeName: an empty ns href registers no-namespace elements only");
+
+    doc = xmlReadMemory(xml, (int)sizeof(xml) - 1, "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    if(root == NULL) {
+        testLog("Error: failed to get the root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNodeName(doc, root, ids, BAD_CAST "child", BAD_CAST "") != 0) {
+        testLog("Error: xmlSecAddIDsWithNodeName failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* both plain and xmlns="" elements are in no namespace and register */
+    if((xmlGetID(doc, BAD_CAST "plain-id") == NULL) || (xmlGetID(doc, BAD_CAST "empty-ns-id") == NULL)) {
+        testLog("Error: an id of a no-namespace matching element was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* namespaced and differently named elements do not register */
+    if((xmlGetID(doc, BAD_CAST "prefixed-id") != NULL) || (xmlGetID(doc, BAD_CAST "other-id") != NULL)) {
+        testLog("Error: an id of a namespaced or differently named element was registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
 /******************************************************************************
  * xmlSecReplaceContent / xmlSecReplaceContentAndReturn
  *****************************************************************************/
@@ -5129,6 +5184,7 @@ test_xmltree(void) {
     test_xmlSecAddIDsWithNodeName_only_matching_element_name();
     test_xmlSecAddIDsWithNodeName_matching_ns_registers_only_qualified_elements();
     test_xmlSecAddIDsWithNodeName_null_ns_registers_any_namespace();
+    test_xmlSecAddIDsWithNodeName_empty_ns_registers_only_no_namespace_elements();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecQName2Integer");

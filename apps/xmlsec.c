@@ -4370,4 +4370,3 @@ xmlSecAppWriteResult(const char* inputFileName, const char* outputFileNameTmpl, 
     /* done */
     return(0);
 }
-

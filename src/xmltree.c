@@ -1394,7 +1394,6 @@ typedef struct {
     int checkNs;
     const xmlChar* nodeName;
     const xmlChar* nodeNsHref;
-    int checkNode;
 } xmlSecAddIDsCtx;
 
 /* fail on any error during ID registration except duplicate IDs, the caller is
@@ -1418,12 +1417,24 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
     }
 
     /* if needed, only elements with the given name (and namespace) qualify */
-    if(ctx->checkNode != 0) {
+    if(ctx->nodeName != NULL) {
         if(xmlStrEqual(cur->name, ctx->nodeName) == 0) {
             return(XMLSEC_TREE_WALK_CONTINUE);
         }
-        if((ctx->nodeNsHref != NULL) && (xmlStrEqual(xmlSecGetNodeNsHref(cur), ctx->nodeNsHref) == 0)) {
-            return(XMLSEC_TREE_WALK_CONTINUE);
+        if(ctx->nodeNsHref != NULL) {
+            const xmlChar* nsHref = xmlSecGetNodeNsHref(cur);
+
+            /* an empty ns href matches empty or no namespace, the same as a NULL ns href
+             * returned by xmlSecGetNodeNsHref (e.g. for xmlns="") */
+            if(ctx->nodeNsHref[0] == '\0') {
+                if((nsHref != NULL) && (nsHref[0] != '\0')) {
+                    return(XMLSEC_TREE_WALK_CONTINUE);
+                }
+            } else {
+                if((nsHref == NULL) || (xmlStrEqual(nsHref, ctx->nodeNsHref) == 0)) {
+                    return(XMLSEC_TREE_WALK_CONTINUE);
+                }
+            }
         }
     }
 
@@ -1543,7 +1554,6 @@ xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
     ctx.checkNs = 0; /* legacy mode */
     ctx.nodeName = NULL;
     ctx.nodeNsHref = NULL;
-    ctx.checkNode = 0;
 
     ret = xmlSecAddIDsWalk(doc, node, &ctx);
     if(ret < 0) {
@@ -1591,7 +1601,6 @@ xmlSecAddIDsWithNs(
     ctx.checkNs = 1; /* check namespace */
     ctx.nodeName = NULL;
     ctx.nodeNsHref = NULL;
-    ctx.checkNode = 0;
 
     return(xmlSecAddIDsWalk(doc, node, &ctx));
 }
@@ -1618,7 +1627,9 @@ xmlSecAddIDsWithNs(
  * @param nodeName the local name of the elements whose ID attributes are
  *        registered.
  * @param nodeNsHref the namespace href the elements must be qualified with;
- *        when NULL, elements in any namespace (including no namespace) match.
+ *        when NULL, elements in any namespace (including no namespace) match;
+ *        an empty string matches only elements in no namespace (the same as
+ *        #xmlSecGetNodeNsHref returning NULL, e.g. for xmlns="").
  *        The namespace is resolved the same way as by
  *        #xmlSecGetNodeNsHref, so elements in a default namespace match.
  *
@@ -1644,7 +1655,6 @@ xmlSecAddIDsWithNodeName(
     ctx.checkNs = 0; /* attribute namespace is not checked */
     ctx.nodeName = nodeName;
     ctx.nodeNsHref = nodeNsHref;
-    ctx.checkNode = 1;
 
     return(xmlSecAddIDsWalk(doc, node, &ctx));
 }

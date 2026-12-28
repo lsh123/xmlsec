@@ -289,9 +289,9 @@ xmlSecMSCryptoAppKeyLoadMemory(
     }
     keyData = NULL;
 
-    ret = xmlSecKeyDataListAdopt(key, x509Data);
+    ret = xmlSecKeyAdoptData(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataListAdopt",
+        xmlSecInternalError("xmlSecKeyAdoptData",
                             xmlSecKeyDataGetName(x509Data));
         goto done;
     }
@@ -426,9 +426,9 @@ xmlSecMSCryptoAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xml
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    kdata = xmlSecKeyDataListEnsure(key, xmlSecMSCryptoKeyDataX509Id);
+    kdata = xmlSecKeyEnsureData(key, xmlSecMSCryptoKeyDataX509Id);
     if(kdata == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecMSCryptoKeyDataX509Id)", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData(xmlSecMSCryptoKeyDataX509Id)", NULL);
         return(-1);
     }
 
@@ -726,9 +726,9 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
     }
     keyData = NULL;
 
-    ret = xmlSecKeyDataListAdopt(key, x509Data);
+    ret = xmlSecKeyAdoptData(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(x509Data));
+        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(x509Data));
         xmlSecKeyDestroy(key);
         key = NULL;
         goto done;

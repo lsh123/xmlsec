@@ -455,9 +455,9 @@ xmlSecGnuTLSAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xmlSe
     }
 
     /* add cert to key */
-    x509Data = xmlSecKeyDataListEnsure(key, xmlSecGnuTLSKeyDataX509Id);
+    x509Data = xmlSecKeyEnsureData(key, xmlSecGnuTLSKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
         goto done;
     }
 
@@ -655,9 +655,9 @@ xmlSecGnuTLSAppPkcs12LoadMemory(
         }
 
         /* set in the key */
-        ret = xmlSecKeyDataListAdopt(key, x509Data);
+        ret = xmlSecKeyAdoptData(key, x509Data);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyDataListAdopt",
+            xmlSecInternalError("xmlSecKeyAdoptData",
                                 xmlSecKeyDataGetName(x509Data));
             goto done;
         }
@@ -1009,9 +1009,9 @@ xmlSecGnuTLSAppKeyFromCertLoadMemory(const xmlSecByte* data, xmlSecSize dataSize
     keyData = NULL; /* owned by key now */
 
     /* create x509 data and add key cert */
-    x509Data = xmlSecKeyDataListEnsure(key, xmlSecGnuTLSKeyDataX509Id);
+    x509Data = xmlSecKeyEnsureData(key, xmlSecGnuTLSKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
         goto done;
     }
     ret = xmlSecGnuTLSKeyDataX509AdoptKeyCert(x509Data, cert);

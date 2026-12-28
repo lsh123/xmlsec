@@ -803,7 +803,7 @@ xmlSecKeyGetValue(xmlSecKeyPtr key) {
  * @brief Sets the key value (crypto material).
  * @details Sets key value (see also #xmlSecKeyGetValue function). The @p value
  * object will be destroyed by @p key. Note: the caller must not pass a value
- * that is already attached to the key's data list (e.g. via #xmlSecKeyDataListAdopt),
+ * that is already attached to the key's data list (e.g. via #xmlSecKeyAdoptData),
  * because @p key would then destroy it twice.
  * @param key the pointer to key.
  * @param value the new value.
@@ -904,17 +904,17 @@ xmlSecKeyGetSize(xmlSecKeyPtr key) {
 /**
  * @brief Gets key's data.
  * @details Looks up the additional data of klass @p dataId in @p key;
- * the data is not created if it is missing, see #xmlSecKeyDataListEnsure()
+ * the data is not created if it is missing, see #xmlSecKeyEnsureData()
  * for the create-and-attach behavior.
  * @param key the pointer to key.
  * @param dataId the requested data klass.
  *
  * @return additional data associated with the @p key or NULL if the key
- * has no data of klass @p dataId (see also #xmlSecKeyDataListAdopt function).
+ * has no data of klass @p dataId (see also #xmlSecKeyAdoptData function).
  * The returned object is owned by @p key; do not destroy it.
  */
 xmlSecKeyDataPtr
-xmlSecKeyDataListGet(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
+xmlSecKeyGetData(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
 
     xmlSecAssert2(key != NULL, NULL);
     xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, NULL);
@@ -946,14 +946,14 @@ xmlSecKeyDataListGet(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
  * @return pointer to key data or NULL if an error occurs.
  */
 xmlSecKeyDataPtr
-xmlSecKeyDataListEnsure(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
+xmlSecKeyEnsureData(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
     xmlSecKeyDataPtr data;
     int ret;
 
     xmlSecAssert2(key != NULL, NULL);
     xmlSecAssert2(dataId != xmlSecKeyDataIdUnknown, NULL);
 
-    data = xmlSecKeyDataListGet(key, dataId);
+    data = xmlSecKeyGetData(key, dataId);
     if(data != NULL) {
         return(data);
     }
@@ -966,9 +966,9 @@ xmlSecKeyDataListEnsure(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
         return(NULL);
     }
 
-    ret = xmlSecKeyDataListAdopt(key, data);
+    ret = xmlSecKeyAdoptData(key, data);
     if(ret < 0) {
-        xmlSecInternalError2("xmlSecKeyDataListAdopt", NULL,
+        xmlSecInternalError2("xmlSecKeyAdoptData", NULL,
                              "dataId=%s",
                              xmlSecErrorsSafeString(xmlSecKeyDataIdGetName(dataId)));
         xmlSecKeyDataDestroy(data);
@@ -994,7 +994,7 @@ xmlSecKeyDataListEnsure(xmlSecKeyPtr key, xmlSecKeyDataId dataId) {
  * @return 0 on success or a negative value otherwise.
  */
 int
-xmlSecKeyDataListAdopt(xmlSecKeyPtr key, xmlSecKeyDataPtr data) {
+xmlSecKeyAdoptData(xmlSecKeyPtr key, xmlSecKeyDataPtr data) {
     xmlSecKeyDataPtr tmp;
     xmlSecSize pos, size;
 
@@ -1049,14 +1049,14 @@ xmlSecKeyDataListAdopt(xmlSecKeyPtr key, xmlSecKeyDataPtr data) {
 /**
  * @brief Gets the number of key data objects attached to the key.
  * @details Returns the number of additional key data objects in the key data
- * list (see #xmlSecKeyDataListAdopt() for the attach behavior). The key's own
+ * list (see #xmlSecKeyAdoptData() for the attach behavior). The key's own
  * value (see #xmlSecKeyGetValue) is not part of the list and is not counted.
  * @param key the pointer to key.
  * @return the number of key data objects in the key data list (0 if the list
  * does not exist yet).
  */
 xmlSecSize
-xmlSecKeyDataListGetSize(xmlSecKeyPtr key) {
+xmlSecKeyGetDataSize(xmlSecKeyPtr key) {
     xmlSecAssert2(key != NULL, 0);
 
     if(key->dataList == NULL) {
@@ -1068,7 +1068,7 @@ xmlSecKeyDataListGetSize(xmlSecKeyPtr key) {
 /**
  * @brief Gets a key data object from the key data list by position.
  * @details The key's own value (see #xmlSecKeyGetValue) is not part of the
- * list (see #xmlSecKeyDataListGetSize()). The returned object is owned by
+ * list (see #xmlSecKeyGetDataSize()). The returned object is owned by
  * the key; do not destroy it.
  * @param key the pointer to key.
  * @param pos the 0-based position of the key data object in the key data list.
@@ -1076,7 +1076,7 @@ xmlSecKeyDataListGetSize(xmlSecKeyPtr key) {
  * data list does not exist yet or @p pos is out of range.
  */
 xmlSecKeyDataPtr
-xmlSecKeyDataListGetAt(xmlSecKeyPtr key, xmlSecSize pos) {
+xmlSecKeyGetDataAt(xmlSecKeyPtr key, xmlSecSize pos) {
     xmlSecAssert2(key != NULL, NULL);
 
     if(key->dataList == NULL) {

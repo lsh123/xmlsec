@@ -101,7 +101,7 @@ test_xmlSecKeyClear_resetsUsageToAny(void) {
 
 /******************************************************************************
  *
- * src/keys.c: xmlSecKeyDataListAdopt() must not attach the key's own value to the
+ * src/keys.c: xmlSecKeyAdoptData() must not attach the key's own value to the
  * data list: key->value is owned and destroyed separately by xmlSecKeyClear(),
  * so attaching the same object to key->dataList as well double-frees it on
  * key destroy
@@ -114,7 +114,7 @@ test_xmlSecKeyDataListAdopt_ownValueNotAddedToDataList(void) {
     xmlSecKeyDataPtr data2;
     int ret;
 
-    testStart("xmlSecKeyDataListAdopt: the key's own value is not added to the data list");
+    testStart("xmlSecKeyAdoptData: the key's own value is not added to the data list");
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -141,9 +141,9 @@ test_xmlSecKeyDataListAdopt_ownValueNotAddedToDataList(void) {
     }
 
     /* adopting the key's own value must be a no-op */
-    ret = xmlSecKeyDataListAdopt(key, data);
+    ret = xmlSecKeyAdoptData(key, data);
     if(ret < 0) {
-        testLog("Error: xmlSecKeyDataListAdopt failed on the key's own value\n");
+        testLog("Error: xmlSecKeyAdoptData failed on the key's own value\n");
         xmlSecKeyDestroy(key);
         testFinishedFailure();
         return;
@@ -167,7 +167,7 @@ test_xmlSecKeyDataListAdopt_ownValueNotAddedToDataList(void) {
         testFinishedFailure();
         return;
     }
-    ret = xmlSecKeyDataListAdopt(key, data2);
+    ret = xmlSecKeyAdoptData(key, data2);
     if((ret < 0) || (key->dataList == NULL) ||
        (xmlSecPtrListGetSize(key->dataList) != 1) ||
        (xmlSecPtrListGetItem(key->dataList, 0) != data2)) {

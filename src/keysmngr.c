@@ -942,7 +942,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
                 continue;
             }
 
-            data = xmlSecKeyDataListGet(key, dataId);
+            data = xmlSecKeyGetData(key, dataId);
             if(data == NULL) {
                 continue;
             }

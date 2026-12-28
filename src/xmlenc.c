@@ -2225,9 +2225,9 @@ xmlSecEncCtxEncryptedKeyAppendKemDataIfPresentToKey(xmlSecKeyPtr key, xmlSecEncC
         return(-1);
     }
 
-    ret = xmlSecKeyDataListAdopt(key, kemKeyDataDup);
+    ret = xmlSecKeyAdoptData(key, kemKeyDataDup);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataListAdopt", NULL);
+        xmlSecInternalError("xmlSecKeyAdoptData", NULL);
         xmlSecKeyDataDestroy(kemKeyDataDup);
         return(-1);
     }
@@ -2248,7 +2248,7 @@ xmlSecEncCtxEncryptedKeyAppendKemDataIfPresentToTransformCtx(xmlSecKeyPtr key, x
     xmlSecAssert2(encCtx != NULL, -1);
 
     /* do we have any KEM key data in the key? */
-    kemKeyData = xmlSecKeyDataListGet(key, xmlSecKeyDataKEMId);
+    kemKeyData = xmlSecKeyGetData(key, xmlSecKeyDataKEMId);
     if(kemKeyData == NULL) {
         return(0);
     }

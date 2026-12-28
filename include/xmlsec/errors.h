@@ -392,7 +392,7 @@ XMLSEC_EXPORT void              xmlSecError                     (const char* fil
                                                                  const char* errorObject,
                                                                  const char* errorSubject,
                                                                  int reason,
-                                                                 const char* msg, ...);
+                                                                 const char* msg, ...) XMLSEC_ERRORS_PRINTF_ATTRIBUTE;
 
 
 /* error callback */

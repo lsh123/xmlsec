@@ -64,6 +64,11 @@
     enable / disable URI types.
   - (xmlsec-core, **not backward compatible**) Added a strict version check for dynamically loaded xmlsec-crypto
     libraries to ensure version compatibility.
+  - (xmlsec-core, **not backward compatible**) `xmlSecCheckVersionExt()` with the `xmlSecCheckVersionABICompatible`
+    mode (used by the `xmlSecCheckVersion()` macro) now requires an exact match of the minor and subminor version
+    numbers, like `xmlSecCheckVersionExactMatch`; previously, a lower minor or subminor version was accepted.
+    Applications compiled against an older minor or subminor version now fail the check and should be recompiled
+    against the loaded library version.
   - (xmlsec-core, **not backward compatible**) Fixed edge cases in processing XPath / XPath2 transforms.
   - (xmlsec-core, **not backward compatible**) ID attributes (`--add-id-attr` command line option) are now
     registered in the document IDs table only when they are not namespace-qualified. Applications that need to

@@ -26,26 +26,12 @@ extern "C" {
 #endif /* __cplusplus */
 
 
-/**
- * @brief Stack of X509 certificates.
- * DEPRECATED. Use STACK_OF(X509) directly.
- */
-#define XMLSEC_STACK_OF_X509            STACK_OF(X509)
-
-/**
- * @brief Stack of X509 CRLs.
- * DEPRECATED. Use STACK_OF(X509_CRL) directly.
- */
-#define XMLSEC_STACK_OF_X509_CRL        STACK_OF(X509_CRL)
-
-
 /******************************************************************************
  *
  * Helpers
  *
  *****************************************************************************/
 
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLKeysMngrInit       (xmlSecKeysMngrPtr mngr);
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLGenerateRandom     (xmlSecBufferPtr buffer,
                                                                          xmlSecSize size);
@@ -65,6 +51,21 @@ XMLSEC_CRYPTO_EXPORT void               xmlSecOpenSSLErrorsDefaultCallback (cons
 
 
 #ifndef XMLSEC_NO_X509
+
+
+/**
+ * @brief Stack of X509 certificates.
+ * DEPRECATED. Use STACK_OF(X509) directly.
+ */
+#define XMLSEC_STACK_OF_X509            STACK_OF(X509)
+
+/**
+ * @brief Stack of X509 CRLs.
+ * DEPRECATED. Use STACK_OF(X509_CRL) directly.
+ */
+#define XMLSEC_STACK_OF_X509_CRL        STACK_OF(X509_CRL)
+
+
 
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataPtr   xmlSecOpenSSLX509CertGetKey     (X509* cert);
 

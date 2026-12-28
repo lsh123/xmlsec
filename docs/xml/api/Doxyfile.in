@@ -58,11 +58,13 @@ FILE_PATTERNS          = *.h \
                          *.c
 RECURSIVE              = YES
 # EXCLUDE_PATTERNS only applies to the recursive INPUT scan, so the
-# INPUT_FILTER additionally drops #include <xmlsec/private/...> directives
-# (see doxygen_filter.py) to keep private headers out of the include lists.
+# INPUT_FILTER additionally drops #include <xmlsec/private/...> and
+# #include <xmlsec/<backend>/private/...> directives (see doxygen_filter.py)
+# to keep private headers out of the include lists.
 EXCLUDE_PATTERNS       = */src/*.h \
                          */src/*/*.h \
-                         */include/xmlsec/private/*
+                         */include/xmlsec/private/* \
+                         */include/xmlsec/*/private/*
 INPUT_FILTER           = python3 @abs_top_srcdir@/docs/xml/api/doxygen_filter.py
 # Also apply the filter when generating source listings, so dropped
 # private-header #includes do not reappear in the <programlisting> output.

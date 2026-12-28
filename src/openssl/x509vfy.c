@@ -31,6 +31,7 @@
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/x509.h>
 
+#include <xmlsec/openssl/private/crypto.h>
 #include <xmlsec/openssl/private/evp.h>
 
 #include <openssl/evp.h>

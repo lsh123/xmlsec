@@ -24,6 +24,3 @@ xmlsecprivateinc_HEADERS = \
 	xmlenc.h \
 	xmltree.h \
 	$(NULL)
-
-install-exec-hook:
-	$(mkinstalldirs) $(DESTDIR)$(xmlsecprivateincdir)

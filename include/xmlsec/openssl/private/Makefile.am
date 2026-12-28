@@ -6,6 +6,3 @@ xmlsecopensslprivateinc_HEADERS = \
 	crypto.h \
 	evp.h \
 	$(NULL)
-
-install-exec-hook:
-	$(mkinstalldirs) $(DESTDIR)$(xmlsecopensslprivateincdir)

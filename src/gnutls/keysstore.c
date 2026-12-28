@@ -18,7 +18,6 @@
 #include <xmlsec/gnutls/keysstore.h>
 #include <xmlsec/gnutls/x509.h>
 #include <xmlsec/private/keymngr.h>
-#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

@@ -227,6 +227,12 @@ XMLSEC_EXPORT xmlSecSize                xmlSecKeyInfoCtxGetMaxKeyInfoChildren
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxKeyInfoChildren
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              xmlSecSize maxKeyInfoChildren);
+
+XMLSEC_EXPORT xmlSecTransformOperation  xmlSecKeyInfoCtxGetOperation        (xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT xmlSecKeyReqPtr           xmlSecKeyInfoCtxGetKeyReq           (xmlSecKeyInfoCtxPtr keyInfoCtx);
+
+
+/* RetrievalMethod node processing */
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxGetRetrievalMethodCtx
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxEnsureRetrievalMethodCtx
@@ -236,6 +242,8 @@ XMLSEC_EXPORT int                       xmlSecKeyInfoCtxGetMaxRetrievalMethodLev
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              int maxRetrievalMethodLevel);
+
+/* KeyInfoReference node processing */
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxGetKeyInfoReferenceCtx
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx
@@ -245,6 +253,7 @@ XMLSEC_EXPORT int                       xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLe
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              int maxKeyInfoReferenceLevel);
+/* EncryptedKey node processing */
 #ifndef XMLSEC_NO_XMLENC
 XMLSEC_EXPORT xmlSecEncCtxPtr           xmlSecKeyInfoCtxGetEncCtx           (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT unsigned int              xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags
@@ -258,6 +267,8 @@ XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              int maxEncryptedKeyLevel);
 #endif /* XMLSEC_NO_XMLENC */
+
+/* X509Data node processing */
 #ifndef XMLSEC_NO_X509
 XMLSEC_EXPORT time_t                    xmlSecKeyInfoCtxGetCertsVerificationTime
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
@@ -269,16 +280,15 @@ XMLSEC_EXPORT int                       xmlSecKeyInfoCtxGetCertsVerificationDept
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetCertsVerificationDepth
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              int certsVerificationDepth);
+
 XMLSEC_EXPORT xmlSecSize                xmlSecKeyInfoCtxGetMaxX509DataChildren
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxX509DataChildren
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              xmlSecSize maxX509DataChildren);
 #endif /* XMLSEC_NO_X509 */
-XMLSEC_EXPORT xmlSecTransformOperation  xmlSecKeyInfoCtxGetOperation        (xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT xmlSecKeyReqPtr           xmlSecKeyInfoCtxGetKeyReq           (xmlSecKeyInfoCtxPtr keyInfoCtx);
 
-
+/* debugging */
 XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDebugDump           (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              FILE* output);
 XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDebugXmlDump        (xmlSecKeyInfoCtxPtr keyInfoCtx,

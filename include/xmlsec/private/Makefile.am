@@ -10,6 +10,7 @@ xmlsecprivateinc_HEADERS = \
 	errors.h \
 	hashmap.h \
 	hashset.h \
+	io.h \
 	keydata.h \
 	keyinfo.h \
 	keymngr.h \
@@ -21,6 +22,7 @@ xmlsecprivateinc_HEADERS = \
 	x509.h \
 	xmldsig.h \
 	xmlenc.h \
+	xmltree.h \
 	$(NULL)
 
 install-exec-hook:

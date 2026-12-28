@@ -23,7 +23,6 @@
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>
 #include <xmlsec/private/keys.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 
 #include "openssl_compat.h"

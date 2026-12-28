@@ -248,32 +248,13 @@ XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataCreate             (xmlSecKeyDataId
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataDuplicate          (xmlSecKeyDataPtr data);
 XMLSEC_EXPORT void              xmlSecKeyDataDestroy            (xmlSecKeyDataPtr data);
 
-/* field accessors (the xmlSecKeyData struct itself is defined in the private header) */
+/* field accessors (read-only) */
 XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataGetId              (xmlSecKeyDataPtr data);
-
 XMLSEC_EXPORT xmlSecKeyDataType xmlSecKeyDataGetType            (xmlSecKeyDataPtr data);
 XMLSEC_EXPORT xmlSecSize        xmlSecKeyDataGetSize            (xmlSecKeyDataPtr data);
 
-XMLSEC_EXPORT int               xmlSecKeyDataXmlRead            (xmlSecKeyDataId id,
-                                                                 xmlSecKeyPtr key,
-                                                                 xmlNodePtr node,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int               xmlSecKeyDataXmlWrite           (xmlSecKeyDataId id,
-                                                                 xmlSecKeyPtr key,
-                                                                 xmlNodePtr node,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
 
-XMLSEC_EXPORT int               xmlSecKeyDataBinRead            (xmlSecKeyDataId id,
-                                                                 xmlSecKeyPtr key,
-                                                                 const xmlSecByte* buf,
-                                                                 xmlSecSize bufSize,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int               xmlSecKeyDataBinWrite           (xmlSecKeyDataId id,
-                                                                 xmlSecKeyPtr key,
-                                                                 xmlSecByte** buf,
-                                                                 xmlSecSize* bufSize,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
-
+/* debuggin */
 XMLSEC_EXPORT void              xmlSecKeyDataDebugDump          (xmlSecKeyDataPtr data,
                                                                  FILE* output);
 XMLSEC_EXPORT void              xmlSecKeyDataDebugXmlDump       (xmlSecKeyDataPtr data,
@@ -281,7 +262,7 @@ XMLSEC_EXPORT void              xmlSecKeyDataDebugXmlDump       (xmlSecKeyDataPt
 
 /******************************************************************************
  *
- * Key import
+ * Key import flags
  *
  *****************************************************************************/
 XMLSEC_EXPORT void              xmlSecImportSetPersistKey               (void);

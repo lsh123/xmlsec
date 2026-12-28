@@ -26,7 +26,6 @@
 #include <xmlsec/mscrypto/x509.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/bn.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #if !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012)

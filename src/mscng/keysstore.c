@@ -27,7 +27,6 @@
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keymngr.h>
-#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

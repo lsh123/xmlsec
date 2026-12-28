@@ -26,7 +26,6 @@
 #include <xmlsec/mscrypto/x509.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/bn.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #include "private.h"

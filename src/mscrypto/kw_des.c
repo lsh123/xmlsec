@@ -19,7 +19,6 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/mscrypto/crypto.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private.h>
 
 #include "private.h"
 

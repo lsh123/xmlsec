@@ -35,7 +35,6 @@
 #include <xmlsec/nss/x509.h>
 #include <xmlsec/nss/pkikeys.h>
 #include <xmlsec/nss/keysstore.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
 

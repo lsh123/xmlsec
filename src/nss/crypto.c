@@ -33,7 +33,6 @@
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/x509.h>
 #include <xmlsec/private/dl.h>
-#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

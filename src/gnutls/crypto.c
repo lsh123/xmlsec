@@ -25,7 +25,6 @@
 #include <xmlsec/gnutls/crypto.h>
 #include <xmlsec/gnutls/x509.h>
 #include <xmlsec/private/dl.h>
-#include <xmlsec/private.h>
 static xmlSecCryptoDLFunctionsPtr gXmlSecGnuTLSFunctions = NULL;
 
 /* see include/xmlsec/gnutls/crypto.h for compile time check */

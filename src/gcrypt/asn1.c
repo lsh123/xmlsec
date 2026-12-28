@@ -19,7 +19,6 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/gcrypt/crypto.h>
-#include <xmlsec/private.h>
 
 #include "asn1.h"
 #include "../cast_helpers.h"

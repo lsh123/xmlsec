@@ -43,7 +43,7 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private.h>
+#include <xmlsec/private/io.h>
 
 #include "cast_helpers.h"
 #include "io_helpers.h"
@@ -192,8 +192,8 @@ xmlSecIOInit(void) {
  * Applications should not call this function directly.
  *
  * Note: this function is not thread safe: it frees the global callback table
- * and must not be called while another thread is looking up a handler
- * (e.g. inside #xmlSecTransformInputURIOpen) or is using the IO subsystem.
+ * and must not be called while another thread is looking up a handler or is
+ * using the IO subsystem.
  */
 void
 xmlSecIOShutdown(void) {
@@ -218,8 +218,7 @@ xmlSecIOShutdown(void) {
  *
  * Note: this function is not thread safe: it frees the items of the global
  * callback table and must not be called while another thread is looking up a
- * handler (e.g. inside #xmlSecTransformInputURIOpen) or is using a callback
- * set obtained from the table.
+ * handler or is using a callback set obtained from the table.
  */
 void
 xmlSecIOCleanupCallbacks(void) {
@@ -239,7 +238,7 @@ xmlSecIOCleanupCallbacks(void) {
  *
  * Note: this function is not thread safe: it appends to the global callback
  * table and must not be called while another thread is looking up a handler
- * (e.g. inside #xmlSecTransformInputURIOpen).
+ * or is using a callback set obtained from the table.
  *
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -811,10 +810,8 @@ xmlSecIOFileClose(void* context) {
  * @details Registers the file, http and ftp callback sets (the ones enabled
  * at build time). If one of the registrations fails, the callback sets
  * registered before the failure remain in the callback table; the caller
- * can clear them by invoking #xmlSecIOCleanupCallbacks. Note that
- * #xmlSecIOInit (which calls this function) rolls back the partially
- * initialized state on failure, so only direct callers of this function
- * are affected by a partial registration.
+ * can clear them by invoking #xmlSecIOCleanupCallbacks.
+ *
  * @return 0 on success or a negative value otherwise.
  */
 int
@@ -947,8 +944,8 @@ xmlSecTransformInputURIGetKlass(void) {
  *
  * Note: the transform keeps its own copy of the matched callback set, so
  * the global callback table may be cleared (#xmlSecIOCleanupCallbacks) or
- * the IO subsystem shut down (#xmlSecIOShutdown) while the transform is
- * open; the copy is freed by #xmlSecTransformInputURIClose.
+ * the IO subsystem shut down while the transform is open; the copy is freed
+ * when transform is closed / destroyed.
  *
  * @return 0 on success or a negative value otherwise.
  */

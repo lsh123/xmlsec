@@ -18,7 +18,6 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmldsig.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/xmldsig.h>
 

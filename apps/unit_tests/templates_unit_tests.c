@@ -17,6 +17,7 @@
 #include "unit_tests.h"
 #include <xmlsec/templates.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/xmltree.h>
 #include <xmlsec/strings.h>
 
 /*

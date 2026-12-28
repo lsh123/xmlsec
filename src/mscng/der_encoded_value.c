@@ -17,10 +17,11 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/mscng/crypto.h>
+
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "../keysdata_helpers.h"
 #include "private.h"

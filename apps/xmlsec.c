@@ -1479,12 +1479,6 @@ static int                      xmlSecAppWriteResult            (const char* inp
                                                                  xmlDocPtr doc,
                                                                  xmlSecBufferPtr buffer,
                                                                  const xmlChar* encoding);
-static int                      xmlSecAppAddIDAttr              (xmlNodePtr cur,
-                                                                 const xmlChar* attr,
-                                                                 const xmlChar* node,
-                                                                 const xmlChar* nsHref);
-
-
 static int                      xmlSecAppInputMatchCallback     (char const * filename);
 static void*                    xmlSecAppInputOpenCallback      (char const * filename);
 static int                      xmlSecAppInputReadCallback      (void * context,
@@ -3815,10 +3809,10 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
             nsHref = NULL;
         }
 
-        /* process children first because it does not matter much but does simplify code */
-        cur = xmlSecGetNextElementNode(data->doc->children);
-        while(cur != NULL) {
-            ret = xmlSecAppAddIDAttr(cur, attrName, nodeName, nsHref);
+        {
+            const xmlChar* idAttr[] = { attrName, NULL };
+
+            ret = xmlSecAddIDsWithNodeName(data->doc, NULL, idAttr, nodeName, nsHref);
             if(ret < 0) {
                 fprintf(stderr, "Error: failed to add ID attribute \"%s\" for node \"%s\"\n",
                     attrName, value->strValue);
@@ -3826,7 +3820,6 @@ xmlSecAppXmlDataCreate(const char* filename, const xmlChar* defStartNodeName, co
                 xmlSecAppXmlDataDestroy(data);
                 return(NULL);
             }
-            cur = xmlSecGetNextElementNode(cur->next);
         }
 
         xmlFree(buf);
@@ -4378,94 +4371,3 @@ xmlSecAppWriteResult(const char* inputFileName, const char* outputFileNameTmpl, 
     return(0);
 }
 
-struct xmlSecAppAddIDAttrCallbackCtx {
-    const xmlChar* attrName;
-    const xmlChar* nodeName;
-    const xmlChar* nsHref;
-};
-
-static int
-xmlSecAppAddIDAttrCallback(xmlNodePtr cur, void* data) {
-    struct xmlSecAppAddIDAttrCallbackCtx* ctx;
-    xmlAttrPtr attr, tmpAttr;
-    xmlChar* id;
-
-    assert(cur != NULL);
-    assert(data != NULL);
-
-    /* we only care about element nodes which can only be children of the doc or another element nodes */
-    if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
-        return(XMLSEC_TREE_WALK_CONTINUE);
-    }
-    if(cur->type != XML_ELEMENT_NODE) {
-        return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
-    }
-
-    ctx = data;
-
-    /* node name must match */
-    if(!xmlStrEqual(cur->name, ctx->nodeName)) {
-        return(XMLSEC_TREE_WALK_CONTINUE);
-    }
-
-    /* if nsHref is set then the node must have exactly that namespace */
-    if((ctx->nsHref != NULL) && ((cur->ns == NULL) || (!xmlStrEqual(ctx->nsHref, cur->ns->href)))) {
-        return(XMLSEC_TREE_WALK_CONTINUE);
-    }
-
-    /* the attribute with name equal to attrName should exist */
-    for(attr = cur->properties; attr != NULL; attr = attr->next) {
-        if(xmlStrEqual(attr->name, ctx->attrName)) {
-            break;
-        }
-    }
-    if(attr == NULL) {
-        return(XMLSEC_TREE_WALK_CONTINUE);
-    }
-
-    /* and this attr should have a value */
-    id = xmlNodeListGetString(cur->doc, attr->children, 1);
-    if(id == NULL) {
-        return(XMLSEC_TREE_WALK_CONTINUE);
-    }
-
-    /* check that we don't have same ID already */
-    tmpAttr = xmlGetID(cur->doc, id);
-    if(tmpAttr == NULL) {
-        if(xmlAddID(NULL, cur->doc, id, attr) == NULL) {
-            fprintf(stderr, "Error: failed to register ID attribute \"%s\"\n", id);
-            xmlFree(id);
-            return(XMLSEC_TREE_WALK_ERROR);
-        }
-    } else if(tmpAttr != attr) {
-        fprintf(stderr, "Error: duplicate ID attribute \"%s\"\n", id);
-        xmlFree(id);
-        return(XMLSEC_TREE_WALK_ERROR);
-    }
-
-    /* done */
-    xmlFree(id);
-    return(XMLSEC_TREE_WALK_CONTINUE);
-}
-
-static int
-xmlSecAppAddIDAttr(xmlNodePtr node, const xmlChar* attrName, const xmlChar* nodeName, const xmlChar* nsHref) {
-    struct xmlSecAppAddIDAttrCallbackCtx ctx;
-    int ret;
-
-    if((node == NULL) || (attrName == NULL) || (nodeName == NULL)) {
-        return(-1);
-    }
-
-    ctx.attrName = attrName;
-    ctx.nodeName = nodeName;
-    ctx.nsHref = nsHref;
-
-    ret = xmlSecDepthFirstTreeWalk(node, xmlSecAppAddIDAttrCallback, &ctx);
-    if(ret < 0) {
-        fprintf(stderr, "Error: xmlSecDepthFirstTreeWalk failed\n");
-        return(-1);
-    }
-
-    return(0);
-}

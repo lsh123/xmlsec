@@ -19,7 +19,6 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmlenc.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/xmlenc.h>
 

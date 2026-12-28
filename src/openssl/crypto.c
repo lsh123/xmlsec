@@ -24,7 +24,6 @@
 #include <xmlsec/openssl/evp.h>
 #include <xmlsec/openssl/x509.h>
 #include <xmlsec/private/dl.h>
-#include <xmlsec/private.h>
 
 #include <openssl/rand.h>
 

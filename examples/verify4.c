@@ -326,7 +326,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
     xmlSecTransformCtxPtr transformCtx;
     xmlSecTransformPtr transform;
     const xmlChar* transformName;
-    uintptr_t transformFlags;
+    unsigned int transformFlags;
     char uri[1024];
 
     assert(dsigCtx);

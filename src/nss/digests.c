@@ -26,7 +26,6 @@
 #include <xmlsec/nss/app.h>
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

@@ -23,6 +23,7 @@
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private/transforms.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 

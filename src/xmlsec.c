@@ -18,11 +18,13 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/io.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
-#include <xmlsec/private/transforms.h>
+
 #include <xmlsec/private/dl.h>
+#include <xmlsec/private/io.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/xmltree.h>
+
 
 #include "cast_helpers.h"
 

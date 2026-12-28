@@ -58,8 +58,8 @@
 #include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/xmlenc.h>
 #include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 #include "keysdata_helpers.h"

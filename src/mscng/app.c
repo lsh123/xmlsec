@@ -28,7 +28,6 @@
 #include <xmlsec/mscng/symbols.h>
 #include <xmlsec/mscng/x509.h>
 #include <xmlsec/private/keymngr.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #include "../cast_helpers.h"

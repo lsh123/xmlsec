@@ -25,7 +25,6 @@
 #include <xmlsec/gnutls/crypto.h>
 #include <xmlsec/gnutls/keysstore.h>
 #include <xmlsec/gnutls/x509.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
 

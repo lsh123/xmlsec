@@ -23,7 +23,6 @@
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private.h>
 
 #include "cast_helpers.h"
 

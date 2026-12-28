@@ -19,7 +19,6 @@
 #include <xmlsec/transforms.h>
 #include <xmlsec/gcrypt/app.h>
 #include <xmlsec/gcrypt/crypto.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
 

@@ -26,8 +26,11 @@
 extern "C" {
 #endif /* __cplusplus */
 
-XMLSEC_EXPORT int       xmlSecIOInit                            (void);
-XMLSEC_EXPORT void      xmlSecIOShutdown                        (void);
+/******************************************************************************
+ *
+ * IO Callbacks
+ *
+ *****************************************************************************/
 XMLSEC_EXPORT void      xmlSecIOCleanupCallbacks                (void);
 XMLSEC_EXPORT int       xmlSecIORegisterDefaultCallbacks        (void);
 XMLSEC_EXPORT int       xmlSecIORegisterCallbacks               (xmlInputMatchCallback matchFunc,
@@ -35,20 +38,6 @@ XMLSEC_EXPORT int       xmlSecIORegisterCallbacks               (xmlInputMatchCa
                                                                  xmlInputReadCallback readFunc,
                                                                  xmlInputCloseCallback closeFunc);
 
-/******************************************************************************
- *
- * Input URI transform
- *
- *****************************************************************************/
-/**
- * @brief The Input URI transform id.
- */
-#define xmlSecTransformInputURIId \
-        xmlSecTransformInputURIGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformInputURIGetKlass (void);
-XMLSEC_EXPORT int       xmlSecTransformInputURIOpen             (xmlSecTransformPtr transform,
-                                                                 const xmlChar* uri);
-XMLSEC_EXPORT int       xmlSecTransformInputURIClose            (xmlSecTransformPtr transform);
 
 #ifdef __cplusplus
 }

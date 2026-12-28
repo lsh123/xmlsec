@@ -64,12 +64,12 @@ XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrDataStoresGetAt   (xmlSecK
  * xmlSecKeyStore
  *
  *****************************************************************************/
-XMLSEC_EXPORT xmlSecKeyStorePtr xmlSecKeyStoreCreate            (xmlSecKeyStoreId id);
-XMLSEC_EXPORT void              xmlSecKeyStoreDestroy           (xmlSecKeyStorePtr store);
+XMLSEC_EXPORT xmlSecKeyStorePtr     xmlSecKeyStoreCreate            (xmlSecKeyStoreId id);
+XMLSEC_EXPORT void                  xmlSecKeyStoreDestroy           (xmlSecKeyStorePtr store);
 
-/* field accessors (the xmlSecKeyStore struct itself is defined in the private header) */
-XMLSEC_EXPORT xmlSecKeyStoreId      xmlSecKeyStoreGetId         (xmlSecKeyStorePtr store);
-XMLSEC_EXPORT const xmlChar*        xmlSecKeyStoreIdGetName  (xmlSecKeyStoreId klass);
+/* field accessors (read-only) */
+XMLSEC_EXPORT xmlSecKeyStoreId      xmlSecKeyStoreGetId             (xmlSecKeyStorePtr store);
+XMLSEC_EXPORT const xmlChar*        xmlSecKeyStoreIdGetName         (xmlSecKeyStoreId klass);
 
 
 /******************************************************************************
@@ -77,12 +77,12 @@ XMLSEC_EXPORT const xmlChar*        xmlSecKeyStoreIdGetName  (xmlSecKeyStoreId k
  * xmlSecKeyDataStore
  *
  *****************************************************************************/
-XMLSEC_EXPORT xmlSecKeyDataStorePtr xmlSecKeyDataStoreCreate    (xmlSecKeyDataStoreId id);
-XMLSEC_EXPORT void              xmlSecKeyDataStoreDestroy       (xmlSecKeyDataStorePtr store);
+XMLSEC_EXPORT xmlSecKeyDataStorePtr xmlSecKeyDataStoreCreate        (xmlSecKeyDataStoreId id);
+XMLSEC_EXPORT void                  xmlSecKeyDataStoreDestroy       (xmlSecKeyDataStorePtr store);
 
-/* field accessors (the xmlSecKeyDataStore struct itself is defined in the private header) */
+/* field accessors (read-only) */
 XMLSEC_EXPORT xmlSecKeyDataStoreId  xmlSecKeyDataStoreGetId         (xmlSecKeyDataStorePtr store);
-XMLSEC_EXPORT const xmlChar*        xmlSecKeyDataStoreIdGetName  (xmlSecKeyDataStoreId klass);
+XMLSEC_EXPORT const xmlChar*        xmlSecKeyDataStoreIdGetName     (xmlSecKeyDataStoreId klass);
 
 /******************************************************************************
  *

@@ -21,7 +21,6 @@
 
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
-#include <xmlsec/private.h>
 
 #include <libxml/parser.h>
 

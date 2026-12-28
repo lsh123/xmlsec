@@ -23,7 +23,7 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/bn.h>
-#include <xmlsec/private.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 

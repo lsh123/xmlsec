@@ -2261,8 +2261,10 @@ static void
 test_xmlSecTransformKlass_get_name_and_href(void) {
     testStart("xmlSecTransformIdGetName/GetHref: name and href accessors");
 
-    if(xmlSecTransformIdGetName(xmlSecTransformBase64Id) != xmlSecNameBase64 ||
-       xmlSecTransformIdGetHref(xmlSecTransformBase64Id) != xmlSecHrefBase64) {
+    if(xmlStrcmp(xmlSecTransformIdGetName(xmlSecTransformBase64Id),
+            xmlSecNameBase64) != 0 ||
+       xmlStrcmp(xmlSecTransformIdGetHref(xmlSecTransformBase64Id),
+            xmlSecHrefBase64) != 0) {
         testLog("Error: the Base64 klass should report its name and href\n");
         testFinishedFailure();
         return;

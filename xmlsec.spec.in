@@ -307,6 +307,7 @@ rm -rf $RPM_BUILD_ROOT
 %defattr(-, root, root)
 
 %{_includedir}/xmlsec1/xmlsec/gcrypt/*.h
+%{_includedir}/xmlsec1/xmlsec/gcrypt/private/*.h
 %{_libdir}/libxmlsec1-gcrypt.so
 %{_libdir}/libxmlsec1-gcrypt.*a
 %{_libdir}/pkgconfig/xmlsec1-gcrypt.pc

@@ -3121,6 +3121,7 @@ fi
 if test "z$XMLSEC_NO_GCRYPT" != "z1" ; then
 AC_CONFIG_FILES([
     include/xmlsec/gcrypt/Makefile
+    include/xmlsec/gcrypt/private/Makefile
     src/gcrypt/Makefile
 ])
 fi

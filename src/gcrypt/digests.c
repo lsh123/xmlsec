@@ -19,9 +19,11 @@
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
+
+#include <xmlsec/private/transforms.h>
+
 #include <xmlsec/gcrypt/app.h>
 #include <xmlsec/gcrypt/crypto.h>
-#include <xmlsec/private/transforms.h>
 
 #include "../cast_helpers.h"
 

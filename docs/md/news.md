@@ -1,8 +1,13 @@
 # XML Security Library: News
 
 - **TBD**
-  The [XML Security Library 1.4.0](download.md) release includes the following changes:
-  - TODO
+  The [XML Security Library 1.4.0](download.md) release includes several API-breaking changes
+  documented in the [migration to 1.4 guide](migration-13-to-14.md). The other changes in this
+  release include the following:
+  - Several optimizations for nodeset processing to speed up C14N. These optimizations require
+  extra memory; to restore the previous behaviour, use the `--optimize-for-memory` command line
+  option or set the `XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY` flag in the `xmlSecTransformCtx`
+  struct.
   - Many other small fixes (see [commit log](https://github.com/lsh123/xmlsec/commits/xmlsec_1_4_0) for more details).
 
 - **December 29, 2026**

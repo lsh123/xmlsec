@@ -3088,27 +3088,47 @@ dnl ==========================================================================
 dnl Writing result files
 dnl ==========================================================================
 if test "z$XMLSEC_NO_OPENSSL" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/openssl/Makefile include/xmlsec/openssl/private/Makefile src/openssl/Makefile])
+AC_CONFIG_FILES([
+    include/xmlsec/openssl/Makefile
+    include/xmlsec/openssl/private/Makefile
+    src/openssl/Makefile
+])
 fi
 
 if test "z$XMLSEC_NO_NSS" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/nss/Makefile src/nss/Makefile])
+AC_CONFIG_FILES([
+    include/xmlsec/nss/Makefile
+    include/xmlsec/nss/private/Makefile
+    src/nss/Makefile
+])
 fi
 
 if test "z$XMLSEC_NO_GNUTLS" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/gnutls/Makefile src/gnutls/Makefile])
+AC_CONFIG_FILES([
+    include/xmlsec/gnutls/Makefile
+    src/gnutls/Makefile
+])
 fi
 
 if test "z$XMLSEC_NO_MSCNG" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/mscng/Makefile src/mscng/Makefile])
+AC_CONFIG_FILES([
+    include/xmlsec/mscng/Makefile
+    src/mscng/Makefile
+])
 fi
 
 if test "z$XMLSEC_NO_GCRYPT" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/gcrypt/Makefile src/gcrypt/Makefile])
+AC_CONFIG_FILES([
+    include/xmlsec/gcrypt/Makefile
+    src/gcrypt/Makefile
+])
 fi
 
 if test "z$XMLSEC_NO_MSCRYPTO" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/mscrypto/Makefile src/mscrypto/Makefile])
+AC_CONFIG_FILES([
+    include/xmlsec/mscrypto/Makefile
+    src/mscrypto/Makefile
+])
 fi
 
 

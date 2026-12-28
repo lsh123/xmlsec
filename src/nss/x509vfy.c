@@ -30,11 +30,15 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/nss/crypto.h>
-#include <xmlsec/nss/x509.h>
+
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/nss/crypto.h>
+#include <xmlsec/nss/x509.h>
+
+#include <xmlsec/nss/private/crypto.h>
 
 #include "../cast_helpers.h"
 #include "../x509_helpers.h"

@@ -30,14 +30,17 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/nss/app.h>
-#include <xmlsec/nss/crypto.h>
-#include <xmlsec/nss/x509.h>
-#include <xmlsec/nss/pkikeys.h>
-#include <xmlsec/nss/keysstore.h>
+
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
 
+#include <xmlsec/nss/app.h>
+#include <xmlsec/nss/crypto.h>
+
+#include <xmlsec/nss/private/crypto.h>
+#include <xmlsec/nss/x509.h>
+#include <xmlsec/nss/private/pkikeys.h>
+#include <xmlsec/nss/keysstore.h>
 #include "../cast_helpers.h"
 #include "private.h"
 
@@ -2403,7 +2406,7 @@ xmlSecNssAppDefaultKeysMngrSave(xmlSecKeysMngrPtr mngr, const char* filename, xm
 /**
  * @brief Gets default password callback.
  *
- * @return default password callback.
+ * @return default password callback. Always returns NULL (NSS doesn't have one).
  */
 void*
 xmlSecNssAppGetDefaultPwdCallback(void) {

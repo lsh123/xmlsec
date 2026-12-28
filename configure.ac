@@ -3130,6 +3130,7 @@ fi
 if test "z$XMLSEC_NO_MSCRYPTO" != "z1" ; then
 AC_CONFIG_FILES([
     include/xmlsec/mscrypto/Makefile
+    include/xmlsec/mscrypto/private/Makefile
     src/mscrypto/Makefile
 ])
 fi

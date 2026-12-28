@@ -38,6 +38,8 @@
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/xmltree.h>
 
+#include <xmlsec/mscrypto/private/crypto.h>
+
 #include "private.h"
 
 #include "../cast_helpers.h"

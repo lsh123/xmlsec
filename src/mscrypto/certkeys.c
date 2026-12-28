@@ -21,12 +21,16 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
+
 #include <xmlsec/mscrypto/certkeys.h>
 #include <xmlsec/mscrypto/crypto.h>
 #include <xmlsec/mscrypto/x509.h>
+
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/bn.h>
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/mscrypto/private/crypto.h>
 
 #if !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012)
 #include "csp_oid.h"

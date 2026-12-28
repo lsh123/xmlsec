@@ -32,10 +32,8 @@ extern "C" {
 /**
  * @brief The MSCrypto X509 data klass.
  */
-#define xmlSecMSCryptoKeyDataX509Id \
-        xmlSecMSCryptoKeyDataX509GetKlass()
+#define xmlSecMSCryptoKeyDataX509Id xmlSecMSCryptoKeyDataX509GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCryptoKeyDataX509GetKlass(void);
-
 
 XMLSEC_CRYPTO_EXPORT PCCERT_CONTEXT     xmlSecMSCryptoKeyDataX509GetKeyCert     (xmlSecKeyDataPtr data);
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoKeyDataX509AdoptKeyCert   (xmlSecKeyDataPtr data,
@@ -45,26 +43,16 @@ XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoKeyDataX509AdoptCert      
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoKeyDataX509AdoptCrl       (xmlSecKeyDataPtr data,
                                                                                  PCCRL_CONTEXT crl);
 
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED xmlSecSize         xmlSecMSCryptoKeyDataX509GetCertsSize (xmlSecKeyDataPtr data);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED PCCERT_CONTEXT     xmlSecMSCryptoKeyDataX509GetCert      (xmlSecKeyDataPtr data,
-                                                                                                 xmlSecSize pos);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED xmlSecSize         xmlSecMSCryptoKeyDataX509GetCrlsSize  (xmlSecKeyDataPtr data);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED PCCRL_CONTEXT      xmlSecMSCryptoKeyDataX509GetCrl       (xmlSecKeyDataPtr data,
-                                                                                                 xmlSecSize pos);
-
-
 /**
  * @brief The MSCrypto raw X509 certificate klass.
  */
-#define xmlSecMSCryptoKeyDataRawX509CertId \
-        xmlSecMSCryptoKeyDataRawX509CertGetKlass()
+#define xmlSecMSCryptoKeyDataRawX509CertId xmlSecMSCryptoKeyDataRawX509CertGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCryptoKeyDataRawX509CertGetKlass(void);
 
 /**
  * @brief The MSCrypto X509 store klass.
  */
-#define xmlSecMSCryptoX509StoreId \
-        xmlSecMSCryptoX509StoreGetKlass()
+#define xmlSecMSCryptoX509StoreId xmlSecMSCryptoX509StoreGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataStoreId xmlSecMSCryptoX509StoreGetKlass(void);
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoX509StoreAdoptCert        (xmlSecKeyDataStorePtr store,
@@ -76,11 +64,10 @@ XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoX509StoreAdoptKeyStore    
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoX509StoreAdoptTrustedStore(xmlSecKeyDataStorePtr store,
                                                                                  HCERTSTORE trustedStore);
 
-XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoX509StoreAdoptUntrustedStore(xmlSecKeyDataStorePtr store,
-                                                                                   HCERTSTORE untrustedStore);
-
-XMLSEC_CRYPTO_EXPORT void               xmlSecMSCryptoX509StoreEnableSystemTrustedCerts(xmlSecKeyDataStorePtr store,
-                                                                                        int val);
+XMLSEC_CRYPTO_EXPORT int                xmlSecMSCryptoX509StoreAdoptUntrustedStore (xmlSecKeyDataStorePtr store,
+                                                                                 HCERTSTORE untrustedStore);
+XMLSEC_CRYPTO_EXPORT void               xmlSecMSCryptoX509StoreEnableSystemTrustedCerts (xmlSecKeyDataStorePtr store,
+                                                                                 int val);
 
 
 #ifdef __cplusplus

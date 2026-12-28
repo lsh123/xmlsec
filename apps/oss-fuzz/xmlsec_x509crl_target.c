@@ -42,6 +42,9 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/x509.h>
 
+#define XMLSEC_ALLOW_PRIVATE_HEADERS    1
+#include <xmlsec/openssl/private/crypto.h>
+
 #ifndef XMLSEC_NO_X509
 static int g_initialized = 0;
 static int g_init_failed = 0;

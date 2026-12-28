@@ -21,11 +21,14 @@
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/openssl/app.h>
-#include <xmlsec/openssl/crypto.h>
-#include <xmlsec/openssl/evp.h>
+
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/openssl/app.h>
+#include <xmlsec/openssl/crypto.h>
+
+#include <xmlsec/openssl/private/evp.h>
 
 #if !defined(XMLSEC_OPENSSL_API_111)
 #include <openssl/core_names.h>

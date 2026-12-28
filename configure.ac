@@ -3088,7 +3088,7 @@ dnl ==========================================================================
 dnl Writing result files
 dnl ==========================================================================
 if test "z$XMLSEC_NO_OPENSSL" != "z1" ; then
-AC_CONFIG_FILES([include/xmlsec/openssl/Makefile src/openssl/Makefile])
+AC_CONFIG_FILES([include/xmlsec/openssl/Makefile include/xmlsec/openssl/private/Makefile src/openssl/Makefile])
 fi
 
 if test "z$XMLSEC_NO_NSS" != "z1" ; then

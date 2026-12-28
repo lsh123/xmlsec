@@ -1005,8 +1005,11 @@ xmlSecOpenSSLX509SKIWrite(X509* cert, xmlSecBufferPtr buf) {
     XMLSEC_OPENSSL400_CONST X509_EXTENSION *ext;
     ASN1_OCTET_STRING *keyId = NULL;
     const xmlSecByte* keyIdData;
-    int index, keyIdLen;
+#ifndef XMLSEC_OPENSSL_API_410
+    int keyIdLen;
+#endif /* XMLSEC_OPENSSL_API_410 */
     xmlSecSize keyIdSize;
+    int index;
     int ret;
     int res = -1;
 
@@ -1036,12 +1039,20 @@ xmlSecOpenSSLX509SKIWrite(X509* cert, xmlSecBufferPtr buf) {
         xmlSecOpenSSLError("ASN1_STRING_get0_data", NULL);
         goto done;
     }
+#ifndef XMLSEC_OPENSSL_API_410
     keyIdLen = ASN1_STRING_length(keyId);
     if(keyIdLen <= 0) {
         xmlSecOpenSSLError("ASN1_STRING_length", NULL);
         goto done;
     }
     XMLSEC_SAFE_CAST_INT_TO_SIZE(keyIdLen, keyIdSize, goto done, NULL);
+#else  /* XMLSEC_OPENSSL_API_410 */
+    keyIdSize = ASN1_STRING_get_length(keyId);
+    if(keyIdSize == 0) {
+        xmlSecOpenSSLError("ASN1_STRING_get_length", NULL);
+        goto done;
+    }
+#endif /* XMLSEC_OPENSSL_API_410 */
 
     ret = xmlSecBufferSetData(buf, keyIdData, keyIdSize);
     if(ret < 0) {

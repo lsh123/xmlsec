@@ -318,7 +318,7 @@ jobs:
             config_flags: unicode=no legacy-features=yes experimental-features=yes
     env:
       INSTALL_FOLDER: c:\install.dir
-      LIBS_VERSION: 1.3.13
+      LIBS_VERSION: 1.3.14
     steps:
     - name: create-dirs
       run: |

@@ -51,7 +51,13 @@
 #else  /* This is OpenSSL */
 /* OpenSSL supports multiple API versions, starting from 1.1.1 (the 1.1.1 API is deprecated). */
 #define XMLSEC_OPENSSL_IS_OPENSSL       1
-#if OPENSSL_VERSION_NUMBER >= 0x40000000L
+#if OPENSSL_VERSION_NUMBER >= 0x40100000L
+#define XMLSEC_OPENSSL_API_410          1
+#define XMLSEC_OPENSSL_API_400          1
+#define XMLSEC_OPENSSL_API_350          1
+#define XMLSEC_OPENSSL_API_330          1
+#define XMLSEC_OPENSSL_API_300          1
+#elif OPENSSL_VERSION_NUMBER >= 0x40000000L
 #define XMLSEC_OPENSSL_API_400          1
 #define XMLSEC_OPENSSL_API_350          1
 #define XMLSEC_OPENSSL_API_330          1

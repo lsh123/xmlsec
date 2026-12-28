@@ -264,7 +264,7 @@ xmlSecMSCryptoKeyDataX509AdoptCert(xmlSecKeyDataPtr data, PCCERT_CONTEXT cert) {
 }
 
 /**
- * @brief Deprecated. Gets a certificate from X509 key data.
+ * @brief Gets a certificate from X509 key data.
  * @param data the pointer to X509 key data.
  * @param pos the desired certificate position.
  *
@@ -296,7 +296,7 @@ xmlSecMSCryptoKeyDataX509GetCert(xmlSecKeyDataPtr data, xmlSecSize pos) {
 }
 
 /**
- * @brief Deprecated. Gets the number of certificates in @p data.
+ * @brief Gets the number of certificates in @p data.
  * @param data the pointer to X509 key data.
  * @return the number of certificates in @p data.
  */
@@ -353,7 +353,7 @@ xmlSecMSCryptoKeyDataX509AdoptCrl(xmlSecKeyDataPtr data, PCCRL_CONTEXT crl) {
 }
 
 /**
- * @brief Deprecated. Gets a CRL from X509 key data.
+ * @brief Gets a CRL from X509 key data.
  * @param data the pointer to X509 key data.
  * @param pos the desired CRL position.
  *
@@ -383,7 +383,7 @@ xmlSecMSCryptoKeyDataX509GetCrl(xmlSecKeyDataPtr data, xmlSecSize pos) {
 }
 
 /**
- * @brief Deprecated. Gets the number of CRLs in @p data.
+ * @brief Gets the number of CRLs in @p data.
  * @param data the pointer to X509 key data.
  * @return the number of CRLs in @p data.
  */

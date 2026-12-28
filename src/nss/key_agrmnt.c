@@ -30,7 +30,7 @@
 
 #include <xmlsec/nss/crypto.h>
 
-#include <xmlsec/nss/private/pkikeys.h>
+#include <xmlsec/nss/pkikeys.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

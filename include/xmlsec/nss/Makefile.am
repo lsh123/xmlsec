@@ -8,6 +8,7 @@ xmlsecnssinc_HEADERS = \
 	app.h \
 	crypto.h \
 	keysstore.h \
+	pkikeys.h \
 	symbols.h \
 	x509.h \
 	$(NULL)

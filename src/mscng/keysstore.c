@@ -26,10 +26,10 @@
 #include <xmlsec/private/keymngr.h>
 
 #include <xmlsec/mscng/app.h>
+#include <xmlsec/mscng/certkeys.h>
 #include <xmlsec/mscng/keysstore.h>
 #include <xmlsec/mscng/x509.h>
 
-#include <xmlsec/mscng/private/certkeys.h>
 #include <xmlsec/mscng/private/crypto.h>
 
 #include "../cast_helpers.h"

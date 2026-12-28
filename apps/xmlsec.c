@@ -4390,8 +4390,8 @@ xmlSecAppAddIDAttrCallback(xmlNodePtr cur, void* data) {
     xmlAttrPtr attr, tmpAttr;
     xmlChar* id;
 
-    xmlSecAssert2(cur != NULL, XMLSEC_TREE_WALK_ERROR);
-    xmlSecAssert2(data != NULL, XMLSEC_TREE_WALK_ERROR);
+    assert(cur != NULL);
+    assert(data != NULL);
 
     /* we only care about element nodes which can only be children of the doc or another element nodes */
     if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {

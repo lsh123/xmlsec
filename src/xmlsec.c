@@ -289,24 +289,10 @@ xmlSecCheckVersionExt(int major, int minor, int subminor, xmlSecCheckVersionMode
 
     switch(mode) {
     case xmlSecCheckVersionExactMatch:
+    case xmlSecCheckVersionABICompatible:
         if((minor != XMLSEC_VERSION_MINOR) || (subminor != XMLSEC_VERSION_SUBMINOR)) {
             xmlSecOtherError5(XMLSEC_ERRORS_R_INVALID_VERSION, NULL,
                     "mode=exact;library minor version=%d;required minor version=%d;library subminor version=%d;required subminor version=%d",
-                    XMLSEC_VERSION_MINOR, minor, XMLSEC_VERSION_SUBMINOR, subminor);
-            return(0);
-        }
-        break;
-    case xmlSecCheckVersionABICompatible:
-        if((minor < 0) || (subminor < 0)) {
-            xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_VERSION, NULL,
-                    "mode=abi compatible;negative version component is not allowed;minor version=%d;subminor version=%d",
-                    minor, subminor);
-            return(0);
-        }
-        if((minor > XMLSEC_VERSION_MINOR) || ((minor == XMLSEC_VERSION_MINOR) &&
-                (subminor > XMLSEC_VERSION_SUBMINOR))) {
-            xmlSecOtherError5(XMLSEC_ERRORS_R_INVALID_VERSION, NULL,
-                    "mode=abi compatible;library minor version=%d;required minor version=%d;library subminor version=%d;required subminor version=%d",
                     XMLSEC_VERSION_MINOR, minor, XMLSEC_VERSION_SUBMINOR, subminor);
             return(0);
         }

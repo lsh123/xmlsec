@@ -99,6 +99,7 @@ PREDEFINED             = XMLSEC_EXPORT= \
                           XMLSEC_PRIVATE= \
                           XMLSEC_DEPRECATED= \
                           XMLSEC_ERRORS_PRINTF_ATTRIBUTE= \
+                          XMLSEC_OPENSSL_API_410= \
                           XMLSEC_OPENSSL_API_400= \
                           XMLSEC_OPENSSL_API_350= \
                           XMLSEC_OPENSSL_API_330= \

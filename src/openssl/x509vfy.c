@@ -3110,7 +3110,10 @@ static int
 xmlSecOpenSSLX509_NAME_ENTRY_cmp(const X509_NAME_ENTRY * const *a, const X509_NAME_ENTRY * const *b) {
     XMLSEC_OPENSSL400_CONST ASN1_STRING *a_value, *b_value;
     XMLSEC_OPENSSL400_CONST ASN1_OBJECT *a_name, *b_name;
+#ifndef XMLSEC_OPENSSL_API_410
     int a_len, b_len;
+#endif /* XMLSEC_OPENSSL_API_410 */
+    xmlSecSize a_size, b_size;
     int ret;
 
     xmlSecAssert2(a != NULL, -1);
@@ -3131,16 +3134,27 @@ xmlSecOpenSSLX509_NAME_ENTRY_cmp(const X509_NAME_ENTRY * const *a, const X509_NA
         return(0);
     }
 
+#ifndef XMLSEC_OPENSSL_API_410
     a_len = ASN1_STRING_length(a_value);
     b_len = ASN1_STRING_length(b_value);
-    ret = a_len - b_len;
-    if(ret != 0) {
-        return(ret);
+    if(a_len != b_len) {
+        return((a_len < b_len) ? -1 : 1);
     }
 
-    if(a_len > 0) {
-        xmlSecSize a_size;
-        XMLSEC_SAFE_CAST_INT_TO_SIZE(a_len, a_size, return(-1), NULL);
+    /* return different values since this is a comparator function (see xmlSecAssert2 above) */
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(a_len, a_size, return(-1), NULL);
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(b_len, b_size, return(1), NULL);
+#else  /* XMLSEC_OPENSSL_API_410 */
+    a_size = ASN1_STRING_get_length(a_value);
+    b_size = ASN1_STRING_get_length(b_value);
+#endif /* XMLSEC_OPENSSL_API_410 */
+    if(a_size < b_size) {
+        return(-1);
+    } else if(a_size > b_size) {
+        return(1);
+    }
+
+    if(a_size > 0) {
         ret = memcmp(ASN1_STRING_get0_data(a_value), ASN1_STRING_get0_data(b_value), a_size);
         if(ret != 0) {
             return(ret);

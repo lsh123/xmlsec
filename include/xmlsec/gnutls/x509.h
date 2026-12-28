@@ -35,8 +35,7 @@ extern "C" {
 /**
  * @brief The GnuTLS X509 data klass.
  */
-#define xmlSecGnuTLSKeyDataX509Id \
-        xmlSecGnuTLSKeyDataX509GetKlass()
+#define xmlSecGnuTLSKeyDataX509Id xmlSecGnuTLSKeyDataX509GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecGnuTLSKeyDataX509GetKlass         (void);
 
 
@@ -56,8 +55,6 @@ XMLSEC_CRYPTO_EXPORT gnutls_x509_crl_t  xmlSecGnuTLSKeyDataX509GetCrl           
                                                                                  xmlSecSize pos);
 XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecGnuTLSKeyDataX509GetCrlsSize      (xmlSecKeyDataPtr data);
 
-XMLSEC_CRYPTO_EXPORT xmlSecKeyDataPtr   xmlSecGnuTLSX509CertGetKey              (gnutls_x509_crt_t cert);
-
 /******************************************************************************
  *
  * X509 raw cert
@@ -66,8 +63,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecKeyDataPtr   xmlSecGnuTLSX509CertGetKey              
 /**
  * @brief The GnuTLS raw X509 certificate klass.
  */
-#define xmlSecGnuTLSKeyDataRawX509CertId \
-        xmlSecGnuTLSKeyDataRawX509CertGetKlass()
+#define xmlSecGnuTLSKeyDataRawX509CertId xmlSecGnuTLSKeyDataRawX509CertGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecGnuTLSKeyDataRawX509CertGetKlass  (void);
 
 /******************************************************************************
@@ -78,8 +74,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecGnuTLSKeyDataRawX509CertGetKlass  
 /**
  * @brief The GnuTLS X509 store klass.
  */
-#define xmlSecGnuTLSX509StoreId \
-        xmlSecGnuTLSX509StoreGetKlass()
+#define xmlSecGnuTLSX509StoreId xmlSecGnuTLSX509StoreGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataStoreId xmlSecGnuTLSX509StoreGetKlass         (void);
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreAdoptCert          (xmlSecKeyDataStorePtr store,

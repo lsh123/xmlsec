@@ -39,14 +39,14 @@ extern "C" {
  */
 typedef struct _xmlSecDSigReferenceCtx {
     void*                       userData;  /**< the pointer to user data (xmlsec and xmlsec-crypto libraries never touch this). */
-    xmlSecDSigCtxPtr            dsigCtx;  /**< the pointer to "parent" &lt;dsig:Signature/&gt; processing context (the pointer is cleared when this context is finalized, see #xmlSecDSigReferenceCtxFinalize). */
+    xmlSecDSigCtxPtr            dsigCtx;  /**< the pointer to "parent" &lt;dsig:Signature/&gt; processing context (the pointer is cleared when this context is finalized, see xmlSecDSigReferenceCtxFinalize). */
     xmlSecDSigReferenceOrigin   origin;  /**< the reference origin (&lt;dsig:SignedInfo/&gt; or &lt;dsig:Manifest/&gt;). */
     xmlSecTransformCtx          transformCtx;  /**< the reference processing transforms context. */
     xmlSecTransformPtr          digestMethod;  /**< the pointer to digest transform. */
 
     xmlSecBufferPtr             result;  /**< the pointer to digest result. */
     xmlSecDSigStatus            status;  /**< the reference processing status. */
-    xmlSecTransformPtr          preDigestMemBufMethod;  /**< the pointer to binary buffer right before digest (valid only if the #XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES flag is set for SignedInfo References or the #XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES flag is set for Manifest References). The buffer is owned by the context and freed when the context is finalized or destroyed, so the pointer becomes invalid after #xmlSecDSigReferenceCtxFinalize or #xmlSecDSigReferenceCtxDestroy. */
+    xmlSecTransformPtr          preDigestMemBufMethod;  /**< the pointer to binary buffer right before digest (valid only if the #XMLSEC_DSIG_FLAGS_STORE_SIGNEDINFO_REFERENCES flag is set for SignedInfo References or the #XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES flag is set for Manifest References). The buffer is owned by the context and freed when the context is finalized or destroyed, so the pointer becomes invalid after xmlSecDSigReferenceCtxFinalize or #xmlSecDSigReferenceCtxDestroy. */
     xmlChar*                    id;  /**< the &lt;dsig:Reference/&gt; node ID attribute. */
     xmlChar*                    uri;  /**< the &lt;dsig:Reference/&gt; node URI attribute. */
     xmlChar*                    type;  /**< the &lt;dsig:Reference/&gt; node Type attribute. */
@@ -100,14 +100,14 @@ typedef struct _xmlSecDSigCtx {
     xmlSecTransformId           defDigestMethodId;  /**< the default digest method klass. */
 
     /* these data are returned */
-    xmlSecKeyPtr                signKey;  /**< the signature key; application may set #signKey before calling #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify functions. The library takes ownership of the key and destroys it when the context is finalized/destroyed (see #xmlSecDSigCtxFinalize and #xmlSecDSigCtxDestroy). */
+    xmlSecKeyPtr                signKey;  /**< the signature key; application may set #signKey before calling #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify functions. The library takes ownership of the key and destroys it when the context is finalized/destroyed (see xmlSecDSigCtxFinalize and #xmlSecDSigCtxDestroy). */
     xmlSecTransformOperation    operation;  /**< the operation: sign or verify. */
-    xmlSecBufferPtr             result;  /**< the pointer to signature (not valid for signature verification). The buffer is owned by the context and freed when the context is finalized or destroyed, so the pointer becomes invalid after #xmlSecDSigCtxFinalize or #xmlSecDSigCtxDestroy. */
+    xmlSecBufferPtr             result;  /**< the pointer to signature (not valid for signature verification). The buffer is owned by the context and freed when the context is finalized or destroyed, so the pointer becomes invalid after xmlSecDSigCtxFinalize or #xmlSecDSigCtxDestroy. */
     xmlSecDSigStatus            status;  /**< the &lt;dsig:Signature/&gt; processing status. */
     xmlSecDSigFailureReason     failureReason;  /**< the detailed failure reason (if known); the application should check #status first. */
     xmlSecTransformPtr          signMethod;  /**< the pointer to signature transform. */
     xmlSecTransformPtr          c14nMethod;  /**< the pointer to c14n transform. */
-    xmlSecTransformPtr          preSignMemBufMethod;  /**< the pointer to binary buffer right before signature (valid only if #XMLSEC_DSIG_FLAGS_STORE_SIGNATURE flag is set). The buffer is owned by the context and freed when the context is finalized or destroyed, so the pointer becomes invalid after #xmlSecDSigCtxFinalize or #xmlSecDSigCtxDestroy. */
+    xmlSecTransformPtr          preSignMemBufMethod;  /**< the pointer to binary buffer right before signature (valid only if #XMLSEC_DSIG_FLAGS_STORE_SIGNATURE flag is set). The buffer is owned by the context and freed when the context is finalized or destroyed, so the pointer becomes invalid after xmlSecDSigCtxFinalize or #xmlSecDSigCtxDestroy. */
     xmlNodePtr                  signValueNode;  /**< the pointer to &lt;dsig:SignatureValue/&gt; node. */
     xmlChar*                    id;  /**< the pointer to Id attribute of &lt;dsig:Signature/&gt; node. */
     xmlSecPtrList               signedInfoReferences;  /**< the list of references in &lt;dsig:SignedInfo/&gt; node. */

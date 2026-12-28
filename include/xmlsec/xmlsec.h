@@ -205,8 +205,8 @@ typedef unsigned char                           xmlSecByte;
 
 /**
  * @brief The memory allocation mode.
- * @details The memory allocation mode (used by xmlSecBuffer, xmlSecPtrList,
- * xmlSecPtrHashSet, and xmlSecPtrHashMap).
+ * @details The memory allocation mode (used by buffers, lists, hash sets,
+ * and hash maps).
  */
 typedef enum {
     xmlSecAllocModeInvalid = 0, /**< the invalid memory allocation mode; the allocation mode getters return it when their object is NULL. */

@@ -316,10 +316,9 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
 
 /**
  * @brief Looks up a global transform klass by href and usage.
- * @details Looks up a klass in the global list (see
- * #xmlSecTransformIdsGet()) with the given @p href and @p usage, using
- * the href hash index built by #xmlSecTransformIdsRegister() instead of
- * scanning the list.
+ * @details Looks up a klass in the global list with the given @p href
+ * and @p usage, using the href hash index built by
+ * #xmlSecTransformIdsRegister() instead of scanning the list.
  *
  * @param href the desired transform klass href.
  * @param usage the desired transform usage.
@@ -346,9 +345,8 @@ xmlSecTransformIdsFindByHref(const xmlChar* href, xmlSecTransformUsage usage) {
 
 /**
  * @brief Looks up a global transform klass by name and usage.
- * @details Looks up a klass in the global list (see
- * #xmlSecTransformIdsGet()) with the given @p name and @p usage,
- * scanning the list (there is no by-name hash index).
+ * @details Looks up a klass in the global list with the given @p name
+ * and @p usage, scanning the list (there is no by-name hash index).
  *
  * @param name the desired transform klass name.
  * @param usage the desired transform usage.
@@ -487,7 +485,7 @@ xmlSecTransformUriTypeCheck(xmlSecTransformUriType type, const xmlChar* uri) {
 /**
  * @brief Creates a new transform of the specified klass.
  * @details Creates new transform of the @p id klass. The caller is responsible for
- * destroying returned transform using #xmlSecTransformDestroy function.
+ * destroying returned transform using xmlSecTransformDestroy function.
  * @param id the transform id to create.
  *
  * @return pointer to newly created transform or NULL if an error occurs.
@@ -548,7 +546,7 @@ xmlSecTransformCreate(xmlSecTransformId id) {
 
 /**
  * @brief Destroys a transform object.
- * @details Destroys transform created with #xmlSecTransformCreate function.
+ * @details Destroys transform created with xmlSecTransformCreate function.
  * If the transform is part of a transforms chain context, then
  * the caller is responsible for updating context pointers.
  * @param transform the pointer to transform.
@@ -933,7 +931,7 @@ xmlSecTransformSetKeyReq(xmlSecTransformPtr transform, xmlSecKeyReqPtr keyReq) {
  * @brief Verifies data against the transform's processing results.
  * @details Verifies the data with transform's processing results
  * (for digest, HMAC and signature transforms). The verification
- * result is stored in the @p status member of xmlSecTransform object.
+ * result is stored in the status of @p transform (see #xmlSecTransformGetStatus).
  * @param transform the pointer to transform.
  * @param data the binary data for verification.
  * @param dataSize the data size.
@@ -953,7 +951,7 @@ xmlSecTransformVerify(xmlSecTransformPtr transform, const xmlSecByte* data,
 
 /**
  * @brief Verifies binary results from base64-decoded node content.
- * @details Gets the @p node content, base64 decodes it and calls #xmlSecTransformVerify
+ * @details Gets the @p node content, base64 decodes it and calls xmlSecTransformVerify
  * function to verify binary results.
  * @param transform the pointer to transform.
  * @param node the pointer to node.

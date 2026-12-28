@@ -160,10 +160,10 @@ xmlSecErrorsSetCallback(xmlSecErrorsCallback callback) {
 /**
  * @brief Clears the custom errors callback function.
  * @details Clears the custom errors callback function, so the errors are
- * reported through the system errors callback again (see xmlSecErrorsSetSystemCallback).
- * Note that the system callback is not necessarily the built-in default #xmlSecErrorsDefaultCallback:
- * a loaded crypto back-end installs its own system callback (see xmlSecErrorsSetSystemCallback),
- * and that callback is the one used after this function returns.
+ * reported through the system errors callback again. Note that the system
+ * callback is not necessarily the built-in default #xmlSecErrorsDefaultCallback:
+ * a loaded crypto back-end installs its own system callback, and that
+ * callback is the one used after this function returns.
  * This function is not thread-safe (see the module notes).
  */
 void
@@ -288,8 +288,7 @@ xmlSecErrorsGetMsg(xmlSecSize pos) {
  * @details Reports an error to the application specific callback installed
  * using the #xmlSecErrorsSetCallback function (if set), or to the system
  * callback otherwise. The system callback is installed by the crypto libraries
- * (using the internal xmlSecErrorsSetSystemCallback() function) and defaults
- * to #xmlSecErrorsDefaultCallback.
+ * (through an internal setter) and defaults to #xmlSecErrorsDefaultCallback.
  * @param file the error location filename (__FILE__).
  * @param line the error location line number (__LINE__).
  * @param func the error location function name (XMLSEC_FUNCTION macro).

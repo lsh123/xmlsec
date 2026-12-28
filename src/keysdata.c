@@ -249,7 +249,7 @@ xmlSecEnabledKeyDataIndexByNode(xmlSecEnabledKeyDataPtr list, xmlSecKeyDataId id
 /**
  * @brief Creates a new enabled key data list.
  * @details Creates a new enabled key data list. The caller is responsible for
- * destroying it by calling #xmlSecEnabledKeyDataDestroy function.
+ * destroying it by calling xmlSecEnabledKeyDataDestroy function.
  * @return the new enabled key data list or NULL if an error occurs.
  */
 xmlSecEnabledKeyDataPtr
@@ -279,7 +279,7 @@ xmlSecEnabledKeyDataCreate(void) {
 /**
  * @brief Destroys an enabled key data list.
  * @details Destroys an enabled key data list created with
- * #xmlSecEnabledKeyDataCreate function.
+ * xmlSecEnabledKeyDataCreate function.
  * @param list the pointer to the enabled key data list.
  */
 void
@@ -654,15 +654,14 @@ xmlSecKeyDataIdsShutdown(void) {
  * @brief Registers a key data klass in the global list (enabled).
  * @details Registers @p id in the global list of key data klasses and enables
  * this key data, and indexes it by href and by (dataNodeName, dataNodeNs)
- * for #xmlSecKeyDataIdsFindEnabledByHref() and
- * #xmlSecKeyDataIdsFindEnabledByNode(). The registration doesn't check for
- * duplicates in the "all" list; it is the caller's responsibility to avoid
- * registering the same klass multiple times.
+ * for lookup of enabled klasses by href or by node. The registration doesn't
+ * check for duplicates in the "all" list; it is the caller's responsibility
+ * to avoid registering the same klass multiple times.
  *
  * This function is not thread safe: it grows the global key data lists without
- * any synchronization and must not run concurrently with another registration or with
- * a thread reading the lists via #xmlSecKeyDataIdsGet() or #xmlSecKeyDataIdsGetEnabled()
- * (see the notes for the global key data lists).
+ * any synchronization and must not run concurrently with another registration
+ * or with a thread reading the global lists (see the notes for the global
+ * key data lists).
  *
  * @param id the key data klass.
  *
@@ -708,8 +707,8 @@ xmlSecKeyDataIdsRegister(xmlSecKeyDataId id) {
  * to avoid registering the same klass multiple times.
  *
  * This function is not thread safe: it grows the global key data lists without
- * any synchronization and must not run concurrently with another registration or with
- * a thread reading the lists via #xmlSecKeyDataIdsGet() (see the notes for the global
+ * any synchronization and must not run concurrently with another registration
+ * or with a thread reading the global lists (see the notes for the global
  * key data lists).
  *
  * @param id the key data klass.
@@ -736,10 +735,10 @@ xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id) {
 
 /**
  * @brief Looks up an enabled global key data klass by XML node name, namespace, and usage.
- * @details Looks up a klass in the global enabled list (see
- * #xmlSecKeyDataIdsGetEnabled()) with the given @p nodeName, @p nodeNs and
- * @p usage, using the (dataNodeName, dataNodeNs) hash index built by
- * #xmlSecKeyDataIdsRegister() instead of scanning the list. A @p nodeNs of
+ * @details Looks up a klass in the global enabled list with the given
+ * @p nodeName, @p nodeNs and @p usage, using the (dataNodeName, dataNodeNs)
+ * hash index built by #xmlSecKeyDataIdsRegister() instead of scanning the
+ * list. A @p nodeNs of
  * NULL only matches klasses with no XML node namespace.
  * This function is not thread safe (see the notes for the global key data
  * lists).
@@ -762,10 +761,9 @@ xmlSecKeyDataIdsFindEnabledByNode(
 
 /**
  * @brief Looks up an enabled global key data klass by href and usage.
- * @details Looks up a klass in the global enabled list (see
- * #xmlSecKeyDataIdsGetEnabled()) with the given @p href and @p usage,
- * using the href hash index built by #xmlSecKeyDataIdsRegister()
- * instead of scanning the list.
+ * @details Looks up a klass in the global enabled list with the given
+ * @p href and @p usage, using the href hash index built by
+ * #xmlSecKeyDataIdsRegister() instead of scanning the list.
  * This function is not thread safe (see the notes for the global key data
  * lists).
  *
@@ -785,8 +783,7 @@ xmlSecKeyDataIdsFindEnabledByHref(
 /**
  * @brief Looks up a global key data klass by name and usage.
  * @details Looks up a klass in the global list of all registered klasses
- * (see #xmlSecKeyDataIdsGet(), including klasses registered disabled)
- * with the given @p name and @p usage.
+ * (including klasses registered disabled) with the given @p name and @p usage.
  * This function is not thread safe (see the notes for the global key data
  * lists).
  *

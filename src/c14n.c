@@ -203,7 +203,7 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
  * #xmlSecTransformStatusFail and any partial output in the output buffer
  * is discarded, so a subsequent push operation will fail explicitly
  * instead of returning success without producing any output. The rest
- * of the transform state is undefined until the #xmlSecTransformDestroy
+ * of the transform state is undefined until the xmlSecTransformDestroy
  * function is called.
  */
 static int

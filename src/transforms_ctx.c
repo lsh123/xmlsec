@@ -7,7 +7,7 @@
  */
 /**
  * @addtogroup xmlsec_core_transforms
- * @brief Transforms chain processing context (xmlSecTransformCtx).
+ * @brief Transforms chain processing context.
  */
 #include "globals.h"
 #include <stdio.h>
@@ -186,9 +186,9 @@ xmlSecTransformCtxSetDefaultMaxTransforms(xmlSecSize maxTransforms) {
 
 /**
  * @brief Gets extra key data with a given @p dataId from the transforms context.
- * @details Returns the existing key data object with klass @p dataId from
- * @p ctx->extraKeyData list, or NULL if the list is empty or no matching entry
- * is found.
+ * @details Returns the existing key data object with klass @p dataId in the
+ * extra key data of @p ctx, or NULL if no extra key data has been added yet
+ * or no matching entry is found.
  * @param ctx the pointer to transforms chain processing context.
  * @param dataId the requested key data klass.
  *
@@ -219,8 +219,8 @@ xmlSecTransformCtxExtraKeyDataGet(xmlSecTransformCtxPtr ctx, xmlSecKeyDataId dat
 
 /**
  * @brief Ensures extra key data with a given @p dataId exists in the transforms context.
- * @details Returns the existing key data object with klass @p dataId from
- * @p ctx->extraKeyData, or creates and adds a new one if not present.
+ * @details Returns the existing key data object with klass @p dataId in the
+ * extra key data of @p ctx, or creates and adds a new one if not present.
  * The @p ctx takes ownership of any newly created key data.
  * @param ctx the pointer to transforms chain processing context.
  * @param dataId the requested key data klass.
@@ -271,10 +271,10 @@ xmlSecTransformCtxExtraKeyDataEnsure(xmlSecTransformCtxPtr ctx, xmlSecKeyDataId 
 
 
 /**
- * @brief Adopts key data into the transforms context extra key data list.
- * @details Adds @p data to @p ctx->extraKeyData list. On success, the context
- * takes ownership of @p data. Returns an error if key data of the same type
- * already exists in the list.
+ * @brief Adopts key data into the transforms context extra key data.
+ * @details Adds @p data to the extra key data of @p ctx. On success, the
+ * context takes ownership of @p data. Returns an error if key data of the
+ * same type already exists in the extra key data.
  * @param ctx the pointer to transforms chain processing context.
  * @param data the key data to adopt (must not be NULL).
  *
@@ -319,12 +319,12 @@ xmlSecTransformCtxExtraKeyDataAdopt(xmlSecTransformCtxPtr ctx, xmlSecKeyDataPtr 
 }
 
 /**
- * @brief Clears the extra key data list.
- * @details Removes all key data objects from the ctx-&gt;extraKeyData list and
- * destroys them (the context owns the list items; see
+ * @brief Clears the extra key data of a transforms context.
+ * @details Removes all key data objects from the extra key data of @p ctx
+ * and destroys them (the context owns them; see
  * #xmlSecTransformCtxExtraKeyDataEnsure() and #xmlSecTransformCtxExtraKeyDataAdopt());
- * the key data objects must not be used after this call. If the list does not
- * exist yet (NULL), this function does nothing. The list itself remains usable.
+ * the key data objects must not be used after this call. If no extra key
+ * data has been added yet, this function does nothing.
  * @param ctx the pointer to transforms chain processing context.
  */
 void
@@ -337,10 +337,10 @@ xmlSecTransformCtxExtraKeyDataClear(xmlSecTransformCtxPtr ctx) {
 }
 
 /**
- * @brief Gets the number of key data objects in the extra key data list.
+ * @brief Gets the number of key data objects in the extra key data of a transforms context.
  * @param ctx the pointer to transforms chain processing context.
- * @return the number of key data objects in the ctx-&gt;extraKeyData list
- * (0 if the list does not exist yet).
+ * @return the number of key data objects in the extra key data of @p ctx
+ * (0 if no extra key data has been added yet).
  */
 xmlSecSize
 xmlSecTransformCtxExtraKeyDataGetSize(xmlSecTransformCtxPtr ctx) {
@@ -353,13 +353,13 @@ xmlSecTransformCtxExtraKeyDataGetSize(xmlSecTransformCtxPtr ctx) {
 }
 
 /**
- * @brief Gets a key data object from the extra key data list by position.
+ * @brief Gets a key data object from the extra key data of a transforms context by position.
  * @details The returned object is owned by the ctx; do not destroy it.
  * @param ctx the pointer to transforms chain processing context.
- * @param pos the 0-based position of the key data object in the
- * ctx-&gt;extraKeyData list.
- * @return the pointer to the key data object at @p pos or NULL if the list
- * does not exist yet or @p pos is out of range.
+ * @param pos the 0-based position of the key data object in the extra key
+ * data of @p ctx (see #xmlSecTransformCtxExtraKeyDataGetSize).
+ * @return the pointer to the key data object at @p pos or NULL if no extra
+ * key data has been added yet or @p pos is out of range.
  */
 xmlSecKeyDataPtr
 xmlSecTransformCtxExtraKeyDataGetAt(xmlSecTransformCtxPtr ctx, xmlSecSize pos) {
@@ -420,7 +420,7 @@ xmlSecTransformCtxDestroy(xmlSecTransformCtxPtr ctx) {
  * @brief Initializes a transforms chain processing context.
  * @details Initializes transforms chain processing context.
  * If this function fails, the caller is responsible for cleaning up the
- * object by calling #xmlSecTransformCtxFinalize (or #xmlSecTransformCtxDestroy
+ * object by calling xmlSecTransformCtxFinalize (or #xmlSecTransformCtxDestroy
  * if the object was allocated by #xmlSecTransformCtxCreate).
  * @param ctx the pointer to transforms chain processing context.
  *
@@ -448,7 +448,7 @@ xmlSecTransformCtxInitialize(xmlSecTransformCtxPtr ctx) {
 
 /**
  * @brief Cleans up a transforms chain processing context.
- * @details Cleans up @p ctx object initialized with #xmlSecTransformCtxInitialize function.
+ * @details Cleans up @p ctx object initialized with xmlSecTransformCtxInitialize function.
  * @param ctx the pointer to transforms chain processing context.
  */
 void
@@ -786,8 +786,8 @@ xmlSecTransformCtxGetLast(xmlSecTransformCtxPtr ctx) {
 
 /**
  * @brief Adds a transform to the enabled transforms of a transforms context.
- * @details Adds @p transformId to @p ctx->enabledTransforms. Adding the same
- * transform twice is a no-op.
+ * @details Adds @p transformId to the local enabled transforms set of
+ * @p ctx. Adding the same transform twice is a no-op.
  *
  * @param ctx the pointer to transforms chain processing context.
  * @param transformId the transform klass to enable.
@@ -824,9 +824,8 @@ xmlSecTransformCtxEnabledTransformsAdd(xmlSecTransformCtxPtr ctx, xmlSecTransfor
  * #xmlSecTransformCtxEnabledTransformsAdd(), 0 otherwise (including when
  * no transforms have been explicitly enabled). This function only operates
  * on the local set of @p ctx: it does not apply the default rule that an
- * empty set enables all transforms during processing (see
- * #xmlSecTransformCtxEnabledTransformsIsEnabled) and does not consult any
- * other context's set.
+ * empty set enables all transforms during processing and does not consult
+ * any other context's set.
  *
  * @param ctx the pointer to transforms chain processing context.
  * @param transformId the transform klass to check.
@@ -881,14 +880,7 @@ xmlSecTransformCtxEnabledTransformsIsEnabled(xmlSecTransformCtxPtr ctx, xmlSecTr
 /**
  * @brief Clears the enabled transforms set.
  * @details Removes all explicitly enabled transforms from the local enabled
- * transforms set of @p ctx (see #xmlSecTransformCtxEnabledTransformsAdd()):
- * afterwards #xmlSecTransformCtxEnabledTransformsContains() returns 0 and
- * #xmlSecTransformCtxEnabledTransformsGetAll() returns an empty array for
- * @p ctx, while processing again treats all registered transforms as
- * enabled (see #xmlSecTransformCtxEnabledTransformsIsEnabled). The set
- * itself is kept (only its contents are cleared with
- * #xmlSecPtrHashSetClear()), and the transform klasses are static objects
- * and are not destroyed (the set does not own them).
+ * transforms set of @p ctx (see #xmlSecTransformCtxEnabledTransformsAdd()).
  * @param ctx the pointer to transforms chain processing context.
  */
 void
@@ -906,9 +898,8 @@ xmlSecTransformCtxEnabledTransformsClear(xmlSecTransformCtxPtr ctx) {
  * explicitly added with #xmlSecTransformCtxEnabledTransformsAdd() in
  * unspecified order; an empty array (only the NULL terminator) is returned
  * when no transforms were explicitly enabled (an empty array does not by
- * itself say which transforms are enabled during processing: see
- * #xmlSecTransformCtxEnabledTransformsIsEnabled). Only the local enabled
- * transforms set of @p ctx is returned. The transform
+ * itself say which transforms are enabled during processing). Only the
+ * local enabled transforms set of @p ctx is returned. The transform
  * klasses are static objects and must not be freed; the caller
  * is responsible for deallocating the returned array with xmlFree() function.
  * @param ctx the pointer to transforms chain processing context.
@@ -1058,7 +1049,7 @@ xmlSecTransformCtxCheckFreeTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformP
 /**
  * @brief Connects a transform to the end of the chain in @p ctx.
  * @details Connects the @p transform to the end of the chain of transforms in the @p ctx
- * (see #xmlSecTransformConnect function for details).
+ * (see xmlSecTransformConnect function for details).
  * @param ctx the pointer to transforms chain processing context.
  * @param transform the pointer to new transform.
  *
@@ -1098,7 +1089,7 @@ xmlSecTransformCtxAppend(xmlSecTransformCtxPtr ctx, xmlSecTransformPtr transform
 /**
  * @brief Connects a transform to the beginning of the chain in @p ctx.
  * @details Connects the @p transform to the beginning of the chain of transforms in the @p ctx
- * (see #xmlSecTransformConnect function for details).
+ * (see xmlSecTransformConnect function for details).
  * @param ctx the pointer to transforms chain processing context.
  * @param transform the pointer to new transform.
  *
@@ -1138,7 +1129,7 @@ xmlSecTransformCtxPrepend(xmlSecTransformCtxPtr ctx, xmlSecTransformPtr transfor
 /**
  * @brief Creates a transform and appends it to the chain in @p ctx.
  * @details Creates new transform and connects it to the end of the chain of
- * transforms in the @p ctx (see #xmlSecTransformConnect function for details).
+ * transforms in the @p ctx (see xmlSecTransformConnect function for details).
  * @param ctx the pointer to transforms chain processing context.
  * @param id the new transform klass.
  *
@@ -1174,7 +1165,7 @@ xmlSecTransformCtxCreateAndAppend(xmlSecTransformCtxPtr ctx, xmlSecTransformId i
 /**
  * @brief Creates a transform and prepends it to the chain in @p ctx.
  * @details Creates new transform and connects it to the beginning of the chain of
- * transforms in the @p ctx (see #xmlSecTransformConnect function for details).
+ * transforms in the @p ctx (see xmlSecTransformConnect function for details).
  * @param ctx the pointer to transforms chain processing context.
  * @param id the new transform klass.
  *
@@ -1346,7 +1337,7 @@ xmlSecStartsWith(const xmlChar* str, const xmlChar* prefix) {
  * all descendants including namespaces and attributes -- but not comments.
  *
  * Note: in case of failure, the transform context state is undefined until
- * one of the #xmlSecTransformCtxDestroy or #xmlSecTransformCtxFinalize functions is called.
+ * one of the #xmlSecTransformCtxDestroy or xmlSecTransformCtxFinalize functions is called.
  *
  * @param ctx the pointer to transforms chain processing context.
  * @param uri the URI.
@@ -1923,7 +1914,7 @@ xmlSecTransformCtxExecute(xmlSecTransformCtxPtr ctx, xmlDocPtr doc) {
  * its status reports a final state. Without this check a transform klass that does
  * not drain its input or does not flush its output on the last data chunk would
  * silently truncate the digested, signed, encrypted or decrypted data, exactly like
- * the empty (0-length) input rejected by #xmlSecTransformExecute.
+ * the empty (0-length) input rejected by xmlSecTransformExecute.
  * This is an internal function called by the transforms chain execution functions
  * (#xmlSecTransformCtxBinaryExecute(), #xmlSecTransformCtxXmlExecute() and
  * #xmlSecTransformCtxUriExecute()) before the chain is declared successful.

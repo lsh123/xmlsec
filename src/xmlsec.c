@@ -404,8 +404,8 @@ xmlSecAllocModeGetDefault(void) {
 /**
  * @brief Sets the project-wide default memory allocation mode.
  * @details Sets the new project-wide default allocation mode used by the
- * xmlSecBuffer, xmlSecPtrList, xmlSecPtrHashSet and xmlSecPtrHashMap objects
- * initialized after this call (the default is #xmlSecAllocModeOneAndHalf);
+ * buffers, lists, hash sets and hash maps initialized after this call
+ * (the default is #xmlSecAllocModeOneAndHalf);
  * objects initialized before this call keep the mode captured when they were
  * initialized. Note: @p allocMode is not validated here; an invalid value is
  * rejected with an error when a buffer, list, hash set, or hash map actually

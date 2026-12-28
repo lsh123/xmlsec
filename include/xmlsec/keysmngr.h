@@ -26,7 +26,7 @@ extern "C" {
 #endif /* __cplusplus */
 
 /**
- * @brief Pointer to #xmlSecKeyStoreKlass.
+ * @brief Pointer to a key store definition.
  */
 typedef const struct _xmlSecKeyStoreKlass               *xmlSecKeyStoreId;
 

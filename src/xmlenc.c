@@ -119,10 +119,9 @@ xmlSecEncCtxSetDefaults(xmlSecEncCtxPtr encCtx) {
 /**
  * @brief Initializes an enc:EncryptedData processing context.
  * @details Initializes &lt;enc:EncryptedData/&gt; element processing context.
- * The caller is responsible for cleaning it up by calling
- * #xmlSecEncCtxFinalize function. If an error occurs then everything initialized
- * before the error is cleaned up and the caller does not need to call
- * #xmlSecEncCtxFinalize function.
+ * The caller is responsible for cleaning it up by calling the finalize
+ * function. If an error occurs then everything initialized before the error
+ * is cleaned up and the caller does not need to call the finalize function.
  *
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
  * @param keysMngr the pointer to keys manager.
@@ -442,8 +441,8 @@ xmlSecEncCtxGetDefEncMethodId(xmlSecEncCtxPtr encCtx) {
  * specify an &lt;enc:EncryptionMethod/&gt; element.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
  * @param defEncMethodId the default encryption method klass, or
- * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
- * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be a valid
+ * transform definition; on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -473,9 +472,9 @@ xmlSecEncCtxGetEncKey(xmlSecEncCtxPtr encCtx) {
 /**
  * @brief Sets the encryption key of an enc:EncryptedData processing context.
  * @details The context takes ownership of @p encKey and destroys it when the
- * context is reset, finalized or destroyed (see #xmlSecEncCtxReset,
- * #xmlSecEncCtxFinalize and #xmlSecEncCtxDestroy); a previously set key is
- * destroyed. Set @p encKey to NULL to clear the key.
+ * context is reset, finalized or destroyed (see #xmlSecEncCtxReset and
+ * #xmlSecEncCtxDestroy); a previously set key is destroyed. Set @p encKey
+ * to NULL to clear the key.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
  * @param encKey the encryption key.
  * @return 0 on success or a negative value if an error occurs.
@@ -2286,10 +2285,11 @@ xmlSecEncCtxEncryptedKeyAppendKemDataIfPresentToTransformCtx(xmlSecKeyPtr key, x
  * @param keyInfoCtx the pointer to key info context.
  * @return 0 on success or a negative value if an error occurs. Note: when
  * XMLSEC_KEYINFO_FLAGS_ENCKEY_STOP_ON_FAILED_DECRYPTION is not set, a
- * failed or empty decryption also returns 0 with @p key->value left
- * unset, so that the caller can try the next (multi-recipient)
- * EncryptedKey element; callers must therefore check @p key->value, not
- * only the return value.
+ * failed or empty decryption also returns 0 with the key value (see
+ * #xmlSecKeyGetValue) unset, so that the caller can try the next
+ * (multi-recipient) EncryptedKey element; callers must therefore check
+ * the key value with #xmlSecKeyGetValue(@p key), not only the return
+ * value.
  */
 int
 xmlSecEncCtxEncryptedKeyXmlRead(

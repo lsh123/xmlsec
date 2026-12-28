@@ -574,8 +574,8 @@ xmlSecCryptoDLShutdown(void) {
  * against exactly the same XMLSec library version as the one used to build the
  * core library.
  *
- * This function is NOT thread safe; the application MUST NOT call #xmlSecCryptoDLLoadLibrary,
- * #xmlSecCryptoDLGetLibraryFunctions, and #xmlSecCryptoDLUnloadLibrary from multiple threads.
+ * This function is NOT thread safe; the application MUST NOT call it
+ * concurrently with other crypto library loading or unloading functions.
  *
  * @param crypto the desired crypto library name ("openssl", "nss", ...). If NULL
  *               then the default crypto engine will be used.
@@ -606,16 +606,16 @@ xmlSecCryptoDLLoadLibrary(const xmlChar* crypto) {
  * @brief Loads a crypto library and returns its functions table.
  * @details Loads the xmlsec-$crypto library and returns its global crypto
  * functions/transforms/keys data/keys store table. The returned table pointer
- * becomes invalid after #xmlSecCryptoDLUnloadLibrary is called for the same
- * library or after #xmlSecCryptoDLShutdown or #xmlSecShutdown is called (all
- * the loaded libraries are unloaded). Note that the unload and shutdown
- * variants differ in their side effects on the registered klasses: see the
- * warning in #xmlSecCryptoDLUnloadLibrary. This function checks that the loaded module
+ * becomes invalid after the library is unloaded or after all loaded
+ * libraries are unloaded (e.g. by #xmlSecShutdown). Note that unloading
+ * and shutting down differ in their side effects on the registered
+ * klasses: see the warning in the function that unloads a crypto library.
+ * This function checks that the loaded module
  * was compiled against exactly the same XMLSec library version as the one used
  * to build the core library.
  *
- * This function is NOT thread safe; the application MUST NOT call #xmlSecCryptoDLLoadLibrary,
- * #xmlSecCryptoDLGetLibraryFunctions, and #xmlSecCryptoDLUnloadLibrary from multiple threads.
+ * This function is NOT thread safe; the application MUST NOT call it
+ * concurrently with other crypto library loading or unloading functions.
  *
  * @param crypto the desired crypto library name ("openssl", "nss", ...).
  * @return the table or NULL if an error occurs.
@@ -672,10 +672,8 @@ xmlSecCryptoDLGetLibraryFunctions(const xmlChar* crypto) {
  * after unloading a crypto library. #xmlSecShutdown() is safe in this respect
  * because it clears the id lists before unloading the libraries.
  *
- * This function is NOT thread safe; the
- * application MUST NOT call #xmlSecCryptoDLLoadLibrary,
- * #xmlSecCryptoDLGetLibraryFunctions, and #xmlSecCryptoDLUnloadLibrary from
- * multiple threads.
+ * This function is NOT thread safe; the application MUST NOT call it
+ * concurrently with other crypto library loading or unloading functions.
  * @param crypto the desired crypto library name ("openssl", "nss", ...).
  * @return 0 on success or a negative value if an error occurs.
  */

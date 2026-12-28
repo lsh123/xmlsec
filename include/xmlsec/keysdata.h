@@ -33,7 +33,7 @@ extern "C" {
  *
  *****************************************************************************/
 /**
- * @brief Pointer to #xmlSecKeyDataStoreKlass.
+ * @brief Pointer to a key data store definition.
  */
 typedef const struct _xmlSecKeyDataStoreKlass           *xmlSecKeyDataStoreId;
 
@@ -219,7 +219,7 @@ typedef enum {
  *****************************************************************************/
 
  /**
- * @brief Pointer to #xmlSecKeyDataKlass.
+ * @brief Pointer to key data (e.g. X509 certificates data).
  */
 typedef const struct _xmlSecKeyDataKlass                *xmlSecKeyDataId;
 

@@ -27,7 +27,7 @@ extern "C" {
 
 /**
  * @brief Compares two list items.
- * @details A comparison function used by #xmlSecPtrListSort.
+ * @details A comparison function used by xmlSecPtrListSort.
  * @param item1 the first list item.
  * @param item2 the second list item.
  * @return a value less than zero, zero, or greater than zero depending on
@@ -206,11 +206,11 @@ typedef void                    (*xmlSecPtrDebugDumpItemMethod) (xmlSecPtr ptr,
 
 /**
  * @brief List klass.
- * @details If #duplicateItem is NULL then #xmlSecPtrListCopyAndReplace and
- * #xmlSecPtrListCopy share the raw item pointers between the source and
+ * @details If #duplicateItem is NULL then xmlSecPtrListCopyAndReplace and
+ * xmlSecPtrListCopy share the raw item pointers between the source and
  * the destination lists. In that case, if #destroyItem is not NULL,
  * finalizing both lists will free each shared item twice, so
- * #xmlSecPtrListCopyAndReplace and #xmlSecPtrListCopy reject such list klasses.
+ * xmlSecPtrListCopyAndReplace and xmlSecPtrListCopy reject such list klasses.
  */
 typedef struct _xmlSecPtrListKlass {
     const xmlChar*                      name;  /**< the list klass name. */

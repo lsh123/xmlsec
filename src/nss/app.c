@@ -90,7 +90,7 @@ XMLSEC_PTR_TO_FUNC_IMPL(xmlSecNssAppPwdCallback)
  *
  * @param pwd the explicit password or NULL.
  * @param pwdCallback the password callback or NULL; expected to have the
- * type #xmlSecNssAppPwdCallback.
+ * type xmlSecNssAppPwdCallback.
  * @param pwdCallbackCtx the user context for the password callback.
  * @param buf the caller-provided buffer for the callback result.
  * @param bufSize the size of @p buf.

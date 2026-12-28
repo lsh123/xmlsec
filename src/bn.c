@@ -63,7 +63,7 @@ static const xmlChar xmlSecBnRevLookupTable[XMLSEC_BN_REV_MAX] =
 /**
  * @brief Creates a new BN object.
  * @details Creates a new BN object. Caller is responsible for destroying it
- * by calling #xmlSecBnDestroy function.
+ * by calling xmlSecBnDestroy function.
  * @param size the initial allocated BN size.
  * @return the new BN or NULL if an error occurs.
  */
@@ -74,7 +74,7 @@ xmlSecBnCreate(xmlSecSize size) {
 
 /**
  * @brief Destroys @p bn object.
- * @details Destroys @p bn object created with #xmlSecBnCreate function.
+ * @details Destroys @p bn object created with xmlSecBnCreate function.
  * @param bn the pointer to BN.
  */
 void
@@ -85,7 +85,7 @@ xmlSecBnDestroy(xmlSecBnPtr bn) {
 /**
  * @brief Initializes a BN object.
  * @details Initializes a BN object. Caller is responsible for destroying it
- * by calling #xmlSecBnFinalize function.
+ * by calling xmlSecBnFinalize function.
  * @param bn the pointer to BN.
  * @param size the initial allocated BN size.
  * @return 0 on success or a negative value if an error occurs.
@@ -97,7 +97,7 @@ xmlSecBnInitialize(xmlSecBnPtr bn, xmlSecSize size) {
 
 /**
  * @brief Frees resources for an initialized BN.
- * @details Frees allocated resources for a BN initialized with #xmlSecBnInitialize
+ * @details Frees allocated resources for a BN initialized with xmlSecBnInitialize
  * function.
  * @param bn the pointer to BN.
  */
@@ -163,13 +163,13 @@ xmlSecBnZero(xmlSecBnPtr bn) {
  * inside the value, so rejecting embedded whitespace would break valid
  * documents. The input string length is hard-limited to XMLSEC_BN_FROM_STRING_MAX_LEN
  * characters; a longer string is rejected with an error. That limit is the base 2
- * worst case of the XMLSEC_BN_TO_STRING_MAX_SIZE bound used by #xmlSecBnToString,
+ * worst case of the XMLSEC_BN_TO_STRING_MAX_SIZE bound used by xmlSecBnToString,
  * so a string written by the library can always be read back.
  * An empty or whitespace-only @p str is accepted and produces the canonical
  * zero value: a single 0x00 byte. Note that this differs from the
- * #xmlSecBnBase64 format of #xmlSecBnGetNodeValue, where empty node content
+ * xmlSecBnBase64 format of xmlSecBnGetNodeValue, where empty node content
  * yields a zero-length buffer (size 0), so callers that use the BN as a blob
- * via #xmlSecBnGetData / #xmlSecBnGetSize must account for this difference.
+ * via xmlSecBnGetData / xmlSecBnGetSize must account for this difference.
  * On error, the value of @p bn is undefined (it may have been cleared or hold a
  * partially parsed prefix) and must not be used.
  * @param bn the pointer to BN.
@@ -286,10 +286,10 @@ xmlSecBnFromString(xmlSecBnPtr bn, const xmlChar* str, xmlSecSize base) {
  * an unsigned magnitude, so the result never carries a sign. Caller is responsible
  * for freeing returned string with xmlFree.
  * The buffer size is hard-limited to XMLSEC_BN_TO_STRING_MAX_SIZE bytes; a larger
- * buffer is rejected with an error. Note that the #xmlSecBnBase64 format of #xmlSecBnSetNodeValue
- * and #xmlSecBnGetNodeValue has no such limit: #xmlSecBnGetNodeValue delegates to
- * #xmlSecBufferBase64NodeContentRead, while #xmlSecBnSetNodeValue encodes the value
- * with #xmlSecBase64Encode and updates the node content directly.
+ * buffer is rejected with an error. Note that the xmlSecBnBase64 format of xmlSecBnSetNodeValue
+ * and xmlSecBnGetNodeValue has no such limit: xmlSecBnGetNodeValue delegates to
+ * #xmlSecBufferBase64NodeContentRead, while xmlSecBnSetNodeValue encodes the value
+ * with xmlSecBase64Encode and updates the node content directly.
  * @param bn the pointer to BN.
  * @param base the base for returned string.
  * @return the string representation of BN or NULL if an error occurs.
@@ -416,7 +416,7 @@ xmlSecBnToString(xmlSecBnPtr bn, xmlSecSize base) {
 
 /**
  * @brief Reads @p bn from hex string @p str.
- * @details Calls #xmlSecBnFromString with radix 16: the input length is
+ * @details Calls xmlSecBnFromString with radix 16: the input length is
  * limited to XMLSEC_BN_FROM_STRING_MAX_LEN characters, leading zeros and
  * embedded whitespace are normalized away and sign characters are rejected.
  * @param bn the pointer to BN.
@@ -430,7 +430,7 @@ xmlSecBnFromHexString(xmlSecBnPtr bn, const xmlChar* str) {
 
 /**
  * @brief Writes @p bn to hex string.
- * @details Calls #xmlSecBnToString with radix 16: the size of @p bn is limited
+ * @details Calls xmlSecBnToString with radix 16: the size of @p bn is limited
  * to XMLSEC_BN_TO_STRING_MAX_SIZE bytes (the returned string can be longer) and
  * the value is normalized (leading zeros removed). Caller is responsible for
  * freeing returned string with xmlFree.
@@ -444,7 +444,7 @@ xmlSecBnToHexString(xmlSecBnPtr bn) {
 
 /**
  * @brief Reads @p bn from decimal string @p str.
- * @details Calls #xmlSecBnFromString with radix 10: the input length is
+ * @details Calls xmlSecBnFromString with radix 10: the input length is
  * limited to XMLSEC_BN_FROM_STRING_MAX_LEN characters, leading zeros and
  * embedded whitespace are normalized away and sign characters are rejected.
  * @param bn the pointer to BN.
@@ -458,7 +458,7 @@ xmlSecBnFromDecString(xmlSecBnPtr bn, const xmlChar* str) {
 
 /**
  * @brief Writes @p bn to decimal string.
- * @details Calls #xmlSecBnToString with radix 10: the size of @p bn is limited
+ * @details Calls xmlSecBnToString with radix 10: the size of @p bn is limited
  * to XMLSEC_BN_TO_STRING_MAX_SIZE bytes (the returned string can be longer) and
  * the value is normalized (leading zeros removed). Caller is responsible for
  * freeing returned string with xmlFree.
@@ -473,7 +473,7 @@ xmlSecBnToDecString(xmlSecBnPtr bn) {
 /**
  * @brief Multiplies @p bn with @p multiplier.
  * @details @p multiplier must be a positive value. If @p bn is in the
- * canonical form (no leading zero bytes, see #xmlSecBnDiv) the result stays
+ * canonical form (no leading zero bytes, see xmlSecBnDiv) the result stays
  * canonical; leading zero bytes already present in @p bn are kept, not
  * removed.
  * @param bn the pointer to BN.
@@ -573,7 +573,7 @@ xmlSecBnNormalize(xmlSecBnPtr bn) {
  * @details Divides @p bn by @p divider and places the remainder into @p mod.
  * @p divider must be a positive value. A zero quotient is normalized to a
  * single 0x00 byte (the canonical form of a zero value used by the other
- * BN APIs, e.g. #xmlSecBnFromString) instead of leaving @p bn empty.
+ * BN APIs, e.g. xmlSecBnFromString) instead of leaving @p bn empty.
  * @param bn the pointer to BN.
  * @param divider the divider.
  * @param mod the pointer for the remainder result.
@@ -633,7 +633,7 @@ xmlSecBnDiv(xmlSecBnPtr bn, int divider, int* mod) {
  * performs a subtraction; if the result would go below zero an error is returned.
  * On error, the value of @p bn is undefined and must not be used.
  * A negative @p delta trims leading zero bytes to keep the canonical form
- * (no leading zero bytes, see #xmlSecBnDiv); a positive @p delta preserves
+ * (no leading zero bytes, see xmlSecBnDiv); a positive @p delta preserves
  * the canonical form of canonical input but does not remove leading zero
  * bytes already present in @p bn.
  * @param bn the pointer to BN.
@@ -732,7 +732,7 @@ xmlSecBnReverse(xmlSecBnPtr bn) {
  * @brief Prepends a 0x00 byte to @p bn if the most significant bit of the first byte is set.
  * @details Makes the buffer a valid DER/ASN.1 INTEGER encoding of a non-negative
  * value, assuming @p bn holds a canonical (minimal) unsigned magnitude with no
- * leading zero bytes (see #xmlSecBnDiv): otherwise the result is non-minimal
+ * leading zero bytes (see xmlSecBnDiv): otherwise the result is non-minimal
  * DER (ITU-T X.690 8.3.1 requires the minimal number of content octets) and
  * strict parsers may reject it.
  * If the most significant bit is not set (or the buffer is empty), the buffer is left unchanged.
@@ -895,10 +895,10 @@ xmlSecBnCompareReverse(xmlSecBnPtr bn, const xmlSecByte* data, xmlSecSize dataSi
 /**
  * @brief Converts node content to BN value.
  * @details Converts the node content from @p format to @p bn.
- * Note that for the #xmlSecBnBase64 format empty node content produces a
- * zero-length BN, while the #xmlSecBnHex and #xmlSecBnDec formats normalize
+ * Note that for the xmlSecBnBase64 format empty node content produces a
+ * zero-length BN, while the xmlSecBnHex and xmlSecBnDec formats normalize
  * empty content to the canonical zero value of a single 0x00 byte
- * (see #xmlSecBnFromString).
+ * (see xmlSecBnFromString).
  * @param bn the pointer to BN.
  * @param cur the pointer to an XML node.
  * @param format the BN format.

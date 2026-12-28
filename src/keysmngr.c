@@ -193,9 +193,8 @@ xmlSecKeysMngrGetKeysStore(xmlSecKeysMngrPtr mngr) {
 /**
  * @brief Adopts data store in the keys manager.
  * @details Adopts data store @p store in the keys manager. If a data store of
- * the same klass is already adopted, the new store replaces it: the replacement
- * is done with #xmlSecPtrListSet() which destroys the previously stored item
- * (if any).
+ * the same klass is already adopted, the new store replaces it and the
+ * previously stored item (if any) is destroyed.
  * @param mngr the pointer to keys manager.
  * @param store the pointer to data store.
  *
@@ -256,8 +255,8 @@ xmlSecKeysMngrDataStoresGet(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStoreId id) {
 
 /**
  * @brief Clears the data stores list of the keys manager.
- * @details Removes all key data stores from the mngr-&gt;storesList list and
- * destroys them (the manager owns the adopted stores; see
+ * @details Removes all key data stores from the keys manager and destroys
+ * them (the manager owns the adopted stores; see
  * #xmlSecKeysMngrDataStoresAdopt()); the stores must not be used after this
  * call. The list itself remains initialized and usable.
  * @param mngr the pointer to keys manager.
@@ -286,7 +285,8 @@ xmlSecKeysMngrDataStoresGetSize(xmlSecKeysMngrPtr mngr) {
  * @brief Gets a data store from the keys manager by position.
  * @details The returned store is owned by the manager; do not destroy it.
  * @param mngr the pointer to keys manager.
- * @param pos the 0-based position of the store in the mngr-&gt;storesList list.
+ * @param pos the 0-based position of the store in the keys manager's data
+ * stores list (see #xmlSecKeysMngrDataStoresGetSize).
  * @return the pointer to the key data store at @p pos or NULL if @p pos is
  * out of range.
  */
@@ -617,7 +617,7 @@ xmlSecSimpleKeysStoreAdoptKey(xmlSecKeyStorePtr store, xmlSecKeyPtr key) {
  * @brief Deprecated. Reads keys from an XML file.
  * @details Deprecated. Reads keys from an XML file. On failure, the keys that were successfully
  * parsed and adopted before the failing element stay in the store (there is no
- * rollback); see #xmlSecSimpleKeysStoreLoad_ex for the full semantics.
+ * rollback); see xmlSecSimpleKeysStoreLoad_ex for the full semantics.
  * @param store the pointer to simple keys store.
  * @param uri the filename.
  * @param keysMngr the pointer to associated keys manager; currently not used,
@@ -1032,7 +1032,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
  * @details The returned list is owned by the store and is intended for
  * read-only access; adding, replacing or removing items (or destroying the
  * list) corrupts the store because the keys in it are freed when the store
- * is destroyed and the name index (#keysByName) would be left out of sync.
+ * is destroyed and the name index (keysByName) would be left out of sync.
  * Use #xmlSecSimpleKeysStoreAdoptKey() to add keys.
  * @param store the pointer to simple keys store.
  *

@@ -118,7 +118,7 @@ xmlSecDSigCtxDestroy(xmlSecDSigCtxPtr dsigCtx) {
  * @brief Initializes a dsig:Signature processing context.
  * @details Initializes &lt;dsig:Signature/&gt; element processing context.
  * The caller is responsible for cleaning up returned object by calling
- * #xmlSecDSigCtxFinalize function.
+ * xmlSecDSigCtxFinalize function.
  *
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param keysMngr the pointer to keys manager.
@@ -132,8 +132,8 @@ xmlSecDSigCtxInitialize(xmlSecDSigCtxPtr dsigCtx, xmlSecKeysMngrPtr keysMngr) {
 
     /* On failure we return without unwinding: #xmlSecDSigCtxCreate() funnels a
      * failed initialization through #xmlSecDSigCtxDestroy() ->
-     * #xmlSecDSigCtxFinalize(), and every finalizer used here (including
-     * #xmlSecPtrListFinalize() and #xmlSecKeyInfoCtxFinalize()) tolerates
+     * xmlSecDSigCtxFinalize(), and every finalizer used here (including
+     * xmlSecPtrListFinalize() and xmlSecKeyInfoCtxFinalize()) tolerates
      * objects that were never initialized because of the memset() below.
      * Keep this invariant in mind when adding sub-objects or failure paths. */
     memset(dsigCtx, 0, sizeof(xmlSecDSigCtx));
@@ -183,7 +183,7 @@ xmlSecDSigCtxInitialize(xmlSecDSigCtxPtr dsigCtx, xmlSecKeysMngrPtr keysMngr) {
 
 /**
  * @brief Cleans up a dsig:Signature processing context.
- * @details Cleans up @p dsigCtx object initialized with #xmlSecDSigCtxInitialize function.
+ * @details Cleans up @p dsigCtx object initialized with xmlSecDSigCtxInitialize function.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  */
 void
@@ -388,8 +388,8 @@ xmlSecDSigCtxGetDefSignMethodId(xmlSecDSigCtxPtr dsigCtx) {
  * specify a &lt;dsig:SignatureMethod/&gt; element.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param defSignMethodId the default signing method klass, or
- * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
- * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be a valid
+ * transform definition; on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -420,8 +420,8 @@ xmlSecDSigCtxGetDefC14NMethodId(xmlSecDSigCtxPtr dsigCtx) {
  * specify a &lt;dsig:CanonicalizationMethod/&gt; element.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param defC14NMethodId the default c14n method klass, or
- * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
- * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be a valid
+ * transform definition; on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -452,8 +452,8 @@ xmlSecDSigCtxGetDefDigestMethodId(xmlSecDSigCtxPtr dsigCtx) {
  * specify a &lt;dsig:DigestMethod/&gt; element.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param defDigestMethodId the default digest method klass, or
- * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be valid
- * (see #xmlSecTransformKlassIsValid); on failure the previous value is kept.
+ * #xmlSecTransformIdUnknown to clear it. A non-NULL klass must be a valid
+ * transform definition; on failure the previous value is kept.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -483,9 +483,8 @@ xmlSecDSigCtxGetSignKey(xmlSecDSigCtxPtr dsigCtx) {
 /**
  * @brief Sets the signature key of a dsig:Signature processing context.
  * @details The context takes ownership of @p signKey and destroys it when the
- * context is finalized or destroyed (see #xmlSecDSigCtxFinalize and
- * #xmlSecDSigCtxDestroy); a previously set key is destroyed. Set @p signKey
- * to NULL to clear the key.
+ * context is finalized or destroyed (see #xmlSecDSigCtxDestroy); a previously
+ * set key is destroyed. Set @p signKey to NULL to clear the key.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param signKey the signature key.
  * @return 0 on success or a negative value if an error occurs.
@@ -665,7 +664,7 @@ xmlSecDSigCtxGetCurReferences(xmlSecDSigCtxPtr dsigCtx) {
  * @details Read-only: the list is populated during #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @return the number of &lt;dsig:Reference/&gt; processing contexts in the
- * dsigCtx-&gt;signedInfoReferences list.
+ * SignedInfo references list of @p dsigCtx.
  */
 xmlSecSize
 xmlSecDSigCtxSignedInfoReferencesGetSize(xmlSecDSigCtxPtr dsigCtx) {
@@ -679,7 +678,8 @@ xmlSecDSigCtxSignedInfoReferencesGetSize(xmlSecDSigCtxPtr dsigCtx) {
  * @details The returned context is owned by the dsigCtx; do not destroy it.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param pos the 0-based position of the &lt;dsig:Reference/&gt; processing
- * context in the dsigCtx-&gt;signedInfoReferences list.
+ * context in the SignedInfo references list of @p dsigCtx (see
+ * #xmlSecDSigCtxSignedInfoReferencesGetSize).
  * @return the pointer to the &lt;dsig:Reference/&gt; processing context at @p pos
  * or NULL if @p pos is out of range.
  */
@@ -695,7 +695,7 @@ xmlSecDSigCtxSignedInfoReferencesGetAt(xmlSecDSigCtxPtr dsigCtx, xmlSecSize pos)
  * @details Read-only: the list is populated during #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @return the number of &lt;dsig:Reference/&gt; processing contexts in the
- * dsigCtx-&gt;manifestReferences list.
+ * Manifest references list of @p dsigCtx.
  */
 xmlSecSize
 xmlSecDSigCtxManifestReferencesGetSize(xmlSecDSigCtxPtr dsigCtx) {
@@ -709,7 +709,8 @@ xmlSecDSigCtxManifestReferencesGetSize(xmlSecDSigCtxPtr dsigCtx) {
  * @details The returned context is owned by the dsigCtx; do not destroy it.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param pos the 0-based position of the &lt;dsig:Reference/&gt; processing
- * context in the dsigCtx-&gt;manifestReferences list.
+ * context in the Manifest references list of @p dsigCtx (see
+ * #xmlSecDSigCtxManifestReferencesGetSize).
  * @return the pointer to the &lt;dsig:Reference/&gt; processing context at @p pos
  * or NULL if @p pos is out of range.
  */
@@ -757,8 +758,8 @@ xmlSecDSigCtxEnabledReferenceTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTrans
 /**
  * @brief Adds a transform to the enabled signature transforms of a Signature context.
  * @details Adds @p transformId to the signature-level enabled transforms set of
- * @p dsigCtx (the local #xmlSecTransformCtx.enabledTransforms set of its
- * #xmlSecDSigCtx.transformCtx). Adding the same transform twice is a no-op.
+ * @p dsigCtx (the local enabled transforms set of its transform context, see
+ * #xmlSecDSigCtxGetTransformCtx). Adding the same transform twice is a no-op.
  * These transforms also apply to &lt;dsig:Reference/&gt; processing unless a
  * per-reference enabled transforms set is configured (see
  * #xmlSecDSigCtxEnabledReferenceTransformsAdd()).
@@ -782,9 +783,10 @@ xmlSecDSigCtxEnabledSignatureTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTrans
  * signature-level enabled transforms set of @p dsigCtx (see
  * #xmlSecDSigCtxEnabledSignatureTransformsAdd()), 0 otherwise (including
  * when no signature-level transforms were enabled). This function only
- * operates on the local signature-level set of @p dsigCtx (the
- * #xmlSecTransformCtx.enabledTransforms set of its #xmlSecDSigCtx.transformCtx):
- * it does not check the per-reference enabled transforms set (see
+ * operates on the local signature-level set of @p dsigCtx (the local
+ * enabled transforms set of its transform context, see
+ * #xmlSecDSigCtxGetTransformCtx): it does not check the per-reference
+ * enabled transforms set (see
  * #xmlSecDSigCtxEnabledReferenceTransformsContains()) and does not apply
  * the default rule that an empty set enables all transforms during
  * processing.
@@ -884,9 +886,9 @@ xmlSecDSigCtxEnabledReferenceTransformsContains(xmlSecDSigCtxPtr dsigCtx, xmlSec
  * #xmlSecDSigCtxEnabledReferenceTransformsContains()). Reference processing
  * then falls back to the signature-level enabled transforms, if any (see
  * #xmlSecDSigCtxEnabledSignatureTransformsAdd()). The set itself is kept
- * (only its contents are cleared with #xmlSecPtrHashSetClear()), and the
- * transform klasses are static objects and are not destroyed (the set does
- * not own them). Must be called before #xmlSecDSigCtxSign or
+ * (only its contents are cleared), and the transform klasses are static
+ * objects and are not destroyed (the set does not own them). Must be
+ * called before #xmlSecDSigCtxSign or
  * #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  */
@@ -1030,29 +1032,33 @@ xmlSecDSigCtxSign(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr tmpl) {
 
 /**
  * @brief Validates the dsig:Signature in the node.
- * @details Validates signature in the @p node. The verification result is returned
- * in @p status and @p failureReason members of the @p dsigCtx object.
+ * @details Validates signature in the @p node. The verification result is
+ * returned in the status and failure reason of @p dsigCtx (see
+ * #xmlSecDSigCtxGetStatus and #xmlSecDSigCtxGetFailureReason).
  *
- * Note: some verification failures are reported both by returning a negative value
- * and by setting @p status to #xmlSecDSigStatusInvalid with a meaningful @p failureReason
- * (for example, when the key is not found: #xmlSecDSigFailureReasonKeyNotFound). In this
- * case @p status and @p failureReason remain meaningful even though the return value is
- * negative. This is intentionally different from a reference digest failure
- * (#xmlSecDSigFailureReasonReference), where the function returns 0 and the failure is
- * reported only in @p status.
+ * Note: some verification failures are reported both by returning a negative
+ * value and by setting the status to #xmlSecDSigStatusInvalid with a
+ * meaningful failure reason (for example, when the key is not found:
+ * #xmlSecDSigFailureReasonKeyNotFound). In this case the status and failure
+ * reason remain meaningful even though the return value is negative. This
+ * is intentionally different from a reference digest failure
+ * (#xmlSecDSigFailureReasonReference), where the function returns 0 and the
+ * failure is reported only in the status.
  *
- * Note: the digest mismatches for references listed in &lt;dsig:Manifest/&gt; elements
- * are not reflected in @p status or @p failureReason at all: the per-reference statuses
- * in the manifestReferences list must be inspected instead, because the digests within
- * a Manifest are checked at the application's discretion (XML Signature 1.1 REC
- * section 5.1).
+ * Note: the digest mismatches for references listed in &lt;dsig:Manifest/&gt;
+ * elements are not reflected in the status or failure reason at all: the
+ * per-reference statuses in the Manifest references list (see
+ * #xmlSecDSigCtxManifestReferencesGetAt) must be inspected instead, because
+ * the digests within a Manifest are checked at the application's discretion
+ * (XML Signature 1.1 REC section 5.1).
  *
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param node the pointer to the &lt;dsig:Signature/&gt; node.
- * @return 0 on success (check @p status member of @p dsigCtx to get
- * the actual signature verification result) or a negative value if an error occurs
- * (note that @p status and @p failureReason may still hold a meaningful value for
- * verification failures reported as errors, e.g. #xmlSecDSigFailureReasonKeyNotFound).
+ * @return 0 on success (check the status of @p dsigCtx with
+ * #xmlSecDSigCtxGetStatus to get the actual signature verification result)
+ * or a negative value if an error occurs (note that the status and failure
+ * reason may still hold a meaningful value for verification failures
+ * reported as errors, e.g. #xmlSecDSigFailureReasonKeyNotFound).
  */
 int
 xmlSecDSigCtxVerify(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
@@ -2049,7 +2055,7 @@ xmlSecDSigReferenceCtxDestroy(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
 /**
  * @brief Initializes a dsig:Reference processing context.
  * @details Initializes new &lt;dsig:Reference/&gt; element processing context. Caller is responsible
- * for cleaning up the returned context by calling #xmlSecDSigReferenceCtxFinalize
+ * for cleaning up the returned context by calling xmlSecDSigReferenceCtxFinalize
  * function.
  *
  * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
@@ -2068,7 +2074,7 @@ xmlSecDSigReferenceCtxInitialize(
     xmlSecAssert2(dsigCtx != NULL, -1);
     xmlSecAssert2(dsigRefCtx != NULL, -1);
 
-    /* Same unwinding convention as #xmlSecDSigCtxInitialize(): failures return
+    /* Same unwinding convention as xmlSecDSigCtxInitialize(): failures return
      * here and are cleaned up by the caller through Destroy -> Finalize, which
      * tolerates the partially initialized state produced by the memset() below. */
     memset(dsigRefCtx, 0, sizeof(xmlSecDSigReferenceCtx));
@@ -2126,7 +2132,7 @@ xmlSecDSigReferenceCtxInitialize(
 
 /**
  * @brief Cleans up a dsig:Reference processing context.
- * @details Cleans up context object initialized with #xmlSecDSigReferenceCtxInitialize function.
+ * @details Cleans up context object initialized with xmlSecDSigReferenceCtxInitialize function.
  * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
  */
 void
@@ -2211,8 +2217,8 @@ xmlSecDSigReferenceCtxGetTransformCtx(xmlSecDSigReferenceCtxPtr dsigRefCtx) {
 /**
  * @brief Gets the digest transform of a dsig:Reference processing context.
  * @details The returned transform is owned by the transform context of @p
- * dsigRefCtx; do not destroy it. It is populated by
- * #xmlSecDSigReferenceCtxProcessNode.
+ * dsigRefCtx; do not destroy it. It is populated during reference
+ * processing.
  * @param dsigRefCtx the pointer to &lt;dsig:Reference/&gt; element processing context.
  * @return the pointer to the digest transform, or NULL if none is set.
  */

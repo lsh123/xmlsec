@@ -42,7 +42,7 @@
  * @details Allocates and initializes new key requirements object. Caller is
  * responsible for freeing returned object with #xmlSecKeyReqDestroy function.
  *
- * @return the pointer to newly allocated xmlSecKeyReq structure
+ * @return the pointer to a newly allocated key requirements object
  * or NULL if an error occurs.
  */
 xmlSecKeyReqPtr
@@ -84,7 +84,7 @@ xmlSecKeyReqDestroy(xmlSecKeyReqPtr keyReq) {
 /**
  * @brief Initializes a key requirements object.
  * @details Initializes key requirements object. Caller is responsible for
- * cleaning it with #xmlSecKeyReqFinalize function.
+ * cleaning it with xmlSecKeyReqFinalize function.
  * @param keyReq the pointer to key requirements object.
  *
  * @return 0 on success.
@@ -101,7 +101,7 @@ xmlSecKeyReqInitialize(xmlSecKeyReqPtr keyReq) {
 
 /**
  * @brief Cleans up a key requirements object.
- * @details Cleans the key requirements object initialized with #xmlSecKeyReqInitialize
+ * @details Cleans the key requirements object initialized with xmlSecKeyReqInitialize
  * function.
  * @param keyReq the pointer to key requirements object.
  */
@@ -169,8 +169,7 @@ xmlSecKeyReqGetKeyId(xmlSecKeyReqPtr keyReq) {
  * @brief Sets the desired key data klass of a key requirements object.
  * @param keyReq the pointer to key requirements object.
  * @param keyId the desired key data klass, or #xmlSecKeyDataIdUnknown to
- * clear the klass. A non-NULL klass must be valid (see
- * #xmlSecKeyDataKlassIsValid); on failure the previous value is kept.
+ * clear the klass.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -393,7 +392,7 @@ xmlSecKeyReqDebugXmlDump(xmlSecKeyReqPtr keyReq, FILE* output) {
  * @details Allocates and initializes new key. Caller is responsible for
  * freeing returned object with #xmlSecKeyDestroy function.
  *
- * @return the pointer to newly allocated xmlSecKey structure
+ * @return the pointer to a newly allocated key
  * or NULL if an error occurs.
  */
 xmlSecKeyPtr
@@ -533,9 +532,9 @@ xmlSecKeySwap(xmlSecKeyPtr key1, xmlSecKeyPtr key2) {
 
 /**
  * @brief Creates a duplicate of the given @p key.
- * @param key the pointer to the xmlSecKey structure.
+ * @param key the pointer to a key.
  *
- * @return the pointer to newly allocated xmlSecKey structure
+ * @return the pointer to a newly allocated key
  * or NULL if an error occurs.
  */
 xmlSecKeyPtr
@@ -1050,7 +1049,7 @@ xmlSecKeyDataListAdopt(xmlSecKeyPtr key, xmlSecKeyDataPtr data) {
  * @brief Gets the number of key data objects attached to the key.
  * @details Returns the number of additional key data objects in the key data
  * list (see #xmlSecKeyDataListAdopt() for the attach behavior). The key's own
- * value (key-&gt;value) is not part of the list and is not counted.
+ * value (see #xmlSecKeyGetValue) is not part of the list and is not counted.
  * @param key the pointer to key.
  * @return the number of key data objects in the key data list (0 if the list
  * does not exist yet).
@@ -1067,9 +1066,9 @@ xmlSecKeyDataListGetSize(xmlSecKeyPtr key) {
 
 /**
  * @brief Gets a key data object from the key data list by position.
- * @details The key's own value (key-&gt;value) is not part of the list (see
- * #xmlSecKeyDataListGetSize()). The returned object is owned by the key; do not
- * destroy it.
+ * @details The key's own value (see #xmlSecKeyGetValue) is not part of the
+ * list (see #xmlSecKeyDataListGetSize()). The returned object is owned by
+ * the key; do not destroy it.
  * @param key the pointer to key.
  * @param pos the 0-based position of the key data object in the key data list.
  * @return the pointer to the key data object at @p pos or NULL if the key

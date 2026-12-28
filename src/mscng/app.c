@@ -23,12 +23,14 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/mscng/app.h>
 #include <xmlsec/mscng/crypto.h>
-#include <xmlsec/mscng/certkeys.h>
 #include <xmlsec/mscng/keysstore.h>
 #include <xmlsec/mscng/symbols.h>
 #include <xmlsec/mscng/x509.h>
 #include <xmlsec/private/keymngr.h>
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/mscng/private/certkeys.h>
+#include <xmlsec/mscng/private/crypto.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

@@ -63,19 +63,17 @@ extern "C" {
 
 /******************************************************************************
  *
- * Init shutdown
+ * Common functions
  *
  *****************************************************************************/
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCngInit              (void);
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCngShutdown          (void);
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecMSCngKeysMngrInit      (xmlSecKeysMngrPtr mngr);
-XMLSEC_CRYPTO_EXPORT int                xmlSecMSCngGenerateRandom    (xmlSecBufferPtr buffer,
-                                                                      xmlSecSize size);
 
 /******************************************************************************
  *
- * ConcatKDF key and transform
+ * ConcatKDF key data and key derivation transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_CONCATKDF
@@ -83,21 +81,19 @@ XMLSEC_CRYPTO_EXPORT int                xmlSecMSCngGenerateRandom    (xmlSecBuff
 /**
  * @brief The ConcatKDF key data klass.
  */
-#define xmlSecMSCngKeyDataConcatKdfId \
-        xmlSecMSCngKeyDataConcatKdfGetKlass()
+#define xmlSecMSCngKeyDataConcatKdfId   xmlSecMSCngKeyDataConcatKdfGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataConcatKdfGetKlass(void);
 
 /**
  * @brief The ConcatKDF key derivation transform klass.
  */
-#define xmlSecMSCngTransformConcatKdfId \
-       xmlSecMSCngTransformConcatKdfGetKlass()
+#define xmlSecMSCngTransformConcatKdfId xmlSecMSCngTransformConcatKdfGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformConcatKdfGetKlass(void);
 #endif /* XMLSEC_NO_CONCATKDF */
 
 /******************************************************************************
  *
- * DSA transforms
+ * DSA key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_DSA
@@ -105,16 +101,14 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformConcatKdfGetKlass(vo
 /**
  * @brief The DSA key klass.
  */
-#define xmlSecMSCngKeyDataDsaId \
-        xmlSecMSCngKeyDataDsaGetKlass()
+#define xmlSecMSCngKeyDataDsaId         xmlSecMSCngKeyDataDsaGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataDsaGetKlass(void);
 
 #ifndef XMLSEC_NO_SHA1
 /**
  * @brief The DSA-SHA1 signature transform klass.
  */
-#define xmlSecMSCngTransformDsaSha1Id     \
-       xmlSecMSCngTransformDsaSha1GetKlass()
+#define xmlSecMSCngTransformDsaSha1Id   xmlSecMSCngTransformDsaSha1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDsaSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
@@ -122,8 +116,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDsaSha1GetKlass(void
 /**
  * @brief The DSA-SHA2-256 signature transform klass.
  */
-#define xmlSecMSCngTransformDsaSha256Id     \
-       xmlSecMSCngTransformDsaSha256GetKlass()
+#define xmlSecMSCngTransformDsaSha256Id xmlSecMSCngTransformDsaSha256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDsaSha256GetKlass(void);
 #endif /* XMLSEC_NO_SHA256 */
 
@@ -131,7 +124,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDsaSha256GetKlass(vo
 
 /******************************************************************************
  *
- * RSA transforms
+ * RSA key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_RSA
@@ -139,16 +132,14 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDsaSha256GetKlass(vo
 /**
  * @brief The RSA key klass.
  */
-#define xmlSecMSCngKeyDataRsaId \
-        xmlSecMSCngKeyDataRsaGetKlass()
+#define xmlSecMSCngKeyDataRsaId         xmlSecMSCngKeyDataRsaGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataRsaGetKlass(void);
 
 #ifndef XMLSEC_NO_MD5
 /**
  * @brief The RSA-MD5 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaMd5Id     \
-       xmlSecMSCngTransformRsaMd5GetKlass()
+#define xmlSecMSCngTransformRsaMd5Id    xmlSecMSCngTransformRsaMd5GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaMd5GetKlass(void);
 #endif /* XMLSEC_NO_MD5 */
 
@@ -156,8 +147,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaMd5GetKlass(void)
 /**
  * @brief The RSA-SHA1 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaSha1Id     \
-       xmlSecMSCngTransformRsaSha1GetKlass()
+#define xmlSecMSCngTransformRsaSha1Id   xmlSecMSCngTransformRsaSha1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
@@ -165,8 +155,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha1GetKlass(void
 /**
  * @brief The RSA-SHA2-256 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaSha256Id     \
-       xmlSecMSCngTransformRsaSha256GetKlass()
+#define xmlSecMSCngTransformRsaSha256Id xmlSecMSCngTransformRsaSha256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha256GetKlass(void);
 #endif /* XMLSEC_NO_SHA256 */
 
@@ -174,8 +163,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha256GetKlass(vo
 /**
  * @brief The RSA-SHA2-384 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaSha384Id     \
-       xmlSecMSCngTransformRsaSha384GetKlass()
+#define xmlSecMSCngTransformRsaSha384Id xmlSecMSCngTransformRsaSha384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha384GetKlass(void);
 #endif /* XMLSEC_NO_SHA384 */
 
@@ -183,8 +171,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha384GetKlass(vo
 /**
  * @brief The RSA-SHA2-512 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaSha512Id     \
-       xmlSecMSCngTransformRsaSha512GetKlass()
+#define xmlSecMSCngTransformRsaSha512Id xmlSecMSCngTransformRsaSha512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha512GetKlass(void);
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -192,8 +179,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaSha512GetKlass(vo
 /**
  * @brief The RSA-PSS-SHA1 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha1Id     \
-       xmlSecMSCngTransformRsaPssSha1GetKlass()
+#define xmlSecMSCngTransformRsaPssSha1Id xmlSecMSCngTransformRsaPssSha1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
@@ -201,8 +187,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha1GetKlass(v
 /**
  * @brief The RSA-PSS-SHA2-256 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha256Id     \
-       xmlSecMSCngTransformRsaPssSha256GetKlass()
+#define xmlSecMSCngTransformRsaPssSha256Id xmlSecMSCngTransformRsaPssSha256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha256GetKlass(void);
 #endif /* XMLSEC_NO_SHA256 */
 
@@ -210,8 +195,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha256GetKlass
 /**
  * @brief The RSA-PSS-SHA2-384 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha384Id     \
-       xmlSecMSCngTransformRsaPssSha384GetKlass()
+#define xmlSecMSCngTransformRsaPssSha384Id xmlSecMSCngTransformRsaPssSha384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha384GetKlass(void);
 #endif /* XMLSEC_NO_SHA384 */
 
@@ -219,8 +203,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha384GetKlass
 /**
  * @brief The RSA-PSS-SHA2-512 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha512Id     \
-       xmlSecMSCngTransformRsaPssSha512GetKlass()
+#define xmlSecMSCngTransformRsaPssSha512Id xmlSecMSCngTransformRsaPssSha512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha512GetKlass(void);
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -228,22 +211,19 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha512GetKlass
 /**
  * @brief The RSA-PSS-SHA3-256 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha3_256Id     \
-       xmlSecMSCngTransformRsaPssSha3_256GetKlass()
+#define xmlSecMSCngTransformRsaPssSha3_256Id xmlSecMSCngTransformRsaPssSha3_256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha3_256GetKlass(void);
 
 /**
  * @brief The RSA-PSS-SHA3-384 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha3_384Id     \
-       xmlSecMSCngTransformRsaPssSha3_384GetKlass()
+#define xmlSecMSCngTransformRsaPssSha3_384Id xmlSecMSCngTransformRsaPssSha3_384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha3_384GetKlass(void);
 
 /**
  * @brief The RSA-PSS-SHA3-512 signature transform klass.
  */
-#define xmlSecMSCngTransformRsaPssSha3_512Id     \
-       xmlSecMSCngTransformRsaPssSha3_512GetKlass()
+#define xmlSecMSCngTransformRsaPssSha3_512Id xmlSecMSCngTransformRsaPssSha3_512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha3_512GetKlass(void);
 #endif /* XMLSEC_NO_SHA3 */
 
@@ -251,8 +231,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPssSha3_512GetKla
 /**
  * @brief The RSA PKCS1 key transport transform klass.
  */
-#define xmlSecMSCngTransformRsaPkcs1Id \
-        xmlSecMSCngTransformRsaPkcs1GetKlass()
+#define xmlSecMSCngTransformRsaPkcs1Id  xmlSecMSCngTransformRsaPkcs1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPkcs1GetKlass(void);
 #endif /* XMLSEC_NO_RSA_PKCS15 */
 
@@ -260,15 +239,13 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaPkcs1GetKlass(voi
 /**
  * @brief The RSA OAEP key transport transform klass.
  */
-#define xmlSecMSCngTransformRsaOaepId \
-        xmlSecMSCngTransformRsaOaepGetKlass()
+#define xmlSecMSCngTransformRsaOaepId   xmlSecMSCngTransformRsaOaepGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaOaepGetKlass(void);
 
 /**
  * @brief The RSA OAEP-Enc11 key transport transform klass.
  */
-#define xmlSecMSCngTransformRsaOaepEnc11Id \
-        xmlSecMSCngTransformRsaOaepEnc11GetKlass()
+#define xmlSecMSCngTransformRsaOaepEnc11Id xmlSecMSCngTransformRsaOaepEnc11GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaOaepEnc11GetKlass(void);
 #endif /* XMLSEC_NO_RSA_OAEP */
 
@@ -276,7 +253,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformRsaOaepEnc11GetKlass
 
 /******************************************************************************
  *
- * EC key and transforms
+ * EC key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_EC
@@ -291,8 +268,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataEcGetKlass(void);
 /**
  * @brief The ECDSA-SHA1 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha1Id     \
-       xmlSecMSCngTransformEcdsaSha1GetKlass()
+#define xmlSecMSCngTransformEcdsaSha1Id xmlSecMSCngTransformEcdsaSha1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
@@ -300,8 +276,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha1GetKlass(vo
 /**
  * @brief The ECDSA-SHA2-256 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha256Id     \
-       xmlSecMSCngTransformEcdsaSha256GetKlass()
+#define xmlSecMSCngTransformEcdsaSha256Id xmlSecMSCngTransformEcdsaSha256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha256GetKlass(void);
 #endif /* XMLSEC_NO_SHA256 */
 
@@ -309,8 +284,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha256GetKlass(
 /**
  * @brief The ECDSA-SHA2-384 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha384Id     \
-       xmlSecMSCngTransformEcdsaSha384GetKlass()
+#define xmlSecMSCngTransformEcdsaSha384Id xmlSecMSCngTransformEcdsaSha384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha384GetKlass(void);
 #endif /* XMLSEC_NO_SHA384 */
 
@@ -318,8 +292,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha384GetKlass(
 /**
  * @brief The ECDSA-SHA2-512 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha512Id     \
-       xmlSecMSCngTransformEcdsaSha512GetKlass()
+#define xmlSecMSCngTransformEcdsaSha512Id xmlSecMSCngTransformEcdsaSha512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha512GetKlass(void);
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -327,37 +300,33 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha512GetKlass(
 /**
  * @brief The ECDSA-SHA3-256 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha3_256Id     \
-       xmlSecMSCngTransformEcdsaSha3_256GetKlass()
+#define xmlSecMSCngTransformEcdsaSha3_256Id xmlSecMSCngTransformEcdsaSha3_256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha3_256GetKlass(void);
 
 /**
  * @brief The ECDSA-SHA3-384 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha3_384Id     \
-       xmlSecMSCngTransformEcdsaSha3_384GetKlass()
+#define xmlSecMSCngTransformEcdsaSha3_384Id xmlSecMSCngTransformEcdsaSha3_384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha3_384GetKlass(void);
 
 /**
  * @brief The ECDSA-SHA3-512 signature transform klass.
  */
-#define xmlSecMSCngTransformEcdsaSha3_512Id     \
-       xmlSecMSCngTransformEcdsaSha3_512GetKlass()
+#define xmlSecMSCngTransformEcdsaSha3_512Id xmlSecMSCngTransformEcdsaSha3_512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdsaSha3_512GetKlass(void);
 #endif /* XMLSEC_NO_SHA3 */
 
 /**
  * @brief The ECDH key agreement transform klass.
  */
-#define xmlSecMSCngTransformEcdhId \
-       xmlSecMSCngTransformEcdhGetKlass()
+#define xmlSecMSCngTransformEcdhId      xmlSecMSCngTransformEcdhGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdhGetKlass(void);
 
 #endif /* XMLSEC_NO_EC */
 
 /******************************************************************************
  *
- * DH transforms
+ * DH key data and key agreement transform
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_DH
@@ -365,22 +334,20 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformEcdhGetKlass(void);
 /**
  * @brief The DH key data klass.
  */
-#define xmlSecMSCngKeyDataDhId \
-        xmlSecMSCngKeyDataDhGetKlass()
+#define xmlSecMSCngKeyDataDhId          xmlSecMSCngKeyDataDhGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataDhGetKlass(void);
 
 /**
  * @brief The DH-ES key agreement transform klass.
  */
-#define xmlSecMSCngTransformDhEsId \
-       xmlSecMSCngTransformDhEsGetKlass()
+#define xmlSecMSCngTransformDhEsId      xmlSecMSCngTransformDhEsGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDhEsGetKlass(void);
 
 #endif /* XMLSEC_NO_DH */
 
 /******************************************************************************
  *
- * XDH key and transforms
+ * XDH key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_XDH
@@ -388,22 +355,20 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDhEsGetKlass(void);
 /**
  * @brief The XDH key data klass (X25519 Diffie-Hellman).
  */
-#define xmlSecMSCngKeyDataXdhId \
-        xmlSecMSCngKeyDataXdhGetKlass()
+#define xmlSecMSCngKeyDataXdhId         xmlSecMSCngKeyDataXdhGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataXdhGetKlass(void);
 
 /**
  * @brief The X25519 key agreement transform klass.
  */
-#define xmlSecMSCngTransformX25519Id \
-        xmlSecMSCngTransformX25519GetKlass()
+#define xmlSecMSCngTransformX25519Id    xmlSecMSCngTransformX25519GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformX25519GetKlass(void);
 
 #endif /* XMLSEC_NO_XDH */
 
 /******************************************************************************
  *
- * ML-DSA (FIPS 204) key and signature transforms
+ * ML-DSA (FIPS 204) key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_MLDSA
@@ -411,36 +376,32 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformX25519GetKlass(void)
 /**
  * @brief The ML-DSA key data klass.
  */
-#define xmlSecMSCngKeyDataMLDSAId \
-        xmlSecMSCngKeyDataMLDSAGetKlass()
+#define xmlSecMSCngKeyDataMLDSAId       xmlSecMSCngKeyDataMLDSAGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataMLDSAGetKlass(void);
 
 /**
  * @brief The ML-DSA-44 (FIPS 204) signature transform klass.
  */
-#define xmlSecMSCngTransformMLDSA44Id \
-        xmlSecMSCngTransformMLDSA44GetKlass()
+#define xmlSecMSCngTransformMLDSA44Id   xmlSecMSCngTransformMLDSA44GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLDSA44GetKlass(void);
 
 /**
  * @brief The ML-DSA-65 (FIPS 204) signature transform klass.
  */
-#define xmlSecMSCngTransformMLDSA65Id \
-        xmlSecMSCngTransformMLDSA65GetKlass()
+#define xmlSecMSCngTransformMLDSA65Id   xmlSecMSCngTransformMLDSA65GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLDSA65GetKlass(void);
 
 /**
  * @brief The ML-DSA-87 (FIPS 204) signature transform klass.
  */
-#define xmlSecMSCngTransformMLDSA87Id \
-        xmlSecMSCngTransformMLDSA87GetKlass()
+#define xmlSecMSCngTransformMLDSA87Id   xmlSecMSCngTransformMLDSA87GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLDSA87GetKlass(void);
 
 #endif /* XMLSEC_NO_MLDSA */
 
 /******************************************************************************
  *
- * ML-KEM (FIPS 203) key and key transport transforms
+ * ML-KEM (FIPS 203) key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_MLKEM
@@ -448,36 +409,32 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLDSA87GetKlass(void
 /**
  * @brief The ML-KEM key data klass.
  */
-#define xmlSecMSCngKeyDataMLKEMId \
-        xmlSecMSCngKeyDataMLKEMGetKlass()
+#define xmlSecMSCngKeyDataMLKEMId       xmlSecMSCngKeyDataMLKEMGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataMLKEMGetKlass(void);
 
 /**
  * @brief The ML-KEM-512 (FIPS 203) key transport transform klass.
  */
-#define xmlSecMSCngTransformMLKEM512Id \
-        xmlSecMSCngTransformMLKEM512GetKlass()
+#define xmlSecMSCngTransformMLKEM512Id  xmlSecMSCngTransformMLKEM512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLKEM512GetKlass(void);
 
 /**
  * @brief The ML-KEM-768 (FIPS 203) key transport transform klass.
  */
-#define xmlSecMSCngTransformMLKEM768Id \
-        xmlSecMSCngTransformMLKEM768GetKlass()
+#define xmlSecMSCngTransformMLKEM768Id  xmlSecMSCngTransformMLKEM768GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLKEM768GetKlass(void);
 
 /**
  * @brief The ML-KEM-1024 (FIPS 203) key transport transform klass.
  */
-#define xmlSecMSCngTransformMLKEM1024Id \
-        xmlSecMSCngTransformMLKEM1024GetKlass()
+#define xmlSecMSCngTransformMLKEM1024Id xmlSecMSCngTransformMLKEM1024GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLKEM1024GetKlass(void);
 
 #endif /* XMLSEC_NO_MLKEM */
 
 /******************************************************************************
  *
- * DES transform
+ * DES key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_DES
@@ -485,29 +442,26 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMLKEM1024GetKlass(vo
 /**
  * @brief The DES key data klass.
  */
-#define xmlSecMSCngKeyDataDesId \
-        xmlSecMSCngKeyDataDesGetKlass()
+#define xmlSecMSCngKeyDataDesId         xmlSecMSCngKeyDataDesGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataDesGetKlass(void);
 
 /**
  * @brief The DES3 CBC cipher transform klass.
  */
-#define xmlSecMSCngTransformDes3CbcId \
-        xmlSecMSCngTransformDes3CbcGetKlass()
+#define xmlSecMSCngTransformDes3CbcId   xmlSecMSCngTransformDes3CbcGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformDes3CbcGetKlass(void);
 
 /**
  * @brief The DES3 KW transform klass.
  */
-#define xmlSecMSCngTransformKWDes3Id \
-        xmlSecMSCngTransformKWDes3GetKlass()
+#define xmlSecMSCngTransformKWDes3Id    xmlSecMSCngTransformKWDes3GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformKWDes3GetKlass(void);
 
 #endif /* XMLSEC_NO_DES */
 
 /******************************************************************************
  *
- * HMAC transforms
+ * HMAC key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_HMAC
@@ -515,16 +469,14 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformKWDes3GetKlass(void)
 /**
  * @brief The HMAC key data klass.
  */
-#define xmlSecMSCngKeyDataHmacId \
-        xmlSecMSCngKeyDataHmacGetKlass()
+#define xmlSecMSCngKeyDataHmacId        xmlSecMSCngKeyDataHmacGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataHmacGetKlass(void);
 
 #ifndef XMLSEC_NO_MD5
 /**
  * @brief The HMAC-MD5 signature transform klass.
  */
-#define xmlSecMSCngTransformHmacMd5Id     \
-       xmlSecMSCngTransformHmacMd5GetKlass()
+#define xmlSecMSCngTransformHmacMd5Id   xmlSecMSCngTransformHmacMd5GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacMd5GetKlass(void);
 #endif /* XMLSEC_NO_MD5 */
 
@@ -532,8 +484,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacMd5GetKlass(void
 /**
  * @brief The HMAC-SHA1 signature transform klass.
  */
-#define xmlSecMSCngTransformHmacSha1Id     \
-       xmlSecMSCngTransformHmacSha1GetKlass()
+#define xmlSecMSCngTransformHmacSha1Id  xmlSecMSCngTransformHmacSha1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
@@ -541,8 +492,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha1GetKlass(voi
 /**
  * @brief The HMAC-SHA2-256 signature transform klass.
  */
-#define xmlSecMSCngTransformHmacSha256Id     \
-       xmlSecMSCngTransformHmacSha256GetKlass()
+#define xmlSecMSCngTransformHmacSha256Id xmlSecMSCngTransformHmacSha256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha256GetKlass(void);
 #endif /* XMLSEC_NO_SHA256 */
 
@@ -550,8 +500,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha256GetKlass(v
 /**
  * @brief The HMAC-SHA2-384 signature transform klass.
  */
-#define xmlSecMSCngTransformHmacSha384Id     \
-       xmlSecMSCngTransformHmacSha384GetKlass()
+#define xmlSecMSCngTransformHmacSha384Id xmlSecMSCngTransformHmacSha384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha384GetKlass(void);
 #endif /* XMLSEC_NO_SHA384 */
 
@@ -559,8 +508,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha384GetKlass(v
 /**
  * @brief The HMAC-SHA2-512 signature transform klass.
  */
-#define xmlSecMSCngTransformHmacSha512Id     \
-       xmlSecMSCngTransformHmacSha512GetKlass()
+#define xmlSecMSCngTransformHmacSha512Id xmlSecMSCngTransformHmacSha512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha512GetKlass(void);
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -575,14 +523,13 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHmacSha512GetKlass(v
 /**
  * @brief The MD5 digest transform klass.
  */
-#define xmlSecMSCngTransformMd5Id \
-       xmlSecMSCngTransformMd5GetKlass()
+#define xmlSecMSCngTransformMd5Id       xmlSecMSCngTransformMd5GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMd5GetKlass(void);
 #endif /* XMLSEC_NO_MD5 */
 
 /******************************************************************************
  *
- * PBKDF2 key and transform
+ * PBKDF2 key data and key derivation transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_PBKDF2
@@ -590,21 +537,19 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformMd5GetKlass(void);
 /**
  * @brief The PBKDF2 key data klass.
  */
-#define xmlSecMSCngKeyDataPbkdf2Id \
-        xmlSecMSCngKeyDataPbkdf2GetKlass()
+#define xmlSecMSCngKeyDataPbkdf2Id      xmlSecMSCngKeyDataPbkdf2GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataPbkdf2GetKlass(void);
 
 /**
  * @brief The PBKDF2 key derivation transform klass.
  */
-#define xmlSecMSCngTransformPbkdf2Id \
-       xmlSecMSCngTransformPbkdf2GetKlass()
+#define xmlSecMSCngTransformPbkdf2Id    xmlSecMSCngTransformPbkdf2GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformPbkdf2GetKlass(void);
 #endif /* XMLSEC_NO_PBKDF2 */
 
 /******************************************************************************
  *
- * HKDF key and transform
+ * HKDF key data and key derivation transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_HKDF
@@ -612,15 +557,13 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformPbkdf2GetKlass(void)
 /**
  * @brief The HKDF key data klass.
  */
-#define xmlSecMSCngKeyDataHkdfId \
-        xmlSecMSCngKeyDataHkdfGetKlass()
+#define xmlSecMSCngKeyDataHkdfId        xmlSecMSCngKeyDataHkdfGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataHkdfGetKlass(void);
 
 /**
  * @brief The HKDF key derivation transform klass.
  */
-#define xmlSecMSCngTransformHkdfId \
-       xmlSecMSCngTransformHkdfGetKlass()
+#define xmlSecMSCngTransformHkdfId      xmlSecMSCngTransformHkdfGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHkdfGetKlass(void);
 #endif /* XMLSEC_NO_HKDF */
 
@@ -633,8 +576,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformHkdfGetKlass(void);
 /**
  * @brief The SHA1 digest transform klass.
  */
-#define xmlSecMSCngTransformSha1Id \
-       xmlSecMSCngTransformSha1GetKlass()
+#define xmlSecMSCngTransformSha1Id      xmlSecMSCngTransformSha1GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
@@ -647,8 +589,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha1GetKlass(void);
 /**
  * @brief The SHA2-256 digest transform klass.
  */
-#define xmlSecMSCngTransformSha256Id \
-       xmlSecMSCngTransformSha256GetKlass()
+#define xmlSecMSCngTransformSha256Id    xmlSecMSCngTransformSha256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha256GetKlass(void);
 #endif /* XMLSEC_NO_SHA256 */
 
@@ -661,8 +602,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha256GetKlass(void)
 /**
  * @brief The SHA2-384 digest transform klass.
  */
-#define xmlSecMSCngTransformSha384Id \
-       xmlSecMSCngTransformSha384GetKlass()
+#define xmlSecMSCngTransformSha384Id    xmlSecMSCngTransformSha384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha384GetKlass(void);
 #endif /* XMLSEC_NO_SHA384 */
 
@@ -675,8 +615,7 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha384GetKlass(void)
 /**
  * @brief The SHA2-512 digest transform klass.
  */
-#define xmlSecMSCngTransformSha512Id \
-       xmlSecMSCngTransformSha512GetKlass()
+#define xmlSecMSCngTransformSha512Id    xmlSecMSCngTransformSha512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha512GetKlass(void);
 #endif /* XMLSEC_NO_SHA512 */
 
@@ -690,120 +629,105 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha512GetKlass(void)
 /**
  * @brief The SHA3-256 digest transform klass.
  */
-#define xmlSecMSCngTransformSha3_256Id \
-       xmlSecMSCngTransformSha3_256GetKlass()
+#define xmlSecMSCngTransformSha3_256Id  xmlSecMSCngTransformSha3_256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha3_256GetKlass(void);
 
 /**
  * @brief The SHA3-384 digest transform klass.
  */
-#define xmlSecMSCngTransformSha3_384Id \
-       xmlSecMSCngTransformSha3_384GetKlass()
+#define xmlSecMSCngTransformSha3_384Id  xmlSecMSCngTransformSha3_384GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha3_384GetKlass(void);
 
 /**
  * @brief The SHA3-512 digest transform klass.
  */
-#define xmlSecMSCngTransformSha3_512Id \
-       xmlSecMSCngTransformSha3_512GetKlass()
+#define xmlSecMSCngTransformSha3_512Id  xmlSecMSCngTransformSha3_512GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformSha3_512GetKlass(void);
 #endif /* XMLSEC_NO_SHA3 */
 
 /******************************************************************************
  *
- * AES transforms
+ * AES key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_AES
 /**
  * @brief The AES key data klass.
  */
-#define xmlSecMSCngKeyDataAesId \
-        xmlSecMSCngKeyDataAesGetKlass()
+#define xmlSecMSCngKeyDataAesId         xmlSecMSCngKeyDataAesGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataAesGetKlass(void);
 
 /**
  * @brief The AES128 CBC cipher transform klass.
  */
-#define xmlSecMSCngTransformAes128CbcId \
-        xmlSecMSCngTransformAes128CbcGetKlass()
+#define xmlSecMSCngTransformAes128CbcId xmlSecMSCngTransformAes128CbcGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformAes128CbcGetKlass(void);
 
 /**
  * @brief The AES192 CBC cipher transform klass.
  */
-#define xmlSecMSCngTransformAes192CbcId \
-        xmlSecMSCngTransformAes192CbcGetKlass()
+#define xmlSecMSCngTransformAes192CbcId xmlSecMSCngTransformAes192CbcGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformAes192CbcGetKlass(void);
 
 /**
  * @brief The AES256 CBC cipher transform klass.
  */
-#define xmlSecMSCngTransformAes256CbcId \
-        xmlSecMSCngTransformAes256CbcGetKlass()
+#define xmlSecMSCngTransformAes256CbcId xmlSecMSCngTransformAes256CbcGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformAes256CbcGetKlass(void);
 
 /**
  * @brief The AES128 GCM cipher transform klass.
  */
-#define xmlSecMSCngTransformAes128GcmId \
-        xmlSecMSCngTransformAes128GcmGetKlass()
+#define xmlSecMSCngTransformAes128GcmId xmlSecMSCngTransformAes128GcmGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformAes128GcmGetKlass(void);
 
 /**
  * @brief The AES192 GCM cipher transform klass.
  */
-#define xmlSecMSCngTransformAes192GcmId \
-        xmlSecMSCngTransformAes192GcmGetKlass()
+#define xmlSecMSCngTransformAes192GcmId xmlSecMSCngTransformAes192GcmGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformAes192GcmGetKlass(void);
 
 /**
  * @brief The AES256 GCM cipher transform klass.
  */
-#define xmlSecMSCngTransformAes256GcmId \
-        xmlSecMSCngTransformAes256GcmGetKlass()
+#define xmlSecMSCngTransformAes256GcmId xmlSecMSCngTransformAes256GcmGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformAes256GcmGetKlass(void);
 
 /**
  * @brief The AES 128 key wrap transform klass.
  */
-#define xmlSecMSCngTransformKWAes128Id \
-        xmlSecMSCngTransformKWAes128GetKlass()
+#define xmlSecMSCngTransformKWAes128Id  xmlSecMSCngTransformKWAes128GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformKWAes128GetKlass(void);
 
 /**
  * @brief The AES 192 key wrap transform klass.
  */
-#define xmlSecMSCngTransformKWAes192Id \
-        xmlSecMSCngTransformKWAes192GetKlass()
+#define xmlSecMSCngTransformKWAes192Id  xmlSecMSCngTransformKWAes192GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformKWAes192GetKlass(void);
 
 /**
  * @brief The AES 256 key wrap transform klass.
  */
-#define xmlSecMSCngTransformKWAes256Id \
-        xmlSecMSCngTransformKWAes256GetKlass()
+#define xmlSecMSCngTransformKWAes256Id  xmlSecMSCngTransformKWAes256GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformKWAes256GetKlass(void);
 #endif /* XMLSEC_NO_AES */
 
 /******************************************************************************
  *
- * ChaCha20-Poly1305 transforms
+ * ChaCha20 key data and transforms
  *
  *****************************************************************************/
 #ifndef XMLSEC_NO_CHACHA20
 /**
  * @brief The ChaCha20 key data klass.
  */
-#define xmlSecMSCngKeyDataChaCha20Id \
-        xmlSecMSCngKeyDataChaCha20GetKlass()
+#define xmlSecMSCngKeyDataChaCha20Id    xmlSecMSCngKeyDataChaCha20GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecMSCngKeyDataChaCha20GetKlass(void);
 
 /**
  * @brief The ChaCha20-Poly1305 AEAD cipher transform klass.
  */
-#define xmlSecMSCngTransformChaCha20Poly1305Id \
-        xmlSecMSCngTransformChaCha20Poly1305GetKlass()
+#define xmlSecMSCngTransformChaCha20Poly1305Id xmlSecMSCngTransformChaCha20Poly1305GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecMSCngTransformChaCha20Poly1305GetKlass(void);
 #endif /* XMLSEC_NO_CHACHA20 */
 

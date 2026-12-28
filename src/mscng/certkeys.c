@@ -6,10 +6,7 @@
  * Copyright (C) 2018-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  * Copyright (C) 2018 Miklos Vajna. All Rights Reserved.
  */
-/**
- * @addtogroup xmlsec_mscng_certkeys
- * @brief Certificate keys support functions for Microsoft Cryptography API: Next Generation (CNG).
- */
+
 #include "globals.h"
 
 #include <string.h>
@@ -20,7 +17,7 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/mscng/certkeys.h>
+#include <xmlsec/mscng/private/certkeys.h>
 #include <xmlsec/mscng/crypto.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/bn.h>

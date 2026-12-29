@@ -54,6 +54,7 @@
 #include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/xmlenc.h>
+#include <xmlsec/private/xmlenc.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>

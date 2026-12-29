@@ -22,6 +22,7 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmlenc.h>
+#include <xmlsec/private/xmlenc.h>
 #include <xmlsec/app.h>
 #include <xmlsec/private/transforms_ctx.h>
 

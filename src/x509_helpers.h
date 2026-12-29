@@ -19,7 +19,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/x509.h>
+#include <xmlsec/private/x509.h>
 
 #ifdef __cplusplus
 extern "C" {

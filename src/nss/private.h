@@ -27,7 +27,7 @@
 #include <xmlsec/keyinfo.h>
 
 #ifndef XMLSEC_NO_X509
-#include <xmlsec/x509.h>
+#include <xmlsec/private/x509.h>
 #endif /* XMLSEC_NO_X509 */
 
 #include "../keysdata_helpers.h"

@@ -33,6 +33,7 @@
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/membuf.h>
 #include <xmlsec/xmldsig.h>
+#include <xmlsec/private/xmldsig.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/hash_set.h>

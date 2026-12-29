@@ -25,7 +25,7 @@
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/private/list.h>
-#include <xmlsec/x509.h>
+#include <xmlsec/private/x509.h>
 
 
 #ifdef __cplusplus

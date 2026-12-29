@@ -27,12 +27,6 @@
 extern "C" {
 #endif /* __cplusplus */
 
-/**
- * @brief Pointer to xmlSecBuffer.
- */
-typedef struct _xmlSecBuffer    *xmlSecBufferPtr;
-
-
 XMLSEC_EXPORT xmlSecBufferPtr   xmlSecBufferCreate              (xmlSecSize size);
 XMLSEC_EXPORT void              xmlSecBufferDestroy             (xmlSecBufferPtr buf);
 XMLSEC_EXPORT void              xmlSecBufferMakeSecure          (xmlSecBufferPtr buf);

@@ -23,7 +23,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/private/list.h>
-#include <xmlsec/x509.h>
+#include <xmlsec/private/buffer.h>
 
 #ifdef __cplusplus
 extern "C" {

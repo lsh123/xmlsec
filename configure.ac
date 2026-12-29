@@ -21,10 +21,10 @@ XMLSEC_VERSION_SAFE="${XMLSEC_VERSION_MAJOR}_${XMLSEC_VERSION_MINOR}_${XMLSEC_VE
 # * If any interfaces have been removed or changed since the last public release, then
 #   set age to 0.
 #
-# For simplicity we just bump current all the time and don't bother
+# Going forward, the ABI should be backward compatible for MAJOR+MINOR versions
 #
 XMLSEC_VERSION_CURRENT=$((10000 * XMLSEC_VERSION_MAJOR + 100 * XMLSEC_VERSION_MINOR + XMLSEC_VERSION_SUBMINOR))
-XMLSEC_VERSION_INFO="${XMLSEC_VERSION_CURRENT}:0:0"
+XMLSEC_VERSION_INFO="${XMLSEC_VERSION_CURRENT}:0:${XMLSEC_VERSION_SUBMINOR}"
 
 AC_SUBST(XMLSEC_VERSION)
 AC_SUBST(XMLSEC_PACKAGE)

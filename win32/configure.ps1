@@ -374,7 +374,7 @@ function ConfigureXmlSecVersion {
     $output = @()
     $fullVersion = "$($script:verMajorXmlSec).$($script:verMinorXmlSec).$($script:verMicroXmlSec)"
     # Keep the same formula as configure.ac (libtool current:revision:age).
-    $versionInfo = "$([int]$script:verMajorXmlSec * 10000 + [int]$script:verMinorXmlSec * 100 + [int]$script:verMicroXmlSec):0:0"
+    $versionInfo = "$([int]$script:verMajorXmlSec * 10000 + [int]$script:verMinorXmlSec * 100 + [int]$script:verMicroXmlSec):0:$($script:verMicroXmlSec)"
 
     foreach ($ln in $content) {
         if ($ln -match '@XMLSEC_VERSION_MAJOR@') {

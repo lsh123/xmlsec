@@ -237,7 +237,7 @@ xmlSecNssX509StoreFindCertByValue(xmlSecKeyDataStorePtr store, xmlSecKeyX509Data
 
 /* returns 1 if cert was revoked, 0 if not, and a negative value if an error occurs */
 static int
-xmlSecNssX509StoreCheckIfCertIsRevoked(CERTCertificate* cert, const CERTSignedCrl* crl, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecNssX509StoreCheckIfCertIsRevoked(CERTCertificate* cert, const CERTSignedCrl* crl, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     CERTCrlEntry *entry;
     SECStatus rv;
     int ret;
@@ -298,7 +298,7 @@ static int
 xmlSecNssX509StoreCheckCertAgainstCrl(
     CERTCertificate* cert,
     const CERTSignedCrl* crl,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     int timeRet;
 
@@ -345,7 +345,7 @@ xmlSecNssX509StoreCheckCertAgainstCrls(
     xmlSecNssX509StoreCtxPtr x509StoreCtx,
     CERTCertificate* cert,
     const CERTSignedCrl* const* keyInfoCrls,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     xmlSecNssX509CrlNodePtr cur;
     int ret;
@@ -390,7 +390,7 @@ xmlSecNssX509StoreRemoveRevokedCerts(
     CERTCertList* certs,
     const CERTSignedCrl* const* keyInfoCrls,
     CERTCertList** res,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     CERTCertListNode* cur;
     CERTCertificate* cert;
@@ -468,7 +468,7 @@ xmlSecNssX509StoreFindChildCert(CERTCertificate* cert, CERTCertList* certs) {
 }
 
 static int64
-xmlSecNssX509StoreGetVerificationTime(xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecNssX509StoreGetVerificationTime(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecAssert2(keyInfoCtx != NULL, 0);
 
     if(keyInfoCtx->certsVerificationTime > 0) {
@@ -490,7 +490,7 @@ xmlSecNssX509StoreVerifyChainAgainstCrls(
     xmlSecNssX509StoreCtxPtr x509StoreCtx,
     CERTCertificate* cert,
     const CERTSignedCrl* const* keyInfoCrls,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     CERTCertList* chain = NULL;
     int ret;

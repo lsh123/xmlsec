@@ -20,6 +20,7 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/keydata.h>
+#include <xmlsec/private/keys.h>
 
 #include "kw_helpers.h"
 #include "keysdata_helpers.h"

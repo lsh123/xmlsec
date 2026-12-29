@@ -24,6 +24,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
@@ -31,7 +32,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/errors.h>
 #include <xmlsec/strings.h>
 #include <xmlsec/templates.h>
-#include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/transforms_ctx.h>
 
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>

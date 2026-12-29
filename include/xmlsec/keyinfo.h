@@ -28,6 +28,12 @@
 extern "C" {
 #endif /* __cplusplus */
 
+/******************************************************************************
+ *
+ * xmlSecKeyInfoMode
+ *
+ *****************************************************************************/
+
 /**
  * @brief The KeyInfo context operation mode.
  * @details The xmlSecKeyInfoCtx operation mode (read or write).
@@ -37,7 +43,13 @@ typedef enum {
     xmlSecKeyInfoModeWrite  /**< write <dsig:KeyInfo /> element. */
 } xmlSecKeyInfoMode;
 
-/**
+/******************************************************************************
+ *
+ * XMLSEC_KEYINFO_FLAGS_*
+ *
+ *****************************************************************************/
+
+ /**
  * @brief Continue reading KeyInfo after key is found.
  * @details If flag is set then we will continue reading <dsig:KeyInfo />
  * element even when key is already found.
@@ -174,6 +186,12 @@ typedef enum {
 #if !defined(XMLSEC_KEYINFO_FLAGS_DEFAULT)
 #define XMLSEC_KEYINFO_FLAGS_DEFAULT                            (XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF)
 #endif /* !defined(XMLSEC_KEYINFO_FLAGS_DEFAULT) */
+
+/******************************************************************************
+ *
+ * xmlSecKeyInfoCtx
+ *
+ *****************************************************************************/
 
 XMLSEC_EXPORT xmlSecKeyInfoCtxPtr       xmlSecKeyInfoCtxCreate              (xmlSecKeysMngrPtr keysMngr);
 XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDestroy             (xmlSecKeyInfoCtxPtr keyInfoCtx);

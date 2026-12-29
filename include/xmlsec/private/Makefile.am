@@ -11,10 +11,12 @@ xmlsecprivateinc_HEADERS = \
 	hash_set.h \
 	keydata.h \
 	keyinfo.h \
+	keymngr.h \
+	keys.h \
 	list.h \
 	nodeset.h \
-	transform_ctx.h \
 	transforms.h \
+	transforms_ctx.h \
 	$(NULL)
 
 install-exec-hook:

@@ -20,6 +20,7 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/keyinfo.h>
@@ -31,309 +32,67 @@
 
 /******************************************************************************
  *
- * xmlSecKeyUseWith
- *
- *****************************************************************************/
-/**
- * @brief Initializes the @p keyUseWith object.
- * @param keyUseWith the pointer to information about key application/user.
- *
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecKeyUseWithInitialize(xmlSecKeyUseWithPtr keyUseWith) {
-    xmlSecAssert2(keyUseWith != NULL, -1);
-
-    memset(keyUseWith, 0, sizeof(xmlSecKeyUseWith));
-    return(0);
-}
-
-/**
- * @brief Finalizes @p keyUseWith object.
- * @param keyUseWith the pointer to information about key application/user.
- */
-void
-xmlSecKeyUseWithFinalize(xmlSecKeyUseWithPtr keyUseWith) {
-    xmlSecAssert(keyUseWith != NULL);
-
-    xmlSecKeyUseWithReset(keyUseWith);
-    memset(keyUseWith, 0, sizeof(xmlSecKeyUseWith));
-}
-
-/**
- * @brief Resets a keyUseWith to its initial state.
- * @details Resets the @p keyUseWith to its state after initialization.
- * @param keyUseWith the pointer to information about key application/user.
- */
-void
-xmlSecKeyUseWithReset(xmlSecKeyUseWithPtr keyUseWith) {
-    xmlSecAssert(keyUseWith != NULL);
-
-    xmlSecKeyUseWithSet(keyUseWith, NULL, NULL);
-}
-
-/**
- * @brief Copies information from @p src to @p dst.
- * @param dst the pointer to destination object.
- * @param src the pointer to source object.
- *
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecKeyUseWithCopy(xmlSecKeyUseWithPtr dst, xmlSecKeyUseWithPtr src) {
-    xmlSecAssert2(dst != NULL, -1);
-    xmlSecAssert2(src != NULL, -1);
-
-    if(dst == src) {
-        return(0);
-    }
-
-    return(xmlSecKeyUseWithSet(dst, src->application, src->identifier));
-}
-
-/**
- * @brief Creates a new xmlSecKeyUseWith object.
- * @details Creates new xmlSecKeyUseWith object. The caller is responsible for destroying
- * returned object with #xmlSecKeyUseWithDestroy function.
- * @param application the application value.
- * @param identifier the identifier value.
- *
- * @return pointer to newly created object or NULL if an error occurs.
- */
-xmlSecKeyUseWithPtr
-xmlSecKeyUseWithCreate(const xmlChar* application, const xmlChar* identifier) {
-    xmlSecKeyUseWithPtr keyUseWith;
-    int ret;
-
-    /* Allocate a new xmlSecKeyUseWith and fill the fields. */
-    keyUseWith = (xmlSecKeyUseWithPtr)xmlMalloc(sizeof(xmlSecKeyUseWith));
-    if(keyUseWith == NULL) {
-        xmlSecMallocError(sizeof(xmlSecKeyUseWith), NULL);
-        return(NULL);
-    }
-    ret = xmlSecKeyUseWithInitialize(keyUseWith);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyUseWithInitialize", NULL);
-        xmlSecKeyUseWithDestroy(keyUseWith);
-        return(NULL);
-    }
-
-    ret = xmlSecKeyUseWithSet(keyUseWith, application, identifier);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyUseWithSet", NULL);
-        xmlSecKeyUseWithDestroy(keyUseWith);
-        return(NULL);
-    }
-
-    return(keyUseWith);
-}
-
-/**
- * @brief Duplicates a keyUseWith object.
- * @details Duplicates @p keyUseWith object. The caller is responsible for destroying
- * returned object with #xmlSecKeyUseWithDestroy function.
- * @param keyUseWith the pointer to information about key application/user.
- *
- * @return pointer to newly created object or NULL if an error occurs.
- */
-xmlSecKeyUseWithPtr
-xmlSecKeyUseWithDuplicate(xmlSecKeyUseWithPtr keyUseWith) {
-    int ret;
-
-    xmlSecKeyUseWithPtr newKeyUseWith;
-
-    xmlSecAssert2(keyUseWith != NULL, NULL);
-
-    newKeyUseWith = xmlSecKeyUseWithCreate(NULL, NULL);
-    if(newKeyUseWith == NULL) {
-        xmlSecInternalError("xmlSecKeyUseWithCreate", NULL);
-        return(NULL);
-    }
-
-    ret = xmlSecKeyUseWithCopy(newKeyUseWith, keyUseWith);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyUseWithCopy", NULL);
-        xmlSecKeyUseWithDestroy(newKeyUseWith);
-        return(NULL);
-    }
-
-    return(newKeyUseWith);
-}
-
-/**
- * @brief Destroys a keyUseWith object.
- * @details Destroys @p keyUseWith created with #xmlSecKeyUseWithCreate or #xmlSecKeyUseWithDuplicate
- * functions.
- * @param keyUseWith the pointer to information about key application/user.
- */
-void
-xmlSecKeyUseWithDestroy(xmlSecKeyUseWithPtr keyUseWith) {
-    xmlSecAssert(keyUseWith != NULL);
-
-    xmlSecKeyUseWithFinalize(keyUseWith);
-    xmlFree(keyUseWith);
-}
-
-/**
- * @brief Sets application and identifier in a keyUseWith object.
- * @details Sets @p application and @p identifier in the @p keyUseWith.
- * @param keyUseWith the pointer to information about key application/user.
- * @param application the new application value.
- * @param identifier the new identifier value.
- *
- * @return 0 on success or a negative value if an error occurs.
- */
-int
-xmlSecKeyUseWithSet(xmlSecKeyUseWithPtr keyUseWith, const xmlChar* application, const xmlChar* identifier) {
-    xmlChar* newApplication = NULL;
-    xmlChar* newIdentifier = NULL;
-
-    xmlSecAssert2(keyUseWith != NULL, -1);
-
-    /* duplicate the new values first so that a failure leaves the old values intact */
-    if(application != NULL) {
-        newApplication = xmlStrdup(application);
-        if(newApplication == NULL) {
-            xmlSecStrdupError(application, NULL);
-            return(-1);
-        }
-    }
-    if(identifier != NULL) {
-        newIdentifier = xmlStrdup(identifier);
-        if(newIdentifier == NULL) {
-            xmlSecStrdupError(identifier, NULL);
-            xmlFree(newApplication);
-            return(-1);
-        }
-    }
-
-    /* all can-fail steps have succeeded, commit the new values now */
-    if(keyUseWith->application != NULL) {
-        xmlFree(keyUseWith->application);
-    }
-    keyUseWith->application = newApplication;
-
-    if(keyUseWith->identifier != NULL) {
-        xmlFree(keyUseWith->identifier);
-    }
-    keyUseWith->identifier = newIdentifier;
-
-    return(0);
-}
-
-/**
- * @brief Prints keyUseWith debug information to a file.
- * @details Prints xmlSecKeyUseWith debug information to a file @p output.
- * @param keyUseWith the pointer to information about key application/user.
- * @param output the pointer to output FILE.
- */
-void
-xmlSecKeyUseWithDebugDump(xmlSecKeyUseWithPtr keyUseWith, FILE* output) {
-    xmlSecAssert(keyUseWith != NULL);
-    xmlSecAssert(output != NULL);
-
-    fprintf(output, "=== KeyUseWith: application=\"%s\", identifier=\"%s\"\n",
-                (keyUseWith->application) ? (const char*)keyUseWith->application : "",
-                (keyUseWith->identifier) ? (const char*)keyUseWith->identifier : "");
-}
-
-/**
- * @brief Prints keyUseWith debug information in XML format.
- * @details Prints xmlSecKeyUseWith debug information to a file @p output in XML format.
- * @param keyUseWith the pointer to information about key application/user.
- * @param output the pointer to output FILE.
- */
-void
-xmlSecKeyUseWithDebugXmlDump(xmlSecKeyUseWithPtr keyUseWith, FILE* output) {
-    xmlSecAssert(keyUseWith != NULL);
-    xmlSecAssert(output != NULL);
-
-    fprintf(output, "<KeyUseWith>\n");
-
-    fprintf(output, "<Application>");
-    xmlSecPrintXmlString(output, keyUseWith->application);
-    fprintf(output, "</Application>\n");
-
-    fprintf(output, "<Identifier>");
-    xmlSecPrintXmlString(output, keyUseWith->identifier);
-    fprintf(output, "</Identifier>\n");
-
-    fprintf(output, "</KeyUseWith>\n");
-}
-
-/******************************************************************************
- *
- * KeyUseWith list
- *
- *****************************************************************************/
-/* the list calls these through the xmlSecPtr*ItemMethod types, see xmlSecKeyUseWithPtrListDestroyItem() */
-static xmlSecPtr
-xmlSecKeyUseWithPtrListDuplicateItem(xmlSecPtr ptr) {
-    return(xmlSecKeyUseWithDuplicate((xmlSecKeyUseWithPtr)ptr));
-}
-
-static void
-xmlSecKeyUseWithPtrListDestroyItem(xmlSecPtr ptr) {
-    xmlSecKeyUseWithDestroy((xmlSecKeyUseWithPtr)ptr);
-}
-
-static void
-xmlSecKeyUseWithPtrListDebugDumpItem(xmlSecPtr ptr, FILE* output) {
-    xmlSecKeyUseWithDebugDump((xmlSecKeyUseWithPtr)ptr, output);
-}
-
-static void
-xmlSecKeyUseWithPtrListDebugXmlDumpItem(xmlSecPtr ptr, FILE* output) {
-    xmlSecKeyUseWithDebugXmlDump((xmlSecKeyUseWithPtr)ptr, output);
-}
-
-static xmlSecPtrListKlass xmlSecKeyUseWithPtrListKlass = {
-    BAD_CAST "key-use-with-list",
-    xmlSecKeyUseWithPtrListDuplicateItem,                       /* xmlSecPtrDuplicateItemMethod duplicateItem; */
-    xmlSecKeyUseWithPtrListDestroyItem,                         /* xmlSecPtrDestroyItemMethod destroyItem; */
-    xmlSecKeyUseWithPtrListDebugDumpItem,                       /* xmlSecPtrDebugDumpItemMethod debugDumpItem; */
-    xmlSecKeyUseWithPtrListDebugXmlDumpItem,                    /* xmlSecPtrDebugDumpItemMethod debugXmlDumpItem; */
-};
-
-/**
- * @brief The key use with list klass.
- *
- * @return pointer to the key use with list klass.
- */
-xmlSecPtrListId
-xmlSecKeyUseWithPtrListGetKlass(void) {
-    return(&xmlSecKeyUseWithPtrListKlass);
-}
-
-/******************************************************************************
- *
  * xmlSecKeyReq - what key are we looking for?
  *
  *****************************************************************************/
+/**
+ * @brief Allocates and initializes a new key requirements object.
+ * @details Allocates and initializes new key requirements object. Caller is
+ * responsible for freeing returned object with #xmlSecKeyReqDestroy function.
+ *
+ * @return the pointer to newly allocated xmlSecKeyReq structure
+ * or NULL if an error occurs.
+ */
+xmlSecKeyReqPtr
+xmlSecKeyReqCreate(void) {
+    xmlSecKeyReqPtr keyReq;
+    int ret;
+
+    /* Allocate a new xmlSecKeyReq and fill the fields. */
+    keyReq = (xmlSecKeyReqPtr)xmlMalloc(sizeof(xmlSecKeyReq));
+    if(keyReq == NULL) {
+        xmlSecMallocError(sizeof(xmlSecKeyReq), NULL);
+        return(NULL);
+    }
+
+    ret = xmlSecKeyReqInitialize(keyReq);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecKeyReqInitialize", NULL);
+        xmlSecKeyReqDestroy(keyReq);
+        return(NULL);
+    }
+
+    return(keyReq);
+}
+
+/**
+ * @brief Destroys a key requirements object.
+ * @details Destroys the key requirements object created using
+ * #xmlSecKeyReqCreate function.
+ * @param keyReq the pointer to key requirements object.
+ */
+void
+xmlSecKeyReqDestroy(xmlSecKeyReqPtr keyReq) {
+    xmlSecAssert(keyReq != NULL);
+
+    xmlSecKeyReqFinalize(keyReq);
+    xmlFree(keyReq);
+}
+
 /**
  * @brief Initializes a key requirements object.
  * @details Initializes key requirements object. Caller is responsible for
  * cleaning it with #xmlSecKeyReqFinalize function.
  * @param keyReq the pointer to key requirements object.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success.
  */
 int
 xmlSecKeyReqInitialize(xmlSecKeyReqPtr keyReq) {
-    int ret;
-
     xmlSecAssert2(keyReq != NULL, -1);
 
     memset(keyReq, 0, sizeof(xmlSecKeyReq));
     keyReq->keyUsage = xmlSecKeyUsageAny;    /* by default you can do whatever you want with the key */
-
-    /* although the keyUseWithList field is deprecated, we still initialize it
-     * to keep the behavior of applications that use it */
-    ret = xmlSecPtrListInitialize(&keyReq->keyUseWithList, xmlSecKeyUseWithPtrListId);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize", NULL);
-        return(-1);
-    }
 
     return(0);
 }
@@ -348,7 +107,6 @@ void
 xmlSecKeyReqFinalize(xmlSecKeyReqPtr keyReq) {
     xmlSecAssert(keyReq != NULL);
 
-    xmlSecPtrListFinalize(&keyReq->keyUseWithList);
     memset(keyReq, 0, sizeof(xmlSecKeyReq));
 }
 
@@ -365,7 +123,6 @@ xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
     keyReq->keyType     = xmlSecKeyDataTypeUnknown;
     keyReq->keyUsage    = xmlSecKeyUsageAny;
     keyReq->keyBitsSize = 0;
-    xmlSecPtrListEmpty(&keyReq->keyUseWithList);
 }
 
 /**
@@ -374,13 +131,10 @@ xmlSecKeyReqReset(xmlSecKeyReqPtr keyReq) {
  * @param dst the pointer to destination object.
  * @param src the pointer to source object.
  *
- * @return 0 on success or a negative value if an error occurs (on failure,
- * the state of the destination object is undefined).
+ * @return 0 on success.
  */
 int
 xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
-    int ret;
-
     xmlSecAssert2(dst != NULL, -1);
     xmlSecAssert2(src != NULL, -1);
 
@@ -392,12 +146,6 @@ xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
     dst->keyType        = src->keyType;
     dst->keyUsage       = src->keyUsage;
     dst->keyBitsSize    = src->keyBitsSize;
-
-    ret = xmlSecPtrListCopyAndReplace(&dst->keyUseWithList, &src->keyUseWithList);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopyAndReplace", NULL);
-        return(-1);
-    }
 
     return(0);
 }
@@ -499,10 +247,6 @@ xmlSecKeyReqDebugDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "==== keyType: 0x%08x\n", keyReq->keyType);
     fprintf(output, "==== keyUsage: 0x%08x\n", keyReq->keyUsage);
     fprintf(output, "==== keyBitsSize: " XMLSEC_SIZE_FMT "\n", keyReq->keyBitsSize);
-    if(xmlSecPtrListIsValid(&(keyReq->keyUseWithList))) {
-        fprintf(output, "==== keyUseWithList:\n");
-        xmlSecPtrListDebugDump(&(keyReq->keyUseWithList), output);
-    }
 }
 
 /**
@@ -525,9 +269,6 @@ xmlSecKeyReqDebugXmlDump(xmlSecKeyReqPtr keyReq, FILE* output) {
     fprintf(output, "<KeyType>0x%08x</KeyType>\n", keyReq->keyType);
     fprintf(output, "<KeyUsage>0x%08x</KeyUsage>\n", keyReq->keyUsage);
     fprintf(output, "<KeyBitsSize>" XMLSEC_SIZE_FMT "</KeyBitsSize>\n", keyReq->keyBitsSize);
-    if(xmlSecPtrListIsValid(&(keyReq->keyUseWithList))) {
-        xmlSecPtrListDebugXmlDump(&(keyReq->keyUseWithList), output);
-    }
     fprintf(output, "</KeyReq>\n");
 }
 

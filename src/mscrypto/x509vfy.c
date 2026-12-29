@@ -124,7 +124,7 @@ xmlSecMSCryptoX509StoreFindCert(
     const xmlChar* issuerName,
     const xmlChar* issuerSerial,
     const xmlSecByte* ski, xmlSecSize skiSize,
-    xmlSecKeyInfoCtx* keyInfoCtx XMLSEC_ATTRIBUTE_UNUSED
+    xmlSecKeyInfoCtxPtr keyInfoCtx XMLSEC_ATTRIBUTE_UNUSED
 ) {
     xmlSecMSCryptoX509StoreCtxPtr ctx;
     PCCERT_CONTEXT pCert = NULL;
@@ -1262,7 +1262,7 @@ xmlSecMSCryptoBuildCertChainManually (PCCERT_CONTEXT theCert, LPFILETIME pfTime,
 
 static BOOL
 xmlSecMSCryptoX509StoreConstructCertsChain(xmlSecKeyDataStorePtr store, PCCERT_CONTEXT cert, HCERTSTORE certs,
-                              xmlSecKeyInfoCtx* keyInfoCtx) {
+                              xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecMSCryptoX509StoreCtxPtr ctx;
     PCCERT_CONTEXT tempCert = NULL;
     FILETIME fTime;
@@ -1395,7 +1395,7 @@ xmlSecMSCryptoCertIsIssuerOfAnyOtherCert(HCERTSTORE certs, PCCERT_CONTEXT cert) 
  */
 PCCERT_CONTEXT
 xmlSecMSCryptoX509StoreVerify(xmlSecKeyDataStorePtr store, HCERTSTORE certs,
-                  xmlSecKeyInfoCtx* keyInfoCtx) {
+                  xmlSecKeyInfoCtxPtr keyInfoCtx) {
     PCCERT_CONTEXT cert = NULL;
 
     xmlSecAssert2(xmlSecKeyDataStoreCheckId(store, xmlSecMSCryptoX509StoreId), NULL);

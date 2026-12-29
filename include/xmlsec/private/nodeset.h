@@ -32,6 +32,12 @@ extern "C" {
 
 
 /**
+ * @brief Pointer to node set
+ */
+typedef struct _xmlSecNodeSet               *xmlSecNodeSetPtr;
+
+
+/**
  * @brief The basic node set types.
  */
 typedef enum {
@@ -64,7 +70,7 @@ typedef enum {
  * Destroying a member that is
  * also reachable through a second pointer double-frees the chain.
  */
-struct _xmlSecNodeSet {
+typedef struct _xmlSecNodeSet {
     xmlNodeSetPtr       nodes;  /**< the nodes list (adopted from the caller; NULL means the whole document). */
     int                 destroyNodes;  /**< the flag: if set to 1 then @p nodes will be destroyed when the node set is destroyed. */
     xmlDocPtr           doc;  /**< the parent XML document (adopted from the caller only if #xmlSecNodeSetDocDestroy was called). */
@@ -75,7 +81,7 @@ struct _xmlSecNodeSet {
     xmlSecNodeSetPtr    prev;  /**< the previous node set. */
     xmlSecPtrHashSetPtr materializedNodes; /**< the pre-computed hash set of seed nodes (Normal/Invert) or expanded tree nodes (Tree types), built by xmlSecNodeSetMaterializeNodes() (optimization only; trades memory for faster membership tests and is skipped by C14N and XPath transforms when #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY is set) */
     xmlSecPtrHashMapPtr materializedSeedNsNodes; /**< the precomputed multi-value hash map of the Namespace seed nodes from the seed nodes list, keyed by the hash of the namespace hosting element and prefix with the seed node as the value (optimization only; built by xmlSecNodeSetMaterializeNodes(), NULL before materialization and empty when the seed nodes list has no Namespace seed nodes that can be looked up by a hosting element; see #materializedNodes) */
-};
+} xmlSecNodeSet;
 
 /**
  * @brief Node walk callback, called once per node in the node set.

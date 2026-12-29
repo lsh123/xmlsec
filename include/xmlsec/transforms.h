@@ -37,10 +37,27 @@
 extern "C" {
 #endif /* __cplusplus */
 
+
+/******************************************************************************
+ *
+ * xmlSecTransformKlass
+ *
+ *****************************************************************************/
  /**
  * @brief Pointer to #xmlSecTransformKlass.
  */
 typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
+
+/**
+ * @brief The "unknown" transform id (NULL).
+ */
+#define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
+
+/******************************************************************************
+ *
+ * xmlSecTransform enums
+ *
+ *****************************************************************************/
 
 /**
  * @brief The transform execution status.
@@ -207,20 +224,9 @@ typedef unsigned int                            xmlSecTransformUsage;
 
 /******************************************************************************
  *
- * xmlSecTransformCtx
+ * XMLSEC_TRANSFORMCTX_FLAGS_*
  *
  *****************************************************************************/
-/**
- * @brief Callback called before data processing to verify/modify transforms.
- * @details The callback called after creating the transforms chain but before
- * starting data processing. Application can use this callback to
- * do additional verification or modification of the transforms chain and
- * abort transforms execution (if necessary).
- * @param transformCtx the pointer to the transforms context.
- * @return 0 on success and a negative value otherwise (in this case,
- * the transforms chain will not be executed and xmlsec processing stops).
- */
-typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecTransformCtxPtr transformCtx);
 
 /**
  * @brief Deprecated. Resolve URI ID references without XPointers (Visa3D hack).
@@ -286,6 +292,24 @@ typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecT
  */
 #define XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT                               0x00000000
 
+/******************************************************************************
+ *
+ * xmlSecTransformCtx
+ *
+ *****************************************************************************/
+/**
+ * @brief Callback called before data processing to verify/modify transforms.
+ * @details The callback called after creating the transforms chain but before
+ * starting data processing. Application can use this callback to
+ * do additional verification or modification of the transforms chain and
+ * abort transforms execution (if necessary).
+ * @param transformCtx the pointer to the transforms context.
+ * @return 0 on success and a negative value otherwise (in this case,
+ * the transforms chain will not be executed and xmlsec processing stops).
+ */
+typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecTransformCtxPtr transformCtx);
+
+
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecTransformCtxCreate        (void);
 XMLSEC_EXPORT void                      xmlSecTransformCtxDestroy       (xmlSecTransformCtxPtr ctx);
 XMLSEC_EXPORT void                      xmlSecTransformCtxReset         (xmlSecTransformCtxPtr ctx);
@@ -297,6 +321,7 @@ XMLSEC_EXPORT int                       xmlSecTransformCtxAddEnabledTransform
 XMLSEC_EXPORT int                       xmlSecTransformCtxIsEnabledTransform
                                                                         (xmlSecTransformCtxPtr ctx,
                                                                          xmlSecTransformId transformId);
+
 XMLSEC_EXPORT void                      xmlSecTransformCtxDebugDump     (xmlSecTransformCtxPtr ctx,
                                                                         FILE* output);
 XMLSEC_EXPORT void                      xmlSecTransformCtxDebugXmlDump  (xmlSecTransformCtxPtr ctx,
@@ -339,13 +364,15 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultMaxTransform
  *
  *****************************************************************************/
 
-
 /**
  * @brief Transform was specified in the XML file.
  * @details If this flag is set then this transform was specified in the XML file
  * (vs a transform added by the XMLSec library).
  */
 #define XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED               0x00000001
+
+
+
 
 XMLSEC_EXPORT void                      xmlSecTransformDebugDump        (xmlSecTransformPtr transform,
                                                                          FILE* output);
@@ -357,13 +384,9 @@ XMLSEC_EXPORT void                      xmlSecTransformDebugXmlDump     (xmlSecT
 
 /******************************************************************************
  *
- * XML Sec Library Transform Ids
+ * XMLSec Library Transform Ids
  *
  *****************************************************************************/
-/**
- * @brief The "unknown" transform id (NULL).
- */
-#define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
 
 /**
  * @brief The base64 encode transform klass.

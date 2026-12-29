@@ -47,12 +47,12 @@
 
 
 static int              xmlSecOpenSSLX509VerifyCRLTimeValidity          (X509_CRL *crl,
-                                                                         xmlSecKeyInfoCtx* keyInfoCtx);
+                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 static int              xmlSecOpenSSLX509VerifyCRL                      (X509_STORE* xst,
                                                                          X509_STORE_CTX* xsc,
                                                                          STACK_OF(X509)* untrusted,
                                                                          X509_CRL *crl,
-                                                                         xmlSecKeyInfoCtx* keyInfoCtx);
+                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 static int              xmlSecOpenSSLX509GetCertsHashes                 (STACK_OF(X509)* chain,
                                                                          unsigned long** subject_hashes,
                                                                          unsigned long** issuer_hashes);
@@ -338,7 +338,7 @@ xmlSecOpenSSLX509StoreVerifyAndCopyCrls(
     X509_STORE_CTX* xsc,
     STACK_OF(X509)* untrusted,
     STACK_OF(X509_CRL)* crls,
-    xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     STACK_OF(X509_CRL)** out_crls
 ) {
     STACK_OF(X509_CRL)* verified_crls = NULL;
@@ -450,7 +450,7 @@ static int
 xmlSecOpenSSLX509VerifyTime(
     const ASN1_TIME *beginTime,
     const ASN1_TIME *endTime,
-    xmlSecKeyInfoCtx* keyInfoCtx,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
     int *outComparisonResult
 ) {
     time_t verification_time;
@@ -586,7 +586,7 @@ static int
 xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked(
     X509 * cert,
     STACK_OF(X509_REVOKED) *revoked_certs,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     X509_REVOKED * revoked_cert;
     const ASN1_INTEGER * revoked_cert_serial;
@@ -720,7 +720,7 @@ xmlSecOpenSSLX509StoreVerifyCertAgainstRevoked(
  * Callers cannot distinguish fully-checked from no-CRL-available; this is
  * the intentional policy of this backend. */
 static int
-xmlSecOpenSSLX509StoreVerifyCertAgainstCrls(STACK_OF(X509_CRL) *crls, X509* cert, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509StoreVerifyCertAgainstCrls(STACK_OF(X509_CRL) *crls, X509* cert, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     XMLSEC_OPENSSL400_CONST X509_NAME *cert_issuer;
     XMLSEC_OPENSSL400_CONST X509_NAME *crl_issuer;
     X509_CRL *crl;
@@ -795,7 +795,7 @@ xmlSecOpenSSLX509StoreVerifyCertAgainstCrls(STACK_OF(X509_CRL) *crls, X509* cert
 
 
 static int
-xmlSecOpenSSLX509StoreVerifyCertsAgainstCrls(STACK_OF(X509)* chain, STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509StoreVerifyCertsAgainstCrls(STACK_OF(X509)* chain, STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     X509 * cert;
     xmlSecOpenSSLSizeT ii, num_certs;
     int ret;
@@ -826,7 +826,7 @@ xmlSecOpenSSLX509StoreVerifyCertsAgainstCrls(STACK_OF(X509)* chain, STACK_OF(X50
 }
 
 static int
-xmlSecOpenSSLX509StoreSetCtx(X509_STORE_CTX* xsc, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509StoreSetCtx(X509_STORE_CTX* xsc, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     X509_VERIFY_PARAM * vpm = NULL;
     unsigned long vpm_flags = 0;
     int ret;
@@ -885,7 +885,7 @@ xmlSecOpenSSLX509StoreVerifyCert(
     STACK_OF(X509)* untrusted,
     STACK_OF(X509_CRL)* crls,
     STACK_OF(X509_CRL)* crls2,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     STACK_OF(X509)* chain;
     int ret;
@@ -1042,7 +1042,7 @@ done:
  */
 static int
 xmlSecOpenSSLX509StoreFilterAndVerifyCrls(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted,
-    STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtx* keyInfoCtx, STACK_OF(X509_CRL)** out_crls
+    STACK_OF(X509_CRL)* crls, xmlSecKeyInfoCtxPtr keyInfoCtx, STACK_OF(X509_CRL)** out_crls
 ) {
     STACK_OF(X509_CRL)* res = NULL;
     xmlSecOpenSSLSizeT ii, num;
@@ -1761,7 +1761,7 @@ xmlSecOpenSSLX509StoreFinalize(xmlSecKeyDataStorePtr store) {
  * (not yet valid or expired), or a negative value on error.
  */
 static int
-xmlSecOpenSSLX509TrustedIssuerCertIsValid(X509* cert, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509TrustedIssuerCertIsValid(X509* cert, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     int timeComparisonResult = 0;
     int ret;
 
@@ -1888,7 +1888,7 @@ xmlSecOpenSSLX509FindUntrustedIssuer(
     X509_STORE* xst,
     X509_STORE_CTX* xsc,
     STACK_OF(X509)* untrusted,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     X509* issuer_cert = NULL;
     xmlSecOpenSSLSizeT ii, num;
@@ -1973,7 +1973,7 @@ xmlSecOpenSSLX509FindIssuer(
     X509_STORE* xst,
     X509_STORE_CTX* xsc,
     STACK_OF(X509)* untrusted,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtxPtr keyInfoCtx
 ) {
     X509* issuer_cert = NULL;
 
@@ -2037,7 +2037,7 @@ xmlSecOpenSSLX509CertCanSignCrl(X509* cert) {
 }
 
 static int
-xmlSecOpenSSLX509VerifyCRLTimeValidity(X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509VerifyCRLTimeValidity(X509_CRL *crl, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     int timeComparisonResult = 0;
     int ret;
 
@@ -2091,7 +2091,7 @@ xmlSecOpenSSLX509VerifyCRLTimeValidity(X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoC
 }
 
 static int
-xmlSecOpenSSLX509VerifyCRLSignature(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted, X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509VerifyCRLSignature(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted, X509_CRL *crl, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     X509 *issuer_cert = NULL;
     EVP_PKEY *pKey = NULL;
     int ret;
@@ -2170,7 +2170,7 @@ done:
 }
 
 static int
-xmlSecOpenSSLX509VerifyCRL(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted, X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoCtx) {
+xmlSecOpenSSLX509VerifyCRL(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted, X509_CRL *crl, xmlSecKeyInfoCtxPtr keyInfoCtx) {
     int ret;
 
     xmlSecAssert2(xst != NULL, -1);

@@ -23,7 +23,9 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/private/keymngr.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/parser.h>

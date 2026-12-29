@@ -21,6 +21,7 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keydata.h>
+#include <xmlsec/private/keys.h>
 
 #include "x509_helpers.h"
 

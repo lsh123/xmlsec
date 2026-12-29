@@ -17,7 +17,7 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private/nodeset.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/parser.h>

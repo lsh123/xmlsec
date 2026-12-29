@@ -21,7 +21,8 @@
 
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keydata.h>
-#include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private/transforms_ctx.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,7 +37,7 @@ extern "C" {
 /**
  * @brief The <dsig:KeyInfo /> reading or writing context.
  */
-struct _xmlSecKeyInfoCtx {
+typedef struct _xmlSecKeyInfoCtx {
     void*                               userData;  /**< the pointer to user data (xmlsec and xmlsec-crypto never touch this). */
     unsigned int                        flags;  /**< the bit mask for flags that control processing. */
     unsigned int                        flags2;  /**< reserved for future. */
@@ -80,7 +81,7 @@ struct _xmlSecKeyInfoCtx {
     /* for the future */
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
-};
+} xmlSecKeyInfoCtx;
 
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxInitialize      (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                          xmlSecKeysMngrPtr keysMngr);

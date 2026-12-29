@@ -23,6 +23,7 @@
 #include <xmlsec/private.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private/keydata.h>
+#include <xmlsec/private/keymngr.h>
 
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>

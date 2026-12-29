@@ -16,6 +16,7 @@
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms_ctx.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,7 +31,7 @@ extern "C" {
 /**
  * @brief The transform structure.
  */
-struct _xmlSecTransform {
+typedef struct _xmlSecTransform {
     xmlSecTransformId                   id;  /**< the transform id (pointer to the transform klass). */
     xmlSecTransformOperation            operation;  /**< the transform's operation. */
     xmlSecTransformStatus               status;  /**< the current status. */
@@ -59,7 +60,7 @@ struct _xmlSecTransform {
 
     /* reserved for the future */
     void*                               reserved0;  /**< reserved for the future. */
-};
+} xmlSecTransform;
 
 /**
  * @brief Macro. Returns transform name.
@@ -378,7 +379,7 @@ typedef int             (*xmlSecTransformExecuteMethod)         (xmlSecTransform
 /**
  * @brief The transform klass description structure.
  */
-struct _xmlSecTransformKlass {
+typedef const struct _xmlSecTransformKlass {
     /* data */
     xmlSecSize                          klassSize;  /**< the transform klass structure size. */
     xmlSecSize                          objSize;  /**< the transform object size. */
@@ -409,7 +410,7 @@ struct _xmlSecTransformKlass {
     /* reserved for the future */
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
-};
+} xmlSecTransformKlass;
 
 /**
  * @brief Macro. Returns transform klass name.

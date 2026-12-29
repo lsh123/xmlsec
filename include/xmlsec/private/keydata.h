@@ -75,11 +75,78 @@ XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataListFindByHref(xmlSecEnabled
  * @brief The key data (key value, x509 data, etc.).
  * @details The key data: key value (crypto material), x509 data, etc.
  */
-struct _xmlSecKeyData {
+typedef struct _xmlSecKeyData {
     xmlSecKeyDataId                     id;  /**< the data id (#xmlSecKeyDataId). */
     void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
-};
+} xmlSecKeyData;
+
+XMLSEC_EXPORT int               xmlSecKeyDataGenerate           (xmlSecKeyDataPtr data,
+                                                                 xmlSecSize sizeBits,
+                                                                 xmlSecKeyDataType type);
+
+/******************************************************************************
+ *
+ * Key Data list
+ *
+ *****************************************************************************/
+/**
+ * @brief The key data list klass id.
+ */
+#define xmlSecKeyDataListId     xmlSecKeyDataListGetKlass()
+XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataListGetKlass       (void);
+
+
+
+/******************************************************************************
+ *
+ * Key Data Ids list
+ *
+ *****************************************************************************/
+/**
+ * @brief The key data ids list klass id.
+ */
+#define xmlSecKeyDataIdListId   xmlSecKeyDataIdListGetKlass()
+XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataIdListGetKlass     (void);
+
+XMLSEC_EXPORT int               xmlSecKeyDataIdListFind         (xmlSecPtrListPtr list,
+                                                                 xmlSecKeyDataId dataId);
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId xmlSecKeyDataIdListFindByNode
+                                                                (xmlSecPtrListPtr list,
+                                                                 const xmlChar* nodeName,
+                                                                 const xmlChar* nodeNs,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId   xmlSecKeyDataIdListFindByHref
+                                                                (xmlSecPtrListPtr list,
+                                                                 const xmlChar* href,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecKeyDataId   xmlSecKeyDataIdListFindByName
+                                                                (xmlSecPtrListPtr list,
+                                                                 const xmlChar* name,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT void              xmlSecKeyDataIdListDebugDump    (xmlSecPtrListPtr list,
+                                                                 FILE* output);
+XMLSEC_EXPORT void              xmlSecKeyDataIdListDebugXmlDump (xmlSecPtrListPtr list,
+                                                                 FILE* output);
+
+/******************************************************************************
+ *
+ * Global Key Data Ids list
+ *
+ *****************************************************************************/
+XMLSEC_EXPORT int               xmlSecKeyDataIdsInit            (void);
+XMLSEC_EXPORT void              xmlSecKeyDataIdsShutdown        (void);
+XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDefault (void);
+
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByNode
+                                                                (const xmlChar* nodeName,
+                                                                 const xmlChar* nodeNs,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindEnabledByHref
+                                                                (const xmlChar* href,
+                                                                 xmlSecKeyDataUsage usage);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* name,
+                                                                 xmlSecKeyDataUsage usage);
 
 /******************************************************************************
  *
@@ -317,116 +384,13 @@ XMLSEC_EXPORT int               xmlSecKeyDataBinaryValueSetBuffer       (xmlSecK
                                                                          const xmlSecByte* buf,
                                                                          xmlSecSize bufSize);
 
-/******************************************************************************
- *
- * xmlSecKeyDataStore
- *
- *****************************************************************************/
-/**
- * @brief The key data store (holds common data for key processing).
- * @details The key data store. Key data store holds common key data specific information
- * required for key data processing. For example, an X509 data store may hold
- * information about trusted (root) certificates.
- */
-struct _xmlSecKeyDataStore {
-    xmlSecKeyDataStoreId                id;  /**< the store id (#xmlSecKeyDataStoreId). */
-
-    /* for the future */
-    void*                               reserved0;  /**< reserved for the future. */
-    void*                               reserved1;  /**< reserved for the future. */
-};
 
 /******************************************************************************
  *
- * xmlSecKeyDataStoreKlass
+ * DEPRECATED
  *
  *****************************************************************************/
-/**
- * @brief The key data store klass.
- */
-typedef const struct _xmlSecKeyDataStoreKlass           xmlSecKeyDataStoreKlass;
-
-/**
- * @brief Key data store specific initialization method.
- * @param store the data store.
- * @return 0 on success or a negative value if an error occurs.
- */
-typedef int                     (*xmlSecKeyDataStoreInitializeMethod)   (xmlSecKeyDataStorePtr store);
-
-/**
- * @brief Key data store specific finalization method.
- * @details Key data store specific finalization (destroy) method.
- * @param store the data store.
- */
-typedef void                    (*xmlSecKeyDataStoreFinalizeMethod)     (xmlSecKeyDataStorePtr store);
-
-/**
- * @brief The data store id (klass).
- */
-struct _xmlSecKeyDataStoreKlass {
-    xmlSecSize                          klassSize;  /**< the data store klass size. */
-    xmlSecSize                          objSize;  /**< the data store obj size. */
-
-    /* data */
-    const xmlChar*                      name;  /**< the store's name. */
-
-    /* constructors/destructor */
-    xmlSecKeyDataStoreInitializeMethod  initialize;  /**< the store's initialization method. */
-    xmlSecKeyDataStoreFinalizeMethod    finalize;  /**< the store's finalization (destroy) method. */
-
-    /* for the future */
-    void*                               reserved0;  /**< reserved for the future. */
-    void*                               reserved1;  /**< reserved for the future. */
-};
-
-/**
- * @brief Macro. Returns store klass name.
- * @param klass the pointer to store klass.
- */
-#define xmlSecKeyDataStoreKlassGetName(klass) \
-        (((klass)) ? ((klass)->name) : NULL)
-
-/**
- * @brief Macro. Returns key data store name.
- * @param store the pointer to store.
- */
-#define xmlSecKeyDataStoreGetName(store) \
-    ((xmlSecKeyDataStoreIsValid((store))) ? \
-      xmlSecKeyDataStoreKlassGetName((store)->id) : NULL)
-
-/**
- * @brief Macro. Returns 1 if @p store is valid.
- * @details Macro. Returns 1 if @p store is not NULL, @p store->id is not NULL,
- * @p store->id->klassSize is at least sizeof(xmlSecKeyDataStoreKlass),
- * @p store->id->objSize is at least sizeof(xmlSecKeyDataStore) and
- * @p store->id->name is not NULL, or 0 otherwise.
- * @param store the pointer to store.
- */
-#define xmlSecKeyDataStoreIsValid(store) \
-        ((( store ) != NULL) && \
-         (( store )->id != NULL) && \
-         (( store )->id->klassSize >= sizeof(xmlSecKeyDataStoreKlass)) && \
-         (( store )->id->objSize >= sizeof(xmlSecKeyDataStore)) && \
-         (( store )->id->name != NULL))
-/**
- * @brief Macro. Returns 1 if @p store's id equals @p storeId.
- * @details Macro. Returns 1 if @p store is valid and @p store's id is equal to @p storeId.
- * @param store the pointer to store.
- * @param storeId the store Id.
- */
-#define xmlSecKeyDataStoreCheckId(store, storeId) \
-        (xmlSecKeyDataStoreIsValid(( store )) && \
-        ((( store )->id) == ( storeId )))
-
-/**
- * @brief Macro. Returns 1 if @p store's object has at least @p size bytes.
- * @details Macro. Returns 1 if @p store is valid and @p store's object has at least @p size bytes.
- * @param store the pointer to store.
- * @param size the expected size.
- */
-#define xmlSecKeyDataStoreCheckSize(store, size) \
-        (xmlSecKeyDataStoreIsValid(( store )) && \
-         (( store )->id->objSize >= ( size )))
+XMLSEC_EXPORT XMLSEC_DEPRECATED const xmlChar*    xmlSecKeyDataGetIdentifier      (xmlSecKeyDataPtr data);
 
 #ifdef __cplusplus
 }

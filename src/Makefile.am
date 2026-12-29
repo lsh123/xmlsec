@@ -47,6 +47,7 @@ libxmlsec1_la_SOURCES = \
 	keys.c \
 	keysdata.c \
 	keysdata_helpers.c \
+	keysdatastore.c \
 	keysmngr.c \
 	kw_helpers.c \
 	list.c \
@@ -56,9 +57,9 @@ libxmlsec1_la_SOURCES = \
 	relationship.c \
 	strings.c \
 	templates.c \
-	transform_ctx.c \
 	transform_helpers.c \
 	transforms.c \
+	transforms_ctx.c \
 	xmldsig.c \
 	xmlenc.c \
 	xmlsec.c \

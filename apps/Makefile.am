@@ -106,6 +106,7 @@ xmlsec_unit_tests_SOURCES = \
 	unit_tests/cast_helpers_unit_tests.c \
 	unit_tests/keys_unit_tests.c \
 	unit_tests/keysmngr_unit_tests.c \
+	unit_tests/hash_set_unit_tests.c \
 	unit_tests/list_unit_tests.c \
 	unit_tests/nodeset_unit_tests.c \
 	unit_tests/transform_helpers_unit_tests.c \

@@ -169,6 +169,9 @@ int main(int argc, const char **argv) {
     if (test_list() != 1) {
         success = 0;
     }
+    if (test_hash_set() != 1) {
+        success = 0;
+    }
     if (test_transform_helpers() != 1) {
         success = 0;
     }

@@ -18,12 +18,15 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/nss/crypto.h>
-#include <xmlsec/nss/pkikeys.h>
+
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/xmltree.h>
+
+#include <xmlsec/nss/crypto.h>
+
+#include <xmlsec/nss/private/pkikeys.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

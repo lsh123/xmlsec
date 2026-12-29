@@ -33,7 +33,6 @@
 
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/x509.h>
-#include <xmlsec/nss/pkikeys.h>
 
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keys.h>
@@ -41,6 +40,9 @@
 #include <xmlsec/private/x509.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/xmltree.h>
+
+#include <xmlsec/nss/private/crypto.h>
+#include <xmlsec/nss/private/pkikeys.h>
 
 #include "../cast_helpers.h"
 #include "../x509_helpers.h"

@@ -24,11 +24,14 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/nss/crypto.h>
-#include <xmlsec/nss/pkikeys.h>
+
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/nss/crypto.h>
+
+#include <xmlsec/nss/private/pkikeys.h>
 
 #include "../cast_helpers.h"
 #include "../transform_helpers.h"

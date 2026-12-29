@@ -7,6 +7,7 @@ xmlsecprivateinc_HEADERS = \
 	bn.h \
 	buffer.h \
 	dl.h \
+	errors.h \
 	hashmap.h \
 	hashset.h \
 	keydata.h \

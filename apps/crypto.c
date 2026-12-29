@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <limits.h>
+#include <assert.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
@@ -27,6 +28,11 @@
 #ifndef XMLSEC_UNREFERENCED
 #define XMLSEC_UNREFERENCED(param)   ((void)(param))
 #endif /* XMLSEC_UNREFERENCED */
+
+#ifndef XMLSEC_CHECK_NULL_STR
+#define XMLSEC_CHECK_NULL_STR(str) \
+    (((str) != NULL)) ? ((const char*)(str)) : "NULL"
+#endif /* XMLSEC_CHECK_NULL_STR */
 
 /* track the initialization state so that xmlSecAppCryptoShutdown() only
  * shuts down the layers that were actually initialized; the backend
@@ -82,23 +88,23 @@ xmlSecAppCryptoShutdown(void) {
 
 int
 xmlSecAppCryptoSimpleKeysMngrInit(xmlSecKeysMngrPtr mngr) {
-    xmlSecAssert2(mngr != NULL, -1);
+    assert(mngr != NULL);
 
     return(xmlSecCryptoAppDefaultKeysMngrInit(mngr));
 }
 
 int
 xmlSecAppCryptoSimpleKeysMngrLoad(xmlSecKeysMngrPtr mngr, const char *filename) {
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
 
     return(xmlSecCryptoAppDefaultKeysMngrLoad(mngr, filename));
 }
 
 int
 xmlSecAppCryptoSimpleKeysMngrSave(xmlSecKeysMngrPtr mngr, const char *filename, xmlSecKeyDataType type) {
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
 
     return(xmlSecCryptoAppDefaultKeysMngrSave(mngr, filename, type));
 }
@@ -106,8 +112,8 @@ xmlSecAppCryptoSimpleKeysMngrSave(xmlSecKeysMngrPtr mngr, const char *filename, 
 int
 xmlSecAppCryptoSimpleKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
                                       xmlSecKeyDataFormat format, xmlSecKeyDataType type) {
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
 
 #ifndef XMLSEC_NO_X509
 
@@ -126,8 +132,8 @@ xmlSecAppCryptoSimpleKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filena
 
 int
 xmlSecAppCryptoSimpleKeysMngrCrlLoad(xmlSecKeysMngrPtr mngr, const char *filename, xmlSecKeyDataFormat format) {
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
 
 #ifndef XMLSEC_NO_X509
 
@@ -145,9 +151,9 @@ xmlSecAppCryptoSimpleKeysMngrCrlLoad(xmlSecKeysMngrPtr mngr, const char *filenam
 int
 xmlSecAppCryptoSimpleKeysMngrCrlLoadAndVerify(xmlSecKeysMngrPtr mngr, const char *filename, xmlSecKeyDataFormat format,
     xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
+    assert(keyInfoCtx != NULL);
 
 #ifndef XMLSEC_NO_X509
 
@@ -172,16 +178,16 @@ xmlSecAppCryptoSimpleKeysMngrKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
     xmlSecKeyPtr key;
     int ret;
 
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(files != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    assert(mngr != NULL);
+    assert(files != NULL);
+    assert(keyInfoCtx != NULL);
 
     /* first is the key file */
     key = xmlSecCryptoAppKeyLoadEx(files, type, format, pwd,
         xmlSecCryptoAppGetDefaultPwdCallback(), (void*)files);
     if(key == NULL) {
         fprintf(stderr, "Error: xmlSecCryptoAppKeyLoadEx failed: files=%s\n",
-                xmlSecErrorsSafeString(files));
+                XMLSEC_CHECK_NULL_STR(files));
         return(-1);
     }
 
@@ -189,7 +195,7 @@ xmlSecAppCryptoSimpleKeysMngrKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
         ret = xmlSecKeySetName(key, BAD_CAST name);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecKeySetName failed: name=%s\n",
-                    xmlSecErrorsSafeString(name));
+                    XMLSEC_CHECK_NULL_STR(name));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -203,7 +209,7 @@ xmlSecAppCryptoSimpleKeysMngrKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
         ret = xmlSecCryptoAppKeyCertLoad(key, cert_file, format);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecCryptoAppKeyCertLoad failed: file=%s\n",
-                    xmlSecErrorsSafeString(cert_file));
+                    XMLSEC_CHECK_NULL_STR(cert_file));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -222,12 +228,12 @@ xmlSecAppCryptoSimpleKeysMngrKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
         ret = xmlSecCryptoAppDefaultKeysMngrVerifyKey(mngr, key, keyInfoCtx);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecCryptoAppDefaultKeysMngrVerifyKey failed: files=%s\n",
-                    xmlSecErrorsSafeString(files));
+                    XMLSEC_CHECK_NULL_STR(files));
             xmlSecKeyDestroy(key);
             return(-1);
         } else if(ret != 1) {
             fprintf(stderr, "Error: key cannot be verified: files=%s\n",
-                    xmlSecErrorsSafeString(files));
+                    XMLSEC_CHECK_NULL_STR(files));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -254,17 +260,17 @@ xmlSecAppCryptoSimpleKeysMngrEngineKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
     const char *file;
     int ret;
 
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(engineAndKeyId != NULL, -1);
-    xmlSecAssert2(certFiles != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    assert(mngr != NULL);
+    assert(engineAndKeyId != NULL);
+    assert(certFiles != NULL);
+    assert(keyInfoCtx != NULL);
 
     /* load key */
     key = xmlSecCryptoAppKeyLoadEx(engineAndKeyId, type, keyFormat, pwd,
         xmlSecCryptoAppGetDefaultPwdCallback(), (void*)engineAndKeyId);
     if(key == NULL) {
         fprintf(stderr, "Error: xmlSecCryptoAppKeyLoadEx failed: engineAndKeyId=%s\n",
-                xmlSecErrorsSafeString(engineAndKeyId));
+                XMLSEC_CHECK_NULL_STR(engineAndKeyId));
         return(-1);
     }
 
@@ -272,7 +278,7 @@ xmlSecAppCryptoSimpleKeysMngrEngineKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
         ret = xmlSecKeySetName(key, BAD_CAST name);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecKeySetName failed: name=%s\n",
-                    xmlSecErrorsSafeString(name));
+                    XMLSEC_CHECK_NULL_STR(name));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -287,7 +293,7 @@ xmlSecAppCryptoSimpleKeysMngrEngineKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
         ret = xmlSecCryptoAppKeyCertLoad(key, file, certFormat);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecCryptoAppKeyCertLoad failed: file=%s\n",
-                    xmlSecErrorsSafeString(file));
+                    XMLSEC_CHECK_NULL_STR(file));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -307,12 +313,12 @@ xmlSecAppCryptoSimpleKeysMngrEngineKeyAndCertsLoad(xmlSecKeysMngrPtr mngr,
         ret = xmlSecCryptoAppDefaultKeysMngrVerifyKey(mngr, key, keyInfoCtx);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecCryptoAppDefaultKeysMngrVerifyKey failed: engineAndKeyId=%s\n",
-                    xmlSecErrorsSafeString(engineAndKeyId));
+                    XMLSEC_CHECK_NULL_STR(engineAndKeyId));
             xmlSecKeyDestroy(key);
             return(-1);
         } else if(ret != 1) {
             fprintf(stderr, "Error: key cannot be verified: engineAndKeyId=%s\n",
-                    xmlSecErrorsSafeString(engineAndKeyId));
+                    XMLSEC_CHECK_NULL_STR(engineAndKeyId));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -337,15 +343,15 @@ xmlSecAppCryptoSimpleKeysMngrPkcs12KeyLoad(xmlSecKeysMngrPtr mngr, const char *f
     xmlSecKeyPtr key;
     int ret;
 
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
+    assert(keyInfoCtx != NULL);
 
     key = xmlSecCryptoAppKeyLoadEx(filename, xmlSecKeyDataTypePrivate, xmlSecKeyDataFormatPkcs12, pwd,
                     xmlSecCryptoAppGetDefaultPwdCallback(), (void*)filename);
     if(key == NULL) {
         fprintf(stderr, "Error: xmlSecCryptoAppKeyLoadEx failed: filename=%s\n",
-                xmlSecErrorsSafeString(filename));
+                XMLSEC_CHECK_NULL_STR(filename));
         return(-1);
     }
 
@@ -353,7 +359,7 @@ xmlSecAppCryptoSimpleKeysMngrPkcs12KeyLoad(xmlSecKeysMngrPtr mngr, const char *f
         ret = xmlSecKeySetName(key, BAD_CAST name);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecKeySetName failed: name=%s\n",
-                    xmlSecErrorsSafeString(name));
+                    XMLSEC_CHECK_NULL_STR(name));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -363,12 +369,12 @@ xmlSecAppCryptoSimpleKeysMngrPkcs12KeyLoad(xmlSecKeysMngrPtr mngr, const char *f
         ret = xmlSecCryptoAppDefaultKeysMngrVerifyKey(mngr, key, keyInfoCtx);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecCryptoAppDefaultKeysMngrVerifyKey failed: filename=%s\n",
-                    xmlSecErrorsSafeString(filename));
+                    XMLSEC_CHECK_NULL_STR(filename));
             xmlSecKeyDestroy(key);
             return(-1);
         } else if(ret != 1) {
             fprintf(stderr, "Error: key cannot be verified: filename=%s\n",
-                    xmlSecErrorsSafeString(filename));
+                    XMLSEC_CHECK_NULL_STR(filename));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -383,9 +389,9 @@ xmlSecAppCryptoSimpleKeysMngrPkcs12KeyLoad(xmlSecKeysMngrPtr mngr, const char *f
 
     return(0);
 #else /* XMLSEC_NO_X509 */
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
-    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    assert(mngr != NULL);
+    assert(filename != NULL);
+    assert(keyInfoCtx != NULL);
 
     XMLSEC_UNREFERENCED(pwd);
     XMLSEC_UNREFERENCED(name);
@@ -402,22 +408,22 @@ xmlSecAppCryptoSimpleKeysMngrBinaryKeyLoad(xmlSecKeysMngrPtr mngr, const char* k
     xmlSecKeyDataId dataId;
     int ret;
 
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(keyKlass != NULL, -1);
-    xmlSecAssert2(filename != NULL, -1);
+    assert(mngr != NULL);
+    assert(keyKlass != NULL);
+    assert(filename != NULL);
 
     /* find requested data */
     dataId = xmlSecKeyDataIdsFindByName(BAD_CAST keyKlass, xmlSecKeyDataUsageReadFromFile);
     if(dataId == xmlSecKeyDataIdUnknown) {
         fprintf(stderr, "Error: xmlSecKeyDataIdsFindByName failed: keyKlass=%s\n",
-                xmlSecErrorsSafeString(keyKlass));
+                XMLSEC_CHECK_NULL_STR(keyKlass));
         return(-1);
     }
 
     key = xmlSecKeyReadBinaryFile(dataId, filename);
     if(key == NULL) {
         fprintf(stderr, "Error: xmlSecKeyReadBinaryFile failed: filename=%s\n",
-                xmlSecErrorsSafeString(filename));
+                XMLSEC_CHECK_NULL_STR(filename));
         return(-1);
     }
 
@@ -425,7 +431,7 @@ xmlSecAppCryptoSimpleKeysMngrBinaryKeyLoad(xmlSecKeysMngrPtr mngr, const char* k
         ret = xmlSecKeySetName(key, BAD_CAST name);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecKeySetName failed: name=%s\n",
-                    xmlSecErrorsSafeString(name));
+                    XMLSEC_CHECK_NULL_STR(name));
             xmlSecKeyDestroy(key);
             return(-1);
         }
@@ -448,13 +454,13 @@ xmlSecAppCryptoSimpleKeysMngrKeyGenerate(xmlSecKeysMngrPtr mngr, const char* key
     xmlSecKeyPtr key;
     int ret;
 
-    xmlSecAssert2(mngr != NULL, -1);
-    xmlSecAssert2(keyKlassAndSize != NULL, -1);
+    assert(mngr != NULL);
+    assert(keyKlassAndSize != NULL);
 
     key = xmlSecAppCryptoKeyGenerate(keyKlassAndSize, name, xmlSecKeyDataTypePermanent);
     if(key == NULL) {
         fprintf(stderr, "Error: xmlSecAppCryptoKeyGenerate failed: keyKlassAndSize=%s\n",
-                xmlSecErrorsSafeString(keyKlassAndSize));
+                XMLSEC_CHECK_NULL_STR(keyKlassAndSize));
         return(-1);
     }
 
@@ -478,7 +484,7 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
     int size;
     int ret;
 
-    xmlSecAssert2(keyKlassAndSize != NULL, NULL);
+    assert(keyKlassAndSize != NULL);
 
     buf = (char*) xmlStrdup(BAD_CAST keyKlassAndSize);
     if(buf == NULL) {
@@ -490,7 +496,7 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
     p = strchr(buf, '-');
     if(p == NULL) {
         fprintf(stderr, "Error: key size is not specified in the key definition \"%s\"\n",
-                    xmlSecErrorsSafeString(buf));
+                    XMLSEC_CHECK_NULL_STR(buf));
         xmlFree(buf);
         return(NULL);
     }
@@ -500,14 +506,14 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
     if((end == p) || (*end != '\0') || (errno == ERANGE) ||
        (v < INT_MIN) || (v > INT_MAX)) {
         fprintf(stderr, "Error: key size is not a valid integer in the key definition \"%s\"\n",
-                    xmlSecErrorsSafeString(keyKlassAndSize));
+                    XMLSEC_CHECK_NULL_STR(keyKlassAndSize));
         xmlFree(buf);
         return(NULL);
     }
     size = (int)v;
     if(size <= 0) {
         fprintf(stderr, "Error: key size should be greater than zero in the key definition \"%s\"\n",
-                    xmlSecErrorsSafeString(keyKlassAndSize));
+                    XMLSEC_CHECK_NULL_STR(keyKlassAndSize));
         xmlFree(buf);
         return(NULL);
     }
@@ -515,7 +521,7 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
     dataId = xmlSecKeyDataIdsFindByName(BAD_CAST buf, xmlSecKeyDataUsageAny);
     if(dataId == xmlSecKeyDataIdUnknown) {
         fprintf(stderr, "Error: xmlSecKeyDataIdsFindByName failed: name=%s;size=%d;type=%d\n",
-                xmlSecErrorsSafeString(buf), size, (int)type);
+                XMLSEC_CHECK_NULL_STR(buf), size, (int)type);
         xmlFree(buf);
         return(NULL);
     }
@@ -523,7 +529,7 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
     key = xmlSecKeyGenerate(dataId, (xmlSecSize)size, type);
     if(key == NULL) {
         fprintf(stderr, "Error: xmlSecKeyGenerate failed: name=%s;size=%d;type=%d\n",
-                xmlSecErrorsSafeString(buf), size, (int)type);
+                XMLSEC_CHECK_NULL_STR(buf), size, (int)type);
         xmlFree(buf);
         return(NULL);
     }
@@ -532,7 +538,7 @@ xmlSecAppCryptoKeyGenerate(const char* keyKlassAndSize, const char* name, xmlSec
         ret = xmlSecKeySetName(key, BAD_CAST name);
         if(ret < 0) {
             fprintf(stderr, "Error: xmlSecKeySetName failed: name=%s\n",
-                    xmlSecErrorsSafeString(name));
+                    XMLSEC_CHECK_NULL_STR(name));
             xmlSecKeyDestroy(key);
             xmlFree(buf);
             return(NULL);

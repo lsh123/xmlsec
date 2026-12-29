@@ -376,10 +376,26 @@ typedef void (*xmlSecErrorsCallback)                            (const char* fil
                                                                  int reason,
                                                                  const char* msg);
 
+#ifdef __GNUC__
+/**
+ * @brief Printf-style format-string attribute for xmlSecError() (GCC/Clang only).
+ * @details Printf-style format-string attribute for the xmlSecError() function (GCC/Clang only; empty on other compilers).
+ */
+#define XMLSEC_ERRORS_PRINTF_ATTRIBUTE          __attribute__ ((format (printf, 7, 8)))
+#else /* __GNUC__ */
+#define XMLSEC_ERRORS_PRINTF_ATTRIBUTE
+#endif /* __GNUC__ */
+
+XMLSEC_EXPORT void              xmlSecError                     (const char* file,
+                                                                 int line,
+                                                                 const char* func,
+                                                                 const char* errorObject,
+                                                                 const char* errorSubject,
+                                                                 int reason,
+                                                                 const char* msg, ...) XMLSEC_ERRORS_PRINTF_ATTRIBUTE;
 
 
-XMLSEC_EXPORT void              xmlSecErrorsInit                (void);
-XMLSEC_EXPORT void              xmlSecErrorsShutdown            (void);
+/* error callback */
 XMLSEC_EXPORT void              xmlSecErrorsSetCallback         (xmlSecErrorsCallback callback);
 XMLSEC_EXPORT void              xmlSecErrorsClearCallback       (void);
 XMLSEC_EXPORT void              xmlSecErrorsDefaultCallback     (const char* file,
@@ -396,108 +412,8 @@ XMLSEC_EXPORT int               xmlSecErrorsGetCode             (xmlSecSize pos)
 XMLSEC_EXPORT const char*       xmlSecErrorsGetMsg              (xmlSecSize pos);
 
 
-XMLSEC_EXPORT void              xmlSecErrorsPrintCryptoLibraryLogOnExitSet      (int enabled);
-
-#if !defined(XMLSEC_FUNCTION)
-
-/* __FUNCTION__ is supported by MSVC; the version guard is conservative. */
-#if defined(_MSC_VER) && (_MSC_VER >= 1300)
-#define XMLSEC_FUNCTION __FUNCTION__
-
-/* and for GCC too */
-#elif defined(__GNUC__)
-/** @brief The current function name (compiler-specific).
- * @details This macro expands to the name of the current function as a string.
- */
-#define XMLSEC_FUNCTION __func__
-
-/* fallback: empty string for other compilers */
-#else
-#define XMLSEC_FUNCTION  ""
-#endif
-
-#endif /*!defined(XMLSEC_FUNCTION) */
-
-/**
- * @brief The current function name (compiler-specific).
- * DEPRECATED. Use #XMLSEC_FUNCTION instead.
- */
-#define __XMLSEC_FUNCTION__                     XMLSEC_FUNCTION
-
-/**
- * @brief The macro specifying the error location (file, line, function) for xmlSecError().
- * @details The macro that specifies the location (file, line and function) for the xmlSecError() function.
- */
-#define XMLSEC_ERRORS_HERE                      __FILE__,__LINE__,XMLSEC_FUNCTION
-#ifdef __GNUC__
-/**
- * @brief Printf-style format-string attribute for xmlSecError() (GCC/Clang only).
- * @details Printf-style format-string attribute for the xmlSecError() function (GCC/Clang only; empty on other compilers).
- */
-#define XMLSEC_ERRORS_PRINTF_ATTRIBUTE          __attribute__ ((format (printf, 7, 8)))
-#else /* __GNUC__ */
-#define XMLSEC_ERRORS_PRINTF_ATTRIBUTE
-#endif /* __GNUC__ */
-
-/**
- * @brief Macro. Returns @p str if it is not NULL or a pointer to "NULL" otherwise.
- * @param str the string.
- */
-#define xmlSecErrorsSafeString(str) \
-        (((str) != NULL) ? ((const char*)(str)) : (const char*)"NULL")
-
-/**
- * @brief Placeholder/blank error message " ".
- */
-#define XMLSEC_ERRORS_NO_MESSAGE                " "
-
-
-XMLSEC_EXPORT void xmlSecError                          (const char* file,
-                                                         int line,
-                                                         const char* func,
-                                                         const char* errorObject,
-                                                         const char* errorSubject,
-                                                         int reason,
-                                                         const char* msg, ...) XMLSEC_ERRORS_PRINTF_ATTRIBUTE;
-
-/******************************************************************************
- *
- * Assertions
- *
-******************************************************************************/
-/**
- * @brief Macro. Verifies that @p is true and calls return() otherwise.
- * @param p the expression.
- */
-#define xmlSecAssert( p ) \
-        do { \
-            if(!( p ) ) { \
-                xmlSecError(XMLSEC_ERRORS_HERE, \
-                            NULL, \
-                            #p, \
-                            XMLSEC_ERRORS_R_ASSERTION, \
-                            XMLSEC_ERRORS_NO_MESSAGE); \
-                return; \
-            } \
-        } while(0)
-
-/**
- * @brief Macro. Verifies that @p is true and calls return(@p ret) otherwise.
- * @param p the expression.
- * @param ret the return value.
- */
-#define xmlSecAssert2( p, ret ) \
-        do { \
-            if(!( p ) ) { \
-                xmlSecError(XMLSEC_ERRORS_HERE, \
-                            NULL, \
-                            #p, \
-                            XMLSEC_ERRORS_R_ASSERTION, \
-                            XMLSEC_ERRORS_NO_MESSAGE); \
-                return(ret); \
-            } \
-        } while(0)
-
+XMLSEC_EXPORT void              xmlSecErrorsPrintCryptoLibraryLogOnExitSet
+                                                                (int enabled);
 
 #ifdef __cplusplus
 }

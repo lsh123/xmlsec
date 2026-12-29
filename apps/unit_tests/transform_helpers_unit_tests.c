@@ -18,6 +18,7 @@
 
 #include <xmlsec/strings.h>
 #include <xmlsec/xmltree.h>
+
 #include <xmlsec/private/base64.h>
 
 #include "../../src/transform_helpers.h"

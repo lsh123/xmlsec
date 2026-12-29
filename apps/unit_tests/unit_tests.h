@@ -17,6 +17,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/errors.h>
 
 #ifdef __cplusplus
 extern "C" {

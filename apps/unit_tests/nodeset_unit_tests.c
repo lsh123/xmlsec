@@ -21,7 +21,9 @@
 #include "unit_tests.h"
 
 #include <xmlsec/parser.h>
+
 #include <xmlsec/private/nodeset.h>
+
 static xmlDocPtr
 nodesetTestParseDoc(const char* xml) {
     xmlDocPtr doc;

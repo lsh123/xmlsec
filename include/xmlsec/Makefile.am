@@ -17,6 +17,7 @@ xmlsecinc_HEADERS = \
 	dl.h \
 	errors.h \
 	exports.h \
+	hash_map.h \
 	hash_set.h \
 	io.h \
 	keyinfo.h \

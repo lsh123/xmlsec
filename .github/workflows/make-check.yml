@@ -4,11 +4,11 @@ on:
   push:
     branches:
           - master
-          - xmlsec-1_2_x
+          - xmlsec-1_3_x
   pull_request:
     branches:
           - master
-          - xmlsec-1_2_x
+          - xmlsec-1_3_x
 
 jobs:
   # linux: check against latest versions of everything

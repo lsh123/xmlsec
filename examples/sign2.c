@@ -41,7 +41,6 @@
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/templates.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/xmldsig.h>
 
 int sign_file(const char* xml_file, const char* key_file, const char* key_name);
 xmlNodePtr create_signature_template(xmlDocPtr doc);
@@ -204,6 +203,7 @@ sign_file(const char* xml_file, const char* key_file, const char* key_name) {
     xmlDocPtr doc = NULL;
     xmlNodePtr signNode = NULL;
     xmlSecDSigCtxPtr dsigCtx = NULL;
+    xmlSecKeyPtr key = NULL;
     int res = -1;
 
     assert(xml_file);
@@ -235,19 +235,24 @@ sign_file(const char* xml_file, const char* key_file, const char* key_name) {
     }
 
     /* load private key, assuming that there is no password */
-    dsigCtx->signKey = xmlSecCryptoAppKeyLoadEx(key_file,
+    key = xmlSecCryptoAppKeyLoadEx(key_file,
         xmlSecKeyDataTypePrivate,
         xmlSecKeyDataFormatPem,
         NULL,
         NULL,
         NULL);
-    if(dsigCtx->signKey == NULL) {
+    if(key == NULL) {
         fprintf(stderr, "Error: failed to load private PEM key from \"%s\"\n", key_file);
+        goto done;
+    }
+    if(xmlSecDSigCtxSetSignKey(dsigCtx, key) < 0) {
+        fprintf(stderr, "Error: failed to set the key \"%s\"\n", key_file);
+        xmlSecKeyDestroy(key);
         goto done;
     }
 
     /* set the key name */
-    if(xmlSecKeySetName(dsigCtx->signKey, BAD_CAST key_name) < 0) {
+    if(xmlSecKeySetName(xmlSecDSigCtxGetSignKey(dsigCtx), BAD_CAST key_name) < 0) {
         fprintf(stderr, "Error: failed to set key name for key from \"%s\"\n", key_file);
         goto done;
     }

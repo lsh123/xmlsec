@@ -45,7 +45,6 @@
 #include <xmlsec/crypto.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/xmldsig.h>
 
 xmlSecKeysMngrPtr load_trusted_certs(char** files, int files_size);
 int verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file, const char* id_attr);
@@ -333,7 +332,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
     assert(id_attr);
 
     /* check that signature verification succeeded */
-    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
+    if(xmlSecDSigCtxGetStatus(dsigCtx) != xmlSecDSigStatusSucceeded) {
         fprintf(stderr, "Error: Signature verification result is not SUCCESS\n");
         return(-1);
     }
@@ -344,7 +343,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
         return(-1);
     }
     dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(dsigCtx, 0);
-    if((dsigRefCtx == NULL) || (dsigRefCtx->status != xmlSecDSigStatusSucceeded)) {
+    if((dsigRefCtx == NULL) || (xmlSecDSigReferenceCtxGetStatus(dsigRefCtx) != xmlSecDSigStatusSucceeded)) {
         fprintf(stderr, "Error: Reference verification result is not SUCCESS\n");
         return(-1);
     }
@@ -356,13 +355,13 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx, const char* id_attr) {
     }
     sprintf(uri, "#%s", id_attr);
 
-    if(!xmlStrEqual(dsigRefCtx->uri, BAD_CAST uri)) {
+    if(!xmlStrEqual(xmlSecDSigReferenceCtxGetUri(dsigRefCtx), BAD_CAST uri)) {
         fprintf(stderr, "Error: Reference URI value doesn't match expected one\n");
         return(-1);
     }
 
     /* check transforms: all transforms should be inserted by XMLSec */
-    transform = dsigRefCtx->transformCtx.first;
+    transform = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx)->first;
     while(transform != NULL) {
         if((transform->flags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
             fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transform->id->name);

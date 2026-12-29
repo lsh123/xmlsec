@@ -47,7 +47,7 @@
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/templates.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/xmlenc.h>
+#include <xmlsec/private/keys.h>
 
 xmlSecKeysMngrPtr load_rsa_keys(const char* key_file);
 int encrypt_file(xmlSecKeysMngrPtr mngr, const char* xml_file, const char* key_name);
@@ -264,6 +264,7 @@ encrypt_file(xmlSecKeysMngrPtr mngr, const char* xml_file, const char* key_name)
     xmlNodePtr encKeyNode = NULL;
     xmlNodePtr keyInfoNode2 = NULL;
     xmlSecEncCtxPtr encCtx = NULL;
+    xmlSecKeyPtr key = NULL;
     int res = -1;
 
     assert(mngr);
@@ -339,9 +340,14 @@ encrypt_file(xmlSecKeysMngrPtr mngr, const char* xml_file, const char* key_name)
     }
 
     /* generate a session AES key */
-    encCtx->encKey = xmlSecKeyGenerate(xmlSecKeyDataAesId, 128, xmlSecKeyDataTypeSession);
-    if(encCtx->encKey == NULL) {
+    key = xmlSecKeyGenerate(xmlSecKeyDataAesId, 128, xmlSecKeyDataTypeSession);
+    if(key == NULL) {
         fprintf(stderr, "Error: failed to generate session AES key\n");
+        goto done;
+    }
+    if(xmlSecEncCtxSetEncKey(encCtx, key) < 0) {
+        fprintf(stderr, "Error: failed to set the session key\n");
+        xmlSecKeyDestroy(key);
         goto done;
     }
 

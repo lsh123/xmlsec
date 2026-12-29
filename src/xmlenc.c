@@ -291,6 +291,501 @@ xmlSecEncCtxCopyUserPref(xmlSecEncCtxPtr dst, xmlSecEncCtxPtr src) {
 }
 
 /**
+ * @brief Gets the user data pointer of an enc:EncryptedData processing context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the user data pointer set with #xmlSecEncCtxSetUserData, or NULL.
+ */
+void*
+xmlSecEncCtxGetUserData(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->userData);
+}
+
+/**
+ * @brief Sets the user data pointer of an enc:EncryptedData processing context.
+ * @details The library does not modify the pointed-to data and does not take
+ * ownership of the pointer.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param userData the pointer to user data.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetUserData(xmlSecEncCtxPtr encCtx, void* userData) {
+    xmlSecAssert2(encCtx != NULL, -1);
+
+    encCtx->userData = userData;
+    return(0);
+}
+
+/**
+ * @brief Gets the XML Encryption processing flags of a context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the flags set with #xmlSecEncCtxSetFlags.
+ */
+unsigned int
+xmlSecEncCtxGetFlags(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, 0);
+
+    return(encCtx->flags);
+}
+
+/**
+ * @brief Sets the XML Encryption processing flags of a context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param flags the XML Encryption processing flags.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetFlags(xmlSecEncCtxPtr encCtx, unsigned int flags) {
+    xmlSecAssert2(encCtx != NULL, -1);
+
+    encCtx->flags = flags;
+    return(0);
+}
+
+/**
+ * @brief Gets the mode of an enc:EncryptedData processing context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the mode set with #xmlSecEncCtxSetMode.
+ */
+xmlSecEncCtxMode
+xmlSecEncCtxGetMode(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, xmlSecEncCtxModeEncryptedData);
+
+    return(encCtx->mode);
+}
+
+/**
+ * @brief Sets the mode of an enc:EncryptedData processing context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param mode the mode.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetMode(xmlSecEncCtxPtr encCtx, xmlSecEncCtxMode mode) {
+    xmlSecAssert2(encCtx != NULL, -1);
+
+    encCtx->mode = mode;
+    return(0);
+}
+
+/**
+ * @brief Gets the reading key info context of an enc:EncryptedData processing context.
+ * @details The returned context is embedded in @p encCtx and owned by it: do
+ * not destroy or finalize it. Its address is stable until @p encCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecEncCtxSetKeyInfoReadCtx() for copying user preferences from another
+ * context instead).
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the reading key info context, or NULL if an error occurs.
+ */
+xmlSecKeyInfoCtxPtr
+xmlSecEncCtxGetKeyInfoReadCtx(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(&(encCtx->keyInfoReadCtx));
+}
+
+/**
+ * @brief Copies user preferences from another key info context into the reading
+ * key info context of an enc:EncryptedData processing context.
+ * @details The user preferences are copied with
+ * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
+ * transferred, the embedded reading key info context keeps its address, and
+ * its mode, operation and key requirements are preserved.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param keyInfoCtx the source key info context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetKeyInfoReadCtx(xmlSecEncCtxPtr encCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(encCtx != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(xmlSecKeyInfoCtxCopyUserPref(&(encCtx->keyInfoReadCtx), keyInfoCtx));
+}
+
+/**
+ * @brief Gets the writing key info context of an enc:EncryptedData processing context.
+ * @details The returned context is embedded in @p encCtx and owned by it: do
+ * not destroy or finalize it. Its address is stable until @p encCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecEncCtxSetKeyInfoWriteCtx() for copying user preferences from another
+ * context instead).
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the writing key info context, or NULL if an error occurs.
+ */
+xmlSecKeyInfoCtxPtr
+xmlSecEncCtxGetKeyInfoWriteCtx(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(&(encCtx->keyInfoWriteCtx));
+}
+
+/**
+ * @brief Copies user preferences from another key info context into the writing
+ * key info context of an enc:EncryptedData processing context.
+ * @details The user preferences are copied with
+ * #xmlSecKeyInfoCtxCopyUserPref(): ownership of @p keyInfoCtx is not
+ * transferred, the embedded writing key info context keeps its address, and
+ * its mode, operation and key requirements are preserved.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param keyInfoCtx the source key info context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetKeyInfoWriteCtx(xmlSecEncCtxPtr encCtx, xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(encCtx != NULL, -1);
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+
+    return(xmlSecKeyInfoCtxCopyUserPref(&(encCtx->keyInfoWriteCtx), keyInfoCtx));
+}
+
+/**
+ * @brief Gets the transforms processing context of an enc:EncryptedData processing context.
+ * @details The returned context is embedded in @p encCtx and owned by it: do
+ * not destroy or finalize it. Its address is stable until @p encCtx is
+ * finalized or destroyed, and its subfields can be modified directly (see
+ * #xmlSecEncCtxSetTransformCtx() for copying user settings from another
+ * context instead).
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the transform context, or NULL if an error occurs.
+ */
+xmlSecTransformCtxPtr
+xmlSecEncCtxGetTransformCtx(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(&(encCtx->transformCtx));
+}
+
+/**
+ * @brief Copies user settings from another transform context into the
+ * transforms processing context of an enc:EncryptedData processing context.
+ * @details The user settings are copied with
+ * #xmlSecTransformCtxCopyUserPref(): ownership of @p transformCtx is not
+ * transferred, the embedded transform context keeps its address, and its
+ * transform chain and result are not copied.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param transformCtx the source transform context.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetTransformCtx(xmlSecEncCtxPtr encCtx, xmlSecTransformCtxPtr transformCtx) {
+    xmlSecAssert2(encCtx != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    return(xmlSecTransformCtxCopyUserPref(&(encCtx->transformCtx), transformCtx));
+}
+
+/**
+ * @brief Gets the default encryption method klass of a context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the default encryption method klass set with
+ * #xmlSecEncCtxSetDefEncMethodId.
+ */
+xmlSecTransformId
+xmlSecEncCtxGetDefEncMethodId(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, xmlSecTransformIdUnknown);
+
+    return(encCtx->defEncMethodId);
+}
+
+/**
+ * @brief Sets the default encryption method klass of a context.
+ * @details The default is used when the &lt;enc:EncryptedData/&gt; node does not
+ * specify an &lt;enc:EncryptionMethod/&gt; element.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param defEncMethodId the default encryption method klass.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetDefEncMethodId(xmlSecEncCtxPtr encCtx, xmlSecTransformId defEncMethodId) {
+    xmlSecAssert2(encCtx != NULL, -1);
+
+    encCtx->defEncMethodId = defEncMethodId;
+    return(0);
+}
+
+/**
+ * @brief Gets the encryption key of an enc:EncryptedData processing context.
+ * @details The returned key is owned by @p encCtx; do not destroy it. It is
+ * set with #xmlSecEncCtxSetEncKey or obtained from the keys manager during
+ * encryption or decryption.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the encryption key, or NULL if no key is set.
+ */
+xmlSecKeyPtr
+xmlSecEncCtxGetEncKey(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->encKey);
+}
+
+/**
+ * @brief Sets the encryption key of an enc:EncryptedData processing context.
+ * @details The context takes ownership of @p encKey and destroys it when the
+ * context is reset, finalized or destroyed (see #xmlSecEncCtxReset,
+ * #xmlSecEncCtxFinalize and #xmlSecEncCtxDestroy); a previously set key is
+ * destroyed. Set @p encKey to NULL to clear the key.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @param encKey the encryption key.
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecEncCtxSetEncKey(xmlSecEncCtxPtr encCtx, xmlSecKeyPtr encKey) {
+    xmlSecAssert2(encCtx != NULL, -1);
+
+    if(encCtx->encKey != encKey) {
+        if(encCtx->encKey != NULL) {
+            xmlSecKeyDestroy(encCtx->encKey);
+        }
+        encCtx->encKey = encKey;
+    }
+    return(0);
+}
+
+/**
+ * @brief Gets the operation (encrypt or decrypt) of an enc:EncryptedData processing context.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the operation set by an encryption or decryption function, or
+ * #xmlSecTransformOperationNone before either is called.
+ */
+xmlSecTransformOperation
+xmlSecEncCtxGetOperation(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, xmlSecTransformOperationNone);
+
+    return(encCtx->operation);
+}
+
+/**
+ * @brief Gets the encrypted/decrypted data buffer of an enc:EncryptedData processing context.
+ * @details The returned buffer is owned by @p encCtx; do not destroy it. It
+ * becomes invalid when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the result buffer, or NULL if there is none.
+ */
+xmlSecBufferPtr
+xmlSecEncCtxGetResult(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->result);
+}
+
+/**
+ * @brief Gets whether the result buffer is base64 encoded.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return 1 if the result in #xmlSecEncCtxGetResult is base64 encoded, 0 otherwise.
+ */
+int
+xmlSecEncCtxGetResultBase64Encoded(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, 0);
+
+    return(encCtx->resultBase64Encoded);
+}
+
+/**
+ * @brief Gets whether the original node was replaced.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return 1 if the original &lt;enc:EncryptedData/&gt; or &lt;enc:EncryptedKey/&gt;
+ * node was replaced, 0 otherwise.
+ */
+int
+xmlSecEncCtxGetResultReplaced(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, 0);
+
+    return(encCtx->resultReplaced);
+}
+
+/**
+ * @brief Gets the first node of the list of replaced nodes.
+ * @details The list is populated when the #XMLSEC_ENC_FLAGS_RETURN_REPLACED_NODE
+ * flag is set. Every node in the list is owned by @p encCtx; do not free them.
+ * The list is freed when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the first node of the list, or NULL if there are no replaced nodes.
+ */
+xmlNodePtr
+xmlSecEncCtxGetReplacedNodeList(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->replacedNodeList);
+}
+
+/**
+ * @brief Gets the encryption transform of an enc:EncryptedData processing context.
+ * @details The returned transform is owned by the transform context of @p
+ * encCtx; do not destroy it. It is populated by an encryption or decryption
+ * function.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the encryption transform, or NULL if none is set.
+ */
+xmlSecTransformPtr
+xmlSecEncCtxGetEncMethod(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->encMethod);
+}
+
+/**
+ * @brief Gets the detailed failure reason of an enc:EncryptedData processing context.
+ * @details Check the return value of the encryption or decryption function
+ * first.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the failure reason.
+ */
+xmlSecEncFailureReason
+xmlSecEncCtxGetFailureReason(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, xmlSecEncFailureReasonUnknown);
+
+    return(encCtx->failureReason);
+}
+
+/**
+ * @brief Gets the Id attribute of the &lt;enc:EncryptedData/&gt; or
+ * &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned string is owned by @p encCtx and becomes invalid
+ * when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the Id attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecEncCtxGetId(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->id);
+}
+
+/**
+ * @brief Gets the Type attribute of the &lt;enc:EncryptedData/&gt; or
+ * &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned string is owned by @p encCtx and becomes invalid
+ * when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the Type attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecEncCtxGetType(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->type);
+}
+
+/**
+ * @brief Gets the MimeType attribute of the &lt;enc:EncryptedData/&gt; or
+ * &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned string is owned by @p encCtx and becomes invalid
+ * when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the MimeType attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecEncCtxGetMimeType(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->mimeType);
+}
+
+/**
+ * @brief Gets the Encoding attribute of the &lt;enc:EncryptedData/&gt; or
+ * &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned string is owned by @p encCtx and becomes invalid
+ * when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the Encoding attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecEncCtxGetEncoding(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->encoding);
+}
+
+/**
+ * @brief Gets the Recipient attribute of the &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned string is owned by @p encCtx and becomes invalid
+ * when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the Recipient attribute value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecEncCtxGetRecipient(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->recipient);
+}
+
+/**
+ * @brief Gets the CarriedKeyName element of the &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned string is owned by @p encCtx and becomes invalid
+ * when the context is reset, finalized or destroyed.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the CarriedKeyName value, or NULL if there is none.
+ */
+const xmlChar*
+xmlSecEncCtxGetCarriedKeyName(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->carriedKeyName);
+}
+
+/**
+ * @brief Gets the &lt;enc:EncryptedData/&gt; or &lt;enc:EncryptedKey/&gt; node of a context.
+ * @details The returned node belongs to the document being processed; do not
+ * free it. It is populated by an encryption or decryption function.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the node, or NULL if none is set.
+ */
+xmlNodePtr
+xmlSecEncCtxGetEncDataNode(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->encDataNode);
+}
+
+/**
+ * @brief Gets the &lt;enc:EncryptionMethod/&gt; node of a context.
+ * @details The returned node belongs to the document being processed; do not
+ * free it. It is populated by an encryption or decryption function.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the node, or NULL if none is set.
+ */
+xmlNodePtr
+xmlSecEncCtxGetEncMethodNode(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->encMethodNode);
+}
+
+/**
+ * @brief Gets the &lt;dsig:KeyInfo/&gt; node of a context.
+ * @details The returned node belongs to the document being processed; do not
+ * free it. It is populated by an encryption or decryption function.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the node, or NULL if none is set.
+ */
+xmlNodePtr
+xmlSecEncCtxGetKeyInfoNode(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->keyInfoNode);
+}
+
+/**
+ * @brief Gets the &lt;enc:CipherValue/&gt; node of a context.
+ * @details The returned node belongs to the document being processed; do not
+ * free it. It is populated by an encryption or decryption function.
+ * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
+ * @return the pointer to the node, or NULL if none is set.
+ */
+xmlNodePtr
+xmlSecEncCtxGetCipherValueNode(xmlSecEncCtxPtr encCtx) {
+    xmlSecAssert2(encCtx != NULL, NULL);
+
+    return(encCtx->cipherValueNode);
+}
+
+/**
  * @brief Encrypts @p data according to template @p tmpl.
  * @param encCtx the pointer to &lt;enc:EncryptedData/&gt; processing context.
  * @param tmpl the pointer to &lt;enc:EncryptedData/&gt; template node; it normally contains

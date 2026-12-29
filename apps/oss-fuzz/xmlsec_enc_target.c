@@ -25,7 +25,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmlenc.h>
-#include <xmlsec/private/xmlenc.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
@@ -225,11 +224,11 @@ static int do_init(void) {
 /* Keep a decryption context from reaching the network or the file system.
  * <CipherReference>, <RetrievalMethod> and <KeyInfoReference> all take a URI. */
 static void restrict_uris(xmlSecEncCtxPtr encCtx) {
-    encCtx->transformCtx.enabledUris =
+    xmlSecEncCtxGetTransformCtx(encCtx)->enabledUris =
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
-    encCtx->keyInfoReadCtx.retrievalMethodCtx.enabledUris =
+    xmlSecEncCtxGetKeyInfoReadCtx(encCtx)->retrievalMethodCtx.enabledUris =
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
-    encCtx->keyInfoReadCtx.keyInfoReferenceCtx.enabledUris =
+    xmlSecEncCtxGetKeyInfoReadCtx(encCtx)->keyInfoReferenceCtx.enabledUris =
         xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
 }
 

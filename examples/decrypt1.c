@@ -34,7 +34,6 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/xmlenc.h>
 
 int decrypt_file(const char* enc_file, const char* key_file);
 
@@ -136,6 +135,7 @@ decrypt_file(const char* enc_file, const char* key_file) {
     xmlDocPtr doc = NULL;
     xmlNodePtr node = NULL;
     xmlSecEncCtxPtr encCtx = NULL;
+    xmlSecKeyPtr key = NULL;
     int res = -1;
 
     assert(enc_file);
@@ -167,26 +167,31 @@ decrypt_file(const char* enc_file, const char* key_file) {
     }
 
     /* load AES key */
-    encCtx->encKey = xmlSecKeyReadBinaryFile(xmlSecKeyDataAesId, key_file);
-    if(encCtx->encKey == NULL) {
+    key = xmlSecKeyReadBinaryFile(xmlSecKeyDataAesId, key_file);
+    if(key == NULL) {
         fprintf(stderr, "Error: failed to load AES key from binary file \"%s\"\n", key_file);
+        goto done;
+    }
+    if(xmlSecEncCtxSetEncKey(encCtx, key) < 0) {
+        fprintf(stderr, "Error: failed to set the key \"%s\"\n", key_file);
+        xmlSecKeyDestroy(key);
         goto done;
     }
 
     /* set the key name to the file name; this is only an example */
-    if(xmlSecKeySetName(encCtx->encKey, BAD_CAST key_file) < 0) {
+    if(xmlSecKeySetName(xmlSecEncCtxGetEncKey(encCtx), BAD_CAST key_file) < 0) {
         fprintf(stderr, "Error: failed to set key name for key from \"%s\"\n", key_file);
         goto done;
     }
 
     /* decrypt the data */
-    if((xmlSecEncCtxDecrypt(encCtx, node) < 0) || (encCtx->result == NULL)) {
+    if((xmlSecEncCtxDecrypt(encCtx, node) < 0) || (xmlSecEncCtxGetResult(encCtx) == NULL)) {
         fprintf(stderr, "Error: decryption failed\n");
         goto done;
     }
 
     /* print decrypted data to stdout */
-    if(encCtx->resultReplaced != 0) {
+    if(xmlSecEncCtxGetResultReplaced(encCtx) != 0) {
         fprintf(stdout, "Decrypted XML data:\n");
         if(xmlDocDump(stdout, doc) < 0) {
             fprintf(stderr, "Error: failed to write the decrypted document to stdout\n");
@@ -194,12 +199,12 @@ decrypt_file(const char* enc_file, const char* key_file) {
         }
     } else {
         fprintf(stdout, "Decrypted binary data (" XMLSEC_SIZE_FMT " bytes):\n",
-            xmlSecBufferGetSize(encCtx->result));
-        if(xmlSecBufferGetData(encCtx->result) != NULL) {
-            if(fwrite(xmlSecBufferGetData(encCtx->result),
+            xmlSecBufferGetSize(xmlSecEncCtxGetResult(encCtx)));
+        if(xmlSecBufferGetData(xmlSecEncCtxGetResult(encCtx)) != NULL) {
+            if(fwrite(xmlSecBufferGetData(xmlSecEncCtxGetResult(encCtx)),
                       1,
-                      xmlSecBufferGetSize(encCtx->result),
-                      stdout) != xmlSecBufferGetSize(encCtx->result)) {
+                      xmlSecBufferGetSize(xmlSecEncCtxGetResult(encCtx)),
+                      stdout) != xmlSecBufferGetSize(xmlSecEncCtxGetResult(encCtx))) {
                 fprintf(stderr, "Error: failed to write the decrypted data to stdout\n");
                 goto done;
             }

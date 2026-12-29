@@ -42,7 +42,6 @@
 #include <xmlsec/crypto.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/xmldsig.h>
 
 xmlSecKeysMngrPtr load_trusted_certs(char** files, int files_size);
 int verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file);
@@ -315,7 +314,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
     assert(dsigCtx);
 
     /* check that signature verification succeeded */
-    if(dsigCtx->status != xmlSecDSigStatusSucceeded) {
+    if(xmlSecDSigCtxGetStatus(dsigCtx) != xmlSecDSigStatusSucceeded) {
         fprintf(stderr, "Error: Signature verification result is not SUCCESS\n");
         return(-1);
     }
@@ -327,20 +326,20 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
         return(-1);
     }
     dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(dsigCtx, 0);
-    if((dsigRefCtx == NULL) || (dsigRefCtx->status != xmlSecDSigStatusSucceeded)) {
+    if((dsigRefCtx == NULL) || (xmlSecDSigReferenceCtxGetStatus(dsigRefCtx) != xmlSecDSigStatusSucceeded)) {
         fprintf(stderr, "Error: Reference verification result is not SUCCESS\n");
         return(-1);
     }
 
     /* check URI: a NULL URI (Reference without a URI attribute) means the whole document,
      * which xmlsec treats the same as an empty URI */
-    if((dsigRefCtx->uri != NULL) && (!xmlStrEqual(dsigRefCtx->uri, BAD_CAST ""))) {
+    if((xmlSecDSigReferenceCtxGetUri(dsigRefCtx) != NULL) && (!xmlStrEqual(xmlSecDSigReferenceCtxGetUri(dsigRefCtx), BAD_CAST ""))) {
         fprintf(stderr, "Error: Reference URI value doesn't match expected one\n");
         return(-1);
     }
 
     /* check transforms: we expect only one "enveloped signature" transform */
-    transform = dsigRefCtx->transformCtx.first;
+    transform = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx)->first;
     if((transform == NULL) || (!xmlStrEqual(transform->id->name, xmlSecNameEnveloped))) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", (transform != NULL ? transform->id->name : BAD_CAST "NULL"), xmlSecNameEnveloped);
         return(-1);

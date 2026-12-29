@@ -14,7 +14,7 @@
 #include <libxml/tree.h>
 
 /* must be included before any other xmlsec header */
-#include "xmlsec_unit_tests.h"
+#include "unit_tests.h"
 #include <xmlsec/private/list.h>
 
 typedef struct _xmlSecListTestItem {

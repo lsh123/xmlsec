@@ -28,6 +28,7 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/transforms.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -82,6 +83,50 @@ XMLSEC_EXPORT int               xmlSecEncCtxCopyUserPref            (xmlSecEncCt
                                                                      xmlSecEncCtxPtr src);
 XMLSEC_EXPORT void              xmlSecEncCtxReset                   (xmlSecEncCtxPtr encCtx);
 
+/* field accessors (the xmlSecEncCtx struct itself is defined in the private header) */
+XMLSEC_EXPORT void*             xmlSecEncCtxGetUserData             (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetUserData             (xmlSecEncCtxPtr encCtx,
+                                                                     void* userData);
+XMLSEC_EXPORT unsigned int      xmlSecEncCtxGetFlags                (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetFlags                (xmlSecEncCtxPtr encCtx,
+                                                                     unsigned int flags);
+XMLSEC_EXPORT xmlSecEncCtxMode  xmlSecEncCtxGetMode                 (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetMode                 (xmlSecEncCtxPtr encCtx,
+                                                                     xmlSecEncCtxMode mode);
+XMLSEC_EXPORT xmlSecKeyInfoCtxPtr xmlSecEncCtxGetKeyInfoReadCtx     (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetKeyInfoReadCtx       (xmlSecEncCtxPtr encCtx,
+                                                                     xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT xmlSecKeyInfoCtxPtr xmlSecEncCtxGetKeyInfoWriteCtx    (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetKeyInfoWriteCtx      (xmlSecEncCtxPtr encCtx,
+                                                                     xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT xmlSecTransformCtxPtr xmlSecEncCtxGetTransformCtx     (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetTransformCtx         (xmlSecEncCtxPtr encCtx,
+                                                                     xmlSecTransformCtxPtr transformCtx);
+XMLSEC_EXPORT xmlSecTransformId xmlSecEncCtxGetDefEncMethodId       (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetDefEncMethodId       (xmlSecEncCtxPtr encCtx,
+                                                                     xmlSecTransformId defEncMethodId);
+XMLSEC_EXPORT xmlSecKeyPtr      xmlSecEncCtxGetEncKey               (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxSetEncKey               (xmlSecEncCtxPtr encCtx,
+                                                                     xmlSecKeyPtr encKey);
+
+/* returned data (read-only) */
+XMLSEC_EXPORT xmlSecTransformOperation xmlSecEncCtxGetOperation     (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlSecBufferPtr   xmlSecEncCtxGetResult               (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxGetResultBase64Encoded  (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT int               xmlSecEncCtxGetResultReplaced       (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlNodePtr        xmlSecEncCtxGetReplacedNodeList     (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlSecTransformPtr xmlSecEncCtxGetEncMethod           (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT const xmlChar*    xmlSecEncCtxGetId                   (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT const xmlChar*    xmlSecEncCtxGetType                 (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT const xmlChar*    xmlSecEncCtxGetMimeType             (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT const xmlChar*    xmlSecEncCtxGetEncoding             (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT const xmlChar*    xmlSecEncCtxGetRecipient            (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT const xmlChar*    xmlSecEncCtxGetCarriedKeyName       (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlNodePtr        xmlSecEncCtxGetEncDataNode          (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlNodePtr        xmlSecEncCtxGetEncMethodNode        (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlNodePtr        xmlSecEncCtxGetKeyInfoNode          (xmlSecEncCtxPtr encCtx);
+XMLSEC_EXPORT xmlNodePtr        xmlSecEncCtxGetCipherValueNode      (xmlSecEncCtxPtr encCtx);
+
 XMLSEC_EXPORT int               xmlSecEncCtxBinaryEncrypt           (xmlSecEncCtxPtr encCtx,
                                                                      xmlNodePtr tmpl,
                                                                      const xmlSecByte* data,
@@ -107,6 +152,7 @@ XMLSEC_EXPORT int               xmlSecEncCtxEncryptedKeyXmlWrite    (xmlSecEncCt
                                                                      xmlSecKeyPtr key,
                                                                      xmlSecKeyInfoCtxPtr keyInfoCtx);
 
+XMLSEC_EXPORT xmlSecEncFailureReason xmlSecEncCtxGetFailureReason   (xmlSecEncCtxPtr encCtx);
 XMLSEC_EXPORT const char*       xmlSecEncCtxGetFailureReasonString  (xmlSecEncFailureReason failureReason);
 
 XMLSEC_EXPORT void              xmlSecEncCtxDebugDump               (xmlSecEncCtxPtr encCtx,

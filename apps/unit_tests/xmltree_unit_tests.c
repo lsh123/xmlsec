@@ -16,7 +16,7 @@
 #include <libxml/HTMLparser.h>
 
 /* must be included before any other xmlsec header */
-#include "xmlsec_unit_tests.h"
+#include "unit_tests.h"
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/strings.h>

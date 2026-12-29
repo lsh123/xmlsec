@@ -41,7 +41,6 @@
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/templates.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/xmlenc.h>
 
 int encrypt_file(const char* xml_file, const char* key_file);
 xmlNodePtr create_encryption_template(xmlDocPtr doc);
@@ -189,6 +188,7 @@ encrypt_file(const char* xml_file, const char* key_file) {
     xmlDocPtr doc = NULL;
     xmlNodePtr encDataNode = NULL;
     xmlSecEncCtxPtr encCtx = NULL;
+    xmlSecKeyPtr key = NULL;
     int res = -1;
 
     assert(xml_file);
@@ -219,14 +219,19 @@ encrypt_file(const char* xml_file, const char* key_file) {
     }
 
     /* load AES key */
-    encCtx->encKey = xmlSecKeyReadBinaryFile(xmlSecKeyDataAesId, key_file);
-    if(encCtx->encKey == NULL) {
+    key = xmlSecKeyReadBinaryFile(xmlSecKeyDataAesId, key_file);
+    if(key == NULL) {
         fprintf(stderr, "Error: failed to load AES key from binary file \"%s\"\n", key_file);
+        goto done;
+    }
+    if(xmlSecEncCtxSetEncKey(encCtx, key) < 0) {
+        fprintf(stderr, "Error: failed to set the key \"%s\"\n", key_file);
+        xmlSecKeyDestroy(key);
         goto done;
     }
 
     /* set the key name to the file name; this is only an example */
-    if(xmlSecKeySetName(encCtx->encKey, BAD_CAST key_file) < 0) {
+    if(xmlSecKeySetName(xmlSecEncCtxGetEncKey(encCtx), BAD_CAST key_file) < 0) {
         fprintf(stderr, "Error: failed to set key name for key from \"%s\"\n", key_file);
         goto done;
     }

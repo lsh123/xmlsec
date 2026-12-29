@@ -15,7 +15,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hashset.h>
 
 
 /**
@@ -305,12 +305,15 @@ xmlSecPtrHashSetCreateEx(
 /**
  * @brief Destroys a hash set object.
  * @details Destroys @p set created with #xmlSecPtrHashSetCreate. The stored
- * pointers are not freed.
- * @param set the pointer to the hash set.
+ * pointers are not freed. Destroying a NULL @p set is a no-op.
+ * @param set the pointer to the hash set (might be NULL).
  */
 void
 xmlSecPtrHashSetDestroy(xmlSecPtrHashSetPtr set) {
-    xmlSecAssert(set != NULL);
+
+    if(set == NULL) {
+        return;
+    }
 
     xmlSecPtrHashSetFinalize(set);
     xmlFree(set);
@@ -465,12 +468,15 @@ xmlSecPtrHashSetContains(xmlSecPtrHashSetPtr set, xmlSecPtr ptr) {
 
 /**
  * @brief Gets the number of pointers in the hash set.
- * @param set the pointer to the hash set.
- * @return the number of pointers in @p set.
+ * @param set the pointer to the hash set (might be NULL).
+ * @return the number of pointers in @p set, or 0 if @p set is NULL.
  */
 xmlSecSize
 xmlSecPtrHashSetGetSize(xmlSecPtrHashSetPtr set) {
-    xmlSecAssert2(set != NULL, 0);
+
+    if(set == NULL) {
+        return(0);
+    }
 
     return(set->count);
 }

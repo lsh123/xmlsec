@@ -61,6 +61,9 @@ static ERR_STRING_DATA xmlSecOpenSSLStrDefFunc[2];
 static ERR_STRING_DATA xmlSecOpenSSLStrReasons[XMLSEC_OPENSSL_ERRORS_MAX_NUMBER + 1];
 #endif /* defined(XMLSEC_OPENSSL_API_111) && !defined(XMLSEC_OPENSSL_IS_BORINGSSL) && !defined(XMLSEC_OPENSSL_IS_AWSLC) && !defined(OPENSSL_NO_ERR) */
 
+XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr
+xmlSecCryptoGetFunctions_openssl(void);
+
 /**
  * @brief Gets the xmlsec-openssl functions table.
  * @details Gets the pointer to xmlsec-openssl functions table.

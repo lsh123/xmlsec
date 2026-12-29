@@ -28,6 +28,9 @@
 
 static xmlSecCryptoDLFunctionsPtr gXmlSecGCryptFunctions = NULL;
 
+XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr
+xmlSecCryptoGetFunctions_gcrypt(void);
+
 /**
  * @brief Gets the pointer to xmlsec-gcrypt functions table.
  * @return the xmlsec-gcrypt functions table.

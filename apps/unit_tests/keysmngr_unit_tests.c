@@ -143,21 +143,21 @@ testMakeKey(const char* name, int marker) {
     return(key);
 }
 
-/* Initializes @p keyInfoCtx with permissive key requirements (any key type,
- * any key data klass, any usage). Returns 0 on success. */
-static int
-testInitKeyInfoCtx(xmlSecKeysMngrPtr keysMngr, xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    int ret;
+/* Creates a key info ctx with permissive key requirements (any key type,
+ * any key data klass, any usage). Returns the new context or NULL on failure. */
+static xmlSecKeyInfoCtxPtr
+testInitKeyInfoCtx(xmlSecKeysMngrPtr keysMngr) {
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
-    ret = xmlSecKeyInfoCtxInitialize(keyInfoCtx, keysMngr);
-    if(ret < 0) {
-        return(-1);
+    keyInfoCtx = xmlSecKeyInfoCtxCreate(keysMngr);
+    if(keyInfoCtx == NULL) {
+        return(NULL);
     }
     keyInfoCtx->keyReq.keyId     = xmlSecKeyDataIdUnknown;
     keyInfoCtx->keyReq.keyType   = xmlSecKeyDataTypeUnknown;
     keyInfoCtx->keyReq.keyUsage  = xmlSecKeyUsageAny;
     keyInfoCtx->keyReq.keyBitsSize = 0;
-    return(0);
+    return(keyInfoCtx);
 }
 
 static xmlSecKeyStorePtr
@@ -232,7 +232,7 @@ test_SimpleKeysStoreAdoptKey_duplicateNameRejected(void) {
     xmlSecKeyPtr key;
     xmlSecKeyPtr duplicate;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreAdoptKey: a duplicate key name is rejected");
 
@@ -282,25 +282,26 @@ test_SimpleKeysStoreAdoptKey_duplicateNameRejected(void) {
     }
 
     /* the original entry must still be the indexed one */
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST "alpha", &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST "alpha", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 1)) {
         testLog("Error: lookup by name did not return the first adopted key\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
 
     /* a different name is still accepted afterwards */
     key = testMakeKey("beta", 3);
@@ -491,7 +492,7 @@ test_SimpleKeysStoreGetKeys_preservesAdoptionOrder(void) {
 static void
 test_SimpleKeysStoreFindKey_emptyStore(void) {
     xmlSecKeyStorePtr store;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreFindKey: an empty store yields no key");
 
@@ -501,29 +502,30 @@ test_SimpleKeysStoreFindKey_emptyStore(void) {
         testFinishedFailure();
         return;
     }
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecKeyStoreFindKey(store, BAD_CAST "alpha", &keyInfoCtx) != NULL) {
+    if(xmlSecKeyStoreFindKey(store, BAD_CAST "alpha", keyInfoCtx) != NULL) {
         testLog("Error: a named lookup in an empty store found a key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
-    if(xmlSecKeyStoreFindKey(store, NULL, &keyInfoCtx) != NULL) {
+    if(xmlSecKeyStoreFindKey(store, NULL, keyInfoCtx) != NULL) {
         testLog("Error: a NULL-name lookup in an empty store found a key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
 }
@@ -533,7 +535,7 @@ test_SimpleKeysStoreFindKey_byName(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyPtr key;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreFindKey: named lookup returns a duplicate of the right key");
 
@@ -567,14 +569,15 @@ test_SimpleKeysStoreFindKey_byName(void) {
         return;
     }
 
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST "alpha", &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST "alpha", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 3) ||
        (xmlSecKeyGetName(found) == NULL) ||
        (xmlStrcmp(xmlSecKeyGetName(found), BAD_CAST "alpha") != 0)) {
@@ -582,7 +585,7 @@ test_SimpleKeysStoreFindKey_byName(void) {
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
@@ -591,35 +594,35 @@ test_SimpleKeysStoreFindKey_byName(void) {
     if(xmlSecPtrListGetItem(xmlSecSimpleKeysStoreGetKeys(store), 1) == (xmlSecPtr)found) {
         testLog("Error: lookup by name returned the stored key instead of a duplicate\n");
         xmlSecKeyDestroy(found);
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST "beta", &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST "beta", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 7)) {
         testLog("Error: lookup by name 'beta' did not return the beta key\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    if(xmlSecKeyStoreFindKey(store, BAD_CAST "missing", &keyInfoCtx) != NULL) {
+    if(xmlSecKeyStoreFindKey(store, BAD_CAST "missing", keyInfoCtx) != NULL) {
         testLog("Error: lookup of a missing name found a key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
 }
@@ -629,7 +632,7 @@ test_SimpleKeysStoreFindKey_byName_isCaseSensitive(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyPtr key;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreFindKey: name lookup is case-sensitive");
 
@@ -651,35 +654,36 @@ test_SimpleKeysStoreFindKey_byName_isCaseSensitive(void) {
         return;
     }
 
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecKeyStoreFindKey(store, BAD_CAST "key", &keyInfoCtx) != NULL) {
+    if(xmlSecKeyStoreFindKey(store, BAD_CAST "key", keyInfoCtx) != NULL) {
         testLog("Error: lookup with a different case found the key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST "Key", &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST "Key", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 1)) {
         testLog("Error: lookup with the exact name did not find the key\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
 }
@@ -689,7 +693,7 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyPtr key;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreFindKey: a named hit is still filtered by key requirements");
 
@@ -711,7 +715,8 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
         return;
     }
 
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
@@ -719,41 +724,41 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     }
 
     /* the test key data is symmetric, so a public-key request must miss */
-    keyInfoCtx.keyReq.keyType = xmlSecKeyDataTypePublic;
-    if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", &keyInfoCtx) != NULL) {
+    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypePublic;
+    if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx) != NULL) {
         testLog("Error: a public-key request matched a symmetric key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
     /* a request for a different key data klass must miss as well */
-    keyInfoCtx.keyReq.keyType = xmlSecKeyDataTypeUnknown;
-    keyInfoCtx.keyReq.keyId = xmlSecKeyDataNameId;
-    if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", &keyInfoCtx) != NULL) {
+    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypeUnknown;
+    keyInfoCtx->keyReq.keyId = xmlSecKeyDataNameId;
+    if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx) != NULL) {
         testLog("Error: a KeyName request matched a test key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    keyInfoCtx.keyReq.keyId = xmlSecTestKeyDataId;
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST "sym", &keyInfoCtx);
+    keyInfoCtx->keyReq.keyId = xmlSecTestKeyDataId;
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 5)) {
         testLog("Error: a matching request did not find the key\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
 }
@@ -763,7 +768,7 @@ test_SimpleKeysStoreFindKey_nullName_returnsFirstMatch(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyPtr key;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreFindKey: a NULL name returns the first matching key");
 
@@ -795,28 +800,29 @@ test_SimpleKeysStoreFindKey_nullName_returnsFirstMatch(void) {
         return;
     }
 
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    found = xmlSecKeyStoreFindKey(store, NULL, &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, NULL, keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 11) ||
        (xmlSecKeyGetName(found) != NULL)) {
         testLog("Error: a NULL-name lookup did not return the first adopted key\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
 }
@@ -825,7 +831,7 @@ static void
 test_SimpleKeysStoreFindKey_manyKeys(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
     char name[32];
     int ii;
     int ret;
@@ -867,7 +873,8 @@ test_SimpleKeysStoreFindKey_manyKeys(void) {
         return;
     }
 
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
@@ -877,18 +884,18 @@ test_SimpleKeysStoreFindKey_manyKeys(void) {
     /* first, middle, and last entries */
     if(snprintf(name, sizeof(name), "key-%03d", 0) < 0) {
         testLog("Error: failed to build a key name\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST name, &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST name, keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 0)) {
         testLog("Error: lookup of the first key failed\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
@@ -897,18 +904,18 @@ test_SimpleKeysStoreFindKey_manyKeys(void) {
 
     if(snprintf(name, sizeof(name), "key-%03d", 50) < 0) {
         testLog("Error: failed to build a key name\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST name, &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST name, keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 50)) {
         testLog("Error: lookup of the middle key failed\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
@@ -917,25 +924,25 @@ test_SimpleKeysStoreFindKey_manyKeys(void) {
 
     if(snprintf(name, sizeof(name), "key-%03d", 99) < 0) {
         testLog("Error: failed to build a key name\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
-    found = xmlSecKeyStoreFindKey(store, BAD_CAST name, &keyInfoCtx);
+    found = xmlSecKeyStoreFindKey(store, BAD_CAST name, keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 99)) {
         testLog("Error: lookup of the last key failed\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
 }
@@ -944,7 +951,7 @@ static void
 test_SimpleKeysStoreFindKeyFromX509Data_notSupported(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyX509DataValuePtr x509Data;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("SimpleKeysStoreFindKeyFromX509Data: the simple store has no X.509 lookup");
 
@@ -965,7 +972,8 @@ test_SimpleKeysStoreFindKeyFromX509Data_notSupported(void) {
         return;
     }
     memset(x509Data, 0, sizeof(xmlSecKeyX509DataValue));
-    if(testInitKeyInfoCtx(NULL, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(NULL);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlFree(x509Data);
         xmlSecKeyStoreDestroy(store);
@@ -973,16 +981,16 @@ test_SimpleKeysStoreFindKeyFromX509Data_notSupported(void) {
         return;
     }
 
-    if(xmlSecKeyStoreFindKeyFromX509Data(store, x509Data, &keyInfoCtx) != NULL) {
+    if(xmlSecKeyStoreFindKeyFromX509Data(store, x509Data, keyInfoCtx) != NULL) {
         testLog("Error: the simple store returned a key for X.509 data\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlFree(x509Data);
         xmlSecKeyStoreDestroy(store);
         testFinishedFailure();
         return;
     }
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     xmlFree(x509Data);
     xmlSecKeyStoreDestroy(store);
     testFinishedSuccess();
@@ -999,7 +1007,7 @@ test_KeysMngr_simpleStore_findKey(void) {
     xmlSecKeyStorePtr store;
     xmlSecKeyPtr key;
     xmlSecKeyPtr found;
-    xmlSecKeyInfoCtx keyInfoCtx;
+    xmlSecKeyInfoCtxPtr keyInfoCtx;
 
     testStart("KeysMngr: a simple store adopted in the manager finds keys by name");
 
@@ -1010,7 +1018,8 @@ test_KeysMngr_simpleStore_findKey(void) {
         return;
     }
 
-    if(testInitKeyInfoCtx(mngr, &keyInfoCtx) != 0) {
+    keyInfoCtx = testInitKeyInfoCtx(mngr);
+    if(keyInfoCtx == NULL) {
         testLog("Error: failed to initialize the key info ctx\n");
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
@@ -1018,16 +1027,16 @@ test_KeysMngr_simpleStore_findKey(void) {
     }
 
     /* no store adopted yet: not an error, just no key */
-    if(xmlSecKeysMngrFindKey(mngr, BAD_CAST "alpha", &keyInfoCtx) != NULL) {
+    if(xmlSecKeysMngrFindKey(mngr, BAD_CAST "alpha", keyInfoCtx) != NULL) {
         testLog("Error: lookup without a store found a key\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
     }
     if(xmlSecKeysMngrGetKeysStore(mngr) != NULL) {
         testLog("Error: a manager without a store reported one\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
@@ -1036,7 +1045,7 @@ test_KeysMngr_simpleStore_findKey(void) {
     store = testCreateSimpleKeysStore();
     if(store == NULL) {
         testLog("Error: xmlSecKeyStoreCreate returned NULL\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
@@ -1044,14 +1053,14 @@ test_KeysMngr_simpleStore_findKey(void) {
     if(xmlSecKeysMngrAdoptKeysStore(mngr, store) != 0) {
         testLog("Error: adopting the store in the manager failed\n");
         xmlSecKeyStoreDestroy(store);
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
     }
     if(xmlSecKeysMngrGetKeysStore(mngr) != store) {
         testLog("Error: the manager does not return the adopted store\n");
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
@@ -1063,26 +1072,26 @@ test_KeysMngr_simpleStore_findKey(void) {
         if(key != NULL) {
             xmlSecKeyDestroy(key);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
     }
 
-    found = xmlSecKeysMngrFindKey(mngr, BAD_CAST "alpha", &keyInfoCtx);
+    found = xmlSecKeysMngrFindKey(mngr, BAD_CAST "alpha", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 42)) {
         testLog("Error: the manager did not find the adopted key by name\n");
         if(found != NULL) {
             xmlSecKeyDestroy(found);
         }
-        xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
         xmlSecKeysMngrDestroy(mngr);
         testFinishedFailure();
         return;
     }
     xmlSecKeyDestroy(found);
 
-    xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
     /* the manager owns the store now */
     xmlSecKeysMngrDestroy(mngr);
     testFinishedSuccess();

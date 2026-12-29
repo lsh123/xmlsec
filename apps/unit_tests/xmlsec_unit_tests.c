@@ -183,10 +183,10 @@ int main(int argc, const char **argv) {
     if (test_list() != 1) {
         success = 0;
     }
-    if (test_hash_set() != 1) {
+    if (test_hashset() != 1) {
         success = 0;
     }
-    if (test_hash_map() != 1) {
+    if (test_hashmap() != 1) {
         success = 0;
     }
     if (test_transform_helpers() != 1) {

@@ -28,7 +28,7 @@
 #include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/private/xmldsig.h>
-#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hashset.h>
 
 /******************************************************************************
  * helpers

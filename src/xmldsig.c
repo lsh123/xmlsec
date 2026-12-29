@@ -36,7 +36,7 @@
 #include <xmlsec/private/xmldsig.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
-#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hashset.h>
 
 #include "cast_helpers.h"
 #include "transform_helpers.h"

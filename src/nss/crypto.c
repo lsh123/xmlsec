@@ -91,6 +91,9 @@ xmlSecNssCryptoCheckMechanism(CK_MECHANISM_TYPE type) {
 }
 
 
+XMLSEC_CRYPTO_EXPORT xmlSecCryptoDLFunctionsPtr
+xmlSecCryptoGetFunctions_nss(void);
+
 /**
  * @brief Gets the pointer to xmlsec-nss functions table.
  * @details This one-time initialization is not protected by a lock, so a

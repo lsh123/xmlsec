@@ -5,8 +5,8 @@
  *
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-#ifndef XMLSEC_PRIVATE_HASH_MAP_H
-#define XMLSEC_PRIVATE_HASH_MAP_H
+#ifndef XMLSEC_PRIVATE_HASHMAP_H
+#define XMLSEC_PRIVATE_HASHMAP_H
 
 /* Private file warning */
 #ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
@@ -165,4 +165,4 @@ XMLSEC_EXPORT void                  xmlSecPtrHashMapFinalize          (xmlSecPtr
 }
 #endif /* __cplusplus */
 
-#endif /* XMLSEC_PRIVATE_HASH_MAP_H */
+#endif /* XMLSEC_PRIVATE_HASHMAP_H */

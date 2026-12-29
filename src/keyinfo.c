@@ -84,8 +84,8 @@ xmlSecKeyInfoCtxFindEnabledKeyDataByNode(
     xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyDataIdUnknown);
     xmlSecAssert2(nodeName != NULL, xmlSecKeyDataIdUnknown);
 
-    if(xmlSecEnabledKeyDataListIsEmpty(&keyInfoCtx->enabledKeyData) == 0) {
-        return(xmlSecEnabledKeyDataListFindByNode(&keyInfoCtx->enabledKeyData, nodeName, nodeNs, usage));
+    if(xmlSecEnabledKeyDataIsEmpty(&keyInfoCtx->enabledKeyData) == 0) {
+        return(xmlSecEnabledKeyDataFindByNode(&keyInfoCtx->enabledKeyData, nodeName, nodeNs, usage));
     } else {
         return(xmlSecKeyDataIdsFindEnabledByNode(nodeName, nodeNs, usage));
     }
@@ -103,8 +103,8 @@ xmlSecKeyInfoCtxFindEnabledKeyDataByHref(
     xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyDataIdUnknown);
     xmlSecAssert2(href != NULL, xmlSecKeyDataIdUnknown);
 
-    if(xmlSecEnabledKeyDataListIsEmpty(&keyInfoCtx->enabledKeyData) == 0) {
-        return(xmlSecEnabledKeyDataListFindByHref(&keyInfoCtx->enabledKeyData, href, usage));
+    if(xmlSecEnabledKeyDataIsEmpty(&keyInfoCtx->enabledKeyData) == 0) {
+        return(xmlSecEnabledKeyDataFindByHref(&keyInfoCtx->enabledKeyData, href, usage));
     } else {
         return(xmlSecKeyDataIdsFindEnabledByHref(href, usage));
     }
@@ -325,9 +325,9 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     keyInfoCtx->flags = XMLSEC_KEYINFO_FLAGS_DEFAULT;
     keyInfoCtx->base64LineSize = xmlSecBase64GetDefaultLineSize();
 
-    ret = xmlSecEnabledKeyDataListInitialize(&(keyInfoCtx->enabledKeyData));
+    ret = xmlSecEnabledKeyDataInitialize(&(keyInfoCtx->enabledKeyData));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListInitialize", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataInitialize", NULL);
         return(-1);
     }
     keyInfoCtx->maxKeyInfoChildren = XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_CHILDREN;
@@ -337,7 +337,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     ret = xmlSecTransformCtxInitialize(&(keyInfoCtx->retrievalMethodCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize(retrievalMethodCtx)", NULL);
-        xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
+        xmlSecEnabledKeyDataFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -347,7 +347,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize(keyInfoReferenceCtx)", NULL);
         xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
-        xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
+        xmlSecEnabledKeyDataFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -366,7 +366,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
         xmlSecInternalError("xmlSecKeyReqInitialize", NULL);
         xmlSecTransformCtxFinalize(&(keyInfoCtx->keyInfoReferenceCtx));
         xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
-        xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
+        xmlSecEnabledKeyDataFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -383,7 +383,7 @@ void
 xmlSecKeyInfoCtxFinalize(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecAssert(keyInfoCtx != NULL);
 
-    xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
+    xmlSecEnabledKeyDataFinalize(&(keyInfoCtx->enabledKeyData));
     xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
     xmlSecTransformCtxFinalize(&(keyInfoCtx->keyInfoReferenceCtx));
     xmlSecKeyReqFinalize(&(keyInfoCtx->keyReq));
@@ -543,7 +543,7 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 int
 xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyDataId dataId) {
     xmlSecAssert2(keyInfoCtx != NULL, -1);
-    return(xmlSecEnabledKeyDataListAdd(&(keyInfoCtx->enabledKeyData), dataId));
+    return(xmlSecEnabledKeyDataAdd(&(keyInfoCtx->enabledKeyData), dataId));
 }
 
 /**
@@ -593,9 +593,9 @@ xmlSecKeyInfoCtxCopyUserPref(xmlSecKeyInfoCtxPtr dst, xmlSecKeyInfoCtxPtr src) {
     dst->base64LineSize     = src->base64LineSize;
     dst->maxKeyInfoChildren = src->maxKeyInfoChildren;
 
-    ret = xmlSecEnabledKeyDataListCopy(&(dst->enabledKeyData), &(src->enabledKeyData));
+    ret = xmlSecEnabledKeyDataCopy(&(dst->enabledKeyData), &(src->enabledKeyData));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecEnabledKeyDataListCopy(enabledKeyData)", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataCopy(enabledKeyData)", NULL);
         return(-1);
     }
 
@@ -711,8 +711,8 @@ xmlSecKeyInfoCtxDebugDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 
     fprintf(output, "== flags: 0x%08x\n", keyInfoCtx->flags);
     fprintf(output, "== flags2: 0x%08x\n", keyInfoCtx->flags2);
-    if(xmlSecEnabledKeyDataListIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
-        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData));
+    if(xmlSecEnabledKeyDataIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
+        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataGetList(&(keyInfoCtx->enabledKeyData));
         xmlSecAssert(enabledKeyDataList != NULL);
 
         fprintf(output, "== enabled key data: ");
@@ -769,8 +769,8 @@ xmlSecKeyInfoCtxDebugXmlDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 
     fprintf(output, "<Flags>%08x</Flags>\n", keyInfoCtx->flags);
     fprintf(output, "<Flags2>%08x</Flags2>\n", keyInfoCtx->flags2);
-    if(xmlSecEnabledKeyDataListIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
-        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData));
+    if(xmlSecEnabledKeyDataIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
+        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataGetList(&(keyInfoCtx->enabledKeyData));
         xmlSecAssert(enabledKeyDataList != NULL);
 
         fprintf(output, "<EnabledKeyData>\n");
@@ -1137,8 +1137,8 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
         /* nothing to write */
         return(0);
     }
-    if(xmlSecEnabledKeyDataListIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
-        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData));
+    if(xmlSecEnabledKeyDataIsEmpty(&(keyInfoCtx->enabledKeyData)) == 0) {
+        xmlSecPtrListPtr enabledKeyDataList = xmlSecEnabledKeyDataGetList(&(keyInfoCtx->enabledKeyData));
         xmlSecAssert2(enabledKeyDataList != NULL, -1);
 
         ret = xmlSecKeyDataIdListFind(enabledKeyDataList, key->value->id);

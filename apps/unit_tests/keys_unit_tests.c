@@ -488,136 +488,152 @@ test_xmlSecKeyDataIdsFindEnabled_indexed_lookups(void) {
 
 /******************************************************************************
  *
- * src/keysdata.c / src/keyinfo.c: xmlSecEnabledKeyDataList and the
+ * src/keysdata.c / src/keyinfo.c: xmlSecEnabledKeyData and the
  * xmlSecKeyInfoCtxAddEnabledKeyData() / xmlSecKeyInfoCtxGetEnabledKeyData()
  * helpers keep the list and both indexes in sync
  *
  *****************************************************************************/
 static void
-test_xmlSecEnabledKeyDataList_indexed_lookups(void) {
-    xmlSecEnabledKeyDataList list;
-    xmlSecEnabledKeyDataList copy;
+test_xmlSecEnabledKeyData_indexed_lookups(void) {
+    xmlSecEnabledKeyDataPtr list;
+    xmlSecEnabledKeyDataPtr copy;
     xmlSecKeyInfoCtxPtr ctx;
     xmlSecKeyInfoCtxPtr ctxCopy;
     xmlSecKeyDataId found;
     xmlSecKeyDataId* enabledKeyDataIds;
+    xmlSecEnabledKeyData uninitialized;
 
-    testStart("xmlSecEnabledKeyDataList: list and indexes stay in sync");
+    testStart("xmlSecEnabledKeyData: list and indexes stay in sync");
 
-    memset(&list, 0, sizeof(list));
-    if(xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
+    memset(&uninitialized, 0, sizeof(uninitialized));
+    if(xmlSecEnabledKeyDataFindByNode(&uninitialized, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
             xmlSecKeyDataUsageKeyInfoNodeRead) != xmlSecKeyDataIdUnknown) {
         testLog("Error: a lookup on an uninitialized list should return xmlSecKeyDataIdUnknown\n");
         testFinishedFailure();
         return;
     }
-    if(xmlSecEnabledKeyDataListFindByHref(&list, BAD_CAST "urn:xmlsec:test:href",
+    if(xmlSecEnabledKeyDataFindByHref(&uninitialized, BAD_CAST "urn:xmlsec:test:href",
             xmlSecKeyDataUsageRetrievalMethodNode) != xmlSecKeyDataIdUnknown) {
         testLog("Error: a href lookup on an uninitialized list should return xmlSecKeyDataIdUnknown\n");
         testFinishedFailure();
         return;
     }
 
-    if(xmlSecEnabledKeyDataListInitialize(&list) < 0) {
-        testLog("Error: xmlSecEnabledKeyDataListInitialize failed\n");
+    list = xmlSecEnabledKeyDataCreate();
+    if(list == NULL) {
+        testLog("Error: xmlSecEnabledKeyDataCreate failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
+            xmlSecKeyDataUsageKeyInfoNodeRead) != xmlSecKeyDataIdUnknown) {
+        testLog("Error: a lookup on an empty list should return xmlSecKeyDataIdUnknown\n");
+        xmlSecEnabledKeyDataDestroy(list);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecEnabledKeyDataFindByHref(list, BAD_CAST "urn:xmlsec:test:href",
+            xmlSecKeyDataUsageRetrievalMethodNode) != xmlSecKeyDataIdUnknown) {
+        testLog("Error: a href lookup on an empty list should return xmlSecKeyDataIdUnknown\n");
+        xmlSecEnabledKeyDataDestroy(list);
         testFinishedFailure();
         return;
     }
 
 #define TEST_LIST_CHECK(cond, msg) do { \
         if(!(cond)) { \
-            xmlSecEnabledKeyDataListFinalize(&list); \
+            xmlSecEnabledKeyDataDestroy(list); \
             testLog("Error: %s\n", msg); \
             testFinishedFailure(); \
             return; \
         } \
     } while(0)
 
-    TEST_LIST_CHECK(xmlSecPtrListGetSize(xmlSecEnabledKeyDataListGetList(&list)) == 0,
+    TEST_LIST_CHECK(xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(list)) == 0,
         "a new list should be empty");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListAdd(&list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) == 0,
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) == 0,
         "failed to add the by-node klass");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListAdd(&list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeNoNsKlass)) == 0,
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeNoNsKlass)) == 0,
         "failed to add the no-namespace klass");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListAdd(&list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass)) == 0,
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass)) == 0,
         "failed to add the by-href klass");
     /* a second klass for the same node key: the first added keeps the index entry */
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListAdd(&list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeWriteOnlyKlass)) == 0,
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeWriteOnlyKlass)) == 0,
         "failed to add the second klass for the same node key");
-    TEST_LIST_CHECK(xmlSecPtrListGetSize(xmlSecEnabledKeyDataListGetList(&list)) == 4,
+    TEST_LIST_CHECK(xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(list)) == 4,
         "all four klasses should be in the list");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
             xmlSecKeyDataUsageKeyInfoNodeRead) == XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass),
         "by-node klass should be found by node name and namespace");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
             xmlSecKeyDataUsageKeyInfoNodeWrite) == XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass),
         "the first klass for a node key should keep the entry");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNode", NULL,
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", NULL,
             xmlSecKeyDataUsageKeyInfoNodeRead) == xmlSecKeyDataIdUnknown,
         "a namespaced klass should not be found with a NULL namespace");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNoNsNode", NULL,
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNoNsNode", NULL,
             xmlSecKeyDataUsageKeyInfoNodeRead) == XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeNoNsKlass),
         "no-namespace klass should be found with a NULL namespace");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNoNsNode", BAD_CAST "urn:xmlsec:test",
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNoNsNode", BAD_CAST "urn:xmlsec:test",
             xmlSecKeyDataUsageKeyInfoNodeRead) == xmlSecKeyDataIdUnknown,
         "no-namespace klass should not be found with a namespace");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByHref(&list, BAD_CAST "urn:xmlsec:test:href",
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByHref(list, BAD_CAST "urn:xmlsec:test:href",
             xmlSecKeyDataUsageRetrievalMethodNode) == XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass),
         "by-href klass should be found by href");
-    TEST_LIST_CHECK(xmlSecEnabledKeyDataListFindByHref(&list, BAD_CAST "urn:xmlsec:test:href",
+    TEST_LIST_CHECK(xmlSecEnabledKeyDataFindByHref(list, BAD_CAST "urn:xmlsec:test:href",
             xmlSecKeyDataUsageKeyInfoNodeRead) == xmlSecKeyDataIdUnknown,
         "by-href klass should not be found for an unsupported usage");
 
     /* copying rebuilds the indexes in the destination */
-    memset(&copy, 0, sizeof(copy));
-    if(xmlSecEnabledKeyDataListInitialize(&copy) < 0) {
-        xmlSecEnabledKeyDataListFinalize(&list);
-        testLog("Error: xmlSecEnabledKeyDataListInitialize for the copy failed\n");
+    copy = xmlSecEnabledKeyDataCreate();
+    if(copy == NULL) {
+        xmlSecEnabledKeyDataDestroy(list);
+        testLog("Error: xmlSecEnabledKeyDataCreate for the copy failed\n");
         testFinishedFailure();
         return;
     }
-    if(xmlSecEnabledKeyDataListCopy(&copy, &list) < 0) {
-        xmlSecEnabledKeyDataListFinalize(&copy);
-        xmlSecEnabledKeyDataListFinalize(&list);
-        testLog("Error: xmlSecEnabledKeyDataListCopy failed\n");
+    if(xmlSecEnabledKeyDataCopy(copy, list) < 0) {
+        xmlSecEnabledKeyDataDestroy(copy);
+        xmlSecEnabledKeyDataDestroy(list);
+        testLog("Error: xmlSecEnabledKeyDataCopy failed\n");
         testFinishedFailure();
         return;
     }
-    if((xmlSecPtrListGetSize(xmlSecEnabledKeyDataListGetList(&copy)) != 4) ||
-       (xmlSecEnabledKeyDataListFindByHref(&copy, BAD_CAST "urn:xmlsec:test:href",
+    if((xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(copy)) != 4) ||
+       (xmlSecEnabledKeyDataFindByHref(copy, BAD_CAST "urn:xmlsec:test:href",
             xmlSecKeyDataUsageRetrievalMethodNode) != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass))) {
         testLog("Error: the copied list should hold all klasses and find them by href\n");
-        xmlSecEnabledKeyDataListFinalize(&copy);
-        xmlSecEnabledKeyDataListFinalize(&list);
+        xmlSecEnabledKeyDataDestroy(copy);
+        xmlSecEnabledKeyDataDestroy(list);
         testFinishedFailure();
         return;
     }
-    xmlSecEnabledKeyDataListFinalize(&copy);
+    xmlSecEnabledKeyDataDestroy(copy);
 
     /* emptying clears the list and the indexes, but the list stays usable */
-    if(xmlSecEnabledKeyDataListClear(&list) < 0) {
-        xmlSecEnabledKeyDataListFinalize(&list);
-        testLog("Error: xmlSecEnabledKeyDataListClear failed\n");
+    if(xmlSecEnabledKeyDataClear(list) < 0) {
+        xmlSecEnabledKeyDataDestroy(list);
+        testLog("Error: xmlSecEnabledKeyDataClear failed\n");
         testFinishedFailure();
         return;
     }
-    if((xmlSecPtrListGetSize(xmlSecEnabledKeyDataListGetList(&list)) != 0) ||
-       (xmlSecEnabledKeyDataListFindByNode(&list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
+    if((xmlSecPtrListGetSize(xmlSecEnabledKeyDataGetList(list)) != 0) ||
+       (xmlSecEnabledKeyDataFindByNode(list, BAD_CAST "TestEnabledNode", BAD_CAST "urn:xmlsec:test",
             xmlSecKeyDataUsageKeyInfoNodeRead) != xmlSecKeyDataIdUnknown)) {
         testLog("Error: an emptied list should hold no klasses and find none\n");
-        xmlSecEnabledKeyDataListFinalize(&list);
+        xmlSecEnabledKeyDataDestroy(list);
         testFinishedFailure();
         return;
     }
-    if(xmlSecEnabledKeyDataListAdd(&list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass)) < 0) {
-        xmlSecEnabledKeyDataListFinalize(&list);
+    if(xmlSecEnabledKeyDataAdd(list, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass)) < 0) {
+        xmlSecEnabledKeyDataDestroy(list);
         testLog("Error: failed to re-add a klass after emptying\n");
         testFinishedFailure();
         return;
     }
-    found = xmlSecEnabledKeyDataListFindByHref(&list, BAD_CAST "urn:xmlsec:test:href",
+    found = xmlSecEnabledKeyDataFindByHref(list, BAD_CAST "urn:xmlsec:test:href",
         xmlSecKeyDataUsageRetrievalMethodNode);
-    xmlSecEnabledKeyDataListFinalize(&list);
+    xmlSecEnabledKeyDataDestroy(list);
     if(found != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByHrefKlass)) {
         testLog("Error: a klass re-added after emptying should be found by href\n");
         testFinishedFailure();
@@ -801,7 +817,7 @@ test_keysdata(void) {
     test_xmlSecKeyDataXmlRead_nullKeyInfoCtx_rejected();
     test_xmlSecKeyDataXmlWrite_nullKeyInfoCtx_rejected();
     test_xmlSecKeyDataIdsFindEnabled_indexed_lookups();
-    test_xmlSecEnabledKeyDataList_indexed_lookups();
+    test_xmlSecEnabledKeyData_indexed_lookups();
 
     if(testGroupFinished() != 1) { success = 0; }
 

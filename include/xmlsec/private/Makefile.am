@@ -7,8 +7,8 @@ xmlsecprivateinc_HEADERS = \
 	bn.h \
 	buffer.h \
 	dl.h \
-	hash_map.h \
-	hash_set.h \
+	hashmap.h \
+	hashset.h \
 	keydata.h \
 	keyinfo.h \
 	keymngr.h \

@@ -22,7 +22,6 @@
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/list.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -83,18 +82,11 @@ XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecGnuTLSKeyDataRawX509CertGetKlass  
         xmlSecGnuTLSX509StoreGetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataStoreId xmlSecGnuTLSX509StoreGetKlass         (void);
 
-XMLSEC_CRYPTO_EXPORT gnutls_x509_crt_t  xmlSecGnuTLSX509StoreVerify     (xmlSecKeyDataStorePtr store,
-                                                                          xmlSecPtrListPtr certs,
-                                                                          xmlSecPtrListPtr crls,
-                                                                          xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreAdoptCert  (xmlSecKeyDataStorePtr store,
-                                                                         gnutls_x509_crt_t cert,
-                                                                         xmlSecKeyDataType type);
-XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreVerifyCrl  (xmlSecKeyDataStorePtr store,
-                                                                         gnutls_x509_crl_t crl,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreAdoptCrl   (xmlSecKeyDataStorePtr store,
-                                                                         gnutls_x509_crl_t crl);
+XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreAdoptCert          (xmlSecKeyDataStorePtr store,
+                                                                                 gnutls_x509_crt_t cert,
+                                                                                 xmlSecKeyDataType type);
+XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreAdoptCrl           (xmlSecKeyDataStorePtr store,
+                                                                                 gnutls_x509_crl_t crl);
 
 
 #ifdef __cplusplus

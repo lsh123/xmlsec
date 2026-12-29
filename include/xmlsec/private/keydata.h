@@ -26,7 +26,7 @@ extern "C" {
 
 /******************************************************************************
  *
- * xmlSecEnabledKeyDataList
+ * xmlSecEnabledKeyData
  *
  *****************************************************************************/
 /**
@@ -36,32 +36,34 @@ extern "C" {
  * one by href and one by the (dataNodeName, dataNodeNs) pair. The list is
  * authoritative; the indexes only speed up lookups and must be kept in
  * sync with it, so entries should be added, removed, emptied and copied
- * through the xmlSecEnabledKeyDataList* functions below instead of
+ * through the xmlSecEnabledKeyData* functions below instead of
  * touching the list directly.
  */
-typedef struct _xmlSecEnabledKeyDataList       xmlSecEnabledKeyDataList;
-typedef struct _xmlSecEnabledKeyDataList       *xmlSecEnabledKeyDataListPtr;
+typedef struct _xmlSecEnabledKeyData       xmlSecEnabledKeyData;
+typedef struct _xmlSecEnabledKeyData       *xmlSecEnabledKeyDataPtr;
 
-struct _xmlSecEnabledKeyDataList {
+struct _xmlSecEnabledKeyData {
     xmlSecPtrList          list;  /**< the enabled key data klasses, in addition order. */
     xmlHashTablePtr        byHref;  /**< klasses indexed by href; NULL until initialized. */
     xmlHashTablePtr        byNode;  /**< klasses indexed by (dataNodeName, dataNodeNs); NULL until initialized. */
 };
 
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataListInitialize(xmlSecEnabledKeyDataListPtr list);
-XMLSEC_EXPORT void              xmlSecEnabledKeyDataListFinalize  (xmlSecEnabledKeyDataListPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataListAdd       (xmlSecEnabledKeyDataListPtr list,
+XMLSEC_EXPORT xmlSecEnabledKeyDataPtr xmlSecEnabledKeyDataCreate (void);
+XMLSEC_EXPORT void              xmlSecEnabledKeyDataDestroy (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataInitialize(xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT void              xmlSecEnabledKeyDataFinalize  (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataAdd       (xmlSecEnabledKeyDataPtr list,
                                                                     xmlSecKeyDataId dataId);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataListClear     (xmlSecEnabledKeyDataListPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataListIsEmpty   (xmlSecEnabledKeyDataListPtr list);
-XMLSEC_EXPORT int               xmlSecEnabledKeyDataListCopy      (xmlSecEnabledKeyDataListPtr dst,
-                                                                    xmlSecEnabledKeyDataListPtr src);
-XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecEnabledKeyDataListGetList   (xmlSecEnabledKeyDataListPtr list);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataListFindByNode(xmlSecEnabledKeyDataListPtr list,
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataClear     (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataIsEmpty   (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT int               xmlSecEnabledKeyDataCopy      (xmlSecEnabledKeyDataPtr dst,
+                                                                    xmlSecEnabledKeyDataPtr src);
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecEnabledKeyDataGetList   (xmlSecEnabledKeyDataPtr list);
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataFindByNode(xmlSecEnabledKeyDataPtr list,
                                                                     const xmlChar* nodeName,
                                                                     const xmlChar* nodeNs,
                                                                     xmlSecKeyDataUsage usage);
-XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataListFindByHref(xmlSecEnabledKeyDataListPtr list,
+XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataFindByHref(xmlSecEnabledKeyDataPtr list,
                                                                     const xmlChar* href,
                                                                     xmlSecKeyDataUsage usage);
 

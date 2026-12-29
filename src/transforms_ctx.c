@@ -17,7 +17,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/private/buffer.h>
-#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/hashset.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/private/keydata.h>

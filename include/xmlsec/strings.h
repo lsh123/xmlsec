@@ -25,7 +25,7 @@
 
 #include <libxml/tree.h>
 
-#include <xmlsec/exports.h>
+#include <xmlsec/platforms.h>
 
 #ifdef __cplusplus
 extern "C" {

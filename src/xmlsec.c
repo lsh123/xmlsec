@@ -133,6 +133,11 @@ xmlSecGetDefaultCrypto(void) {
 
 /**
  * @brief Checks if the loaded xmlsec library version could be used.
+ * @details The major version number must always match exactly. In the
+ * xmlSecCheckVersionExactMatch mode, the minor and subminor version numbers
+ * must match exactly as well. In the xmlSecCheckVersionABICompatible mode,
+ * the minor version number must match exactly and the subminor version number
+ * of the loaded library must be greater than or equal to the required one.
  * @param major the major version number.
  * @param minor the minor version number.
  * @param subminor the subminor version number.
@@ -143,6 +148,10 @@ xmlSecGetDefaultCrypto(void) {
  */
 int
 xmlSecCheckVersionExt(int major, int minor, int subminor, xmlSecCheckVersionMode mode) {
+    xmlSecAssert2(major > 0, 0);
+    xmlSecAssert2(minor >= 0, 0);
+    xmlSecAssert2(subminor >= 0, 0);
+
     /* we always want to have a match for major version number */
     if(major != XMLSEC_VERSION_MAJOR) {
         xmlSecOtherError3(XMLSEC_ERRORS_R_INVALID_VERSION, NULL,
@@ -153,10 +162,17 @@ xmlSecCheckVersionExt(int major, int minor, int subminor, xmlSecCheckVersionMode
 
     switch(mode) {
     case xmlSecCheckVersionExactMatch:
-    case xmlSecCheckVersionABICompatible:
         if((minor != XMLSEC_VERSION_MINOR) || (subminor != XMLSEC_VERSION_SUBMINOR)) {
             xmlSecOtherError5(XMLSEC_ERRORS_R_INVALID_VERSION, NULL,
                     "mode=exact;library minor version=%d;required minor version=%d;library subminor version=%d;required subminor version=%d",
+                    XMLSEC_VERSION_MINOR, minor, XMLSEC_VERSION_SUBMINOR, subminor);
+            return(0);
+        }
+        break;
+    case xmlSecCheckVersionABICompatible:
+        if((minor != XMLSEC_VERSION_MINOR) || (subminor > XMLSEC_VERSION_SUBMINOR)) {
+            xmlSecOtherError5(XMLSEC_ERRORS_R_INVALID_VERSION, NULL,
+                    "mode=abi compatible;library minor version=%d;required minor version=%d;library subminor version=%d;required subminor version=%d",
                     XMLSEC_VERSION_MINOR, minor, XMLSEC_VERSION_SUBMINOR, subminor);
             return(0);
         }

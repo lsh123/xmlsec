@@ -17,7 +17,7 @@
 
 #include "globals.h"
 
-#include <xmlsec/exports.h>
+#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/private/bn.h>
 

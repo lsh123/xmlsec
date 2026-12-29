@@ -115,7 +115,7 @@ test_xmlSecCheckVersionExt_abi_mismatch_minor_lower(void) {
 }
 
 static void
-test_xmlSecCheckVersionExt_abi_mismatch_subminor_lower(void) {
+test_xmlSecCheckVersionExt_abi_lower_subminor(void) {
     testStart("xmlSecCheckVersionExt ABI compatible (lower subminor)");
 
     if(XMLSEC_VERSION_SUBMINOR == 0) {
@@ -124,9 +124,11 @@ test_xmlSecCheckVersionExt_abi_mismatch_subminor_lower(void) {
         return;
     }
 
+    /* the library subminor version must be greater than or equal to the
+     * required one, so a lower required subminor version is accepted */
     if(xmlSecCheckVersionExt(XMLSEC_VERSION_MAJOR, XMLSEC_VERSION_MINOR,
-            XMLSEC_VERSION_SUBMINOR - 1, xmlSecCheckVersionABICompatible) != 0) {
-        testLog("Error: ABI-compatible check with a lower subminor version should return 0\n");
+            XMLSEC_VERSION_SUBMINOR - 1, xmlSecCheckVersionABICompatible) != 1) {
+        testLog("Error: ABI-compatible check with a lower subminor version should return 1\n");
         testFinishedFailure();
         return;
     }
@@ -504,7 +506,7 @@ test_xmlsec(void) {
     test_xmlSecCheckVersionExt_major_mismatch();
     test_xmlSecCheckVersionExt_invalid_mode();
     test_xmlSecCheckVersionExt_abi_mismatch_minor_lower();
-    test_xmlSecCheckVersionExt_abi_mismatch_subminor_lower();
+    test_xmlSecCheckVersionExt_abi_lower_subminor();
     test_xmlSecCheckVersionExt_abi_higher_minor();
     test_xmlSecCheckVersionExt_abi_higher_subminor();
     test_xmlSecCheckVersionExt_exact_mismatch_minor_lower();

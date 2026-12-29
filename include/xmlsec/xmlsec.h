@@ -19,7 +19,7 @@
 #include <stddef.h>
 
 #include <xmlsec/version.h>
-#include <xmlsec/exports.h>
+#include <xmlsec/platforms.h>
 #include <xmlsec/strings.h>
 
 #ifdef __cplusplus
@@ -227,7 +227,9 @@ XMLSEC_EXPORT int                               xmlSecCryptoDLLoadLibrary   (con
  */
 typedef enum {
     xmlSecCheckVersionExactMatch = 0,  /**< the version should match exactly. */
-    xmlSecCheckVersionABICompatible  /**< the version should be ABI compatible. */
+    xmlSecCheckVersionABICompatible    /**< the major and minor versions should match exactly and the
+                                        *   library subminor version should be greater than or equal
+                                        *   to the required one. */
 } xmlSecCheckVersionMode;
 
 XMLSEC_EXPORT int                               xmlSecCheckVersionExt   (int major,

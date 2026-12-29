@@ -722,7 +722,7 @@ xmlSecIOFileOpen(char const* filename) {
     /* Note: the secure CRT functions (_wfopen_s()/fopen_s() and
      * errno_t) are available on MSVC and MinGW only: Cygwin's libc does not
      * implement the Microsoft/Annex-K secure CRT, so Cygwin builds (for which
-     * XMLSEC_WINDOWS is also defined, see include/xmlsec/exports.h) fall
+     * XMLSEC_WINDOWS is also defined, see include/xmlsec/platforms.h) fall
      * through to the plain fopen() branch below */
 #if defined(XMLSEC_WINDOWS) && defined(UNICODE) && !defined(__CYGWIN__)
     {

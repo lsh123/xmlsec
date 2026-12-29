@@ -15,7 +15,7 @@
  * @{
  */
 
-#include <xmlsec/exports.h>
+#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 
 #ifdef __cplusplus
@@ -376,24 +376,13 @@ typedef void (*xmlSecErrorsCallback)                            (const char* fil
                                                                  int reason,
                                                                  const char* msg);
 
-#ifdef __GNUC__
-/**
- * @brief Printf-style format-string attribute for xmlSecError() (GCC/Clang only).
- * @details Printf-style format-string attribute for the xmlSecError() function (GCC/Clang only; empty on other compilers).
- */
-#define XMLSEC_ERRORS_PRINTF_ATTRIBUTE          __attribute__ ((format (printf, 7, 8)))
-#else /* __GNUC__ */
-#define XMLSEC_ERRORS_PRINTF_ATTRIBUTE
-#endif /* __GNUC__ */
-
 XMLSEC_EXPORT void              xmlSecError                     (const char* file,
                                                                  int line,
                                                                  const char* func,
                                                                  const char* errorObject,
                                                                  const char* errorSubject,
                                                                  int reason,
-                                                                 const char* msg, ...) XMLSEC_ERRORS_PRINTF_ATTRIBUTE;
-
+                                                                 const char* msg, ...) XMLSEC_PRINTF_ATTRIBUTE(7, 8);
 
 /* error callback */
 XMLSEC_EXPORT void              xmlSecErrorsSetCallback         (xmlSecErrorsCallback callback);

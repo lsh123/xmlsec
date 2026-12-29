@@ -21,32 +21,6 @@
 extern "C" {
 #endif /* __cplusplus */
 
-#if !defined(XMLSEC_FUNCTION)
-
-/* __FUNCTION__ is supported by MSVC; the version guard is conservative. */
-#if defined(_MSC_VER) && (_MSC_VER >= 1300)
-#define XMLSEC_FUNCTION __FUNCTION__
-
-/* and for GCC too */
-#elif defined(__GNUC__)
-/** @brief The current function name (compiler-specific).
- * @details This macro expands to the name of the current function as a string.
- */
-#define XMLSEC_FUNCTION __func__
-
-/* fallback: empty string for other compilers */
-#else
-#define XMLSEC_FUNCTION  ""
-#endif
-
-#endif /*!defined(XMLSEC_FUNCTION) */
-
-/**
- * @brief The current function name (compiler-specific).
- * DEPRECATED. Use #XMLSEC_FUNCTION instead.
- */
-#define __XMLSEC_FUNCTION__                     XMLSEC_FUNCTION
-
 /**
  * @brief The macro specifying the error location (file, line, function) for xmlSecError().
  * @details The macro that specifies the location (file, line and function) for the xmlSecError() function.

@@ -5,10 +5,10 @@ between the 1.3.14 headers and the current 1.4 development headers.
 
 Many declarations were moved to different headers (including
 `include/xmlsec/private/` and backend `private/` headers). The top-level
-headers `base64.h`, `bn.h`, `dl.h`, `list.h`, `membuf.h`, `nodeset.h`,
-`private.h`, and `x509.h` no longer exist in `include/xmlsec/`; their
-declarations moved to `xmlsec/private/` headers or to other headers (for
-example, the declarations from `membuf.h` are now in `transforms.h` and
+headers `base64.h`, `bn.h`, `dl.h`, `export.h`, `list.h`, `membuf.h`,
+`nodeset.h`, `private.h`, and `x509.h` no longer exist in `include/xmlsec/`;
+their declarations moved to `xmlsec/private/` headers or to other headers
+(for example, the declarations from `membuf.h` are now in `transforms.h` and
 `private/transforms.h`).
 
 Bumped the minimum supported versions:
@@ -134,6 +134,7 @@ The string values are unchanged, but the following compatibility issues apply:
 | `xmlSecPtrListKlassGetName` | `xmlSecPtrListIdGetName` |
 | `xmlSecTransformKlassGetName` | `xmlSecTransformIdGetName` |
 
-### Previously deprecated macros were removed
 
-Several previously deprecated macros were removed.
+### Several internal and previously deprecated macros were removed
+
+Several internal (e.g. `XMLSEC_EXPORT_VAR`) and previously deprecated macros were removed.

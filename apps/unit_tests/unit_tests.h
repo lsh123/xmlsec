@@ -31,11 +31,7 @@ int testGroupFinished(void);
 void testStart(const char * name);
 void testFinishedSuccess(void);
 void testFinishedFailure(void);
-#ifdef __GNUC__
-void testLog(const char * fmt, ...) __attribute__ ((format (printf, 1, 2)));
-#else /* __GNUC__ */
-void testLog(const char * fmt, ...);
-#endif /* __GNUC__ */
+void testLog(const char * fmt, ...) XMLSEC_PRINTF_ATTRIBUTE(1, 2);
 
 /* the error callback installed by the framework in main(); per-module tests
  * may temporarily replace it and restore it with this function */

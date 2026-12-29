@@ -6,15 +6,15 @@
  * Copyright (C) 2003-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  * Copyright (c) 2003 America Online, Inc.  All rights reserved.
  */
-#ifndef XMLSEC_NSS_PRIVATE_PKIKEYS_H
-#define XMLSEC_NSS_PRIVATE_PKIKEYS_H
+#ifndef XMLSEC_NSS_PKIKEYS_H
+#define XMLSEC_NSS_PKIKEYS_H
 
-/* Private file warning */
-#ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
-#ifndef XMLSEC_PRIVATE
-#pragma message("This file contains private xmlsec definitions and should not be used outside xmlsec or xmlsec-nss libraries. The API in this file is unstable and subject to change without notice.")
-#endif /* XMLSEC_PRIVATE */
-#endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
+/**
+ * @defgroup xmlsec_nss_pkikeys NSS PKI Keys
+ * @ingroup xmlsec_nss
+ * @brief PKI key-data handling for the NSS back-end.
+ * @{
+ */
 
 #include <nspr.h>
 #include <nss.h>
@@ -36,11 +36,11 @@ XMLSEC_CRYPTO_EXPORT SECKEYPrivateKey * xmlSecNssPKIKeyDataGetPrivKey   (xmlSecK
 
 XMLSEC_CRYPTO_EXPORT KeyType            xmlSecNssPKIKeyDataGetKeyType   (xmlSecKeyDataPtr data);
 
-XMLSEC_CRYPTO_EXPORT int                xmlSecNssPKIKeyDataDuplicate    (xmlSecKeyDataPtr dst,
-                                                                         xmlSecKeyDataPtr src);
 
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
 
-#endif /* XMLSEC_NSS_PRIVATE_PKIKEYS_H */
+/** @} */ /* xmlsec_nss_pkikeys */
+
+#endif /* XMLSEC_NSS_PKIKEYS_H */

@@ -31,8 +31,10 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/strings.h>
+
 #include <xmlsec/mscng/crypto.h>
-#include <xmlsec/mscng/private/certkeys.h>
+#include <xmlsec/mscng/certkeys.h>
+
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/transforms.h>

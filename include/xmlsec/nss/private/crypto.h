@@ -44,10 +44,19 @@ XMLSEC_CRYPTO_EXPORT void               xmlSecNssErrorsDefaultCallback  (const c
 
 XMLSEC_CRYPTO_EXPORT PK11SlotInfo *     xmlSecNssGetInternalKeySlot     (void);
 
+XMLSEC_CRYPTO_EXPORT int                xmlSecNssPKIKeyDataDuplicate    (xmlSecKeyDataPtr dst,
+                                                                         xmlSecKeyDataPtr src);
 
 #ifndef XMLSEC_NO_X509
 
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataPtr   xmlSecNssX509CertGetKey         (CERTCertificate* cert);
+
+XMLSEC_CRYPTO_EXPORT CERTCertificate*   xmlSecNssKeyDataX509GetCert             (xmlSecKeyDataPtr data,
+                                                                                 xmlSecSize pos);
+XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecNssKeyDataX509GetCertsSize        (xmlSecKeyDataPtr data);
+XMLSEC_CRYPTO_EXPORT CERTSignedCrl*     xmlSecNssKeyDataX509GetCrl              (xmlSecKeyDataPtr data,
+                                                                                 xmlSecSize pos);
+XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecNssKeyDataX509GetCrlsSize         (xmlSecKeyDataPtr data);
 
 /******************************************************************************
  *

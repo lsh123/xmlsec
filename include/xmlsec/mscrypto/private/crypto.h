@@ -56,8 +56,8 @@ XMLSEC_CRYPTO_EXPORT void               xmlSecMSCryptoErrorsDefaultCallback (con
  * behavior. */
 XMLSEC_CRYPTO_EXPORT LPCTSTR    xmlSecMSCryptoAppGetCertStoreName               (void);
 
-XMLSEC_CRYPTO_EXPORT HCRYPTKEY          xmlSecMSCryptoKeyDataGetDecryptKey (xmlSecKeyDataPtr data);
-XMLSEC_CRYPTO_EXPORT PCCERT_CONTEXT     xmlSecMSCryptoCertDup           (PCCERT_CONTEXT pCert);
+XMLSEC_CRYPTO_EXPORT HCRYPTKEY          xmlSecMSCryptoKeyDataGetDecryptKey      (xmlSecKeyDataPtr data);
+XMLSEC_CRYPTO_EXPORT PCCERT_CONTEXT     xmlSecMSCryptoCertDup                   (PCCERT_CONTEXT pCert);
 
 XMLSEC_CRYPTO_EXPORT HCRYPTPROV           xmlSecMSCryptoKeyDataGetMSCryptoProvider    (xmlSecKeyDataPtr data);
 XMLSEC_CRYPTO_EXPORT DWORD                xmlSecMSCryptoKeyDataGetMSCryptoKeySpec     (xmlSecKeyDataPtr data);
@@ -65,12 +65,12 @@ XMLSEC_CRYPTO_EXPORT PCRYPT_KEY_PROV_INFO xmlSecMSCryptoKeyDataGetMSCryptoProvid
 
 #ifndef XMLSEC_NO_X509
 
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED xmlSecSize         xmlSecMSCryptoKeyDataX509GetCertsSize (xmlSecKeyDataPtr data);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED PCCERT_CONTEXT     xmlSecMSCryptoKeyDataX509GetCert      (xmlSecKeyDataPtr data,
-                                                                                                 xmlSecSize pos);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED xmlSecSize         xmlSecMSCryptoKeyDataX509GetCrlsSize  (xmlSecKeyDataPtr data);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED PCCRL_CONTEXT      xmlSecMSCryptoKeyDataX509GetCrl       (xmlSecKeyDataPtr data,
-                                                                                                 xmlSecSize pos);
+XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecMSCryptoKeyDataX509GetCertsSize   (xmlSecKeyDataPtr data);
+XMLSEC_CRYPTO_EXPORT PCCERT_CONTEXT     xmlSecMSCryptoKeyDataX509GetCert        (xmlSecKeyDataPtr data,
+                                                                                 xmlSecSize pos);
+XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecMSCryptoKeyDataX509GetCrlsSize    (xmlSecKeyDataPtr data);
+XMLSEC_CRYPTO_EXPORT PCCRL_CONTEXT      xmlSecMSCryptoKeyDataX509GetCrl         (xmlSecKeyDataPtr data,
+                                                                                 xmlSecSize pos);
 #endif /* XMLSEC_NO_X509 */
 
 #ifdef __cplusplus

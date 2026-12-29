@@ -42,15 +42,9 @@ XMLSEC_CRYPTO_EXPORT int                xmlSecNssKeyDataX509AdoptKeyCert        
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecNssKeyDataX509AdoptCert           (xmlSecKeyDataPtr data,
                                                                                  CERTCertificate* cert);
-XMLSEC_CRYPTO_EXPORT CERTCertificate*   xmlSecNssKeyDataX509GetCert             (xmlSecKeyDataPtr data,
-                                                                                 xmlSecSize pos);
-XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecNssKeyDataX509GetCertsSize        (xmlSecKeyDataPtr data);
 
 XMLSEC_CRYPTO_EXPORT int                xmlSecNssKeyDataX509AdoptCrl            (xmlSecKeyDataPtr data,
                                                                                  CERTSignedCrl* crl);
-XMLSEC_CRYPTO_EXPORT CERTSignedCrl*     xmlSecNssKeyDataX509GetCrl              (xmlSecKeyDataPtr data,
-                                                                                 xmlSecSize pos);
-XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecNssKeyDataX509GetCrlsSize         (xmlSecKeyDataPtr data);
 
 
 /**

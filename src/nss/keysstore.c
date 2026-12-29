@@ -35,7 +35,7 @@
 #include <xmlsec/nss/keysstore.h>
 #include <xmlsec/nss/x509.h>
 
-#include <xmlsec/nss/private/pkikeys.h>
+#include <xmlsec/nss/pkikeys.h>
 
 #include "private.h"
 #include "../cast_helpers.h"

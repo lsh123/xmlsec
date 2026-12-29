@@ -6,7 +6,10 @@
  * Copyright (C) 2003-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  * Copyright (c) 2003 America Online, Inc.  All rights reserved.
  */
-
+/**
+ * @addtogroup xmlsec_nss_pkikeys
+ * @brief Private/public keys implementation for NSS.
+ */
 #include "globals.h"
 
 #include <string.h>
@@ -26,7 +29,9 @@
 #include <xmlsec/private/keydata.h>
 
 #include <xmlsec/nss/crypto.h>
-#include <xmlsec/nss/private/pkikeys.h>
+#include <xmlsec/nss/pkikeys.h>
+
+#include <xmlsec/nss/private/crypto.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

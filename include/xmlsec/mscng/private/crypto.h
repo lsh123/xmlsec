@@ -16,6 +16,7 @@
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/mscng/crypto.h>
+#include <xmlsec/mscng/certkeys.h>
 #ifndef XMLSEC_NO_X509
 #include <xmlsec/mscng/x509.h>
 #endif /* XMLSEC_NO_X509 */
@@ -51,6 +52,15 @@ XMLSEC_CRYPTO_EXPORT LPCTSTR    xmlSecMSCngAppGetLocalMachineCertStoreName(void)
  */
 #define xmlSecMSCngAppGetCertStoreName  xmlSecMSCngAppGetLocalMachineCertStoreName
 
+
+/**
+ * @brief Deprecated alias for xmlSecMSCngKeyDataGetPubkey.
+ */
+#define xmlSecMSCngKeyDataGetPubKey  xmlSecMSCngKeyDataGetPubkey
+/**
+ * @brief Deprecated alias for xmlSecMSCngKeyDataGetPrivkey.
+ */
+#define xmlSecMSCngKeyDataGetPrivKey  xmlSecMSCngKeyDataGetPrivkey
 
 #ifndef XMLSEC_NO_X509
 

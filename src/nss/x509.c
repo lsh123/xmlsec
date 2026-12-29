@@ -42,7 +42,7 @@
 #include <xmlsec/private/xmltree.h>
 
 #include <xmlsec/nss/private/crypto.h>
-#include <xmlsec/nss/private/pkikeys.h>
+#include <xmlsec/nss/pkikeys.h>
 
 #include "../cast_helpers.h"
 #include "../x509_helpers.h"

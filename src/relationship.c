@@ -356,6 +356,17 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
     }
 
     for(; cur; cur = cur->next) {
+        /*
+         * A DTD is not markup content: LibXML2 stores it as an xmlDtd whose fields at
+         * the xmlNode offsets the serializer reads (eg ns, nsDef, properties) hold hash
+         * table pointers, and its children are declaration nodes with yet another
+         * layout. Serializing or walking into it reads from invalid addresses (crash)
+         * or emits spurious elements that make the output non-well-formed. Skip it.
+         */
+        if(cur->type == XML_DTD_NODE) {
+            continue;
+        }
+
         if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
             if(xmlListInsert(list, cur) != 0) {
                 xmlSecXmlError("xmlListInsert", xmlSecTransformGetName(transform));
@@ -513,6 +524,17 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
     xmlSecAssert2(transform != NULL, -1);
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(cur != NULL, -1);
+
+    /*
+     * Only element nodes are serialized: text, comment, PI and DTD nodes are skipped
+     * (step 3). In particular, LibXML2 stores a DTD as an xmlDtd whose fields at the
+     * xmlNode offsets read below (eg ns, nsDef, properties) hold hash table pointers,
+     * so walking or serializing it reads from invalid addresses.
+     */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
+    }
+
     xmlSecAssert2(cur->name != NULL, -1);
     xmlSecAssert2(depth >= 0, -1);
 

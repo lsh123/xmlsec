@@ -338,6 +338,11 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
 
     xmlSecAssert2(cur != NULL, NULL);
 
+    /* only element nodes and attributes have -> ns */
+    if((cur->type != XML_ELEMENT_NODE) && (cur->type != XML_ATTRIBUTE_NODE)) {
+        return(NULL);
+    }
+
     /* do we have a namespace in the node? */
     if(cur->ns != NULL) {
         return(cur->ns->href);

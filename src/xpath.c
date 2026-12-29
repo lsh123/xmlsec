@@ -168,6 +168,11 @@ xmlSecXPathDataRegisterNamespaces(xmlSecXPathDataPtr data, xmlNodePtr node) {
 
     /* register namespaces */
     for(cur = node; cur != NULL; cur = cur->parent) {
+        /* only element nodes have nsDef */
+        if(cur->type != XML_ELEMENT_NODE) {
+            continue;
+        }
+
         for(ns = cur->nsDef; ns != NULL; ns = ns->next) {
             /* check that we have no other namespace with same prefix already */
             if((ns->prefix != NULL) && (xmlXPathNsLookup(data->ctx, ns->prefix) == NULL)){

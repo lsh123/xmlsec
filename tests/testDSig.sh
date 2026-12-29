@@ -380,6 +380,22 @@ execDSigTest $res_success \
     "--enabled-reference-uris any $priv_key_option $topfolder/keys/rsakey$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
 
+# Relationship transform: the input has a DOCTYPE with internal declarations. The Relationships
+# part is parsed by the library itself (eg from the base64 content of an Object), so a DOCTYPE
+# that the application's parser never sees can reach the transform. LibXML2 stores the DTD as an
+# xmlDtd, not an xmlNode: at the offsets of the fields the serializer reads (eg nsDef and
+# properties) the structure holds hash table pointers, which were followed as lists of namespaces
+# and attributes, reading from invalid addresses (crash) or emitting spurious elements that make
+# the output non-well-formed. The DTD is not markup content and must be skipped.
+execDSigTest $res_success \
+    "aleksey-xmldsig-01" \
+    "enveloping-sha256-rsa-sha256-relationship-dtd" \
+    "sha256 rsa-sha256 relationship" \
+    "rsa x509" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
+    "--enabled-reference-uris any $priv_key_option $topfolder/keys/rsakey$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha384-rsa-sha384" \

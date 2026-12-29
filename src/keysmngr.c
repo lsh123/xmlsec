@@ -24,9 +24,11 @@
 #include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include "cast_helpers.h"
 

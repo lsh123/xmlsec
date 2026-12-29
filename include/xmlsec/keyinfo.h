@@ -16,9 +16,6 @@
  */
 
 #include <stdio.h>
-#ifndef XMLSEC_NO_X509
-#include <time.h>
-#endif /* XMLSEC_NO_X509 */
 
 #include <libxml/tree.h>
 
@@ -26,23 +23,10 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/transform_ctx.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-/******************************************************************************
- *
- * High-level functions
- *
- *****************************************************************************/
-XMLSEC_EXPORT int               xmlSecKeyInfoNodeRead           (xmlNodePtr keyInfoNode,
-                                                                 xmlSecKeyPtr key,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int               xmlSecKeyInfoNodeWrite          (xmlNodePtr keyInfoNode,
-                                                                 xmlSecKeyPtr key,
-                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
 
 /**
  * @brief The KeyInfo context operation mode.
@@ -191,118 +175,21 @@ typedef enum {
 #define XMLSEC_KEYINFO_FLAGS_DEFAULT                            (XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF)
 #endif /* !defined(XMLSEC_KEYINFO_FLAGS_DEFAULT) */
 
+XMLSEC_EXPORT xmlSecKeyInfoCtxPtr       xmlSecKeyInfoCtxCreate              (xmlSecKeysMngrPtr keysMngr);
+XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDestroy             (xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT void                      xmlSecKeyInfoCtxReset               (xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT int                       xmlSecKeyInfoCtxCopyUserPref        (xmlSecKeyInfoCtxPtr dst,
+                                                                             xmlSecKeyInfoCtxPtr src);
 
-/**
- * @brief The <dsig:KeyInfo /> reading or writing context.
- */
-struct _xmlSecKeyInfoCtx {
-    void*                               userData;  /**< the pointer to user data (xmlsec and xmlsec-crypto never touch this). */
-    unsigned int                        flags;  /**< the bit mask for flags that control processing. */
-    unsigned int                        flags2;  /**< reserved for future. */
-    xmlSecKeysMngrPtr                   keysMngr;  /**< the pointer to current keys manager. */
-    xmlSecKeyInfoMode                   mode;  /**< do we read or write <dsig:KeyInfo /> element. */
-    xmlSecEnabledKeyDataList            enabledKeyData;  /**< the enabled #xmlSecKeyDataId klasses with their href and node lookup indexes (if empty then all data ids are enabled). */
-    int                                 base64LineSize;  /**< the maximum column size for base64 encoding. */
-    xmlSecSize                          maxKeyInfoChildren;  /**< the max number of child elements of the <dsig:KeyInfo /> element processed when reading; the remaining child elements are ignored and the #XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
+XMLSEC_EXPORT int                       xmlSecKeyInfoCtxAddEnabledKeyData   (xmlSecKeyInfoCtxPtr keyInfoCtx,
+                                                                             xmlSecKeyDataId dataId);
+XMLSEC_EXPORT xmlSecKeyDataId*          xmlSecKeyInfoCtxGetEnabledKeyData   (xmlSecKeyInfoCtxPtr keyInfoCtx);
 
-    /* RetrievalMethod */
-    xmlSecTransformCtx                  retrievalMethodCtx;  /**< the transforms context for <dsig:RetrievalMethod /> element processing. */
-    int                                 maxRetrievalMethodLevel;  /**< the max recursion level when processing &lt;dsig:RetrievalMethod/&gt; element; default level is 1 (see also #curRetrievalMethodLevel). */
 
-    /* KeyInfoReference */
-    xmlSecTransformCtx                  keyInfoReferenceCtx;  /**< the transforms context for &lt;dsig11:KeyInfoReference/&gt; element processing. */
-    int                                 maxKeyInfoReferenceLevel;  /**< the max recursion level when processing &lt;dsig11:KeyInfoReference/&gt; element; default level is 1 (see also #curKeyInfoReferenceLevel). */
-
-#ifndef XMLSEC_NO_XMLENC
-    /* EncryptedKey, DerivedKey or AgreementMethod */
-    xmlSecEncCtxPtr                     encCtx;  /**< the encryption context for <enc:EncryptedKey />, <enc11:DerivedKey /> or <enc:AgreementMethod /> element processing. */
-    unsigned int                        encCtxTransformCtxFlags;  /**< the flags to apply to #encCtx's transform context when the (lazily created) encryption context is set up by xmlSecKeyInfoCtxCreateEncCtx(); 0 by default. */
-    int                                 maxEncryptedKeyLevel;  /**< the max recursion level when processing &lt;enc:EncryptedKey/&gt;, &lt;enc11:DerivedKey/&gt; or &lt;enc:AgreementMethod/&gt; elements; default level is 1 (see also #curEncryptedKeyLevel). */
-#endif /* XMLSEC_NO_XMLENC */
-
-#ifndef XMLSEC_NO_X509
-    /* x509 certificates */
-    time_t                              certsVerificationTime;  /**< the time to use for X509 certificates verification ("not valid before" and "not valid after" checks); if not positive (0 by default) then we verify certificates against the system's clock "now". */
-    int                                 certsVerificationDepth;  /**< the max certificate chain length (default is 9). */
-    xmlSecSize                          maxX509DataChildren;  /**< the max number of child elements of the <dsig:X509Data /> element processed when reading; processing is aborted and the #XMLSEC_ERRORS_R_MAX_X509DATA_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
-#endif /* XMLSEC_NO_X509 */
-
-    /* internal data */
-    int                                 curRetrievalMethodLevel;  /**< the current &lt;dsig:RetrievalMethod/&gt; element processing level (see #maxRetrievalMethodLevel). */
-    int                                 curKeyInfoReferenceLevel;  /**< the current &lt;dsig11:KeyInfoReference/&gt; element processing level (see #maxKeyInfoReferenceLevel). */
-#ifndef XMLSEC_NO_XMLENC
-    int                                 curEncryptedKeyLevel;  /**< the current &lt;enc:EncryptedKey/&gt;, &lt;enc11:DerivedKey/&gt; or &lt;enc:AgreementMethod/&gt; element processing level (see #maxEncryptedKeyLevel). */
-#endif /* XMLSEC_NO_XMLENC */
-    xmlSecTransformOperation            operation;  /**< the transform operation for this key info. */
-    xmlSecKeyReq                        keyReq;  /**< the current key requirements. */
-
-    /* for the future */
-    void*                               reserved0;  /**< reserved for the future. */
-    void*                               reserved1;  /**< reserved for the future. */
-};
-
-XMLSEC_EXPORT xmlSecKeyInfoCtxPtr       xmlSecKeyInfoCtxCreate          (xmlSecKeysMngrPtr keysMngr);
-XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDestroy         (xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int                       xmlSecKeyInfoCtxInitialize      (xmlSecKeyInfoCtxPtr keyInfoCtx,
-                                                                         xmlSecKeysMngrPtr keysMngr);
-XMLSEC_EXPORT void                      xmlSecKeyInfoCtxFinalize        (xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT void                      xmlSecKeyInfoCtxReset           (xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int                       xmlSecKeyInfoCtxCopyUserPref    (xmlSecKeyInfoCtxPtr dst,
-                                                                         xmlSecKeyInfoCtxPtr src);
-XMLSEC_EXPORT int                       xmlSecKeyInfoCtxCreateEncCtx    (xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int                       xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx,
-                                                                          xmlSecKeyDataId dataId);
-XMLSEC_EXPORT xmlSecEnabledKeyDataListPtr
-                                        xmlSecKeyInfoCtxGetEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT int                       xmlSecKeyInfoCtxHasEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDebugDump       (xmlSecKeyInfoCtxPtr keyInfoCtx,
-                                                                         FILE* output);
-XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDebugXmlDump    (xmlSecKeyInfoCtxPtr keyInfoCtx,
-                                                                         FILE* output);
-/**
- * @brief The dsig:KeyName processing class.
- */
-#define xmlSecKeyDataNameId             xmlSecKeyDataNameGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataNameGetKlass       (void);
-
-/**
- * @brief The dsig:KeyValue processing class.
- */
-#define xmlSecKeyDataValueId            xmlSecKeyDataValueGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataValueGetKlass      (void);
-
-/**
- * @brief The dsig:RetrievalMethod processing class.
- */
-#define xmlSecKeyDataRetrievalMethodId  xmlSecKeyDataRetrievalMethodGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataRetrievalMethodGetKlass(void);
-
-/**
- * @brief The dsig11:KeyInfoReference processing class.
- */
-#define xmlSecKeyDataKeyInfoReferenceId xmlSecKeyDataKeyInfoReferenceGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataKeyInfoReferenceGetKlass(void);
-
-#ifndef XMLSEC_NO_XMLENC
-/**
- * @brief The enc:EncryptedKey element processing class.
- */
-#define xmlSecKeyDataEncryptedKeyId     xmlSecKeyDataEncryptedKeyGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataEncryptedKeyGetKlass(void);
-
-/**
- * @brief The enc:AgreementMethod processing class.
- */
-#define xmlSecKeyDataAgreementMethodId  xmlSecKeyDataAgreementMethodGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataAgreementMethodGetKlass(void);
-
-/**
- * @brief The enc11:DerivedKey processing class.
- */
-#define xmlSecKeyDataDerivedKeyId       xmlSecKeyDataDerivedKeyGetKlass()
-XMLSEC_EXPORT xmlSecKeyDataId           xmlSecKeyDataDerivedKeyGetKlass(void);
-
-#endif /* XMLSEC_NO_XMLENC */
+XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDebugDump           (xmlSecKeyInfoCtxPtr keyInfoCtx,
+                                                                             FILE* output);
+XMLSEC_EXPORT void                      xmlSecKeyInfoCtxDebugXmlDump        (xmlSecKeyInfoCtxPtr keyInfoCtx,
+                                                                             FILE* output);
 
 #ifdef __cplusplus
 }

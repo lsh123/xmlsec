@@ -17,7 +17,9 @@
 #include "xmlsec_unit_tests.h"
 #include <xmlsec/keys.h>
 #include <xmlsec/keysdata.h>
+#include <xmlsec/private/keydata.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/app.h>
 #include <xmlsec/private/transform_ctx.h>
@@ -496,6 +498,7 @@ test_xmlSecEnabledKeyDataList_indexed_lookups(void) {
     xmlSecKeyInfoCtxPtr ctx;
     xmlSecKeyInfoCtxPtr ctxCopy;
     xmlSecKeyDataId found;
+    xmlSecKeyDataId* enabledKeyDataIds;
 
     testStart("xmlSecEnabledKeyDataList: list and indexes stay in sync");
 
@@ -590,9 +593,9 @@ test_xmlSecEnabledKeyDataList_indexed_lookups(void) {
     xmlSecEnabledKeyDataListFinalize(&copy);
 
     /* emptying clears the list and the indexes, but the list stays usable */
-    if(xmlSecEnabledKeyDataListEmpty(&list) < 0) {
+    if(xmlSecEnabledKeyDataListClear(&list) < 0) {
         xmlSecEnabledKeyDataListFinalize(&list);
-        testLog("Error: xmlSecEnabledKeyDataListEmpty failed\n");
+        testLog("Error: xmlSecEnabledKeyDataListClear failed\n");
         testFinishedFailure();
         return;
     }
@@ -627,46 +630,37 @@ test_xmlSecEnabledKeyDataList_indexed_lookups(void) {
         testFinishedFailure();
         return;
     }
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(ctx) != 0) {
-        testLog("Error: a new context should have no local enabled key data\n");
-        xmlSecKeyInfoCtxDestroy(ctx);
-        testFinishedFailure();
-        return;
-    }
     if(xmlSecKeyInfoCtxAddEnabledKeyData(ctx, XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) < 0) {
         testLog("Error: xmlSecKeyInfoCtxAddEnabledKeyData failed\n");
         xmlSecKeyInfoCtxDestroy(ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecKeyInfoCtxGetEnabledKeyData(ctx) == NULL) {
+    enabledKeyDataIds = xmlSecKeyInfoCtxGetEnabledKeyData(ctx);
+    if(enabledKeyDataIds == NULL) {
         testLog("Error: xmlSecKeyInfoCtxGetEnabledKeyData returned NULL\n");
         xmlSecKeyInfoCtxDestroy(ctx);
         testFinishedFailure();
         return;
     }
+    if((enabledKeyDataIds[0] != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) ||
+       (enabledKeyDataIds[1] != xmlSecKeyDataIdUnknown)) {
+        testLog("Error: xmlSecKeyInfoCtxGetEnabledKeyData returned unexpected ids\n");
+        xmlFree(enabledKeyDataIds);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(enabledKeyDataIds);
     if(xmlSecKeyInfoCtxGetEnabledKeyData(NULL) != NULL) {
         testLog("Error: xmlSecKeyInfoCtxGetEnabledKeyData(NULL) should return NULL\n");
         xmlSecKeyInfoCtxDestroy(ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(ctx) != 1) {
-        testLog("Error: a context with an added klass should report local enabled key data\n");
-        xmlSecKeyInfoCtxDestroy(ctx);
-        testFinishedFailure();
-        return;
-    }
-    if(xmlSecEnabledKeyDataListFindByNode(xmlSecKeyInfoCtxGetEnabledKeyData(ctx), BAD_CAST "TestEnabledNode",
-            BAD_CAST "urn:xmlsec:test", xmlSecKeyDataUsageKeyInfoNodeRead)
-            != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) {
-        testLog("Error: a klass added through the context helper should be found by node\n");
-        xmlSecKeyInfoCtxDestroy(ctx);
-        testFinishedFailure();
-        return;
-    }
 
-    /* copying user preferences copies the enabled key data with its indexes */
+
+    /* copying user preferences copies the enabled key data */
     ctxCopy = xmlSecKeyInfoCtxCreate(NULL);
     if(ctxCopy == NULL) {
         testLog("Error: xmlSecKeyInfoCtxCreate for the copy failed\n");
@@ -681,22 +675,24 @@ test_xmlSecEnabledKeyDataList_indexed_lookups(void) {
         testFinishedFailure();
         return;
     }
-    if(xmlSecKeyInfoCtxHasEnabledKeyData(ctxCopy) != 1) {
-        testLog("Error: a context copied with user preferences should report local enabled key data\n");
+    enabledKeyDataIds = xmlSecKeyInfoCtxGetEnabledKeyData(ctxCopy);
+    if(enabledKeyDataIds == NULL) {
+        testLog("Error: xmlSecKeyInfoCtxGetEnabledKeyData returned NULL for the copied context\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecEnabledKeyDataListFindByNode(xmlSecKeyInfoCtxGetEnabledKeyData(ctxCopy), BAD_CAST "TestEnabledNode",
-            BAD_CAST "urn:xmlsec:test", xmlSecKeyDataUsageKeyInfoNodeRead)
-            != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) {
-        testLog("Error: a klass copied with user preferences should be found by node\n");
+    if((enabledKeyDataIds[0] != XMLSEC_TEST_ENABLED_KEY_DATA_KLASS_ID(xmlSecTestEnabledByNodeKlass)) ||
+       (enabledKeyDataIds[1] != xmlSecKeyDataIdUnknown)) {
+        testLog("Error: xmlSecKeyInfoCtxCopyUserPref did not copy enabled key data\n");
+        xmlFree(enabledKeyDataIds);
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
         testFinishedFailure();
         return;
     }
+    xmlFree(enabledKeyDataIds);
     xmlSecKeyInfoCtxDestroy(ctxCopy);
     xmlSecKeyInfoCtxDestroy(ctx);
 

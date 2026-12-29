@@ -20,11 +20,13 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>

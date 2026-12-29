@@ -36,6 +36,7 @@
 #include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transform_ctx.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/pkikeys.h>

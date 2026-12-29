@@ -26,6 +26,7 @@
 #include <xmlsec/private.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/pkikeys.h>

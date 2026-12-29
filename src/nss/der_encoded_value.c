@@ -18,8 +18,10 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/keydata.h>
 
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/pkikeys.h>

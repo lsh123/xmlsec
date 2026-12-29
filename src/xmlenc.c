@@ -31,8 +31,10 @@
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/keydata.h>
 
 #include "cast_helpers.h"
 #include "keysdata_helpers.h"

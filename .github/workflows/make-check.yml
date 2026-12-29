@@ -186,6 +186,8 @@ jobs:
       run: |
           autoreconf -i -f ..
           ../configure --prefix=${GITHUB_WORKSPACE}/install.dir --enable-werror --enable-pedantic \
+            --with-libxml2=`brew --prefix libxml2` \
+            --with-libxslt=`brew --prefix libxslt` \
             --with-openssl=`brew --prefix openssl@4` \
             --without-nss \
             --with-gnutls=`brew --prefix gnutls` \

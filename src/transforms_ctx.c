@@ -1609,11 +1609,18 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
         }
     } else if(((firstType & xmlSecTransformDataTypeXml) == 0) &&
        ((inputDataType & xmlSecTransformDataTypeXml) != 0)) {
+        xmlSecTransformId c14nId;
 
-        /* need to add c14n transform */
-        transform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformInclC14NId);
+        /* need to add c14n or special pre-base64 transform (mirrors xmlSecTransformConnect) */
+        if(xmlSecTransformCheckId(ctx->first, xmlSecTransformBase64Id)) {
+            c14nId = xmlSecTransformRemoveXmlTagsC14NId;
+        } else {
+            c14nId = xmlSecTransformInclC14NId;
+        }
+        transform = xmlSecTransformCtxCreateAndPrepend(ctx, c14nId);
         if(!xmlSecTransformIsValid(transform)) {
-            xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend(xmlSecTransformInclC14NId)", NULL);
+            xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend",
+                xmlSecTransformIdGetName(c14nId));
             return(-1);
         }
     }

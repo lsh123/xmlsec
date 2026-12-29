@@ -2681,6 +2681,136 @@ test_xmlSecTransformRelationship_sourceIdLimit(void) {
     }
 }
 
+/******************************************************************************
+ * xmlSecTransformCtxPrepare: pre-Base64 tag-stripping conversion
+ *****************************************************************************/
+static int
+transformsTestCheckPrepareResult(
+    xmlSecTransformCtxPtr ctx,
+    xmlSecTransformId expectedFirstId,
+    const char* expected
+) {
+    xmlSecTransformPtr first;
+    xmlSecBufferPtr result;
+    xmlSecSize expectedSize;
+
+    expectedSize = (xmlSecSize)strlen(expected);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((first == NULL) || (xmlSecTransformGetId(first) != expectedFirstId)) {
+        testLog("Error: unexpected prepended transform (expected %s)\n",
+            (const char*)xmlSecTransformIdGetName(expectedFirstId));
+        return(-1);
+    }
+    result = xmlSecTransformCtxGetResult(ctx);
+    if((result == NULL) ||
+       (xmlSecBufferGetData(result) == NULL) ||
+       (xmlSecBufferGetSize(result) != expectedSize) ||
+       (memcmp(xmlSecBufferGetData(result), expected, expectedSize) != 0)) {
+        testLog("Error: unexpected transform result (size=%lu)\n",
+            (result != NULL) ? (unsigned long)xmlSecBufferGetSize(result) : 0UL);
+        return(-1);
+    }
+    return(0);
+}
+
+static void
+test_xmlSecTransformCtxPrepare_base64XmlInput(void) {
+    static const char docXml[] =
+        "<Doc><!-- comment --><Inner>SGVs</Inner><?pi test?>bG8=</Doc>";
+    static const char* uris[] = { NULL, "", "#xpointer(/)" };
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    size_t ii;
+    int ok = 1;
+
+    testStart("xmlSecTransformCtxPrepare: Base64 as first transform on XML input");
+
+    doc = xmlReadMemory(docXml, (int)strlen(docXml), "base64.xml", NULL, XML_PARSE_NONET);
+    root = (doc != NULL) ? xmlDocGetRootElement(doc) : NULL;
+    if(root == NULL) {
+        testLog("Error: failed to parse XML\n");
+        transformsTestCleanup(doc, NULL);
+        testFinishedFailure();
+        return;
+    }
+
+    for(ii = 0; ii < sizeof(uris) / sizeof(uris[0]); ++ii) {
+        xmlSecTransformCtxPtr ctx;
+        xmlSecNodeSetPtr nodes = NULL;
+        int ret;
+
+        ctx = transformsTestCreateCtx();
+        if(ctx == NULL) {
+            ok = 0;
+            break;
+        }
+        if(uris[ii] != NULL) {
+            ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uris[ii], root);
+        } else {
+            nodes = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments);
+            ret = (nodes != NULL) ? 0 : -1;
+        }
+        if((ret < 0) || (xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformBase64Id) == NULL)) {
+            testLog("Error: failed to set up Base64 chain\n");
+            ok = 0;
+        } else if(((nodes != NULL) ? xmlSecTransformCtxXmlExecute(ctx, nodes)
+                                   : xmlSecTransformCtxExecute(ctx, doc)) < 0) {
+            testLog("Error: Base64 execution failed (uri=%s)\n",
+                (uris[ii] != NULL) ? uris[ii] : "<nodeset>");
+            ok = 0;
+        } else if(transformsTestCheckPrepareResult(ctx, xmlSecTransformRemoveXmlTagsC14NId, "Hello") < 0) {
+            ok = 0;
+        }
+        xmlSecTransformCtxDestroy(ctx);
+        if(nodes != NULL) {
+            xmlSecNodeSetDestroy(nodes);
+        }
+        if(ok == 0) {
+            break;
+        }
+    }
+
+    transformsTestCleanup(doc, NULL);
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
+static void
+test_xmlSecTransformCtxPrepare_nonBase64UsesInclC14N(void) {
+    static const char docXml[] = "<Doc>SGVsbG8=</Doc>";
+    xmlDocPtr doc;
+    xmlSecNodeSetPtr nodes = NULL;
+    xmlSecTransformCtxPtr ctx = NULL;
+    int ok = 0;
+
+    testStart("xmlSecTransformCtxPrepare: non-Base64 binary transform still prepends InclC14N");
+
+    doc = xmlReadMemory(docXml, (int)strlen(docXml), "c14n.xml", NULL, XML_PARSE_NONET);
+    nodes = (doc != NULL) ? xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments) : NULL;
+    ctx = (nodes != NULL) ? transformsTestCreateCtx() : NULL;
+    if((ctx != NULL) &&
+       (xmlSecTransformCtxXmlExecute(ctx, nodes) == 0) &&
+       (transformsTestCheckPrepareResult(ctx, xmlSecTransformInclC14NId, docXml) == 0)) {
+        ok = 1;
+    }
+
+    if(ctx != NULL) {
+        xmlSecTransformCtxDestroy(ctx);
+    }
+    if(nodes != NULL) {
+        xmlSecNodeSetDestroy(nodes);
+    }
+    transformsTestCleanup(doc, NULL);
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
 int
 test_transforms(void) {
     int success = 1;
@@ -2730,6 +2860,11 @@ test_transforms(void) {
 #endif /* XMLSEC_WINDOWS */
     if(testGroupFinished() != 1) { success = 0; }
 #endif /* XMLSEC_NO_FILES */
+
+    testGroupStart("xmlSecTransformCtxPrepare");
+    test_xmlSecTransformCtxPrepare_base64XmlInput();
+    test_xmlSecTransformCtxPrepare_nonBase64UsesInclC14N();
+    if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformCtxAppend");
     test_xmlSecTransformCtxAppend_transformAlreadyInChainFails();

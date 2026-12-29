@@ -62,6 +62,7 @@ int test_xmltree(void);
 int test_templates(void);
 int test_keys(void);
 int test_keysdata(void);
+int test_keysmngr(void);
 
 #ifdef __cplusplus
 }

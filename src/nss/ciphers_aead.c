@@ -615,7 +615,7 @@ xmlSecNssAeadCipherExecute(xmlSecTransformPtr transform, int last, xmlSecTransfo
         }
 
         /* we consume all data, cleanup input buffer */
-        xmlSecBufferEmpty(in);
+        xmlSecBufferClear(in);
         transform->status = xmlSecTransformStatusFinished;
     }
 

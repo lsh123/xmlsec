@@ -16,6 +16,7 @@
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/transforms.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/private/transforms_ctx.h>
 
 #ifdef __cplusplus

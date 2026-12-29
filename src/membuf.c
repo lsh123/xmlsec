@@ -89,7 +89,7 @@ xmlSecTransformMemBufGetKlass(void) {
  *
  * @details The returned buffer is owned by the transform and freed when the
  * transform is destroyed, so the pointer becomes invalid after
- * #xmlSecTransformDestroy.
+ * #xmlSecTransformDestroy. Do not destroy it and treat it as read-only.
  */
 xmlSecBufferPtr
 xmlSecTransformMemBufGetBuffer(xmlSecTransformPtr transform) {

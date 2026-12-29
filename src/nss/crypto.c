@@ -911,7 +911,7 @@ xmlSecNssKeysMngrInit(xmlSecKeysMngrPtr mngr) {
     xmlSecAssert2(mngr != NULL, -1);
 
     /* create x509 store if needed */
-    if (xmlSecKeysMngrGetDataStore(mngr, xmlSecNssX509StoreId) == NULL) {
+    if (xmlSecKeysMngrDataStoresGet(mngr, xmlSecNssX509StoreId) == NULL) {
         xmlSecKeyDataStorePtr x509Store;
 
         x509Store = xmlSecKeyDataStoreCreate(xmlSecNssX509StoreId);
@@ -920,9 +920,9 @@ xmlSecNssKeysMngrInit(xmlSecKeysMngrPtr mngr) {
             return(-1);
         }
 
-        ret = xmlSecKeysMngrAdoptDataStore(mngr, x509Store);
+        ret = xmlSecKeysMngrDataStoresAdopt(mngr, x509Store);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeysMngrAdoptDataStore", NULL);
+            xmlSecInternalError("xmlSecKeysMngrDataStoresAdopt", NULL);
             xmlSecKeyDataStoreDestroy(x509Store);
             return(-1);
         }

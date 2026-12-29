@@ -57,7 +57,6 @@ XMLSEC_EXPORT int               xmlSecEnabledKeyDataListIsEmpty   (xmlSecEnabled
 XMLSEC_EXPORT int               xmlSecEnabledKeyDataListCopy      (xmlSecEnabledKeyDataListPtr dst,
                                                                     xmlSecEnabledKeyDataListPtr src);
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecEnabledKeyDataListGetList   (xmlSecEnabledKeyDataListPtr list);
-XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecEnabledKeyDataListGetIds    (xmlSecEnabledKeyDataListPtr list);
 XMLSEC_EXPORT xmlSecKeyDataId   xmlSecEnabledKeyDataListFindByNode(xmlSecEnabledKeyDataListPtr list,
                                                                     const xmlChar* nodeName,
                                                                     const xmlChar* nodeNs,
@@ -108,6 +107,9 @@ XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataListGetKlass       (void);
  */
 #define xmlSecKeyDataIdListId   xmlSecKeyDataIdListGetKlass()
 XMLSEC_EXPORT xmlSecPtrListId   xmlSecKeyDataIdListGetKlass     (void);
+
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecKeyDataIdsGet             (void);
+XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecKeyDataIdsGetEnabled      (void);
 
 XMLSEC_EXPORT int               xmlSecKeyDataIdListFind         (xmlSecPtrListPtr list,
                                                                  xmlSecKeyDataId dataId);

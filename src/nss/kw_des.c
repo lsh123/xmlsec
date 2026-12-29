@@ -610,7 +610,7 @@ done:
 
     /* cleanse the secure scratch buffer on every exit path: the staged input
      * includes plaintext key material during wrap */
-    xmlSecBufferEmpty(&(ctx->scratchIn));
+    xmlSecBufferClear(&(ctx->scratchIn));
 
     return(res);
 }

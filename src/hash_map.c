@@ -577,7 +577,7 @@ xmlSecPtrHashMapGet(xmlSecPtrHashMapPtr map, xmlSecPtr key) {
  * chain order, passing @p ctx through unchanged. This works for both
  * single-value and multi-value maps and does not modify the map; the
  * callback must not modify the map either. Iteration stops early when
- * the callback returns #XMLSEC_PTR_HASH_MAP_GET_ALL_STOP, a negative
+ * the callback returns #XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP, a negative
  * value, or an invalid value.
  * @param map the pointer to the hash map.
  * @param key the key to look up.
@@ -588,10 +588,10 @@ xmlSecPtrHashMapGet(xmlSecPtrHashMapPtr map, xmlSecPtr key) {
  * value returned by @p callback).
  */
 int
-xmlSecPtrHashMapGetAll(
+xmlSecPtrHashMapGetMulti(
     xmlSecPtrHashMapPtr map,
     xmlSecPtr key,
-    xmlSecPtrHashMapGetAllCallback callback,
+    xmlSecPtrHashMapGetMultiCallback callback,
     void* callbackCtx
 ) {
     xmlSecSize hash, cur, start;
@@ -617,12 +617,12 @@ xmlSecPtrHashMapGetAll(
             if(ret < 0) {
                 return(-1);
             }
-            if(ret == XMLSEC_PTR_HASH_MAP_GET_ALL_STOP) {
+            if(ret == XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP) {
                 return(1);
             }
-            if(ret != XMLSEC_PTR_HASH_MAP_GET_ALL_CONTINUE) {
+            if(ret != XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE) {
                 xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_OPERATION, NULL,
-                    "xmlSecPtrHashMapGetAll callback returned an invalid value");
+                    "xmlSecPtrHashMapGetMulti callback returned an invalid value");
                 return(-1);
             }
         }
@@ -636,6 +636,28 @@ xmlSecPtrHashMapGetAll(
         }
     }
     return((found != 0) ? 1 : 0);
+}
+
+/**
+ * @brief Clears the hash map.
+ * @details Removes all key/value pairs from @p map and releases the hash
+ * table: the capacity grown by earlier #xmlSecPtrHashMapSet() calls is
+ * discarded and the stored keys and values are erased along with it, which is
+ * deliberate for a security library. The map does not own the keys and values
+ * and does not free them. The map remains initialized and usable (the
+ * callbacks, flags and allocation mode are preserved).
+ * @param map the pointer to the hash map.
+ */
+void
+xmlSecPtrHashMapClear(xmlSecPtrHashMapPtr map) {
+    xmlSecAssert(map != NULL);
+
+    if(map->entries != NULL) {
+        xmlFree(map->entries);
+        map->entries = NULL;
+    }
+    map->size = 0;
+    map->count = 0;
 }
 
 /**

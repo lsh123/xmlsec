@@ -17,7 +17,6 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keyinfo.h>
@@ -57,10 +56,14 @@ XMLSEC_EXPORT int                       xmlSecKeysMngrAdoptKeysStore    (xmlSecK
                                                                          xmlSecKeyStorePtr store);
 XMLSEC_EXPORT xmlSecKeyStorePtr         xmlSecKeysMngrGetKeysStore      (xmlSecKeysMngrPtr mngr);
 
-XMLSEC_EXPORT int                       xmlSecKeysMngrAdoptDataStore    (xmlSecKeysMngrPtr mngr,
+XMLSEC_EXPORT int                       xmlSecKeysMngrDataStoresAdopt   (xmlSecKeysMngrPtr mngr,
                                                                          xmlSecKeyDataStorePtr store);
-XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrGetDataStore      (xmlSecKeysMngrPtr mngr,
+XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrDataStoresGet     (xmlSecKeysMngrPtr mngr,
                                                                          xmlSecKeyDataStoreId id);
+XMLSEC_EXPORT void                      xmlSecKeysMngrDataStoresClear   (xmlSecKeysMngrPtr mngr);
+XMLSEC_EXPORT xmlSecSize                xmlSecKeysMngrDataStoresGetSize (xmlSecKeysMngrPtr mngr);
+XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrDataStoresGetAt   (xmlSecKeysMngrPtr mngr,
+                                                                         xmlSecSize pos);
 
 /******************************************************************************
  *

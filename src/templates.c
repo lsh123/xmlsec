@@ -386,7 +386,8 @@ xmlSecTmplSignatureAddObject(
  * @details Gets pointer to &lt;dsig:SignatureMethod/&gt; child of &lt;dsig:SignedInfo/&gt; node.
  * @param signNode the pointer to &lt;dsig:Signature/&gt; node.
  *
- * @return pointer to &lt;dsig:SignatureMethod/&gt; node or NULL if an error occurs.
+ * @return pointer to &lt;dsig:SignatureMethod/&gt; node (owned by the caller's
+ * tree; do not free it) or NULL if an error occurs.
  */
 xmlNodePtr
 xmlSecTmplSignatureGetSignMethodNode(xmlNodePtr signNode) {
@@ -413,7 +414,8 @@ xmlSecTmplSignatureGetSignMethodNode(xmlNodePtr signNode) {
  * @details Gets pointer to &lt;dsig:CanonicalizationMethod/&gt; child of &lt;dsig:SignedInfo/&gt; node.
  * @param signNode the pointer to &lt;dsig:Signature/&gt; node.
  *
- * @return pointer to &lt;dsig:CanonicalizationMethod/&gt; node or NULL if an error occurs.
+ * @return pointer to &lt;dsig:CanonicalizationMethod/&gt; node (owned by the
+ * caller's tree; do not free it) or NULL if an error occurs.
  */
 xmlNodePtr
 xmlSecTmplSignatureGetC14NMethodNode(xmlNodePtr signNode) {
@@ -939,7 +941,8 @@ xmlSecTmplEncDataEnsureCipherReference(xmlNodePtr encNode, const xmlChar *uri) {
  * @brief Gets pointer to &lt;enc:EncryptionMethod/&gt; node.
  * @param encNode the pointer to &lt;enc:EncryptedData/&gt; node.
  *
- * @return pointer to &lt;enc:EncryptionMethod/&gt; node or NULL if an error occurs.
+ * @return pointer to &lt;enc:EncryptionMethod/&gt; node (owned by the caller's
+ * tree; do not free it) or NULL if an error occurs.
  */
 xmlNodePtr
 xmlSecTmplEncDataGetEncMethodNode(xmlNodePtr encNode) {

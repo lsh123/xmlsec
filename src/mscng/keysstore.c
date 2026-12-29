@@ -391,9 +391,9 @@ xmlSecMSCngKeysStoreAddCertDataToKey(xmlSecKeyPtr key, PCCERT_CONTEXT cert) {
     certTmp = NULL; /* owned by x509Data */
 
     /* lastly, add x509 data to the key */
-    ret = xmlSecKeyAdoptData(key, x509Data);
+    ret = xmlSecKeyDataListAdopt(key, x509Data);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListAdopt", NULL);
         xmlSecKeyDataDestroy(x509Data);
         return(-1);
     }

@@ -558,8 +558,15 @@ xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyDataI
  */
 xmlSecKeyDataId*
 xmlSecKeyInfoCtxGetEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecPtr * res;
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
-    return(xmlSecEnabledKeyDataListGetIds(&(keyInfoCtx->enabledKeyData)));
+
+    res = xmlSecPtrListGetAll(&(keyInfoCtx->enabledKeyData.list));
+    if(res == NULL) {
+        xmlSecInternalError("xmlSecPtrListGetAll", NULL);
+        return(NULL);
+    }
+    return((xmlSecKeyDataId*)res);
 }
 
 /**
@@ -2359,9 +2366,9 @@ xmlSecKeyDataAgreementMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
             xmlSecInternalError("xmlSecKeyDataDuplicate(kamKeyData)", xmlSecKeyDataKlassGetName(id));
             return(-1);
         }
-        ret = xmlSecKeyAdoptData(key, kamKeyDataDup);
+        ret = xmlSecKeyDataListAdopt(key, kamKeyDataDup);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataKlassGetName(id));
             xmlSecKeyDataDestroy(kamKeyDataDup);
             return(-1);
         }
@@ -2403,7 +2410,7 @@ xmlSecKeyDataAgreementMethodXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNo
     xmlSecAssert2(keyInfoCtx->encCtx->keyInfoWriteCtx.curEncryptedKeyLevel == (keyInfoCtx->curEncryptedKeyLevel + 1), -1);
 
     /* if the key has cached KAM data, pre-populate transformCtx so NodeRead can skip XML parsing */
-    kamKeyData = xmlSecKeyGetData(key, xmlSecKeyDataKAMId);
+    kamKeyData = xmlSecKeyDataListGet(key, xmlSecKeyDataKAMId);
     if(kamKeyData != NULL) {
         xmlSecKeyDataPtr kamKeyDataDup;
 

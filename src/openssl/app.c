@@ -850,9 +850,9 @@ xmlSecOpenSSLCreateKey(EVP_PKEY ** pKey,  X509 ** keyCert, STACK_OF(X509) ** cer
     if(((*keyCert) != NULL) || ((*certs) != NULL)) {
         xmlSecKeyDataPtr x509Data;
 
-        x509Data = xmlSecKeyEnsureData(key, xmlSecOpenSSLKeyDataX509Id);
+        x509Data = xmlSecKeyDataListEnsure(key, xmlSecOpenSSLKeyDataX509Id);
         if(x509Data == NULL) {
-            xmlSecInternalError("xmlSecKeyEnsureData(xmlSecOpenSSLKeyDataX509Id)", NULL);
+            xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecOpenSSLKeyDataX509Id)", NULL);
             goto done;
         }
         if((*keyCert) != NULL) {
@@ -1212,9 +1212,9 @@ xmlSecOpenSSLAppKeyCertAdopt(xmlSecKeyPtr key, X509 *cert) {
     xmlSecAssert2(cert != NULL, -1);
 
     /* add cert to key */
-    x509Data = xmlSecKeyEnsureData(key, xmlSecOpenSSLKeyDataX509Id);
+    x509Data = xmlSecKeyDataListEnsure(key, xmlSecOpenSSLKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
         return(-1);
     }
 
@@ -1710,9 +1710,9 @@ xmlSecOpenSSLAppKeyFromCertLoadBIO(BIO* bio, xmlSecKeyDataFormat format) {
     keyData = NULL; /* owned by key now */
 
     /* put cert as the key's cert in the x509 data */
-    certData = xmlSecKeyEnsureData(key, xmlSecOpenSSLKeyDataX509Id);
+    certData = xmlSecKeyDataListEnsure(key, xmlSecOpenSSLKeyDataX509Id);
     if(certData == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
         goto done;
     }
     ret = xmlSecOpenSSLKeyDataX509AdoptKeyCert(certData, cert);
@@ -1757,9 +1757,9 @@ xmlSecOpenSSLAppKeysMngrCertAdopt(xmlSecKeysMngrPtr mngr, X509* cert, xmlSecKeyD
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(cert != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecOpenSSLX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecOpenSSLX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1790,9 +1790,9 @@ xmlSecOpenSSLAppKeysMngrCrlAdopt(xmlSecKeysMngrPtr mngr, X509_CRL* crl) {
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(crl != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecOpenSSLX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecOpenSSLX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2192,9 +2192,9 @@ xmlSecOpenSSLAppKeysMngrCrlLoadAndVerify(
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     /* Get X509 store from keys manager */
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecOpenSSLX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecOpenSSLX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2271,9 +2271,9 @@ xmlSecOpenSSLAppKeysMngrAddCertsPath(xmlSecKeysMngrPtr mngr, const char *path) {
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(path != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecOpenSSLX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecOpenSSLX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2304,9 +2304,9 @@ xmlSecOpenSSLAppKeysMngrAddCertsFile(xmlSecKeysMngrPtr mngr, const char *filenam
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(filename != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecOpenSSLX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecOpenSSLX509StoreId)", NULL);
         return(-1);
     }
 
@@ -2415,9 +2415,9 @@ xmlSecOpenSSLAppDefaultKeysMngrVerifyKey(
     xmlSecAssert2(key != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecOpenSSLX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecOpenSSLX509StoreId)", NULL);
         return(-1);
     }
 

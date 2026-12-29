@@ -14,14 +14,11 @@ xmlsecinc_HEADERS = \
 	crypto.h \
 	errors.h \
 	exports.h \
-	hash_map.h \
-	hash_set.h \
 	io.h \
 	keyinfo.h \
 	keys.h \
 	keysdata.h \
 	keysmngr.h \
-	list.h \
 	membuf.h \
 	parser.h \
 	private.h \

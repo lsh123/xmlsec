@@ -613,7 +613,7 @@ xmlSecMSCryptoKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(key != NULL, -1);
 
     /* get x509 data */
-    data = xmlSecKeyGetData(key, id);
+    data = xmlSecKeyDataListGet(key, id);
     if (data == NULL) {
         /* no x509 data in the key */
         return(0);
@@ -716,9 +716,9 @@ xmlSecMSCryptoKeyDataX509Read(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x
     xmlSecAssert2(x509Value != NULL, -1);
     xmlSecAssert2(keysMngr != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(keysMngr, xmlSecMSCryptoX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(keysMngr, xmlSecMSCryptoX509StoreId);
     if (x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
         goto done;
     }
 
@@ -999,9 +999,9 @@ xmlSecMSCryptoVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data,
     xmlSecAssert2(ctx->keyCert == NULL, -1);
 
     /* let's find a cert we can verify */
-    x509Store = xmlSecKeysMngrGetDataStore(keyInfoCtx->keysMngr, xmlSecMSCryptoX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(keyInfoCtx->keysMngr, xmlSecMSCryptoX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
         return(-1);
     }
     cert = xmlSecMSCryptoX509StoreVerify(x509Store, ctx->hMemStore, keyInfoCtx);
@@ -1078,9 +1078,9 @@ xmlSecMSCryptoVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data,
     /* THIS MUST BE THE LAST THING WE DO: add data to the key
      * if we do it sooner and fail later then both the caller and the key will free data
      * which would lead to double free */
-    ret = xmlSecKeyAdoptData(key, data);
+    ret = xmlSecKeyDataListAdopt(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(data));
         return(-1);
     }
 

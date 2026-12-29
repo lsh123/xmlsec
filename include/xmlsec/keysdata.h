@@ -22,8 +22,6 @@
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
-#include <xmlsec/private/list.h>
-#include <xmlsec/private/buffer.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -231,8 +229,8 @@ typedef const struct _xmlSecKeyDataKlass                *xmlSecKeyDataId;
 #define xmlSecKeyDataIdUnknown                          ((xmlSecKeyDataId)NULL)
 
 
-XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecKeyDataIdsGet             (void);
-XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetEnabled      (void);
+XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllRegistered(void);
+XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllEnabled   (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegister        (xmlSecKeyDataId id);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id);
 

@@ -280,7 +280,7 @@ test_buffer_empty(void) {
 
     memset(&buf, 0, sizeof(buf));
 
-    testStart("xmlSecBufferEmpty");
+    testStart("xmlSecBufferClear");
 
     ret = xmlSecBufferInitialize(&buf, 64);
     if(ret < 0) {
@@ -298,7 +298,7 @@ test_buffer_empty(void) {
     maxSize = xmlSecBufferGetMaxSize(&buf);
     ptr     = xmlSecBufferGetData(&buf);
 
-    xmlSecBufferEmpty(&buf);
+    xmlSecBufferClear(&buf);
 
     /* logical size must be 0 */
     if(xmlSecBufferGetSize(&buf) != 0) {
@@ -376,9 +376,9 @@ test_buffer_is_empty(void) {
     }
 
     /* after empty it must be empty again */
-    xmlSecBufferEmpty(&buf);
+    xmlSecBufferClear(&buf);
     if(!xmlSecBufferIsEmpty(&buf)) {
-        testLog("Error: buffer should be empty after xmlSecBufferEmpty\n");
+        testLog("Error: buffer should be empty after xmlSecBufferClear\n");
         goto done;
     }
 

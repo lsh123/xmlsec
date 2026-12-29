@@ -6,8 +6,7 @@
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
 /**
- * @addtogroup xmlsec_core_list
- * @brief Generic list structure functions.
+ * @brief Generic list implementation.
  */
 #include "globals.h"
 
@@ -106,7 +105,7 @@ xmlSecPtrListFinalize(xmlSecPtrListPtr list) {
         return;
     }
 
-    xmlSecPtrListEmpty(list);
+    xmlSecPtrListClear(list);
     memset(list, 0, sizeof(xmlSecPtrList));
 }
 
@@ -119,9 +118,9 @@ xmlSecPtrListFinalize(xmlSecPtrListPtr list) {
  * @param list the pointer to list.
  */
 void
-xmlSecPtrListEmpty(xmlSecPtrListPtr list) {
+xmlSecPtrListClear(xmlSecPtrListPtr list) {
     xmlSecAssert(xmlSecPtrListIsValid(list));
-    xmlSecAssert((list->dataCount == 0) || (list->data != NULL));
+    xmlSecAssert(xmlSecPtrListDataIsValid(list));
 
     if(list->id->destroyItem != NULL) {
         xmlSecSize pos;
@@ -216,7 +215,7 @@ xmlSecPtrListCopyAndReplace(xmlSecPtrListPtr dst, xmlSecPtrListPtr src) {
     }
 
     /* replace the destination list contents */
-    xmlSecPtrListEmpty(dst);
+    xmlSecPtrListClear(dst);
 
     /* copy the source list items */
     ret = xmlSecPtrListCopy(dst, src);
@@ -250,7 +249,9 @@ xmlSecPtrListCopy(xmlSecPtrListPtr dst, xmlSecPtrListPtr src) {
     int ret;
 
     xmlSecAssert2(xmlSecPtrListIsValid(dst), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(dst), -1);
     xmlSecAssert2(xmlSecPtrListIsValid(src), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(src), -1);
     xmlSecAssert2(dst->id == src->id, -1);
 
     if(dst == src) {
@@ -324,8 +325,7 @@ xmlSecPtrListDuplicate(xmlSecPtrListPtr list) {
 
     newList = xmlSecPtrListCreate(list->id);
     if(newList == NULL) {
-        xmlSecInternalError("xmlSecPtrListCreate",
-                            xmlSecPtrListGetName(list));
+        xmlSecInternalError("xmlSecPtrListCreate", xmlSecPtrListGetName(list));
         return(NULL);
     }
 
@@ -336,8 +336,7 @@ xmlSecPtrListDuplicate(xmlSecPtrListPtr list) {
 
     ret = xmlSecPtrListCopyAndReplace(newList, list);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopyAndReplace",
-                            xmlSecPtrListGetName(list));
+        xmlSecInternalError("xmlSecPtrListCopyAndReplace", xmlSecPtrListGetName(list));
         xmlSecPtrListDestroy(newList);
         return(NULL);
     }
@@ -352,6 +351,7 @@ xmlSecPtrListDuplicate(xmlSecPtrListPtr list) {
 xmlSecSize
 xmlSecPtrListGetSize(xmlSecPtrListPtr list) {
     xmlSecAssert2(xmlSecPtrListIsValid(list), 0);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), 0);
 
     return(list->dataCount);
 }
@@ -371,6 +371,7 @@ xmlSecPtrListGetSize(xmlSecPtrListPtr list) {
 xmlSecPtr
 xmlSecPtrListGetItem(xmlSecPtrListPtr list, xmlSecSize pos) {
     xmlSecAssert2(xmlSecPtrListIsValid(list), NULL);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), NULL);
 
     if(pos >= list->dataCount) {
         return(NULL);
@@ -379,6 +380,51 @@ xmlSecPtrListGetItem(xmlSecPtrListPtr list, xmlSecSize pos) {
 
     return(list->data[pos]);
 }
+
+
+/**
+ * @brief Gets the NULL terminated array of all non-NULL pointers in the @p list.
+ * @details Returns the NULL terminated array of all non-NULL pointers in the
+ * @p list; any NULL items in the list are skipped.
+ * The caller is responsible for deallocating the returned array with xmlFree()
+ * function.
+ * @param list the pointer to the list.
+ *
+ * @return the pointer to the NULL terminated array of all non-NULL pointers,
+ * or NULL if an error occurs.
+ */
+xmlSecPtr*
+xmlSecPtrListGetAll(xmlSecPtrListPtr list) {
+    xmlSecSize ii, jj;
+    xmlSecPtr* res;
+
+    xmlSecAssert2(xmlSecPtrListIsValid(list), NULL);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), NULL);
+
+    /* the result needs dataCount + 1 slots: guard both the + 1 and the
+     * sizeof(xmlSecPtr) multiplication against overflow */
+    if(list->dataCount >= (XMLSEC_SIZE_MAX / sizeof(xmlSecPtr))) {
+        xmlSecInvalidSizeMoreThanError("list size", list->dataCount,
+            (XMLSEC_SIZE_MAX / sizeof(xmlSecPtr)) - 1, NULL);
+        return(NULL);
+    }
+    res = (xmlSecPtr*)xmlMalloc(sizeof(xmlSecPtr) * (list->dataCount + 1));
+    if(res == NULL) {
+        xmlSecMallocError(sizeof(xmlSecPtr) * (list->dataCount + 1), NULL);
+        return(NULL);
+    }
+    for(ii = jj = 0; ii < list->dataCount; ++ii) {
+        if(list->data[ii] == NULL) {
+            continue;
+        }
+        res[jj++] = list->data[ii];
+    }
+    res[jj] = NULL; /* NULL terminated */
+
+    /* done */
+    return(res);
+}
+
 
 /**
  * @brief Gets the list memory allocation mode.
@@ -431,6 +477,7 @@ xmlSecPtrListAdd(xmlSecPtrListPtr list, xmlSecPtr item) {
     int ret;
 
     xmlSecAssert2(xmlSecPtrListIsValid(list), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), -1);
     xmlSecAssert2(list->dataCount < XMLSEC_SIZE_MAX, -1);
 
     ret = xmlSecPtrListEnsureSize(list, list->dataCount + 1);
@@ -462,6 +509,7 @@ xmlSecPtrListInsert(xmlSecPtrListPtr list, xmlSecPtr item, xmlSecSize pos) {
     int ret;
 
     xmlSecAssert2(xmlSecPtrListIsValid(list), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), -1);
     xmlSecAssert2(list->dataCount < XMLSEC_SIZE_MAX, -1);
 
     ret = xmlSecPtrListEnsureSize(list, list->dataCount + 1);
@@ -501,6 +549,7 @@ xmlSecPtrListInsert(xmlSecPtrListPtr list, xmlSecPtr item, xmlSecSize pos) {
 int
 xmlSecPtrListSet(xmlSecPtrListPtr list, xmlSecPtr item, xmlSecSize pos) {
     xmlSecAssert2(xmlSecPtrListIsValid(list), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), -1);
     xmlSecAssert2(list->data != NULL, -1);
     xmlSecAssert2(pos < list->dataCount, -1);
 
@@ -528,6 +577,7 @@ xmlSecPtrListSet(xmlSecPtrListPtr list, xmlSecPtr item, xmlSecSize pos) {
 int
 xmlSecPtrListRemove(xmlSecPtrListPtr list, xmlSecSize pos) {
     xmlSecAssert2(xmlSecPtrListIsValid(list), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), -1);
     xmlSecAssert2(list->data != NULL, -1);
     xmlSecAssert2(pos < list->dataCount, -1);
 
@@ -555,6 +605,7 @@ xmlSecPtrListRemoveAndReturn(xmlSecPtrListPtr list, xmlSecSize pos) {
     xmlSecPtr res;
 
     xmlSecAssert2(xmlSecPtrListIsValid(list), NULL);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), NULL);
     xmlSecAssert2(list->data != NULL, NULL);
     xmlSecAssert2(pos < list->dataCount, NULL);
 
@@ -581,6 +632,7 @@ xmlSecPtrListRemoveAndReturn(xmlSecPtrListPtr list, xmlSecSize pos) {
 xmlSecPtr
 xmlSecPtrListPopLast(xmlSecPtrListPtr list) {
     xmlSecAssert2(xmlSecPtrListIsValid(list), NULL);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), NULL);
 
     if(list->dataCount == 0) {
         return(NULL);
@@ -656,6 +708,7 @@ xmlSecPtrListSort(xmlSecPtrListPtr list, xmlSecPtrListCompareMethod compare) {
     xmlSecSize pos;
 
     xmlSecAssert2(xmlSecPtrListIsValid(list), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), -1);
     xmlSecAssert2(compare != NULL, -1);
 
     if(list->dataCount >= 2) {
@@ -686,6 +739,7 @@ xmlSecPtrListSort(xmlSecPtrListPtr list, xmlSecPtrListCompareMethod compare) {
 void
 xmlSecPtrListDebugDump(xmlSecPtrListPtr list, FILE* output) {
     xmlSecAssert(xmlSecPtrListIsValid(list));
+    xmlSecAssert(xmlSecPtrListDataIsValid(list));
     xmlSecAssert(output != NULL);
 
     fprintf(output, "=== list size: " XMLSEC_SIZE_FMT "\n", list->dataCount);
@@ -710,6 +764,7 @@ xmlSecPtrListDebugDump(xmlSecPtrListPtr list, FILE* output) {
 void
 xmlSecPtrListDebugXmlDump(xmlSecPtrListPtr list, FILE* output) {
     xmlSecAssert(xmlSecPtrListIsValid(list));
+    xmlSecAssert(xmlSecPtrListDataIsValid(list));
     xmlSecAssert(output != NULL);
 
     fprintf(output, "<List size=\"" XMLSEC_SIZE_FMT "\">\n", list->dataCount);
@@ -732,6 +787,7 @@ xmlSecPtrListEnsureSize(xmlSecPtrListPtr list, xmlSecSize size) {
     xmlSecSize newSize;
 
     xmlSecAssert2(xmlSecPtrListIsValid(list), -1);
+    xmlSecAssert2(xmlSecPtrListDataIsValid(list), -1);
 
     if(size <= list->dataCapacity) {
         return(0);

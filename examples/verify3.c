@@ -322,11 +322,11 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
 
     /* in this example we expect exactly ONE reference with URI="" and
     *  exactly ONE enveloped signature transform (i.e. the whole document is signed)*/
-    if(xmlSecPtrListGetSize(&(dsigCtx->signedInfoReferences)) != 1) {
+    if(xmlSecDSigCtxSignedInfoReferencesGetSize(dsigCtx) != 1) {
         fprintf(stderr, "Error: Exactly one Reference is expected\n");
         return(-1);
     }
-    dsigRefCtx = (xmlSecDSigReferenceCtxPtr)xmlSecPtrListGetItem(&(dsigCtx->signedInfoReferences), 0);
+    dsigRefCtx = xmlSecDSigCtxSignedInfoReferencesGetAt(dsigCtx, 0);
     if((dsigRefCtx == NULL) || (dsigRefCtx->status != xmlSecDSigStatusSucceeded)) {
         fprintf(stderr, "Error: Reference verification result is not SUCCESS\n");
         return(-1);

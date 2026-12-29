@@ -16,6 +16,8 @@
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/transforms.h>
+#include <xmlsec/private/hash_set.h>
+#include <xmlsec/private/list.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,7 +42,7 @@ typedef struct _xmlSecTransformCtx {
     xmlSecSize                                  xpathOpsLimit;  /**< the limit on the number of XPath operations per XPath expression performed by XPath, XPath2 and XPointer transforms; also bounds the size of the node set materialized by the XPath2 union clip (if 0 then the limits are disabled). */
     xmlSecSize                                  maxTransforms;  /**< the limit on the number of <dsig:Transforms /> child elements (ie <dsig:Transform /> elements) processed when reading (if 0 then the limit check is disabled). */
     xmlSecTransformUriType                      enabledUris;  /**< the allowed transform data source uri types. By default only the Empty and SameDocument URI types are enabled; dereferencing local or remote URIs requires explicit opt-in. */
-    xmlSecPtrHashSetPtr                         enabledTransforms;  /**< the set of enabled transforms; NULL until the first transform is enabled (see #xmlSecTransformCtxAddEnabledTransform); if NULL or empty (default) then all registered transforms are enabled. */
+    xmlSecPtrHashSetPtr                         enabledTransforms;  /**< the local set of explicitly enabled transforms; NULL until the first transform is enabled (see #xmlSecTransformCtxEnabledTransformsAdd); if NULL or empty (default) then all registered transforms are enabled during processing (see #xmlSecTransformCtxEnabledTransformsIsEnabled), but the public #xmlSecTransformCtxEnabledTransformsContains and #xmlSecTransformCtxEnabledTransformsGetAll only report the explicitly added transforms. */
     xmlSecTransformCtxPreExecuteCallback        preExecCallback;  /**< the callback called after preparing the transform chain and right before actual data processing; application can use this callback to change transforms parameters, insert additional transforms in the chain or do additional validation (and abort transform execution if needed). */
 
     /* used by Key Agreement transforms */
@@ -92,12 +94,23 @@ XMLSEC_EXPORT int                       xmlSecTransformCtxXmlExecute    (xmlSecT
 XMLSEC_EXPORT int                       xmlSecTransformCtxExecute       (xmlSecTransformCtxPtr ctx,
                                                                          xmlDocPtr doc);
 
-XMLSEC_EXPORT xmlSecKeyDataPtr          xmlSecTransformCtxExtraKeyDataGet       (xmlSecTransformCtxPtr ctx,
-                                                                                 xmlSecKeyDataId dataId);
-XMLSEC_EXPORT xmlSecKeyDataPtr          xmlSecTransformCtxExtraKeyDataEnsure    (xmlSecTransformCtxPtr ctx,
-                                                                                 xmlSecKeyDataId dataId);
-XMLSEC_EXPORT int                       xmlSecTransformCtxExtraKeyDataAdopt     (xmlSecTransformCtxPtr ctx,
-                                                                                 xmlSecKeyDataPtr data);
+/**
+ * @brief Checks whether a transform is effectively enabled for processing.
+ * @details Unlike #xmlSecTransformCtxEnabledTransformsContains, which only
+ * reports membership in the local explicitly enabled set, this function
+ * applies the default rule: when no transforms have been explicitly enabled
+ * (the local set is NULL or empty), all registered transforms are enabled.
+ * Internal processing code (transform node reading and URI handling) must
+ * use this function, not the local-only Contains.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param transformId the transform klass to check.
+ * @return 1 if the transform is effectively enabled, 0 if it is disabled, or
+ * a negative value if an error occurs.
+ */
+XMLSEC_EXPORT int                       xmlSecTransformCtxEnabledTransformsIsEnabled
+                                                                        (xmlSecTransformCtxPtr ctx,
+                                                                         xmlSecTransformId transformId);
+
 
 /******************************************************************************
  *

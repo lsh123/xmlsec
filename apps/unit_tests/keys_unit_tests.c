@@ -28,7 +28,7 @@
 
 /******************************************************************************
  *
- * src/keys.c: xmlSecKeyCreate / xmlSecKeyEmpty usage handling
+ * src/keys.c: xmlSecKeyCreate / xmlSecKeyClear usage handling
  *
  *****************************************************************************/
 static void
@@ -57,11 +57,11 @@ test_xmlSecKeyCreate_usageIsAny(void) {
 }
 
 static void
-test_xmlSecKeyEmpty_resetsUsageToAny(void) {
+test_xmlSecKeyClear_resetsUsageToAny(void) {
     xmlSecKeyPtr key;
     int ret;
 
-    testStart("xmlSecKeyEmpty: usage is reset to xmlSecKeyUsageAny");
+    testStart("xmlSecKeyClear: usage is reset to xmlSecKeyUsageAny");
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -79,19 +79,19 @@ test_xmlSecKeyEmpty_resetsUsageToAny(void) {
         return;
     }
 
-    xmlSecKeyEmpty(key);
+    xmlSecKeyClear(key);
 
     /* a zeroed key with "unknown" usage would not match any key request that
      * asks for xmlSecKeyUsageAny, so the usage must go back to Any */
     if(key->usage != xmlSecKeyUsageAny) {
-        testLog("Error: expected usage=xmlSecKeyUsageAny (0x%x) after xmlSecKeyEmpty(), got usage=0x%x\n",
+        testLog("Error: expected usage=xmlSecKeyUsageAny (0x%x) after xmlSecKeyClear(), got usage=0x%x\n",
             (unsigned int)xmlSecKeyUsageAny, (unsigned int)key->usage);
         xmlSecKeyDestroy(key);
         testFinishedFailure();
         return;
     }
     if(key->name != NULL) {
-        testLog("Error: expected the key name to be cleared by xmlSecKeyEmpty()\n");
+        testLog("Error: expected the key name to be cleared by xmlSecKeyClear()\n");
         xmlSecKeyDestroy(key);
         testFinishedFailure();
         return;
@@ -103,20 +103,20 @@ test_xmlSecKeyEmpty_resetsUsageToAny(void) {
 
 /******************************************************************************
  *
- * src/keys.c: xmlSecKeyAdoptData() must not attach the key's own value to the
- * data list: key->value is owned and destroyed separately by xmlSecKeyEmpty(),
+ * src/keys.c: xmlSecKeyDataListAdopt() must not attach the key's own value to the
+ * data list: key->value is owned and destroyed separately by xmlSecKeyClear(),
  * so attaching the same object to key->dataList as well double-frees it on
  * key destroy
  *
  *****************************************************************************/
 static void
-test_xmlSecKeyAdoptData_ownValueNotAddedToDataList(void) {
+test_xmlSecKeyDataListAdopt_ownValueNotAddedToDataList(void) {
     xmlSecKeyPtr key;
     xmlSecKeyDataPtr data;
     xmlSecKeyDataPtr data2;
     int ret;
 
-    testStart("xmlSecKeyAdoptData: the key's own value is not added to the data list");
+    testStart("xmlSecKeyDataListAdopt: the key's own value is not added to the data list");
 
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -143,9 +143,9 @@ test_xmlSecKeyAdoptData_ownValueNotAddedToDataList(void) {
     }
 
     /* adopting the key's own value must be a no-op */
-    ret = xmlSecKeyAdoptData(key, data);
+    ret = xmlSecKeyDataListAdopt(key, data);
     if(ret < 0) {
-        testLog("Error: xmlSecKeyAdoptData failed on the key's own value\n");
+        testLog("Error: xmlSecKeyDataListAdopt failed on the key's own value\n");
         xmlSecKeyDestroy(key);
         testFinishedFailure();
         return;
@@ -169,7 +169,7 @@ test_xmlSecKeyAdoptData_ownValueNotAddedToDataList(void) {
         testFinishedFailure();
         return;
     }
-    ret = xmlSecKeyAdoptData(key, data2);
+    ret = xmlSecKeyDataListAdopt(key, data2);
     if((ret < 0) || (key->dataList == NULL) ||
        (xmlSecPtrListGetSize(key->dataList) != 1) ||
        (xmlSecPtrListGetItem(key->dataList, 0) != data2)) {
@@ -785,8 +785,8 @@ test_keys(void) {
     test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags();
 #endif /* XMLSEC_NO_XMLENC */
     test_xmlSecKeyCreate_usageIsAny();
-    test_xmlSecKeyEmpty_resetsUsageToAny();
-    test_xmlSecKeyAdoptData_ownValueNotAddedToDataList();
+    test_xmlSecKeyClear_resetsUsageToAny();
+    test_xmlSecKeyDataListAdopt_ownValueNotAddedToDataList();
     test_xmlSecKeyReadBuffer_empty_rejected();
     if(testGroupFinished() != 1) { success = 0; }
 

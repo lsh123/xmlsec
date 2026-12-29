@@ -187,13 +187,6 @@ xmlSecTransformC14NNodeRead(xmlSecTransformPtr transform, xmlNodePtr node, xmlSe
         xmlFree(list);
     }
 
-    /* add NULL at the end */
-    ret = xmlSecPtrListAdd(nsList, NULL);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformGetName(transform));
-        return(-1);
-    }
-
     /* check that we have nothing else */
     cur = xmlSecGetNextElementNode(cur->next);
     if(cur != NULL) {
@@ -269,7 +262,7 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
          * into the next transform, which is harmless here: the whole
          * operation is aborted and the produced data is discarded */
         (void)xmlOutputBufferClose(buf);
-        xmlSecBufferEmpty(&(transform->outBuf));
+        xmlSecBufferClear(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
@@ -277,7 +270,7 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
     ret = xmlOutputBufferClose(buf);
     if(ret < 0) {
         xmlSecXmlError("xmlOutputBufferClose", xmlSecTransformGetName(transform));
-        xmlSecBufferEmpty(&(transform->outBuf));
+        xmlSecBufferClear(&(transform->outBuf));
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
@@ -373,28 +366,21 @@ xmlSecTransformC14NExecute(
         ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible,nodes,
             XML_C14N_1_1, NULL, 1, buf);
     } else if((id == xmlSecTransformExclC14NId) || (id == xmlSecTransformExclC14NWithCommentsId)) {
-        xmlChar** nsListData;
-        xmlSecSize nsListSize;
-        int withComments;
+        xmlSecPtr *nsListData = NULL;
+        int withComments = (id == xmlSecTransformExclC14NWithCommentsId);
 
-        /* LibXML2 expects the list of inclusive namespace prefixes terminated with a NULL.
-         * We already add the NULL at the end in xmlSecTransformC14NNodeRead() but
-         * let's double-check just in case */
-        nsListSize = xmlSecPtrListGetSize(nsList);
-        if((nsListSize == 0) || (xmlSecPtrListGetItem(nsList, nsListSize - 1) != NULL)) {
-            ret = xmlSecPtrListAdd(nsList, NULL);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformKlassGetName(id));
-                return(-1);
-            }
+        /* LibXML2 expects the list of inclusive namespace prefixes terminated with a NULL,
+         * and this is exactly what the xmlSecPtrListGetAll() function returns */
+        nsListData = xmlSecPtrListGetAll(nsList);
+        if(nsListData == NULL) {
+            xmlSecInternalError("xmlSecPtrListGetAll", xmlSecTransformKlassGetName(id));
+            return(-1);
         }
-
-        /* HACK: we know that xmlSecPtrList keeps all pointers
-         * in a contiguous array */
-        nsListData = (xmlChar**)nsList->data;
-        withComments = (id == xmlSecTransformExclC14NWithCommentsId);
         ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible, nodes,
-            XML_C14N_EXCLUSIVE_1_0, nsListData, withComments, buf);
+            XML_C14N_EXCLUSIVE_1_0, (xmlChar**)nsListData, withComments, buf);
+        if(nsListData != NULL) {
+            xmlFree(nsListData);
+        }
     } else {
         /* this should not be reachable */
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_TRANSFORM,

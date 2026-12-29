@@ -192,7 +192,8 @@ xmlSecTransformCtxSetDefaultMaxTransforms(xmlSecSize maxTransforms) {
  * @param ctx the pointer to transforms chain processing context.
  * @param dataId the requested key data klass.
  *
- * @return pointer to key data or NULL if not found.
+ * @return pointer to key data or NULL if not found. The returned object is
+ * owned by @p ctx; do not destroy it.
  */
 xmlSecKeyDataPtr
 xmlSecTransformCtxExtraKeyDataGet(xmlSecTransformCtxPtr ctx, xmlSecKeyDataId dataId) {
@@ -317,6 +318,59 @@ xmlSecTransformCtxExtraKeyDataAdopt(xmlSecTransformCtxPtr ctx, xmlSecKeyDataPtr 
     return(0);
 }
 
+/**
+ * @brief Clears the extra key data list.
+ * @details Removes all key data objects from the ctx-&gt;extraKeyData list and
+ * destroys them (the context owns the list items; see
+ * #xmlSecTransformCtxExtraKeyDataEnsure() and #xmlSecTransformCtxExtraKeyDataAdopt());
+ * the key data objects must not be used after this call. If the list does not
+ * exist yet (NULL), this function does nothing. The list itself remains usable.
+ * @param ctx the pointer to transforms chain processing context.
+ */
+void
+xmlSecTransformCtxExtraKeyDataClear(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert(ctx != NULL);
+
+    if(ctx->extraKeyData != NULL) {
+        xmlSecPtrListClear(ctx->extraKeyData);
+    }
+}
+
+/**
+ * @brief Gets the number of key data objects in the extra key data list.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the number of key data objects in the ctx-&gt;extraKeyData list
+ * (0 if the list does not exist yet).
+ */
+xmlSecSize
+xmlSecTransformCtxExtraKeyDataGetSize(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert2(ctx != NULL, 0);
+
+    if(ctx->extraKeyData == NULL) {
+        return(0);
+    }
+    return(xmlSecPtrListGetSize(ctx->extraKeyData));
+}
+
+/**
+ * @brief Gets a key data object from the extra key data list by position.
+ * @details The returned object is owned by the ctx; do not destroy it.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param pos the 0-based position of the key data object in the
+ * ctx-&gt;extraKeyData list.
+ * @return the pointer to the key data object at @p pos or NULL if the list
+ * does not exist yet or @p pos is out of range.
+ */
+xmlSecKeyDataPtr
+xmlSecTransformCtxExtraKeyDataGetAt(xmlSecTransformCtxPtr ctx, xmlSecSize pos) {
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    if(ctx->extraKeyData == NULL) {
+        return(NULL);
+    }
+    return((xmlSecKeyDataPtr)xmlSecPtrListGetItem(ctx->extraKeyData, pos));
+}
+
 
 /**
  * @brief Creates a transforms chain processing context.
@@ -420,7 +474,7 @@ xmlSecTransformCtxFinalize(xmlSecTransformCtxPtr ctx) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformCtxAddEnabledTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+xmlSecTransformCtxEnabledTransformsAdd(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -443,28 +497,31 @@ xmlSecTransformCtxAddEnabledTransform(xmlSecTransformCtxPtr ctx, xmlSecTransform
 }
 
 /**
- * @brief Checks whether a transform is enabled in a transforms context.
- * @details Returns 1 if @p transformId is enabled in @p ctx: when no
- * transforms are enabled (the default) all registered transforms are
- * considered enabled, otherwise only the transforms added with
- * #xmlSecTransformCtxAddEnabledTransform().
+ * @brief Checks whether a transform is in the local enabled transforms set of a transforms context.
+ * @details Returns 1 only if @p transformId was explicitly added to the
+ * local enabled transforms set of @p ctx with
+ * #xmlSecTransformCtxEnabledTransformsAdd(), 0 otherwise (including when
+ * no transforms have been explicitly enabled). This function only operates
+ * on the local set of @p ctx: it does not apply the default rule that an
+ * empty set enables all transforms during processing (see
+ * #xmlSecTransformCtxEnabledTransformsIsEnabled) and does not consult any
+ * other context's set.
  *
  * @param ctx the pointer to transforms chain processing context.
  * @param transformId the transform klass to check.
  *
- * @return 1 if the transform is enabled, 0 if it is disabled, or a negative
- * value if an error occurs.
+ * @return 1 if the transform is present in the local set, 0 if it is not
+ * present, or a negative value if an error occurs.
  */
 int
-xmlSecTransformCtxIsEnabledTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+xmlSecTransformCtxEnabledTransformsContains(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
-    /* no enabled transforms have been added yet: all are enabled */
-    if(xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
-        return(1);
+    if(ctx->enabledTransforms == NULL) {
+        return(0);
     }
     ret = xmlSecPtrHashSetContains(ctx->enabledTransforms, (xmlSecPtr)transformId);
     if(ret < 0) {
@@ -472,6 +529,93 @@ xmlSecTransformCtxIsEnabledTransform(xmlSecTransformCtxPtr ctx, xmlSecTransformI
         return(-1);
     }
     return(ret);
+}
+
+/**
+ * @brief Checks whether a transform is effectively enabled for processing in a transforms context.
+ * @details Returns 1 if @p transformId should be accepted during processing
+ * of @p ctx: when no transforms have been explicitly enabled in the local
+ * enabled transforms set of @p ctx (the set is NULL or empty), all
+ * registered transforms are enabled; otherwise only the transforms added
+ * with #xmlSecTransformCtxEnabledTransformsAdd(). This is the effective
+ * check used by processing code; #xmlSecTransformCtxEnabledTransformsContains
+ * reports only local membership.
+ * @param ctx the pointer to transforms chain processing context.
+ * @param transformId the transform klass to check.
+ * @return 1 if the transform is effectively enabled, 0 if it is disabled, or
+ * a negative value if an error occurs.
+ */
+int
+xmlSecTransformCtxEnabledTransformsIsEnabled(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
+
+    /* no local enabled transforms have been added yet: all are enabled */
+    if(xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
+        return(1);
+    }
+    return(xmlSecTransformCtxEnabledTransformsContains(ctx, transformId));
+}
+
+/**
+ * @brief Clears the enabled transforms set.
+ * @details Removes all explicitly enabled transforms from the local enabled
+ * transforms set of @p ctx (see #xmlSecTransformCtxEnabledTransformsAdd()):
+ * afterwards #xmlSecTransformCtxEnabledTransformsContains() returns 0 and
+ * #xmlSecTransformCtxEnabledTransformsGetAll() returns an empty array for
+ * @p ctx, while processing again treats all registered transforms as
+ * enabled (see #xmlSecTransformCtxEnabledTransformsIsEnabled). The set
+ * itself is kept (only its contents are cleared with
+ * #xmlSecPtrHashSetClear()), and the transform klasses are static objects
+ * and are not destroyed (the set does not own them).
+ * @param ctx the pointer to transforms chain processing context.
+ */
+void
+xmlSecTransformCtxEnabledTransformsClear(xmlSecTransformCtxPtr ctx) {
+    xmlSecAssert(ctx != NULL);
+
+    if(ctx->enabledTransforms != NULL) {
+        xmlSecPtrHashSetClear(ctx->enabledTransforms);
+    }
+}
+
+/**
+ * @brief Gets the NULL terminated array of all explicitly enabled transforms.
+ * @details Returns the NULL terminated array of the transform klasses
+ * explicitly added with #xmlSecTransformCtxEnabledTransformsAdd() in
+ * unspecified order; an empty array (only the NULL terminator) is returned
+ * when no transforms were explicitly enabled (an empty array does not by
+ * itself say which transforms are enabled during processing: see
+ * #xmlSecTransformCtxEnabledTransformsIsEnabled). Only the local enabled
+ * transforms set of @p ctx is returned. The transform
+ * klasses are static objects and must not be freed; the caller
+ * is responsible for deallocating the returned array with xmlFree() function.
+ * @param ctx the pointer to transforms chain processing context.
+ * @return the pointer to the NULL terminated array of all explicitly enabled
+ * transform klasses, or NULL if an error occurs.
+ */
+xmlSecTransformId*
+xmlSecTransformCtxEnabledTransformsGetAll(xmlSecTransformCtxPtr ctx) {
+    xmlSecPtr* items;
+
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    if(ctx->enabledTransforms == NULL) {
+        items = (xmlSecPtr*)xmlMalloc(sizeof(xmlSecPtr));
+        if(items == NULL) {
+            xmlSecMallocError(sizeof(xmlSecPtr), NULL);
+            return(NULL);
+        }
+        items[0] = NULL;
+        return((xmlSecTransformId*)items);
+    }
+
+    items = xmlSecPtrHashSetGetAll(ctx->enabledTransforms);
+    if(items == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetGetAll", NULL);
+        return(NULL);
+    }
+    return((xmlSecTransformId*)items);
 }
 
 /**
@@ -1022,9 +1166,9 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         xmlSecTransformPtr transform;
 
         /* check with enabled transforms list */
-        ret = xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformXPointerId);
+        ret = xmlSecTransformCtxEnabledTransformsIsEnabled(ctx, xmlSecTransformXPointerId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxIsEnabledTransform",
+            xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled",
                 xmlSecTransformKlassGetName(xmlSecTransformXPointerId));
             goto done;
         } else if(ret == 0) {
@@ -1057,9 +1201,9 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         xmlSecTransformPtr transform;
 
         /* check with enabled transforms list */
-        ret = xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformVisa3DHackId);
+        ret = xmlSecTransformCtxEnabledTransformsIsEnabled(ctx, xmlSecTransformVisa3DHackId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxIsEnabledTransform",
+            xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled",
                 xmlSecTransformKlassGetName(xmlSecTransformVisa3DHackId));
             goto done;
         } else if(ret == 0) {

@@ -27,7 +27,6 @@
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/list.h>
 #include <xmlsec/transforms.h>
 
 #ifdef __cplusplus
@@ -153,27 +152,62 @@ typedef enum {
  *
  *****************************************************************************/
 
-XMLSEC_EXPORT xmlSecDSigCtxPtr  xmlSecDSigCtxCreate                 (xmlSecKeysMngrPtr keysMngr);
-XMLSEC_EXPORT void              xmlSecDSigCtxDestroy                (xmlSecDSigCtxPtr dsigCtx);
-XMLSEC_EXPORT int               xmlSecDSigCtxSign                   (xmlSecDSigCtxPtr dsigCtx,
-                                                                     xmlNodePtr tmpl);
-XMLSEC_EXPORT int               xmlSecDSigCtxVerify                 (xmlSecDSigCtxPtr dsigCtx,
-                                                                     xmlNodePtr node);
+/* create / destroy */
+XMLSEC_EXPORT xmlSecDSigCtxPtr  xmlSecDSigCtxCreate                     (xmlSecKeysMngrPtr keysMngr);
+XMLSEC_EXPORT void              xmlSecDSigCtxDestroy                    (xmlSecDSigCtxPtr dsigCtx);
 
-XMLSEC_EXPORT int               xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx,
-                                                                     xmlSecTransformId transformId);
-XMLSEC_EXPORT int               xmlSecDSigCtxEnableSignatureTransform(xmlSecDSigCtxPtr dsigCtx,
-                                                                     xmlSecTransformId transformId);
+/* main operations */
+XMLSEC_EXPORT int               xmlSecDSigCtxSign                       (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlNodePtr tmpl);
+XMLSEC_EXPORT int               xmlSecDSigCtxVerify                     (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlNodePtr node);
 
-XMLSEC_EXPORT xmlSecBufferPtr   xmlSecDSigCtxGetPreSignBuffer       (xmlSecDSigCtxPtr dsigCtx);
+/* enabled reference / manifest transforms */
+XMLSEC_EXPORT int               xmlSecDSigCtxEnabledReferenceTransformsAdd
+                                                                        (xmlSecDSigCtxPtr dsigCtx,
+                                                                        xmlSecTransformId transformId);
+XMLSEC_EXPORT int               xmlSecDSigCtxEnabledReferenceTransformsContains
+                                                                        (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlSecTransformId transformId);
+XMLSEC_EXPORT void              xmlSecDSigCtxEnabledReferenceTransformsClear
+                                                                        (xmlSecDSigCtxPtr dsigCtx);
+XMLSEC_EXPORT xmlSecTransformId* xmlSecDSigCtxEnabledReferenceTransformsGetAll
+                                                                        (xmlSecDSigCtxPtr dsigCtx);
 
-XMLSEC_EXPORT const char*       xmlSecDSigCtxGetStatusString        (xmlSecDSigStatus status);
-XMLSEC_EXPORT const char*       xmlSecDSigCtxGetFailureReasonString (xmlSecDSigFailureReason failureReason);
+/* enabled signature  transforms */
+XMLSEC_EXPORT int               xmlSecDSigCtxEnabledSignatureTransformsAdd
+                                                                        (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlSecTransformId transformId);
+XMLSEC_EXPORT int               xmlSecDSigCtxEnabledSignatureTransformsContains
+                                                                        (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlSecTransformId transformId);
+XMLSEC_EXPORT void              xmlSecDSigCtxEnabledSignatureTransformsClear
+                                                                        (xmlSecDSigCtxPtr dsigCtx);
+XMLSEC_EXPORT xmlSecTransformId* xmlSecDSigCtxEnabledSignatureTransformsGetAll
+                                                                        (xmlSecDSigCtxPtr dsigCtx);
 
-XMLSEC_EXPORT void              xmlSecDSigCtxDebugDump              (xmlSecDSigCtxPtr dsigCtx,
-                                                                     FILE* output);
-XMLSEC_EXPORT void              xmlSecDSigCtxDebugXmlDump           (xmlSecDSigCtxPtr dsigCtx,
-                                                                     FILE* output);
+/* references (read-only: populated during Sign/Verify) */
+XMLSEC_EXPORT xmlSecSize        xmlSecDSigCtxSignedInfoReferencesGetSize(xmlSecDSigCtxPtr dsigCtx);
+XMLSEC_EXPORT xmlSecDSigReferenceCtxPtr xmlSecDSigCtxSignedInfoReferencesGetAt
+                                                                        (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlSecSize pos);
+
+/* manifests (read-only: populated during Sign/Verify) */
+XMLSEC_EXPORT xmlSecSize        xmlSecDSigCtxManifestReferencesGetSize  (xmlSecDSigCtxPtr dsigCtx);
+XMLSEC_EXPORT xmlSecDSigReferenceCtxPtr xmlSecDSigCtxManifestReferencesGetAt
+                                                                        (xmlSecDSigCtxPtr dsigCtx,
+                                                                         xmlSecSize pos);
+
+/* status / error */
+XMLSEC_EXPORT const char*       xmlSecDSigCtxGetStatusString            (xmlSecDSigStatus status);
+XMLSEC_EXPORT const char*       xmlSecDSigCtxGetFailureReasonString     (xmlSecDSigFailureReason failureReason);
+
+/* debugging */
+XMLSEC_EXPORT xmlSecBufferPtr   xmlSecDSigCtxGetPreSignBuffer           (xmlSecDSigCtxPtr dsigCtx);
+XMLSEC_EXPORT void              xmlSecDSigCtxDebugDump                  (xmlSecDSigCtxPtr dsigCtx,
+                                                                         FILE* output);
+XMLSEC_EXPORT void              xmlSecDSigCtxDebugXmlDump               (xmlSecDSigCtxPtr dsigCtx,
+                                                                         FILE* output);
 
 /******************************************************************************
  *

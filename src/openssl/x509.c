@@ -710,7 +710,7 @@ xmlSecOpenSSLKeyDataX509XmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key,
     xmlSecAssert2(key != NULL, -1);
 
     /* get x509 data */
-    data = xmlSecKeyGetData(key, id);
+    data = xmlSecKeyDataListGet(key, id);
     if(data == NULL) {
         /* no x509 data in the key */
         return(0);
@@ -840,9 +840,9 @@ xmlSecOpenSSLKeyDataX509Read(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x5
         X509* storeCert = NULL;
         int stopOnUnknownCert = 0;
 
-        x509Store = xmlSecKeysMngrGetDataStore(keysMngr, xmlSecOpenSSLX509StoreId);
+        x509Store = xmlSecKeysMngrDataStoresGet(keysMngr, xmlSecOpenSSLX509StoreId);
         if (x509Store == NULL) {
-            xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+            xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
             goto done;
         }
 
@@ -1681,9 +1681,9 @@ xmlSecOpenSSLVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, 
     }
 
     /* let's find a cert we can verify */
-    x509Store = xmlSecKeysMngrGetDataStore(keyInfoCtx->keysMngr, xmlSecOpenSSLX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(keyInfoCtx->keysMngr, xmlSecOpenSSLX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
         return(-1);
     }
     cert = xmlSecOpenSSLX509StoreVerify(x509Store, ctx->certsList, ctx->crlsList, keyInfoCtx);
@@ -1763,9 +1763,9 @@ xmlSecOpenSSLVerifyAndAdoptX509KeyData(xmlSecKeyPtr key, xmlSecKeyDataPtr data, 
     /* THIS MUST BE THE LAST THING WE DO: add data to the key
      * if we do it sooner and fail later then both the caller and the key will free data
      * which would lead to double free */
-    ret = xmlSecKeyAdoptData(key, data);
+    ret = xmlSecKeyDataListAdopt(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(data));
         goto restore;
     }
 

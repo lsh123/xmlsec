@@ -26,6 +26,8 @@
 #include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
+#include <xmlsec/xmldsig.h>
+#include <xmlsec/private/xmldsig.h>
 #include <xmlsec/private/hash_set.h>
 
 /******************************************************************************
@@ -582,7 +584,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled(void) {
     }
     ctx->enabledUris = xmlSecTransformUriTypeAny;
     /* a non-empty enabled transforms list that does not contain the XPointer transform */
-    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
+    if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -640,7 +642,7 @@ test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_enabled(void) {
     }
     ctx->enabledUris = xmlSecTransformUriTypeAny;
     /* a non-empty enabled transforms list that contains the XPointer transform */
-    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformXPointerId) < 0) {
+    if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformXPointerId) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -966,7 +968,7 @@ test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled(void) {
     }
     ctx->flags |= XMLSEC_TRANSFORMCTX_FLAGS_USE_VISA3D_HACK;
     /* a non-empty enabled transforms list that does not contain the Visa3DHack transform */
-    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
+    if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled transforms list\n");
         transformsTestCleanup(doc, ctx);
         testFinishedFailure();
@@ -2091,8 +2093,8 @@ test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
 
 /******************************************************************************
  *
- * xmlSecTransformCtxAddEnabledTransform() /
- * xmlSecTransformCtxIsEnabledTransform()
+ * xmlSecTransformCtxEnabledTransformsAdd() /
+ * xmlSecTransformCtxEnabledTransformsContains()
  *
  *****************************************************************************/
 static void
@@ -2100,7 +2102,7 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
     xmlSecTransformCtxPtr ctx;
     xmlSecTransformCtxPtr copy;
 
-    testStart("xmlSecTransformCtxAddEnabledTransform/IsEnabledTransform: hash set enabled transforms");
+    testStart("xmlSecTransformCtxEnabledTransformsAdd/Contains: hash set enabled transforms");
 
     ctx = transformsTestCreateCtx();
     if(ctx == NULL) {
@@ -2116,20 +2118,21 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
         return;
     }
 
-    /* an empty enabled set means all transforms are enabled */
-    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformBase64Id) != 1) {
-        testLog("Error: a transform should be enabled when the enabled set is empty\n");
+    /* Contains only reports the local set: nothing is in it yet, even
+     * though processing treats an empty set as enabling all transforms */
+    if(xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformBase64Id) != 0) {
+        testLog("Error: a transform should not be in the local set when the enabled set is empty\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformXPointerId) != 1) {
-        testLog("Error: another transform should be enabled when the enabled set is empty\n");
+    if(xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformXPointerId) != 0) {
+        testLog("Error: another transform should not be in the local set when the enabled set is empty\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
+    if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: failed to add a transform to the enabled set\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
@@ -2142,7 +2145,7 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
         return;
     }
     /* adding the same transform again is a no-op */
-    if(xmlSecTransformCtxAddEnabledTransform(ctx, xmlSecTransformBase64Id) < 0) {
+    if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
         testLog("Error: re-adding the same transform should succeed\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
@@ -2154,19 +2157,19 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformBase64Id) != 1) {
-        testLog("Error: the added transform should be enabled\n");
+    if(xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformBase64Id) != 1) {
+        testLog("Error: the added transform should be in the local set\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformXPointerId) != 0) {
-        testLog("Error: a transform not in a non-empty enabled set should be disabled\n");
+    if(xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformXPointerId) != 0) {
+        testLog("Error: a transform not in the local enabled set should not be reported\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
         return;
     }
-    if(xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformIdUnknown) >= 0) {
+    if(xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformIdUnknown) >= 0) {
         testLog("Error: an unknown transform id should be rejected\n");
         transformsTestCleanup(NULL, ctx);
         testFinishedFailure();
@@ -2188,8 +2191,8 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
         testFinishedFailure();
         return;
     }
-    if((xmlSecTransformCtxIsEnabledTransform(copy, xmlSecTransformBase64Id) != 1) ||
-       (xmlSecTransformCtxIsEnabledTransform(copy, xmlSecTransformXPointerId) != 0) ||
+    if((xmlSecTransformCtxEnabledTransformsContains(copy, xmlSecTransformBase64Id) != 1) ||
+       (xmlSecTransformCtxEnabledTransformsContains(copy, xmlSecTransformXPointerId) != 0) ||
        (xmlSecPtrHashSetGetSize(copy->enabledTransforms) != 1)) {
         testLog("Error: the copied enabled set should match the source\n");
         transformsTestCleanup(NULL, copy);
@@ -2216,7 +2219,7 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
         return;
     }
     if((ctx->enabledTransforms != NULL) ||
-       (xmlSecTransformCtxIsEnabledTransform(ctx, xmlSecTransformBase64Id) != 1)) {
+       (xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformBase64Id) != 0)) {
         testLog("Error: copying from an empty context should clear the enabled set\n");
         transformsTestCleanup(NULL, copy);
         transformsTestCleanup(NULL, ctx);
@@ -2224,7 +2227,163 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
         return;
     }
     transformsTestCleanup(NULL, copy);
+
+    /* GetAll reports only the local set, and Clear empties it (keeping the
+     * set itself) so Contains/GetAll no longer report the added transform */
+    {
+        xmlSecTransformId* all;
+
+        all = xmlSecTransformCtxEnabledTransformsGetAll(ctx);
+        if((all == NULL) || (all[0] != xmlSecTransformIdUnknown)) {
+            testLog("Error: GetAll on an empty local set should return only the NULL terminator\n");
+            xmlFree(all);
+            transformsTestCleanup(NULL, ctx);
+            testFinishedFailure();
+            return;
+        }
+        xmlFree(all);
+
+        if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
+            testLog("Error: failed to re-add a transform to the enabled set\n");
+            transformsTestCleanup(NULL, ctx);
+            testFinishedFailure();
+            return;
+        }
+        all = xmlSecTransformCtxEnabledTransformsGetAll(ctx);
+        if((all == NULL) || (all[0] != xmlSecTransformBase64Id) ||
+           (all[1] != xmlSecTransformIdUnknown)) {
+            testLog("Error: GetAll should return exactly the locally added transform\n");
+            xmlFree(all);
+            transformsTestCleanup(NULL, ctx);
+            testFinishedFailure();
+            return;
+        }
+        xmlFree(all);
+
+        xmlSecTransformCtxEnabledTransformsClear(ctx);
+        if((ctx->enabledTransforms == NULL) ||
+           (xmlSecTransformCtxEnabledTransformsContains(ctx, xmlSecTransformBase64Id) != 0)) {
+            testLog("Error: Clear should empty the local set but keep the set itself\n");
+            transformsTestCleanup(NULL, ctx);
+            testFinishedFailure();
+            return;
+        }
+        all = xmlSecTransformCtxEnabledTransformsGetAll(ctx);
+        if((all == NULL) || (all[0] != xmlSecTransformIdUnknown)) {
+            testLog("Error: GetAll after Clear should return only the NULL terminator\n");
+            xmlFree(all);
+            transformsTestCleanup(NULL, ctx);
+            testFinishedFailure();
+            return;
+        }
+        xmlFree(all);
+    }
     transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ *
+ * xmlSecDSigCtxEnabledSignatureTransforms*() /
+ * xmlSecDSigCtxEnabledReferenceTransforms*()
+ *
+ *****************************************************************************/
+static void
+test_xmlSecDSigCtxEnabledTransforms_local_only(void) {
+    xmlSecDSigCtxPtr dsigCtx;
+    xmlSecTransformId* all;
+
+    testStart("xmlSecDSigCtxEnabledSignature/ReferenceTransforms: local sets only");
+
+    dsigCtx = xmlSecDSigCtxCreate(NULL);
+    if(dsigCtx == NULL) {
+        testLog("Error: xmlSecDSigCtxCreate failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    /* both local sets start empty: Contains reports only local membership */
+    if((xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0)) {
+        testLog("Error: a fresh context should have no explicitly enabled transforms\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformBase64Id) < 0) {
+        testLog("Error: failed to add a signature transform\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformXPointerId) < 0) {
+        testLog("Error: failed to add a reference transform\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* each Contains only sees its own local set */
+    if((xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 1) ||
+       (xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 0) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 1) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0)) {
+        testLog("Error: signature and reference enabled sets are not independent\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+
+    all = xmlSecDSigCtxEnabledSignatureTransformsGetAll(dsigCtx);
+    if((all == NULL) || (all[0] != xmlSecTransformBase64Id) ||
+       (all[1] != xmlSecTransformIdUnknown)) {
+        testLog("Error: signature GetAll should return only the signature transform\n");
+        xmlFree(all);
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(all);
+    all = xmlSecDSigCtxEnabledReferenceTransformsGetAll(dsigCtx);
+    if((all == NULL) || (all[0] != xmlSecTransformXPointerId) ||
+       (all[1] != xmlSecTransformIdUnknown)) {
+        testLog("Error: reference GetAll should return only the reference transform\n");
+        xmlFree(all);
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(all);
+
+    /* clearing one local set leaves the other untouched */
+    xmlSecDSigCtxEnabledSignatureTransformsClear(dsigCtx);
+    if((xmlSecDSigCtxEnabledSignatureTransformsContains(dsigCtx, xmlSecTransformBase64Id) != 0) ||
+       (xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 1)) {
+        testLog("Error: clearing the signature set affected the reference set\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+    all = xmlSecDSigCtxEnabledSignatureTransformsGetAll(dsigCtx);
+    if((all == NULL) || (all[0] != xmlSecTransformIdUnknown)) {
+        testLog("Error: signature GetAll after Clear should return only the NULL terminator\n");
+        xmlFree(all);
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(all);
+
+    xmlSecDSigCtxEnabledReferenceTransformsClear(dsigCtx);
+    if(xmlSecDSigCtxEnabledReferenceTransformsContains(dsigCtx, xmlSecTransformXPointerId) != 0) {
+        testLog("Error: clearing the reference set did not empty it\n");
+        xmlSecDSigCtxDestroy(dsigCtx);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecDSigCtxDestroy(dsigCtx);
     testFinishedSuccess();
 }
 
@@ -2408,6 +2567,10 @@ test_transforms(void) {
 
     testGroupStart("xmlSecTransformCtxEnabledTransforms");
     test_xmlSecTransformCtxEnabledTransforms_helpers();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecDSigCtxEnabledTransforms");
+    test_xmlSecDSigCtxEnabledTransforms_local_only();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformIdsFindByHref");

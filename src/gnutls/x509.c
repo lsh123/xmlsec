@@ -577,7 +577,7 @@ xmlSecGnuTLSKeyDataX509XmlWrite(
     xmlSecAssert2(key != NULL, -1);
 
     /* get x509 data */
-    data = xmlSecKeyGetData(key, id);
+    data = xmlSecKeyDataListGet(key, id);
     if(data == NULL) {
         /* no x509 data in the key */
         return(0);
@@ -754,9 +754,9 @@ xmlSecGnuTLSKeyDataX509Read(xmlSecKeyDataPtr data, xmlSecKeyX509DataValuePtr x50
         gnutls_x509_crt_t storeCert = NULL;
         int stopOnUnknownCert = 0;
 
-        x509Store = xmlSecKeysMngrGetDataStore(keysMngr, xmlSecGnuTLSX509StoreId);
+        x509Store = xmlSecKeysMngrDataStoresGet(keysMngr, xmlSecGnuTLSX509StoreId);
         if(x509Store == NULL) {
-            xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+            xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
             goto done;
         }
 
@@ -1003,9 +1003,9 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
     }
 
     /* let's find a cert we can verify */
-    x509Store = xmlSecKeysMngrGetDataStore(keyInfoCtx->keysMngr, xmlSecGnuTLSX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(keyInfoCtx->keysMngr, xmlSecGnuTLSX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet", xmlSecKeyDataGetName(data));
         return(-1);
     }
     cert = xmlSecGnuTLSX509StoreVerify(x509Store, &(ctx->certsList), &(ctx->crlsList), keyInfoCtx);
@@ -1080,9 +1080,9 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
     /* THIS MUST BE THE LAST THING WE DO: add data to the key
      * if we do it sooner and fail later then both the caller and the key will free data
      * which would lead to double free */
-    ret = xmlSecKeyAdoptData(key, data);
+    ret = xmlSecKeyDataListAdopt(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(data));
         goto restore;
     }
 

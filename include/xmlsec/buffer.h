@@ -45,7 +45,7 @@ XMLSEC_EXPORT int               xmlSecBufferSetMaxSize          (xmlSecBufferPtr
 XMLSEC_EXPORT xmlSecAllocMode   xmlSecBufferGetAllocMode        (xmlSecBufferPtr buf);
 XMLSEC_EXPORT int               xmlSecBufferSetAllocMode        (xmlSecBufferPtr buf,
                                                                  xmlSecAllocMode allocMode);
-XMLSEC_EXPORT void              xmlSecBufferEmpty               (xmlSecBufferPtr buf);
+XMLSEC_EXPORT void              xmlSecBufferClear               (xmlSecBufferPtr buf);
 XMLSEC_EXPORT void              xmlSecBufferSwap                (xmlSecBufferPtr buf1,
                                                                  xmlSecBufferPtr buf2);
 XMLSEC_EXPORT int               xmlSecBufferAppend              (xmlSecBufferPtr buf,

@@ -578,7 +578,7 @@ xmlSecGnuTLSAeadCipherExecute(xmlSecTransformPtr transform, int last, xmlSecTran
         }
 
         /* we consume all data, clean up input buffer */
-        xmlSecBufferEmpty(in);
+        xmlSecBufferClear(in);
         transform->status = xmlSecTransformStatusFinished;
     }
 

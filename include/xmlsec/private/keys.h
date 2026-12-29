@@ -18,6 +18,7 @@
 #include <time.h>
 
 #include <xmlsec/keys.h>
+#include <xmlsec/private/list.h>
 
 #ifdef __cplusplus
 extern "C" {

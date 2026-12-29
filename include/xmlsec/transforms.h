@@ -23,9 +23,7 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/buffer.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/hash_set.h>
 
 #include <xmlsec/private/nodeset.h>
 
@@ -310,22 +308,37 @@ typedef unsigned int                            xmlSecTransformUsage;
 typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecTransformCtxPtr transformCtx);
 
 
-XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecTransformCtxCreate        (void);
-XMLSEC_EXPORT void                      xmlSecTransformCtxDestroy       (xmlSecTransformCtxPtr ctx);
-XMLSEC_EXPORT void                      xmlSecTransformCtxReset         (xmlSecTransformCtxPtr ctx);
-XMLSEC_EXPORT int                       xmlSecTransformCtxCopyUserPref  (xmlSecTransformCtxPtr dst,
-                                                                         xmlSecTransformCtxPtr src);
-XMLSEC_EXPORT int                       xmlSecTransformCtxAddEnabledTransform
-                                                                        (xmlSecTransformCtxPtr ctx,
-                                                                         xmlSecTransformId transformId);
-XMLSEC_EXPORT int                       xmlSecTransformCtxIsEnabledTransform
-                                                                        (xmlSecTransformCtxPtr ctx,
-                                                                         xmlSecTransformId transformId);
+XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecTransformCtxCreate                (void);
+XMLSEC_EXPORT void                      xmlSecTransformCtxDestroy               (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT void                      xmlSecTransformCtxReset                 (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT int                       xmlSecTransformCtxCopyUserPref          (xmlSecTransformCtxPtr dst,
+                                                                                 xmlSecTransformCtxPtr src);
 
-XMLSEC_EXPORT void                      xmlSecTransformCtxDebugDump     (xmlSecTransformCtxPtr ctx,
-                                                                        FILE* output);
-XMLSEC_EXPORT void                      xmlSecTransformCtxDebugXmlDump  (xmlSecTransformCtxPtr ctx,
-                                                                         FILE* output);
+/* Enabled transforms */
+XMLSEC_EXPORT int                       xmlSecTransformCtxEnabledTransformsAdd  (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecTransformId transformId);
+XMLSEC_EXPORT int                       xmlSecTransformCtxEnabledTransformsContains(xmlSecTransformCtxPtr ctx,
+                                                                                    xmlSecTransformId transformId);
+XMLSEC_EXPORT void                      xmlSecTransformCtxEnabledTransformsClear(xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT xmlSecTransformId*        xmlSecTransformCtxEnabledTransformsGetAll(xmlSecTransformCtxPtr ctx);
+
+/* Extra key data */
+XMLSEC_EXPORT xmlSecSize                xmlSecTransformCtxExtraKeyDataGetSize   (xmlSecTransformCtxPtr ctx);
+XMLSEC_EXPORT xmlSecKeyDataPtr          xmlSecTransformCtxExtraKeyDataGetAt     (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecSize pos);
+XMLSEC_EXPORT xmlSecKeyDataPtr          xmlSecTransformCtxExtraKeyDataGet       (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecKeyDataId dataId);
+XMLSEC_EXPORT xmlSecKeyDataPtr          xmlSecTransformCtxExtraKeyDataEnsure    (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecKeyDataId dataId);
+XMLSEC_EXPORT int                       xmlSecTransformCtxExtraKeyDataAdopt     (xmlSecTransformCtxPtr ctx,
+                                                                                 xmlSecKeyDataPtr data);
+XMLSEC_EXPORT void                      xmlSecTransformCtxExtraKeyDataClear     (xmlSecTransformCtxPtr ctx);
+
+/* debugging */
+XMLSEC_EXPORT void                      xmlSecTransformCtxDebugDump             (xmlSecTransformCtxPtr ctx,
+                                                                                 FILE* output);
+XMLSEC_EXPORT void                      xmlSecTransformCtxDebugXmlDump          (xmlSecTransformCtxPtr ctx,
+                                                                                 FILE* output);
 
 /******************************************************************************
  *

@@ -177,6 +177,7 @@ xmlSecKeysMngrAdoptKeysStore(xmlSecKeysMngrPtr mngr, xmlSecKeyStorePtr store) {
 
 /**
  * @brief Gets the keys store.
+ * @details The returned store is owned by @p mngr; do not destroy it.
  * @param mngr the pointer to keys manager.
  *
  * @return the keys store in the keys manager @p mngr or NULL if
@@ -201,7 +202,7 @@ xmlSecKeysMngrGetKeysStore(xmlSecKeysMngrPtr mngr) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecKeysMngrAdoptDataStore(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStorePtr store) {
+xmlSecKeysMngrDataStoresAdopt(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStorePtr store) {
     xmlSecKeyDataStorePtr tmp;
     xmlSecSize pos, size;
 
@@ -227,6 +228,7 @@ xmlSecKeysMngrAdoptDataStore(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStorePtr store
 /**
  * @brief Looks up a data store by klass in the keys manager.
  * @details Looks up the data store of given klass @p id in the keys manager.
+ * The returned store is owned by @p mngr; do not destroy it.
  * @param mngr the pointer to keys manager.
  * @param id the desired data store klass.
  *
@@ -234,7 +236,7 @@ xmlSecKeysMngrAdoptDataStore(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStorePtr store
  * occurs.
  */
 xmlSecKeyDataStorePtr
-xmlSecKeysMngrGetDataStore(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStoreId id) {
+xmlSecKeysMngrDataStoresGet(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStoreId id) {
     xmlSecKeyDataStorePtr tmp;
     xmlSecSize pos, size;
 
@@ -250,6 +252,49 @@ xmlSecKeysMngrGetDataStore(xmlSecKeysMngrPtr mngr, xmlSecKeyDataStoreId id) {
     }
 
     return(NULL);
+}
+
+/**
+ * @brief Clears the data stores list of the keys manager.
+ * @details Removes all key data stores from the mngr-&gt;storesList list and
+ * destroys them (the manager owns the adopted stores; see
+ * #xmlSecKeysMngrDataStoresAdopt()); the stores must not be used after this
+ * call. The list itself remains initialized and usable.
+ * @param mngr the pointer to keys manager.
+ */
+void
+xmlSecKeysMngrDataStoresClear(xmlSecKeysMngrPtr mngr) {
+    xmlSecAssert(mngr != NULL);
+
+    xmlSecPtrListClear(&(mngr->storesList));
+}
+
+/**
+ * @brief Gets the number of data stores in the keys manager.
+ * @param mngr the pointer to keys manager.
+ * @return the number of key data stores adopted into @p mngr (see
+ * #xmlSecKeysMngrDataStoresAdopt()).
+ */
+xmlSecSize
+xmlSecKeysMngrDataStoresGetSize(xmlSecKeysMngrPtr mngr) {
+    xmlSecAssert2(mngr != NULL, 0);
+
+    return(xmlSecPtrListGetSize(&(mngr->storesList)));
+}
+
+/**
+ * @brief Gets a data store from the keys manager by position.
+ * @details The returned store is owned by the manager; do not destroy it.
+ * @param mngr the pointer to keys manager.
+ * @param pos the 0-based position of the store in the mngr-&gt;storesList list.
+ * @return the pointer to the key data store at @p pos or NULL if @p pos is
+ * out of range.
+ */
+xmlSecKeyDataStorePtr
+xmlSecKeysMngrDataStoresGetAt(xmlSecKeysMngrPtr mngr, xmlSecSize pos) {
+    xmlSecAssert2(mngr != NULL, NULL);
+
+    return((xmlSecKeyDataStorePtr)xmlSecPtrListGetItem(&(mngr->storesList), pos));
 }
 
 /******************************************************************************
@@ -872,7 +917,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
                 continue;
             }
 
-            data = xmlSecKeyGetData(key, dataId);
+            data = xmlSecKeyDataListGet(key, dataId);
             if(data == NULL) {
                 continue;
             }
@@ -962,7 +1007,8 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
  * @details The returned list is owned by the store and is intended for
  * read-only access; adding, replacing or removing items (or destroying the
  * list) corrupts the store because the keys in it are freed when the store
- * is destroyed.
+ * is destroyed and the name index (#keysByName) would be left out of sync.
+ * Use #xmlSecSimpleKeysStoreAdoptKey() to add keys.
  * @param store the pointer to simple keys store.
  *
  * @return pointer to the list of keys stored in the keys store or NULL

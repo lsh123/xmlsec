@@ -88,7 +88,7 @@ xmlSecTransformConcatKdfParamsReadBitsAttr(xmlSecBufferPtr buf, xmlNodePtr node,
     /* the bits attributes are optional and unqualified per the XML Encryption 1.1 schema */
     attr = xmlHasNsProp(node, attrName, NULL);
     if((attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (attr->children == NULL)) {
-        xmlSecBufferEmpty(buf);
+        xmlSecBufferClear(buf);
         return(0);
     }
     attrValue = xmlNodeListGetString(attr->doc, attr->children, 1);
@@ -1818,7 +1818,7 @@ xmlSecTransformChaCha20ParamsRead(xmlNodePtr node, xmlSecByte *iv, xmlSecSize iv
             return(-1);
         }
         memcpy(iv + XMLSEC_CHACHA20_COUNTER_SIZE, bufData, bufSize);
-        xmlSecBufferEmpty(&buf);
+        xmlSecBufferClear(&buf);
         (*noncePresent) = 1;
 
         cur = xmlSecGetNextElementNode(cur->next);
@@ -1845,7 +1845,7 @@ xmlSecTransformChaCha20ParamsRead(xmlNodePtr node, xmlSecByte *iv, xmlSecSize iv
         return(-1);
     }
     memcpy(iv, bufData, bufSize);
-    xmlSecBufferEmpty(&buf);
+    xmlSecBufferClear(&buf);
 
     cur = xmlSecGetNextElementNode(cur->next);
 
@@ -1968,7 +1968,7 @@ xmlSecTransformChaCha20Poly1305ParamsRead(xmlNodePtr node, xmlSecBufferPtr aad,
 
     /* prep output params */
     memset(iv, 0, XMLSEC_CHACHA20_NONCE_SIZE);
-    xmlSecBufferEmpty(aad);
+    xmlSecBufferClear(aad);
     (*ivSizeOut) = 0;
     (*noncePresent) = 0;
 
@@ -1995,7 +1995,7 @@ xmlSecTransformChaCha20Poly1305ParamsRead(xmlNodePtr node, xmlSecBufferPtr aad,
             return(-1);
         }
         memcpy(iv, bufData, bufSize);
-        xmlSecBufferEmpty(&buf);
+        xmlSecBufferClear(&buf);
         (*noncePresent) = 1;
 
         cur = xmlSecGetNextElementNode(cur->next);

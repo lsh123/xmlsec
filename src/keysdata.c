@@ -59,7 +59,7 @@ static xmlSecEnabledKeyDataList xmlSecEnabledKeyDataIds;
 static int xmlSecImportPersistKey = 0;
 
 /**
- * @brief Gets global registered key data klasses list.
+ * @brief Gets all globally registered key data klasses list.
  *
  * Note: the returned list is owned by the library and is intended for read-only
  * access; adding, replacing or removing items can corrupt the key data registry.
@@ -81,9 +81,31 @@ xmlSecKeyDataIdsGet(void) {
 }
 
 /**
- * @brief Gets global enabled key data klasses.
+ * @brief Gets all globally enabled key data klasses list.
  *
- * @details Returns the NULL terminated list of enabled klasses in addition order.
+ * Note: the returned list is owned by the library and is intended for read-only
+ * access; adding, replacing or removing items can corrupt the key data registry.
+ *
+ * Limitation: there is no way to unregister a klass from this list; unloading a
+ * crypto backend leaves dangling pointers in it (see the notes for the global
+ * key data lists).
+ *
+ * The list is not synchronized with #xmlSecKeyDataIdsRegister() or
+ * #xmlSecKeyDataIdsRegisterDisabled(): walking it while another thread registers
+ * a key data klass (e.g. while loading a crypto backend) is a data race
+ * (see the notes for the global key data lists).
+ *
+ * @return the pointer to list of all enabled key data klasses.
+ */
+xmlSecPtrListPtr
+xmlSecKeyDataIdsGetEnabled(void) {
+    return(&(xmlSecEnabledKeyDataIds.list));
+}
+
+/**
+ * @brief Gets all globally registered key data klasses.
+ *
+ * @details Returns the NULL terminated array of all globally registered klasses.
  * The caller is responsible for deallocating the returned array with xmlFree()
  * function.
  *
@@ -91,13 +113,47 @@ xmlSecKeyDataIdsGet(void) {
  * crypto backend leaves dangling pointers in it (see the notes for the global
  * key data lists).
  *
- * @return the pointer to the NULL terminated array of enabled key data ids,
+ * @return the pointer to the NULL terminated array of registered key data ids,
  * or NULL if an error occurs.
  */
 xmlSecKeyDataId*
-xmlSecKeyDataIdsGetEnabled(void) {
-    return(xmlSecEnabledKeyDataListGetIds(&(xmlSecEnabledKeyDataIds)));
+xmlSecKeyDataIdsGetAllRegistered(void) {
+    xmlSecPtr* res;
+
+    res = xmlSecPtrListGetAll(&(xmlSecAllKeyDataIds));
+    if(res == NULL) {
+        xmlSecInternalError("xmlSecPtrListGetAll", NULL);
+        return(NULL);
+    }
+    return((xmlSecKeyDataId*)res);
 }
+
+/**
+ * @brief Gets all globally enabled key data klasses.
+ *
+ * @details Returns the NULL terminated array of all globally enabled klasses.
+ * The caller is responsible for deallocating the returned array with xmlFree()
+ * function.
+ *
+ * Limitation: there is no way to unregister a klass from this list; unloading a
+ * crypto backend leaves dangling pointers in it (see the notes for the global
+ * key data lists).
+ *
+ * @return the pointer to the NULL terminated array of all enabled key data ids,
+ * or NULL if an error occurs.
+ */
+xmlSecKeyDataId*
+xmlSecKeyDataIdsGetAllEnabled(void) {
+    xmlSecPtr* res;
+
+    res = xmlSecPtrListGetAll(&(xmlSecEnabledKeyDataIds.list));
+    if(res == NULL) {
+        xmlSecInternalError("xmlSecPtrListGetAll", NULL);
+        return(NULL);
+    }
+    return((xmlSecKeyDataId*)res);
+}
+
 
 /******************************************************************************
  *
@@ -321,7 +377,7 @@ xmlSecEnabledKeyDataListClear(xmlSecEnabledKeyDataListPtr list) {
     xmlSecAssert2(list->byHref != NULL, -1);
     xmlSecAssert2(list->byNode != NULL, -1);
 
-    xmlSecPtrListEmpty(&(list->list));
+    xmlSecPtrListClear(&(list->list));
     xmlSecEnabledKeyDataListFreeIndexes(list);
 
     ret = xmlSecEnabledKeyDataListCreateIndexes(list);
@@ -405,41 +461,6 @@ xmlSecPtrListPtr
 xmlSecEnabledKeyDataListGetList(xmlSecEnabledKeyDataListPtr list) {
     xmlSecAssert2(list != NULL, NULL);
     return(&(list->list));
-}
-
-/**
- * @brief Gets the list of enabled key data ids.
- * @details Returns the NULL terminated list of enabled klasses in addition order.
- * The caller is responsible for deallocating the returned array with xmlFree()
- * function.
- * @param list the pointer to the enabled key data list.
- *
- * @return the pointer to the NULL terminated array of enabled key data ids,
- * or NULL if an error occurs.
- */
-xmlSecKeyDataId*
-xmlSecEnabledKeyDataListGetIds(xmlSecEnabledKeyDataListPtr list) {
-    xmlSecSize ii, size;
-    xmlSecKeyDataId* res;
-
-    xmlSecAssert2(list != NULL, NULL);
-
-    size = xmlSecPtrListGetSize(&(list->list));
-    res = (xmlSecKeyDataId*)xmlMalloc(sizeof(xmlSecKeyDataId) * (size + 1));
-    if(res == NULL) {
-        xmlSecMallocError(sizeof(xmlSecKeyDataId) * (size + 1), NULL);
-        return(NULL);
-    }
-    for(ii = 0; ii < size; ++ii) {
-        res[ii] = xmlSecPtrListGetItem(&(list->list), ii);
-        if(res[ii] == NULL) {
-            xmlSecInternalError("xmlSecPtrListGetItem", NULL);
-            xmlFree(res);
-            return(NULL);
-        }
-    }
-    res[size] = NULL; /* NULL terminated */
-    return(res);
 }
 
 /**

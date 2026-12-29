@@ -287,9 +287,9 @@ xmlSecMSCryptoAppKeyLoadMemory(
     }
     keyData = NULL;
 
-    ret = xmlSecKeyAdoptData(key, x509Data);
+    ret = xmlSecKeyDataListAdopt(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData",
+        xmlSecInternalError("xmlSecKeyDataListAdopt",
                             xmlSecKeyDataGetName(x509Data));
         goto done;
     }
@@ -424,9 +424,9 @@ xmlSecMSCryptoAppKeyCertLoadMemory(xmlSecKeyPtr key, const xmlSecByte* data, xml
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    kdata = xmlSecKeyEnsureData(key, xmlSecMSCryptoKeyDataX509Id);
+    kdata = xmlSecKeyDataListEnsure(key, xmlSecMSCryptoKeyDataX509Id);
     if(kdata == NULL) {
-        xmlSecInternalError("xmlSecKeyEnsureData(xmlSecMSCryptoKeyDataX509Id)", NULL);
+        xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecMSCryptoKeyDataX509Id)", NULL);
         return(-1);
     }
 
@@ -724,9 +724,9 @@ xmlSecMSCryptoAppPkcs12LoadMemory(
     }
     keyData = NULL;
 
-    ret = xmlSecKeyAdoptData(key, x509Data);
+    ret = xmlSecKeyDataListAdopt(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(x509Data));
+        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(x509Data));
         xmlSecKeyDestroy(key);
         key = NULL;
         goto done;
@@ -854,9 +854,9 @@ xmlSecMSCryptoAppKeysMngrCertLoadMemory(xmlSecKeysMngrPtr mngr, const xmlSecByte
     xmlSecAssert2(dataSize > 0, -1);
     xmlSecAssert2(format != xmlSecKeyDataFormatUnknown, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCryptoX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCryptoX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCryptoX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCryptoX509StoreId)", NULL);
         return(-1);
     }
 
@@ -965,9 +965,9 @@ xmlSecMSCryptoAppDefaultKeysMngrAdoptKeyStore(xmlSecKeysMngrPtr mngr, HCERTSTORE
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(keyStore != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCryptoX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCryptoX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCryptoX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCryptoX509StoreId)", NULL);
         return(-1);
     }
 
@@ -995,9 +995,9 @@ xmlSecMSCryptoAppDefaultKeysMngrAdoptTrustedStore(xmlSecKeysMngrPtr mngr, HCERTS
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(trustedStore != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCryptoX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCryptoX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCryptoX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCryptoX509StoreId)", NULL);
         return(-1);
     }
 
@@ -1025,9 +1025,9 @@ xmlSecMSCryptoAppDefaultKeysMngrAdoptUntrustedStore(xmlSecKeysMngrPtr mngr, HCER
     xmlSecAssert2(mngr != NULL, -1);
     xmlSecAssert2(untrustedStore != NULL, -1);
 
-    x509Store = xmlSecKeysMngrGetDataStore(mngr, xmlSecMSCryptoX509StoreId);
+    x509Store = xmlSecKeysMngrDataStoresGet(mngr, xmlSecMSCryptoX509StoreId);
     if(x509Store == NULL) {
-        xmlSecInternalError("xmlSecKeysMngrGetDataStore(xmlSecMSCryptoX509StoreId)", NULL);
+        xmlSecInternalError("xmlSecKeysMngrDataStoresGet(xmlSecMSCryptoX509StoreId)", NULL);
         return(-1);
     }
 

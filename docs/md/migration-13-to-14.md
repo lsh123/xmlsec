@@ -1,7 +1,7 @@
 # Migrating from XML Security Library 1.3 to 1.4
 
-This document summarizes the backward-incompatible header/API changes between
-the 1.3.14 headers and the current 1.4 development headers.
+This document summarizes the backward-incompatible header/API changes
+between the 1.3.14 headers and the current 1.4 development headers.
 
 Many declarations were moved to different headers (including
 `include/xmlsec/private/` and backend `private/` headers). The top-level
@@ -10,6 +10,20 @@ headers `base64.h`, `bn.h`, `dl.h`, `list.h`, `membuf.h`, `nodeset.h`,
 declarations moved to `xmlsec/private/` headers or to other headers (for
 example, the declarations from `membuf.h` are now in `transforms.h` and
 `private/transforms.h`).
+
+Bumped the minimum supported versions:
+  - LibXML2 version from 2.9.13 to 2.13.5;
+  - LibXSLT version from 1.1.35 to 1.1.42;
+  - OpenSSL version to 3.5.0 and removed support for OpenSSL 1.1.1 (OpenSSL forks BoringSSL, AWS-LC,
+    and LibreSSL are still based on the OpenSSL 1.1.1 API and remain supported);
+  - AWS-LC version to FIPS-2.0.17;
+  - BoringSSL version to 0.20241209.0;
+  - NSS version from 3.91 to 3.107 and of NSPR from 4.34.1 to 4.35;
+  - GnuTLS version from 3.8.4 to 3.8.8;
+  - LibGCrypt version from 1.5.0 to 1.11.
+
+The `win32/configure.js` script was removed; use `win32/configure.ps1`
+script instead.
 
 ## 1. Structure changes
 
@@ -94,6 +108,7 @@ Many declarations were moved to different headers (including
 ### Removed functions
 
 * The unused `xmlSecKeyUseWith*` API was removed.
+* The `xmlSecSetExternalEntityLoader` was removed, use XML_PARSE_NO_XXE option available since 2.13.0 instead.
 * The backend declarations `xmlSecCryptoGetFunctions_*` were removed from installed headers.
 * Several previously deprecated functions were removed.
 

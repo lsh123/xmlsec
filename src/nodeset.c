@@ -1761,17 +1761,11 @@ xmlSecNodeSetNamespacesWalk(xmlNodePtr cur, xmlSecNodeSetWalkCtx* ctx) {
     xmlSecAssert2(ctx != NULL, -1);
 
     /* Get the list of in-scope namespaces for the current element */
-#if LIBXML_VERSION >= 21300
     ret = xmlGetNsListSafe(cur->doc, cur, &nsList);
     if(ret < 0) {
         xmlSecXmlError("xmlGetNsListSafe", NULL);
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* can return NULL if there are no namespace declarations or if there is a failure,
-     * we don't bother to distinguish between the two cases */
-    nsList = xmlGetNsList(cur->doc, cur);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* If there are no in-scope namespaces, nothing to do */
     if(nsList == NULL) {

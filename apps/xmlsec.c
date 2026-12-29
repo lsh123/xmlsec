@@ -1739,15 +1739,9 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
 
     /* enable XXE? */
     if(xmlSecAppCmdLineParamIsSet(&xxeParam)) {
-        /* new parser option XML_PARSE_NO_XXE available since 2.13.0 */
-#if LIBXML_VERSION >= 21300
         int options = xmlSecParserGetDefaultOptions();
         options &= (~(XML_PARSE_NO_XXE));
         xmlSecParserSetDefaultOptions(options);
-#else  /* LIBXML_VERSION >= 21300 */
-        /* reset to libxml2's default handler */
-        xmlSecSetExternalEntityLoader(NULL);
-#endif /* LIBXML_VERSION >= 21300 */
     }
 
     /* enable verbose mode? */

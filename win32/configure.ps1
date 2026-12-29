@@ -185,7 +185,7 @@ function Show-Usage {
     Write-Host "XML Security Library options:"
     Write-Host "  crypto:                   Crypto engines list, first is default crypto engine (default: '$($script:withCrypto)')"
     Write-Host "                            with possible options: 'mscng', 'openssl', 'nss', and 'mscrypto' (deprecated)"
-    Write-Host "                            OpenSSL versions can be selected with: 'openssl=300', 'openssl-300', 'openssl=111', or 'openssl-111'"
+    Write-Host "                            OpenSSL versions can be selected with: 'openssl=350' or 'openssl-350'"
     Write-Host "  xslt:                     LibXSLT is used (default: '$(if ($script:withLibXSLT) { 'yes' } else { 'no' })')"
     Write-Host "  iconv:                    Use the iconv library (default: '$(if ($script:withIconv) { 'yes' } else { 'no' })')"
     Write-Host "  ftp:                      Enable FTP support (default: '$(if ($script:withFTP) { 'yes' } else { 'no' })')"
@@ -572,17 +572,12 @@ for ($j = 0; $j -lt $crlist.Count; $j++) {
         "openssl" {
             $curcrypto = "openssl"
             $script:withOpenSSL = 1
-            $script:withOpenSSLVersion = "300"  # default
+            $script:withOpenSSLVersion = "350"  # default
         }
-        { $_ -eq "openssl=300" -or $_ -eq "openssl-300" } {
+        { $_ -eq "openssl=350" -or $_ -eq "openssl-350" } {
             $curcrypto = "openssl"
             $script:withOpenSSL = 1
-            $script:withOpenSSLVersion = "300"
-        }
-        { $_ -eq "openssl=111" -or $_ -eq "openssl-111" } {
-            $curcrypto = "openssl"
-            $script:withOpenSSL = 1
-            $script:withOpenSSLVersion = "111"
+            $script:withOpenSSLVersion = "350"
         }
         "nss" {
             $curcrypto = "nss"

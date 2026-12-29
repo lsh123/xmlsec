@@ -512,8 +512,7 @@ xmlSecSimpleKeysStoreIndexKey(xmlHashTablePtr keysByName, const xmlChar* name, x
     xmlSecAssert2(name != NULL, -1);
     xmlSecAssert2(key != NULL, -1);
 
-#if LIBXML_VERSION >= 21300
-    /* xmlHashAdd() (new in libxml2 2.13.0) returns 1 on success, 0 if an
+    /* xmlHashAdd() returns 1 on success, 0 if an
      * entry with the same name already exists and -1 in case of error. */
     ret = xmlHashAdd(keysByName, name, key);
     if(ret < 0){
@@ -521,20 +520,6 @@ xmlSecSimpleKeysStoreIndexKey(xmlHashTablePtr keysByName, const xmlChar* name, x
         return(-1);
     }
     return((ret == 1) ? 1 : 0);
-#else /* LIBXML_VERSION >= 21300 */
-    /* xmlHashAddEntry() returns -1 both for a duplicate name and for an
-     * allocation failure, so check for a duplicate first to tell them apart. */
-    if(xmlHashLookup(keysByName, name) != NULL) {
-        return(0);
-    }
-    ret = xmlHashAddEntry(keysByName, name, key);
-    if(ret < 0){
-        xmlSecXmlError("xmlHashAddEntry", NULL);
-        return(-1);
-    }
-    /* key added successfully */
-    return(1);
-#endif /* LIBXML_VERSION >= 21300 */
 }
 
 /**

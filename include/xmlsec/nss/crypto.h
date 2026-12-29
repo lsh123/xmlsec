@@ -44,28 +44,6 @@
  */
 #define XMLSEC_NO_MD5 1
 
-/**
- * XDH support requires public NSS KeyType values for X25519.
- * In particular, ecMontKey used by xmlsec was added in NSS 3.103.
- */
-#ifndef XMLSEC_NO_XDH
-#if (NSS_VMAJOR < 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR < 103))
-/**
- * XDH requires NSS >= 3.103
- */
-#define XMLSEC_NO_XDH 1
-#endif /* (NSS_VMAJOR < 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR < 103)) */
-#endif /* XMLSEC_NO_XDH */
-
-#ifndef XMLSEC_NO_EDDSA
-#if (NSS_VMAJOR < 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR < 99))
-/**
- * EdDSA requires NSS >= 3.99
- */
-#define XMLSEC_NO_EDDSA 1
-#endif /* (NSS_VMAJOR < 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR < 99)) */
-#endif /* XMLSEC_NO_EDDSA */
-
 #ifndef XMLSEC_NO_MLDSA
 #if (NSS_VMAJOR < 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR < 129))
 /**

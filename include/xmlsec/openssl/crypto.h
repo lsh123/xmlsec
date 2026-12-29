@@ -48,32 +48,19 @@
 #define XMLSEC_OPENSSL_IS_AWSLC         1
 #define XMLSEC_OPENSSL_API_111          1
 #else  /* This is OpenSSL */
-/* OpenSSL supports multiple API versions, starting from 1.1.1 (the 1.1.1 API is deprecated). */
+/* OpenSSL supports multiple API versions, starting from 3.5.0 (the minimum supported version). */
 #define XMLSEC_OPENSSL_IS_OPENSSL       1
 #if OPENSSL_VERSION_NUMBER >= 0x40100000L
 #define XMLSEC_OPENSSL_API_410          1
 #define XMLSEC_OPENSSL_API_400          1
 #define XMLSEC_OPENSSL_API_350          1
-#define XMLSEC_OPENSSL_API_330          1
-#define XMLSEC_OPENSSL_API_300          1
 #elif OPENSSL_VERSION_NUMBER >= 0x40000000L
 #define XMLSEC_OPENSSL_API_400          1
 #define XMLSEC_OPENSSL_API_350          1
-#define XMLSEC_OPENSSL_API_330          1
-#define XMLSEC_OPENSSL_API_300          1
 #elif OPENSSL_VERSION_NUMBER >= 0x30500000L
 #define XMLSEC_OPENSSL_API_350          1
-#define XMLSEC_OPENSSL_API_330          1
-#define XMLSEC_OPENSSL_API_300          1
-#elif OPENSSL_VERSION_NUMBER >= 0x30300000L
-#define XMLSEC_OPENSSL_API_330          1
-#define XMLSEC_OPENSSL_API_300          1
-#elif OPENSSL_VERSION_NUMBER >= 0x30000000L
-#define XMLSEC_OPENSSL_API_300          1
-#elif OPENSSL_VERSION_NUMBER >= 0x10101000L
-#define XMLSEC_OPENSSL_API_111          1
 #else  /* OPENSSL_VERSION_NUMBER */
-#error "This version of OpenSSL library is not supported"
+#error "This version of OpenSSL library is not supported (OpenSSL 3.5.0 or newer is required)"
 #endif /* OPENSSL_VERSION_NUMBER */
 #endif /* This is OpenSSL */
 

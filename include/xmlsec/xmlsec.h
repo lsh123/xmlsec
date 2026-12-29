@@ -201,9 +201,6 @@ XMLSEC_EXPORT const xmlChar *                   xmlSecGetDefaultCrypto      (voi
 XMLSEC_EXPORT int                               xmlSecCryptoDLLoadLibrary   (const xmlChar* crypto);
 #endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
 
-XMLSEC_EXPORT void                              xmlSecSetExternalEntityLoader (xmlExternalEntityLoader entityLoader);
-
-
 /******************************************************************************
  *
  * Version checking

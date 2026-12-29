@@ -4199,9 +4199,6 @@ test_xmlSecReplaceContent_cross_document_new_node(void) {
 
     /* as in src/templates.c, make sure the moved subtree points at the
      * target document */
-#if LIBXML_VERSION < 21300
-    xmlSetTreeDoc(newNode, doc);
-#else  /* LIBXML_VERSION < 21300 */
     if(xmlSetTreeDoc(newNode, doc) < 0) {
         testLog("Error: xmlSetTreeDoc returned an error\n");
         xmlFreeDoc(extDoc);
@@ -4209,7 +4206,6 @@ test_xmlSecReplaceContent_cross_document_new_node(void) {
         testFinishedFailure();
         return;
     }
-#endif /* LIBXML_VERSION < 21300 */
 
     content = xmlNodeGetContent(node);
     if((content == NULL) || (xmlStrcmp(content, BAD_CAST "payload") != 0)) {

@@ -26,19 +26,19 @@ fingerprint is: `00FD D6A7 DFB8 1C88 F34B  9BF0 E63E CDEF 9E1D 829E`
 
 ## Requirements
 
-The XML Security Library requires [LibXML2](http://xmlsoft.org/downloads.html) 2.9.13 or newer,
-and optionally [LibXSLT](http://xmlsoft.org/XSLT/downloads.html) 1.1.35 or newer. Plus one of
+The XML Security Library requires [LibXML2](http://xmlsoft.org/downloads.html) 2.13.5 or newer,
+and optionally [LibXSLT](http://xmlsoft.org/XSLT/downloads.html) 1.1.42 or newer. Plus one of
 the following cryptographic libraries:
 
 | XML Security Library | Cryptographic library | Notes |
 |---|---|---|
-| **xmlsec-openssl** with OpenSSL| [OpenSSL](http://www.openssl.org/) version 3.0.13 or newer. | **OpenSSL 3.5.0 or newer is recommended** (supports all REQUIRED and all RECOMMENDED [XML Digital Signature 1.1](xmldsig.md) and [XML Encryption 1.1](xmlenc.md) algorithms).|
-| **xmlsec-openssl** with OpenSSL forks| [AWS-LC](https://github.com/aws/aws-lc) v1.63.0 or newer; [LibreSSL](https://www.libressl.org/) version 4.0.0 or newer; [BoringSSL](https://boringssl.googlesource.com/boringssl/) later than Oct 2024.| Some of the OpenSSL forks do not have a stable API (e.g. BoringSSL) and the latest versions of the libraries might not work with XML Security Library. |
-| **xmlsec-nss** | [NSS](http://www.mozilla.org/projects/security/pki/nss/) (Mozilla cryptographic library) 3.91 or newer | Requires [NSPR](https://firefox-source-docs.mozilla.org/nspr/index.html) 4.34.1 or newer |
-| **xmlsec-gnutls** | [GnuTLS](http://www.gnu.org/software/gnutls/) 3.8.4 or newer | Supports multiple cryptographic backends; the exact feature set for xmlsec-gnutls depends on the backend in use. |
+| **xmlsec-openssl** with OpenSSL| [OpenSSL](http://www.openssl.org/) version 3.5.0 or newer. | Supports all REQUIRED and all RECOMMENDED [XML Digital Signature 1.1](xmldsig.md) and [XML Encryption 1.1](xmlenc.md) algorithms.|
+| **xmlsec-openssl** with OpenSSL forks| [AWS-LC](https://github.com/aws/aws-lc) FIPS module v2.0.17 or newer; [LibreSSL](https://www.libressl.org/) version 4.0.0 or newer; [BoringSSL](https://boringssl.googlesource.com/boringssl/) version 0.20241209.0 or newer.| Some of the OpenSSL forks do not have a stable API (e.g. BoringSSL) and the latest versions of the libraries might not work with XML Security Library. |
+| **xmlsec-nss** | [NSS](http://www.mozilla.org/projects/security/pki/nss/) (Mozilla cryptographic library) 3.107 or newer | Requires [NSPR](https://firefox-source-docs.mozilla.org/nspr/index.html) 4.35 or newer |
+| **xmlsec-gnutls** | [GnuTLS](http://www.gnu.org/software/gnutls/) 3.8.8 or newer | Supports multiple cryptographic backends; the exact feature set for xmlsec-gnutls depends on the backend in use. |
 | **xmlsec-mscng** | [Microsoft Cryptography API: Next Generation](https://learn.microsoft.com/en-us/windows/win32/seccng/cng-portal) (requires Windows 7, Windows Server 2008 R2, or newer) | xmlsec-mscng is the recommended version on the Windows platform. |
 | **xmlsec-mscrypto** | [Microsoft CryptoAPI (MSCrypto)](https://learn.microsoft.com/en-us/windows/win32/seccrypto/cryptography--cryptoapi--and-capicom) (requires Windows Server 2003, or newer) | In maintenance mode starting from xmlsec 1.3.0, April 2023. |
-| **xmlsec-gcrypt** | [LibGCrypt](https://www.gnupg.org/software/libgcrypt/index.html) 1.5.0 or newer | In maintenance mode starting from xmlsec 1.3.0, April 2023. |
+| **xmlsec-gcrypt** | [LibGCrypt](https://www.gnupg.org/software/libgcrypt/index.html) 1.11 or newer | In maintenance mode starting from xmlsec 1.3.0, April 2023. |
 
 The supported [key formats report](key-formats.md),
 [XML Digital Signature Interoperability report](xmldsig.md), and

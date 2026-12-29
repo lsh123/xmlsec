@@ -153,10 +153,8 @@ xmlSecGetNodeContentAsHex(const xmlNodePtr cur, xmlSecBufferPtr res) {
 /**
  * @brief Sets node content.
  * @details Replaces the content of @p node with @p content (passing NULL
- * clears the content). Wraps the libxml2 xmlNodeSetContent() function:
- * on libxml2 2.13.0 and later it reports any error (a positive or
- * negative return value), on earlier versions xmlNodeSetContent()
- * returns void and no error can be reported.
+ * clears the content). Wraps the libxml2 xmlNodeSetContent() function,
+ * which reports any error (a positive or negative return value).
  * @param node the pointer to XML node.
  * @param content the new node content, or NULL to clear the content.
  * @return 0 on success or a negative value on error.
@@ -165,15 +163,10 @@ int
 xmlSecNodeSetContent(xmlNodePtr node, const xmlChar* content) {
     xmlSecAssert2(node != NULL, -1);
 
-#if LIBXML_VERSION >= 21300
     if(xmlNodeSetContent(node, content) != 0) {
         xmlSecXmlError("xmlNodeSetContent", xmlSecNodeGetName(node));
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContent() returns void and cannot report errors */
-    xmlNodeSetContent(node, content);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     return(0);
@@ -182,10 +175,8 @@ xmlSecNodeSetContent(xmlNodePtr node, const xmlChar* content) {
 /**
  * @brief Sets node content with an explicit length.
  * @details Replaces the content of @p node with the first @p len bytes of
- * @p content. Wraps the libxml2 xmlNodeSetContentLen() function: on
- * libxml2 2.13.0 and later it reports any error (a positive or negative
- * return value), on earlier versions xmlNodeSetContentLen() returns void
- * and no error can be reported.
+ * @p content. Wraps the libxml2 xmlNodeSetContentLen() function, which
+ * reports any error (a positive or negative return value).
  * @param node the pointer to XML node.
  * @param content the new node content.
  * @param len the length of the @p content in bytes.
@@ -195,15 +186,10 @@ int
 xmlSecNodeSetContentLen(xmlNodePtr node, const xmlChar* content, int len) {
     xmlSecAssert2(node != NULL, -1);
 
-#if LIBXML_VERSION >= 21300
     if(xmlNodeSetContentLen(node, content, len) != 0) {
         xmlSecXmlError("xmlNodeSetContentLen", xmlSecNodeGetName(node));
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeSetContentLen() returns void and cannot report errors */
-    xmlNodeSetContentLen(node, content, len);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     return(0);
@@ -212,9 +198,8 @@ xmlSecNodeSetContentLen(xmlNodePtr node, const xmlChar* content, int len) {
 /**
  * @brief Appends content to a node.
  * @details Appends @p content to the end of the @p node content. Wraps the
- * libxml2 xmlNodeAddContent() function: on libxml2 2.13.0 and later it reports
- * any error (a positive or negative return value), on earlier versions
- * xmlNodeAddContent() returns void and no error can be reported.
+ * libxml2 xmlNodeAddContent() function, which reports any error (a positive
+ * or negative return value).
  * @param node the pointer to XML node.
  * @param content the content to append to the node.
  * @return 0 on success or a negative value on error.
@@ -223,15 +208,10 @@ int
 xmlSecNodeAddContent(xmlNodePtr node, const xmlChar* content) {
     xmlSecAssert2(node != NULL, -1);
 
-#if LIBXML_VERSION >= 21300
     if(xmlNodeAddContent(node, content) != 0) {
         xmlSecXmlError("xmlNodeAddContent", xmlSecNodeGetName(node));
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* libxml2 < 2.13.0: xmlNodeAddContent() returns void and cannot report errors */
-    xmlNodeAddContent(node, content);
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     return(0);
@@ -1248,7 +1228,6 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             xmlFreeNodeList(results);
             return(-1);
         }
-#if LIBXML_VERSION >= 21300
     } else if(node->next != NULL) {
         xmlNodePtr nextSibling = node->next;
 
@@ -1296,53 +1275,6 @@ xmlSecReplaceNodeBufferAndReturn(xmlNodePtr node, const xmlSecByte *buffer, xmlS
             results = next;
         }
     }
-#else /* LIBXML_VERSION >= 21300 */
-    } else {
-        xmlNodePtr dummy;
-
-        /* libxml2 < 2.13.0 coalesce the text nodes after the node is unlinked which produces
-         * wrong results. Fix it by first inserting a dummy and then replacing the node.
-         * Use a comment node to keep this safe for top-level document children. */
-        dummy = xmlNewDocComment(node->doc, BAD_CAST "xmlsec-temp");
-        if(dummy == NULL) {
-            xmlSecXmlError("xmlNewDocComment", NULL);
-            xmlSecUnlinkAndFreeNodesList(results);
-            return(-1);
-        }
-        if(xmlAddNextSibling(node, dummy) == NULL) {
-            xmlSecXmlError("xmlAddNextSibling", NULL);
-            xmlFreeNode(dummy);
-            xmlSecUnlinkAndFreeNodesList(results);
-            return(-1);
-        }
-
-        /* now we can remove node */
-        xmlUnlinkNode(node);
-
-        /* add new nodes */
-        while (results != NULL) {
-            next = results->next;
-            if(xmlAddPrevSibling(dummy, results) == NULL) {
-                xmlSecXmlError("xmlAddPrevSibling", NULL);
-                /* release the current node and all remaining parsed nodes
-                 * (unlinking is required in case the failed node is still
-                 * linked in the parsed nodes list) */
-                xmlSecUnlinkAndFreeNodesList(results);
-                /* release the old node */
-                xmlFreeNode(node);
-                /* release dummy node */
-                xmlUnlinkNode(dummy);
-                xmlFreeNode(dummy);
-                return(-1);
-            }
-            results = next;
-        }
-
-        /* remove the dummy node */
-        xmlUnlinkNode(dummy);
-        xmlFreeNode(dummy);
-    }
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* return the old node if requested */
     if(replaced != NULL) {
@@ -1691,9 +1623,9 @@ xmlSecCreateTree(const xmlChar* rootNodeName, const xmlChar* rootNodeNs) {
     }
 
     /* make sure to remove old root; a fresh document has none, so a NULL
-     * return is both the success and (on libxml2 >= 2.13, where
-     * xmlDocSetRootElement() can fail after unlinking the root) the
-     * failure case: distinguish them by whether the root was linked */
+     * return is both the success and the failure case (xmlDocSetRootElement()
+     * can fail after unlinking the root): distinguish them by whether the
+     * root was linked */
     oldRoot = xmlDocSetRootElement(doc, root);
     if(oldRoot != NULL) {
         xmlUnlinkNode(oldRoot);

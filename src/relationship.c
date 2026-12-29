@@ -265,6 +265,11 @@ xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSec
     xmlSecAssert2(node != NULL, NULL);
     xmlSecAssert2(name != NULL, NULL);
 
+    /* only element nodes have properties */
+    if(node->type != XML_ELEMENT_NODE) {
+        return(NULL);
+    }
+
     if((transformCtx != NULL) && (xmlSecTransformRelationshipIsLegacy(transformCtx))) {
         return(xmlHasProp(node, name));
     }
@@ -658,6 +663,18 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
 
     for(; cur; cur = cur->next) {
         /*
+         * A DTD is not markup content: LibXML2 stores it as an xmlDtd whose fields at
+         * the xmlNode offsets the serializer reads (eg ns, nsDef, properties) hold hash
+         * table pointers, and its children are declaration nodes with yet another
+         * layout. Serializing or walking into it reads from invalid addresses (crash)
+         * or emits spurious elements that make the output non-well-formed. Skip it in
+         * both modes.
+         */
+        if(cur->type == XML_DTD_NODE) {
+            continue;
+        }
+
+        /*
          * Step 3: remove all characters (text nodes) and comments from the Relationships
          * XML content. Only element nodes are serialized; text/comment/PI nodes are skipped
          * so they are not written out as spurious <text>/<comment> elements.
@@ -959,6 +976,11 @@ xmlSecTransformRelationshipProcessElementNodeChildren(
     xmlSecAssert2(cur->name != NULL, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
+    /* only element nodes have children */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
+    }
+
     /* do nothing if there are no children */
     if(cur->children == NULL) {
         return(0);
@@ -1108,6 +1130,11 @@ xmlSecTransformRelationshipWriteAttributes(
     xmlSecAssert2(foundTargetMode != NULL, -1);
     (*foundTargetMode) = 0;
 
+    /* only element nodes have properties */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
+    }
+
     /* create the hash table for tracking attribute names */
     seenNames = xmlHashCreate(16);
     if(seenNames == NULL) {
@@ -1244,10 +1271,32 @@ done:
     return(res);
 }
 
+/**
+ * Write namespaces.
+ *
+ * Step 2, point 1: remove all namespace declarations except the Relationships namespace
+ * declaration. Step 1 has already filtered out versioning instructions and
+ * foreign-namespaced content from the serialized output, so we emit only the
+ * namespace binding for Relationships itself here. Foreign namespace
+ * declarations (e.g. xmlns:foo="...") are dropped so they do not leak into
+ * the canonical output.
+ *
+ * Step 2, point 2: remove the Relationships namespace prefix, if it is present. Element
+ * names are written bare, so the Relationships namespace is bound as the default
+ * namespace (xmlns="...") for them to resolve into it.
+ *
+ * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old behaviour
+ * of writing a single unprefixed xmlns="..." declaration for the first declared namespace,
+ * regardless of whether it is the Relationships namespace.
+ */
 static int
-xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlOutputBufferPtr buf, xmlNodePtr cur, unsigned int depth, xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformRelationshipWriteNamespaces(
+    xmlSecTransformPtr transform,
+    xmlOutputBufferPtr buf,
+    xmlNodePtr cur,
+    xmlSecTransformCtxPtr transformCtx
+) {
     xmlNsPtr ns;
-    int foundTargetMode = 0;
     int relNsWritten = 0;
     int ret;
 
@@ -1257,45 +1306,18 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
     xmlSecAssert2(cur->name != NULL, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
-    /* write open node */
-    ret = xmlOutputBufferWriteString(buf, "<");
-    if(ret < 0) {
-        xmlSecXmlError("xmlOutputBufferWriteString",
-                            xmlSecTransformGetName(transform));
-        return(-1);
-    }
-    ret = xmlOutputBufferWriteString(buf, (const char *)cur->name);
-    if(ret < 0) {
-        xmlSecXmlError("xmlOutputBufferWriteString",
-                            xmlSecTransformGetName(transform));
-        return(-1);
+    /* process only element nodes */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
     }
 
-    /*
-     * Write namespaces.
-     *
-     * Step 2, point 1: remove all namespace declarations except the Relationships namespace
-     * declaration. Step 1 has already filtered out versioning instructions and
-     * foreign-namespaced content from the serialized output, so we emit only the
-     * namespace binding for Relationships itself here. Foreign namespace
-     * declarations (e.g. xmlns:foo="...") are dropped so they do not leak into
-     * the canonical output.
-     *
-     * Step 2, point 2: remove the Relationships namespace prefix, if it is present. Element
-     * names are written bare, so the Relationships namespace is bound as the default
-     * namespace (xmlns="...") for them to resolve into it.
-     *
-     * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old behaviour
-     * of writing a single unprefixed xmlns="..." declaration for the first declared namespace,
-     * regardless of whether it is the Relationships namespace.
-     */
     if(xmlSecTransformRelationshipIsLegacy(transformCtx)) {
         if(cur->nsDef != NULL) {
             ret = xmlSecTransformRelationshipWriteProp(buf, BAD_CAST "xmlns",
                         (cur->nsDef->href != NULL) ? cur->nsDef->href : BAD_CAST "");
             if(ret < 0) {
                 xmlSecInternalError("xmlSecTransformRelationshipWriteProp(xmlns)",
-                                    xmlSecTransformGetName(transform));
+                    xmlSecTransformGetName(transform));
                 return(-1);
             }
         }
@@ -1319,7 +1341,46 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
         }
     }
 
-    /* write attributes */
+    return(0);
+}
+
+static int
+xmlSecTransformRelationshipProcessElementNode(
+    xmlSecTransformPtr transform,
+    xmlOutputBufferPtr buf,
+    xmlNodePtr cur,
+    unsigned int depth,
+    xmlSecTransformCtxPtr transformCtx
+) {
+    int foundTargetMode = 0;
+    int ret;
+
+    xmlSecAssert2(transform != NULL, -1);
+    xmlSecAssert2(buf != NULL, -1);
+    xmlSecAssert2(cur != NULL, -1);
+    xmlSecAssert2(cur->name != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    /* write open node */
+    ret = xmlOutputBufferWriteString(buf, "<");
+    if(ret < 0) {
+        xmlSecXmlError("xmlOutputBufferWriteString", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+    ret = xmlOutputBufferWriteString(buf, (const char *)cur->name);
+    if(ret < 0) {
+        xmlSecXmlError("xmlOutputBufferWriteString", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* Write namespaces: Step 2, point 1 */
+    ret = xmlSecTransformRelationshipWriteNamespaces(transform, buf, cur, transformCtx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRelationshipWriteNamespaces", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* Write attributes: Step 2, point 2 */
     ret = xmlSecTransformRelationshipWriteAttributes(transform, buf, cur, transformCtx, &foundTargetMode);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformRelationshipWriteAttributes", xmlSecTransformGetName(transform));

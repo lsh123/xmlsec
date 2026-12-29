@@ -184,6 +184,11 @@ xmlSecXPathDataRegisterNamespaces(xmlSecXPathDataPtr data, xmlNodePtr node) {
 
     /* register namespaces */
     for(cur = node; cur != NULL; cur = cur->parent) {
+        /* only element nodes have nsDef */
+        if(cur->type != XML_ELEMENT_NODE) {
+            continue;
+        }
+
         for(ns = cur->nsDef; ns != NULL; ns = ns->next) {
             /* check that we have no other namespace with the same prefix already registered;
              * skip entries with a prefix but a NULL href (libxml2's fallback
@@ -193,8 +198,7 @@ xmlSecXPathDataRegisterNamespaces(xmlSecXPathDataPtr data, xmlNodePtr node) {
             if((ns->prefix != NULL) && (ns->href != NULL) && (xmlXPathNsLookup(data->ctx, ns->prefix) == NULL)) {
                 ret = xmlXPathRegisterNs(data->ctx, ns->prefix, ns->href);
                 if(ret != 0) {
-                    xmlSecXmlError2("xmlXPathRegisterNs", NULL,
-                                    "prefix=%s", xmlSecErrorsSafeString(ns->prefix));
+                    xmlSecXmlError2("xmlXPathRegisterNs", NULL, "prefix=%s", xmlSecErrorsSafeString(ns->prefix));
                     return(-1);
                 }
             }

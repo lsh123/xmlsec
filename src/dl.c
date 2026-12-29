@@ -730,7 +730,7 @@ xmlSecCryptoDLUnloadLibrary(const xmlChar* crypto) {
      * (see transforms.c xmlSecTransformIdsRegister() and keysdata.c
      * xmlSecKeyDataIdsRegister()/xmlSecKeyDataIdsRegisterDisabled()) are never
      * removed: there is no unregister API today. Any later lookup of those
-     * klasses (e.g. xmlSecTransformIdListFindByHref()) dereferences unmapped
+     * klasses (e.g. xmlSecTransformIdsFindByHref()) dereferences unmapped
      * memory, so continuing to use xmlsec after unloading a crypto backend is
      * not safe. The proper fix requires new unregister APIs (public headers
      * plus transforms.c/keysdata.c) and a policy decision about the unload

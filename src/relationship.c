@@ -109,7 +109,7 @@
 typedef struct _xmlSecRelationshipCtx           xmlSecRelationshipCtx,
                                                 *xmlSecRelationshipCtxPtr;
 struct _xmlSecRelationshipCtx {
-    xmlSecPtrListPtr sourceIdList;
+    xmlHashTablePtr sourceIdsHashTable;  /**< the collected SourceId values; NULL until the transform is initialized. */
 };
 
 XMLSEC_TRANSFORM_DECLARE(Relationship, xmlSecRelationshipCtx)
@@ -186,10 +186,9 @@ xmlSecRelationshipInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecRelationshipCtx));
 
-    ctx->sourceIdList = xmlSecPtrListCreate(xmlSecStringListId);
-    if(ctx->sourceIdList == NULL) {
-        xmlSecInternalError("xmlSecPtrListCreate",
-                            xmlSecTransformGetName(transform));
+    ctx->sourceIdsHashTable = xmlHashCreate(XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS);
+    if(ctx->sourceIdsHashTable == NULL) {
+        xmlSecInternalError("xmlHashCreate", xmlSecTransformGetName(transform));
         return(-1);
     }
     return(0);
@@ -205,8 +204,8 @@ xmlSecRelationshipFinalize(xmlSecTransformPtr transform) {
     ctx = xmlSecRelationshipGetCtx(transform);
     xmlSecAssert(ctx != NULL);
 
-    if(ctx->sourceIdList != NULL) {
-        xmlSecPtrListDestroy(ctx->sourceIdList);
+    if(ctx->sourceIdsHashTable != NULL) {
+        xmlHashFree(ctx->sourceIdsHashTable, NULL);
     }
 
     memset(ctx, 0, sizeof(xmlSecRelationshipCtx));
@@ -321,12 +320,88 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
     return(xmlStrdup(BAD_CAST ""));
 }
 
+/* Adds the attribute value of @p attr to the SourceId hash table of @p ctx.
+ * The number of distinct SourceId values is capped at
+ * XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS: duplicate values map to an existing
+ * hash entry and do not count against the limit. */
+static int
+xmlSecRelationshipCtxAddSourceId(xmlSecRelationshipCtxPtr ctx, xmlAttrPtr attr) {
+    xmlChar* sourceId;
+    int ret;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(ctx->sourceIdsHashTable != NULL, -1);
+    xmlSecAssert2(attr != NULL, -1);
+
+    /* check for duplicates first */
+    sourceId = xmlSecTransformRelationshipGetAttrValue(attr);
+    if(sourceId == NULL) {
+        xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue", NULL);
+        return(-1);
+    }
+    if(xmlHashLookup(ctx->sourceIdsHashTable, sourceId) != NULL) {
+        xmlFree(sourceId);
+        return(0);
+    }
+
+    /* check size: only distinct SourceId values count against the limit */
+    if((xmlSecSize)xmlHashSize(ctx->sourceIdsHashTable) + 1 > XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS) {
+        xmlSecInvalidSizeMoreThanError("distinct SourceId values",
+            (xmlSecSize)xmlHashSize(ctx->sourceIdsHashTable) + 1, XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS,
+            NULL);
+        xmlFree(sourceId);
+        return(-1);
+    }
+
+    /* add id to hash table */
+    ret = xmlHashAddEntry(ctx->sourceIdsHashTable, sourceId, (void*)1);
+    if(ret < 0) {
+        xmlSecXmlError("xmlHashAddEntry", NULL);
+        xmlFree(sourceId);
+        return(-1);
+    }
+
+    /* done */
+    xmlFree(sourceId);
+    return(0);
+}
+
+/* Looks up the attribute value of @p attr in the SourceId hash table of @p ctx.
+ * returns 1 if the id is found and 0 if it is not found, and a negative value
+ * if an error occurs. */
+static int
+xmlSecRelationshipCtxFindSourceId(xmlSecRelationshipCtxPtr ctx, xmlAttrPtr attr) {
+    xmlChar* sourceId;
+    void* res;
+
+    xmlSecAssert2(ctx != NULL, -1);
+    xmlSecAssert2(attr != NULL, -1);
+    xmlSecAssert2(ctx->sourceIdsHashTable != NULL, -1);
+
+    sourceId = xmlSecTransformRelationshipGetAttrValue(attr);
+    if(sourceId == NULL) {
+        xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue", NULL);
+        return(-1);
+    }
+
+    res = xmlHashLookup(ctx->sourceIdsHashTable, sourceId);
+    if(res == NULL) {
+        /* not found */
+        xmlFree(sourceId);
+        return(0);
+    }
+
+    /* found */
+    xmlFree(sourceId);
+    return(1);
+}
+
+
 static int
 xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSecTransformCtxPtr transformCtx) {
     xmlSecRelationshipCtxPtr ctx;
     xmlNodePtr cur;
     xmlAttrPtr attr;
-    xmlChar* sourceId;
     int ret;
 
     xmlSecAssert2(xmlSecTransformCheckId(transform, xmlSecTransformRelationshipId), -1);
@@ -355,31 +430,10 @@ xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSec
             return(-1);
         }
 
-        /* Every Relationship element of the document being transformed is looked
-         * up (linearly) in the SourceId list, so an attacker who controls the
-         * transform definition could force excessive processing by requesting a
-         * huge number of RelationshipReference elements. Each accepted element
-         * contributes exactly one SourceId to the list, so capping the list also
-         * caps their number; the reported value is the size the list would reach
-         * by the append we are about to do. */
-        if(xmlSecPtrListGetSize(ctx->sourceIdList) + 1 > XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS) {
-            xmlSecInvalidSizeMoreThanError("SourceId values",
-                xmlSecPtrListGetSize(ctx->sourceIdList) + 1, XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS,
-                xmlSecTransformGetName(transform));
-            return(-1);
-        }
-        sourceId = xmlSecTransformRelationshipGetAttrValue(attr);
-        if(sourceId == NULL) {
-            xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue",
-                                xmlSecTransformGetName(transform));
-            return(-1);
-        }
-
-        /* add it to the list */
-        ret = xmlSecPtrListAdd(ctx->sourceIdList, sourceId);
+        /* add it to the hash table (enforces the SourceId limit) */
+        ret = xmlSecRelationshipCtxAddSourceId(ctx, attr);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformGetName(transform));
-            xmlFree(sourceId);
+            xmlSecInternalError("xmlSecRelationshipCtxAddSourceId", xmlSecTransformGetName(transform));
             return(-1);
         }
     }
@@ -514,30 +568,6 @@ xmlSecTransformRelationshipCompareItems(xmlSecPtr item1, xmlSecPtr item2) {
     return(ret);
 }
 
-
-/*
- * Looks up @p id in the SourceId list. Returns 1 if the id is found, 0 if it
- * is not found, and a negative value on an internal error; the only caller
- * (#xmlSecTransformRelationshipProcessNode) treats any value other than 1 as
- * "not found", so an error never includes a node in the output.
- */
-static int
-xmlSecRelationshipCtxFindSourceId(xmlSecRelationshipCtxPtr ctx, const xmlChar* id) {
-    xmlSecSize ii, size;
-
-    xmlSecAssert2(ctx != NULL, -1);
-    xmlSecAssert2(id != NULL, -1);
-
-    size = xmlSecPtrListGetSize(ctx->sourceIdList);
-    for(ii = 0; ii < size; ++ii) {
-        if(xmlStrcmp((xmlChar *)xmlSecPtrListGetItem(ctx->sourceIdList, ii), id) == 0) {
-            return(1);
-        }
-    }
-
-    return(0);
-}
-
 static int
 xmlSecTransformRelationshipIsOutputElement(xmlNodePtr cur) {
     xmlSecAssert2(cur != NULL, 0);
@@ -588,9 +618,9 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
     }
 
     if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
-        xmlAttrPtr attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrId, transformCtx);
-        xmlChar* id;
+        xmlAttrPtr attr;
 
+        attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrId, transformCtx);
         if(attr == NULL) {
             /* No Id attribute (matching the xmlGetProp() behavior this
              * replaces): per step 2, point 4 the node is dropped instead of
@@ -598,20 +628,14 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
             return(0);
         }
 
-        id = xmlSecTransformRelationshipGetAttrValue(attr);
-        if(id == NULL) {
-            xmlSecInternalError("xmlSecTransformRelationshipGetAttrValue", xmlSecTransformGetName(transform));
+        ret = xmlSecRelationshipCtxFindSourceId(ctx, attr);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecRelationshipCtxFindSourceId", xmlSecTransformGetName(transform));
             return(-1);
         }
-
-        ret = xmlSecRelationshipCtxFindSourceId(ctx, id);
-        xmlFree(id);
-
         if(ret != 1) {
-            /* Id is not in the sourceId list (ret == 0) or the lookup failed
-             * (ret < 0, an internal error only possible on broken state):
-             * skip this node either way, so an error is never mistaken for
-             * a match. */
+            /* Id is not in the SourceId hash table: skip this node, so
+             * a non-match is never mistaken for a match. */
             return(0);
         }
     }

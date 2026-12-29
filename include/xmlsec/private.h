@@ -667,16 +667,13 @@ struct _xmlSecCryptoDLFunctions {
 #endif /* XMLSEC_NO_XMLENC */
 
 /**
- * @brief The max number of the SourceId values collected from the
+ * @brief The max number of distinct SourceId values collected from the
  * &lt;mdssi:RelationshipReference/&gt; elements of a relationship transform.
- * @details Every &lt;Relationship&gt; element of the document being transformed
- * is looked up in the SourceId list, so the total lookup cost grows with the
- * product of the number of SourceId values and the number of Relationship
- * elements, both controlled by the attacker. Each accepted
- * &lt;mdssi:RelationshipReference/&gt; element contributes exactly one SourceId
- * value, so this limit also caps the number of such elements processed from
- * the transform definition. Real-world signed packages reference only a
- * handful of relationships, so the default limit of 100 is generous.
+ * @details SourceId values are stored in a hash table, so this limit caps the
+ * number of distinct SourceId values (and thus the size of the hash table);
+ * duplicate values map to an existing entry and are not counted against the
+ * limit. Real-world signed packages reference only a handful of
+ * relationships, so the default limit of 100 is generous.
  */
 #ifndef XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS
 #define XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS                      ((xmlSecSize)100)

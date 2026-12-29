@@ -191,7 +191,7 @@ xmlSecDSigCtxFinalize(xmlSecDSigCtxPtr dsigCtx) {
     xmlSecPtrListFinalize(&(dsigCtx->manifestReferences));
 
     if(dsigCtx->enabledReferenceTransforms != NULL) {
-        xmlSecPtrListDestroy(dsigCtx->enabledReferenceTransforms);
+        xmlSecPtrHashSetDestroy(dsigCtx->enabledReferenceTransforms);
     }
     if(dsigCtx->signKey != NULL) {
         xmlSecKeyDestroy(dsigCtx->signKey);
@@ -219,16 +219,16 @@ xmlSecDSigCtxEnableReferenceTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformI
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
     if(dsigCtx->enabledReferenceTransforms == NULL) {
-        dsigCtx->enabledReferenceTransforms = xmlSecPtrListCreate(xmlSecTransformIdListId);
+        dsigCtx->enabledReferenceTransforms = xmlSecPtrHashSetCreate();
         if(dsigCtx->enabledReferenceTransforms == NULL) {
-            xmlSecInternalError("xmlSecPtrListCreate", NULL);
+            xmlSecInternalError("xmlSecPtrHashSetCreate", NULL);
             return(-1);
         }
     }
 
-    ret = xmlSecPtrListAdd(dsigCtx->enabledReferenceTransforms, (void*)transformId);
+    ret = xmlSecPtrHashSetAdd(dsigCtx->enabledReferenceTransforms, (void*)transformId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd", NULL);
+        xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
         return(-1);
     }
     return(0);
@@ -248,7 +248,7 @@ xmlSecDSigCtxEnableSignatureTransform(xmlSecDSigCtxPtr dsigCtx, xmlSecTransformI
     xmlSecAssert2(dsigCtx->status == xmlSecDSigStatusUnknown, -1);
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
-    return(xmlSecPtrListAdd(&(dsigCtx->transformCtx.enabledTransforms), (void*)transformId));
+    return(xmlSecTransformCtxAddEnabledTransform(&(dsigCtx->transformCtx), transformId));
 }
 
 /**
@@ -1403,12 +1403,17 @@ xmlSecDSigReferenceCtxInitialize(
         return(-1);
     }
 
-    /* re-apply the per-reference settings */
-    xmlSecPtrListEmpty(&(dsigRefCtx->transformCtx.enabledTransforms));
+    /* re-apply the per-reference settings: replace the enabled transforms
+     * copied from the signature context with the per-reference ones */
+    if(dsigRefCtx->transformCtx.enabledTransforms != NULL) {
+        xmlSecPtrHashSetDestroy(dsigRefCtx->transformCtx.enabledTransforms);
+        dsigRefCtx->transformCtx.enabledTransforms = NULL;
+    }
     if(dsigCtx->enabledReferenceTransforms != NULL) {
-        ret = xmlSecPtrListCopy(&(dsigRefCtx->transformCtx.enabledTransforms), dsigCtx->enabledReferenceTransforms);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecPtrListCopy", NULL);
+        dsigRefCtx->transformCtx.enabledTransforms =
+            xmlSecPtrHashSetDuplicate(dsigCtx->enabledReferenceTransforms);
+        if(dsigRefCtx->transformCtx.enabledTransforms == NULL) {
+            xmlSecInternalError("xmlSecPtrHashSetDuplicate(enabledReferenceTransforms)", NULL);
             return(-1);
         }
     }

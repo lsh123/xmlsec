@@ -64,6 +64,50 @@
 
 /******************************************************************************
  *
+ * Enabled key data lookup helpers
+ *
+ *****************************************************************************/
+/* Looks up a key data klass by XML node name, namespace and usage, using
+ * the context's local enabled key data when it has any, and the global
+ * enabled key data list otherwise. */
+static xmlSecKeyDataId
+xmlSecKeyInfoCtxFindEnabledKeyDataByNode(
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    const xmlChar* nodeName,
+    const xmlChar* nodeNs,
+    xmlSecKeyDataUsage usage
+) {
+    xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyDataIdUnknown);
+    xmlSecAssert2(nodeName != NULL, xmlSecKeyDataIdUnknown);
+
+    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+        return(xmlSecEnabledKeyDataListFindByNode(&keyInfoCtx->enabledKeyData, nodeName, nodeNs, usage));
+    } else {
+        return(xmlSecKeyDataIdsFindEnabledByNode(nodeName, nodeNs, usage));
+    }
+}
+
+/* Looks up a key data klass by href and usage, using the context's local
+ * enabled key data when it has any, and the global enabled key data list
+ * otherwise. */
+static xmlSecKeyDataId
+xmlSecKeyInfoCtxFindEnabledKeyDataByHref(
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    const xmlChar* href,
+    xmlSecKeyDataUsage usage
+) {
+    xmlSecAssert2(keyInfoCtx != NULL, xmlSecKeyDataIdUnknown);
+    xmlSecAssert2(href != NULL, xmlSecKeyDataIdUnknown);
+
+    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+        return(xmlSecEnabledKeyDataListFindByHref(&keyInfoCtx->enabledKeyData, href, usage));
+    } else {
+        return(xmlSecKeyDataIdsFindEnabledByHref(href, usage));
+    }
+}
+
+/******************************************************************************
+ *
  * High-level functions
  *
  *****************************************************************************/
@@ -120,14 +164,8 @@ xmlSecKeyInfoNodeRead(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCtx
         nodeName = cur->name;
         nodeNs = xmlSecGetNodeNsHref(cur);
 
-        /* use global enabled list only if we don't have a local one */
-        if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-            dataId = xmlSecKeyDataIdListFindByNode(&(keyInfoCtx->enabledKeyData),
-                            nodeName, nodeNs, xmlSecKeyDataUsageKeyInfoNodeRead);
-        } else {
-            dataId = xmlSecKeyDataIdListFindByNode(xmlSecKeyDataIdsGetEnabled(),
-                            nodeName, nodeNs, xmlSecKeyDataUsageKeyInfoNodeRead);
-        }
+        dataId = xmlSecKeyInfoCtxFindEnabledKeyDataByNode(keyInfoCtx, nodeName, nodeNs,
+                            xmlSecKeyDataUsageKeyInfoNodeRead);
         if(dataId != xmlSecKeyDataIdUnknown) {
             /* read data node */
             ret = xmlSecKeyDataXmlRead(dataId, key, cur, keyInfoCtx);
@@ -186,16 +224,8 @@ xmlSecKeyInfoNodeWrite(xmlNodePtr keyInfoNode, xmlSecKeyPtr key, xmlSecKeyInfoCt
         nodeName = cur->name;
         nodeNs = xmlSecGetNodeNsHref(cur);
 
-        /* use global enabled list only if we don't have a local one */
-        if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-            dataId = xmlSecKeyDataIdListFindByNode(&(keyInfoCtx->enabledKeyData),
-                            nodeName, nodeNs,
+        dataId = xmlSecKeyInfoCtxFindEnabledKeyDataByNode(keyInfoCtx, nodeName, nodeNs,
                             xmlSecKeyDataUsageKeyInfoNodeWrite);
-        } else {
-            dataId = xmlSecKeyDataIdListFindByNode(xmlSecKeyDataIdsGetEnabled(),
-                            nodeName, nodeNs,
-                            xmlSecKeyDataUsageKeyInfoNodeWrite);
-        }
         if(dataId != xmlSecKeyDataIdUnknown) {
             ret = xmlSecKeyDataXmlWrite(dataId, key, cur, keyInfoCtx);
             if(ret < 0) {
@@ -291,9 +321,9 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     keyInfoCtx->flags = XMLSEC_KEYINFO_FLAGS_DEFAULT;
     keyInfoCtx->base64LineSize = xmlSecBase64GetDefaultLineSize();
 
-    ret = xmlSecPtrListInitialize(&(keyInfoCtx->enabledKeyData), xmlSecKeyDataIdListId);
+    ret = xmlSecEnabledKeyDataListInitialize(&(keyInfoCtx->enabledKeyData));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataListInitialize", NULL);
         return(-1);
     }
     keyInfoCtx->maxKeyInfoChildren = XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_CHILDREN;
@@ -303,7 +333,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     ret = xmlSecTransformCtxInitialize(&(keyInfoCtx->retrievalMethodCtx));
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize(retrievalMethodCtx)", NULL);
-        xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
+        xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -313,7 +343,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformCtxInitialize(keyInfoReferenceCtx)", NULL);
         xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
-        xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
+        xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -331,7 +361,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
         xmlSecInternalError("xmlSecKeyReqInitialize", NULL);
         xmlSecTransformCtxFinalize(&(keyInfoCtx->keyInfoReferenceCtx));
         xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
-        xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
+        xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
         return(-1);
     }
 
@@ -348,7 +378,7 @@ void
 xmlSecKeyInfoCtxFinalize(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecAssert(keyInfoCtx != NULL);
 
-    xmlSecPtrListFinalize(&(keyInfoCtx->enabledKeyData));
+    xmlSecEnabledKeyDataListFinalize(&(keyInfoCtx->enabledKeyData));
     xmlSecTransformCtxFinalize(&(keyInfoCtx->retrievalMethodCtx));
     xmlSecTransformCtxFinalize(&(keyInfoCtx->keyInfoReferenceCtx));
     xmlSecKeyReqFinalize(&(keyInfoCtx->keyReq));
@@ -484,6 +514,61 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 }
 
 /**
+ * @brief Adds a key data klass to the enabled key data of a KeyInfo context.
+ * @details Adds @p dataId to #xmlSecKeyInfoCtx.enabledKeyData and indexes
+ * it by href and by (dataNodeName, dataNodeNs), so lookups in the context
+ * use the indexes instead of scanning the list. Use this instead of
+ * adding to the underlying list directly, which would leave the indexes
+ * out of sync.
+ *
+ * @param keyInfoCtx the pointer to the &lt;dsig:KeyInfo/&gt; element processing context.
+ * @param dataId the key data klass to enable.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeyDataId dataId) {
+    xmlSecAssert2(keyInfoCtx != NULL, -1);
+    return(xmlSecEnabledKeyDataListAdd(&(keyInfoCtx->enabledKeyData), dataId));
+}
+
+/**
+ * @brief Gets the enabled key data of a KeyInfo context.
+ * @details Returns the enabled key data klasses of @p keyInfoCtx together
+ * with their href and node lookup indexes. The returned structure is owned
+ * by the context; add klasses with #xmlSecKeyInfoCtxAddEnabledKeyData()
+ * and look them up with #xmlSecEnabledKeyDataListFindByNode() /
+ * #xmlSecEnabledKeyDataListFindByHref() (or
+ * #xmlSecEnabledKeyDataListGetList() for the underlying list) instead of
+ * touching the list directly.
+ *
+ * @param keyInfoCtx the pointer to the &lt;dsig:KeyInfo/&gt; element processing context.
+ *
+ * @return the pointer to the enabled key data, or NULL if @p keyInfoCtx is NULL.
+ */
+xmlSecEnabledKeyDataListPtr
+xmlSecKeyInfoCtxGetEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, NULL);
+    return(&(keyInfoCtx->enabledKeyData));
+}
+
+/**
+ * @brief Checks whether a KeyInfo context has local enabled key data.
+ * @details Returns 1 if @p keyInfoCtx has at least one key data klass enabled
+ * through #xmlSecKeyInfoCtxAddEnabledKeyData(), and 0 if its enabled key
+ * data is empty (in which case all globally enabled key data klasses apply).
+ *
+ * @param keyInfoCtx the pointer to the &lt;dsig:KeyInfo/&gt; element processing context.
+ *
+ * @return 1 if local enabled key data is present, 0 otherwise.
+ */
+int
+xmlSecKeyInfoCtxHasEnabledKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
+    xmlSecAssert2(keyInfoCtx != NULL, 0);
+    return((xmlSecPtrListGetSize(xmlSecEnabledKeyDataListGetList(&(keyInfoCtx->enabledKeyData))) > 0) ? 1 : 0);
+}
+
+/**
  * @brief Copies user preferences between KeyInfo contexts.
  * @details Copies user preferences from @p src context to @p dst context. Does not
  * copy the current recursion counters (curRetrievalMethodLevel, curKeyInfoReferenceLevel,
@@ -507,10 +592,9 @@ xmlSecKeyInfoCtxCopyUserPref(xmlSecKeyInfoCtxPtr dst, xmlSecKeyInfoCtxPtr src) {
     dst->base64LineSize     = src->base64LineSize;
     dst->maxKeyInfoChildren = src->maxKeyInfoChildren;
 
-    xmlSecPtrListEmpty(&(dst->enabledKeyData));
-    ret = xmlSecPtrListCopy(&(dst->enabledKeyData), &(src->enabledKeyData));
+    ret = xmlSecEnabledKeyDataListCopy(&(dst->enabledKeyData), &(src->enabledKeyData));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopy(enabledKeyData)", NULL);
+        xmlSecInternalError("xmlSecEnabledKeyDataListCopy(enabledKeyData)", NULL);
         return(-1);
     }
 
@@ -576,21 +660,8 @@ xmlSecKeyInfoCtxFindDataIdForNode(
     xmlSecAssert2(node != NULL, -1);
     xmlSecAssert2(dataId != NULL, -1);
 
-    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-        (*dataId) = xmlSecKeyDataIdListFindByNode(
-            &(keyInfoCtx->enabledKeyData),
-            node->name,
-            xmlSecGetNodeNsHref(node),
-            usage
-        );
-    } else {
-        (*dataId) = xmlSecKeyDataIdListFindByNode(
-            xmlSecKeyDataIdsGetEnabled(),
-            node->name,
-            xmlSecGetNodeNsHref(node),
-            usage
-        );
-    }
+    (*dataId) = xmlSecKeyInfoCtxFindEnabledKeyDataByNode(keyInfoCtx,
+            node->name, xmlSecGetNodeNsHref(node), usage);
     if((*dataId) == xmlSecKeyDataIdUnknown) {
         /* lax schema validation but application can disable it */
         if((keyInfoCtx->flags & XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) != 0) {
@@ -638,9 +709,10 @@ xmlSecKeyInfoCtxDebugDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 
     fprintf(output, "== flags: 0x%08x\n", keyInfoCtx->flags);
     fprintf(output, "== flags2: 0x%08x\n", keyInfoCtx->flags2);
-    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
+    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+        xmlSecEnabledKeyDataListPtr enabledKeyData = xmlSecKeyInfoCtxGetEnabledKeyData(keyInfoCtx);
         fprintf(output, "== enabled key data: ");
-        xmlSecKeyDataIdListDebugDump(&(keyInfoCtx->enabledKeyData), output);
+        xmlSecKeyDataIdListDebugDump(xmlSecEnabledKeyDataListGetList(enabledKeyData), output);
     } else {
         fprintf(output, "== enabled key data: all\n");
     }
@@ -692,9 +764,10 @@ xmlSecKeyInfoCtxDebugXmlDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 
     fprintf(output, "<Flags>%08x</Flags>\n", keyInfoCtx->flags);
     fprintf(output, "<Flags2>%08x</Flags2>\n", keyInfoCtx->flags2);
-    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
+    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+        xmlSecEnabledKeyDataListPtr enabledKeyData = xmlSecKeyInfoCtxGetEnabledKeyData(keyInfoCtx);
         fprintf(output, "<EnabledKeyData>\n");
-        xmlSecKeyDataIdListDebugXmlDump(&(keyInfoCtx->enabledKeyData), output);
+        xmlSecKeyDataIdListDebugXmlDump(xmlSecEnabledKeyDataListGetList(enabledKeyData), output);
         fprintf(output, "</EnabledKeyData>\n");
     } else {
         fprintf(output, "<EnabledKeyData>all</EnabledKeyData>\n");
@@ -1005,14 +1078,8 @@ xmlSecKeyDataValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node,
     nodeName = cur->name;
     nodeNs = xmlSecGetNodeNsHref(cur);
 
-    /* use global enabled list only if we don't have a local one */
-    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-        dataId = xmlSecKeyDataIdListFindByNode(&(keyInfoCtx->enabledKeyData),
-                            nodeName, nodeNs, xmlSecKeyDataUsageKeyValueNodeRead);
-    } else {
-        dataId = xmlSecKeyDataIdListFindByNode(xmlSecKeyDataIdsGetEnabled(),
-                            nodeName, nodeNs, xmlSecKeyDataUsageKeyValueNodeRead);
-    }
+    dataId = xmlSecKeyInfoCtxFindEnabledKeyDataByNode(keyInfoCtx, nodeName, nodeNs,
+                            xmlSecKeyDataUsageKeyValueNodeRead);
     if(dataId != xmlSecKeyDataIdUnknown) {
         /* read data node */
         ret = xmlSecKeyDataXmlRead(dataId, key, cur, keyInfoCtx);
@@ -1061,8 +1128,9 @@ xmlSecKeyDataValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNodePtr node
         /* nothing to write */
         return(0);
     }
-    if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-        ret = xmlSecKeyDataIdListFind(&(keyInfoCtx->enabledKeyData), key->value->id);
+    if(xmlSecKeyInfoCtxHasEnabledKeyData(keyInfoCtx)) {
+        xmlSecEnabledKeyDataListPtr enabledKeyData = xmlSecKeyInfoCtxGetEnabledKeyData(keyInfoCtx);
+        ret = xmlSecKeyDataIdListFind(xmlSecEnabledKeyDataListGetList(enabledKeyData), key->value->id);
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyDataIdListFind", xmlSecKeyDataKlassGetName(id));
             return(-1);
@@ -1240,20 +1308,8 @@ xmlSecKeyDataRetrievalMethodXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key, xmlNod
         }
     }
     if(retrType != NULL) {
-        /* use global enabled list only if we don't have a local one */
-        if(xmlSecPtrListGetSize(&(keyInfoCtx->enabledKeyData)) > 0) {
-            dataId = xmlSecKeyDataIdListFindByHref(
-                &(keyInfoCtx->enabledKeyData),
-                retrType,
-                xmlSecKeyDataUsageRetrievalMethodNode
-            );
-        } else {
-            dataId = xmlSecKeyDataIdListFindByHref(
-                xmlSecKeyDataIdsGetEnabled(),
-                retrType,
-                xmlSecKeyDataUsageRetrievalMethodNode
-            );
-        }
+        dataId = xmlSecKeyInfoCtxFindEnabledKeyDataByHref(keyInfoCtx, retrType,
+                            xmlSecKeyDataUsageRetrievalMethodNode);
     }
 
     /* lax schema validation but application can disable it; with the flag set

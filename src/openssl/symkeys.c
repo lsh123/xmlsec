@@ -20,8 +20,12 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/openssl/crypto.h>
+
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/openssl/crypto.h>
+
+#include <xmlsec/openssl/private/crypto.h>
 
 #include "openssl_compat.h"
 

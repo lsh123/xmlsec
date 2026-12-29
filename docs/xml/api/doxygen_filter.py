@@ -4,9 +4,11 @@
 Strips the leading copyright header comment block (the one containing the
 free-software notice) before Doxygen parses the file, so the license text
 does not end up in the generated documentation.  It also drops
-``#include <xmlsec/private/...>`` directives, so the private headers do not appear in the generated include
-lists (EXCLUDE_PATTERNS alone only keeps them out of the input scan, not
-out of the ``#include`` directives recorded for each parsed file).
+``#include <xmlsec/private/...>`` and
+``#include <xmlsec/<backend>/private/...>`` directives, so the private
+headers do not appear in the generated include lists (EXCLUDE_PATTERNS
+alone only keeps them out of the input scan, not out of the ``#include``
+directives recorded for each parsed file).
 All other content is passed through unchanged.
 
 Usage:
@@ -25,9 +27,10 @@ FREE_SOFTWARE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Private header includes, e.g. <xmlsec/private/buffer.h>.
+# Private header includes, e.g. <xmlsec/private/buffer.h> or
+# <xmlsec/openssl/private/evp.h>.
 PRIVATE_INCLUDE_RE = re.compile(
-    r'^\s*#\s*include\s*[<"]xmlsec/private/',
+    r'^\s*#\s*include\s*[<"]xmlsec/(?:[^/>"]+/)*private/',
 )
 
 

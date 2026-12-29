@@ -259,6 +259,7 @@ rm -rf $RPM_BUILD_ROOT
 %defattr(-, root, root)
 
 %{_includedir}/xmlsec1/xmlsec/openssl/*.h
+%{_includedir}/xmlsec1/xmlsec/openssl/private/*.h
 %{_libdir}/libxmlsec1-openssl.so
 %{_libdir}/libxmlsec1-openssl.*a
 %{_libdir}/pkgconfig/xmlsec1-openssl.pc

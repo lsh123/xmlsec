@@ -18,9 +18,12 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/openssl/crypto.h>
-#include <xmlsec/openssl/evp.h>
+
 #include <xmlsec/private/transforms.h>
+
+#include <xmlsec/openssl/crypto.h>
+
+#include <xmlsec/openssl/private/evp.h>
 
 #include "openssl_compat.h"
 

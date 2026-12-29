@@ -580,8 +580,8 @@ xmlSecTransformKAMFinalize(xmlSecTransformKAMPtr params) {
  * Note: the core library has no access to the digest implementations of the crypto
  * backends, so the sizes listed here duplicate the tables in the backend "digests"
  * sources and have to be updated whenever a digest algorithm is added to
- * src/strings.c and to the backends. An algorithm that is not listed here simply has
- * no default derived key size: the key size must then come from the key requirements,
+ * include/xmlsec/strings.h and to the backends. An algorithm that is not listed here
+ * simply has no default derived key size: the key size must then come from the key requirements,
  * otherwise the key derivation fails.
  */
 static xmlSecSize

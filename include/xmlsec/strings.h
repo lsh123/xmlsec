@@ -18,7 +18,9 @@
  * string variables they replace, so existing uses of these names as
  * `const xmlChar *` values continue to work unchanged. The string literals
  * are not separately exported symbols, so code that took the address of a
- * former variable (or used `sizeof` on it) must be updated.
+ * former variable (or used `sizeof` on it) must be updated. Pointer identity
+ * with these macros is not guaranteed across translation units or shared
+ * library boundaries, so compare the strings by value.
  */
 
 #include <libxml/tree.h>
@@ -3452,7 +3454,7 @@ extern "C" {
  * @brief Internal short name `relationship` for the corresponding algorithm or key type.
  * @details Defined in ECMA-376 Part 2, Open Packaging Conventions, section 13.2.4.24
  * (Relationships Transform Algorithm) (the 2006 URI used by implementations; see the note
- * in the original strings.c).
+ * on xmlSecHrefRelationship).
  */
 #define xmlSecNameRelationship ((const xmlChar *)"relationship")
 
@@ -3461,7 +3463,7 @@ extern "C" {
  * `http://schemas.openxmlformats.org/package/2006/RelationshipTransform`.
  * @details Defined in ECMA-376 Part 2, Open Packaging Conventions, section 13.2.4.24
  * (Relationships Transform Algorithm) (the 2006 URI used by implementations; see the note
- * in the original strings.c).
+ * below).
  * @note The value used here is what implementations actually produce and consume (e.g.
  * LibreOffice, Apache POI, EPPlus), so it is intentional: do NOT "fix" it to the ECMA-376
  * value `http://schemas.openxmlformats.org/package/2005/06/RelationshipTransform`.

@@ -19,11 +19,15 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/transforms.h>
+
+#include <xmlsec/private/dl.h>
+
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>
-#include <xmlsec/openssl/evp.h>
 #include <xmlsec/openssl/x509.h>
-#include <xmlsec/private/dl.h>
+
+#include <xmlsec/openssl/private/crypto.h>
+#include <xmlsec/openssl/private/evp.h>
 
 #include <openssl/rand.h>
 

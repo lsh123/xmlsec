@@ -27,23 +27,16 @@
 extern "C" {
 #endif /* __cplusplus */
 
-/**
- * @brief Stack of X509 certificates.
- * DEPRECATED. Use STACK_OF(X509) directly.
- */
-#define XMLSEC_STACK_OF_X509            STACK_OF(X509)
-
-/**
- * @brief Stack of X509 CRLs.
- * DEPRECATED. Use STACK_OF(X509_CRL) directly.
- */
-#define XMLSEC_STACK_OF_X509_CRL        STACK_OF(X509_CRL)
+/******************************************************************************
+ *
+ * OpenSSL X509 key data
+ *
+ *****************************************************************************/
 
 /**
  * @brief The OpenSSL X509 data klass.
  */
-#define xmlSecOpenSSLKeyDataX509Id \
-        xmlSecOpenSSLKeyDataX509GetKlass()
+#define xmlSecOpenSSLKeyDataX509Id      xmlSecOpenSSLKeyDataX509GetKlass()
 XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecOpenSSLKeyDataX509GetKlass(void);
 
 XMLSEC_CRYPTO_EXPORT X509*              xmlSecOpenSSLKeyDataX509GetKeyCert      (xmlSecKeyDataPtr data);
@@ -62,61 +55,38 @@ XMLSEC_CRYPTO_EXPORT X509_CRL*          xmlSecOpenSSLKeyDataX509GetCrl          
                                                                                  xmlSecSize pos);
 XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecOpenSSLKeyDataX509GetCrlsSize     (xmlSecKeyDataPtr data);
 
-XMLSEC_CRYPTO_EXPORT xmlSecKeyDataPtr   xmlSecOpenSSLX509CertGetKey             (X509* cert);
-
-
-/**
- * @brief The OpenSSL raw X509 certificate klass.
- */
-#define xmlSecOpenSSLKeyDataRawX509CertId \
-        xmlSecOpenSSLKeyDataRawX509CertGetKlass()
-XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecOpenSSLKeyDataRawX509CertGetKlass(void);
-
-/**
- * @brief The OpenSSL X509 store klass.
- */
-#define xmlSecOpenSSLX509StoreId \
-        xmlSecOpenSSLX509StoreGetKlass()
-XMLSEC_CRYPTO_EXPORT xmlSecKeyDataStoreId xmlSecOpenSSLX509StoreGetKlass(void);
-
-XMLSEC_CRYPTO_EXPORT X509*              xmlSecOpenSSLX509StoreVerify    (xmlSecKeyDataStorePtr store,
-                                                                         STACK_OF(X509)* certs,
-                                                                         STACK_OF(X509_CRL)* crls,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreVerifyKey (xmlSecKeyDataStorePtr store,
-                                                                         xmlSecKeyPtr key,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreVerifyCrl(xmlSecKeyDataStorePtr store,
-                                                                        X509_CRL* crl,
-                                                                        xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAdoptCert (xmlSecKeyDataStorePtr store,
-                                                                         X509* cert,
-                                                                         xmlSecKeyDataType type);
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAdoptCrl  (xmlSecKeyDataStorePtr store,
-                                                                         X509_CRL* crl);
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAddCertsPath(xmlSecKeyDataStorePtr store,
-                                                                           const char* path);
-XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAddCertsFile(xmlSecKeyDataStorePtr store,
-                                                                           const char* filename);
 
 /******************************************************************************
  *
- * DEPRECATED
+ * OpenSSL raw X509 certificate key data
  *
  *****************************************************************************/
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED X509* xmlSecOpenSSLX509StoreFindCert(xmlSecKeyDataStorePtr store,
-                                                                            xmlChar* subjectName,
-                                                                            xmlChar* issuerName,
-                                                                            xmlChar* issuerSerial,
-                                                                            xmlChar* ski,
-                                                                            xmlSecKeyInfoCtxPtr keyInfoCtx);
-XMLSEC_CRYPTO_EXPORT XMLSEC_DEPRECATED X509* xmlSecOpenSSLX509StoreFindCert_ex(xmlSecKeyDataStorePtr store,
-                                                                               xmlChar* subjectName,
-                                                                               xmlChar* issuerName,
-                                                                               xmlChar* issuerSerial,
-                                                                               xmlSecByte* ski,
-                                                                               xmlSecSize skiSize,
-                                                                               xmlSecKeyInfoCtxPtr keyInfoCtx);
+/**
+ * @brief The OpenSSL raw X509 certificate klass.
+ */
+#define xmlSecOpenSSLKeyDataRawX509CertId xmlSecOpenSSLKeyDataRawX509CertGetKlass()
+XMLSEC_CRYPTO_EXPORT xmlSecKeyDataId    xmlSecOpenSSLKeyDataRawX509CertGetKlass(void);
+
+/******************************************************************************
+ *
+ * OpenSSL X509 certificate key data store
+ *
+ *****************************************************************************/
+/**
+ * @brief The OpenSSL X509 store klass.
+ */
+#define xmlSecOpenSSLX509StoreId        xmlSecOpenSSLX509StoreGetKlass()
+XMLSEC_CRYPTO_EXPORT xmlSecKeyDataStoreId xmlSecOpenSSLX509StoreGetKlass(void);
+
+XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAdoptCert         (xmlSecKeyDataStorePtr store,
+                                                                                 X509* cert,
+                                                                                 xmlSecKeyDataType type);
+XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAdoptCrl          (xmlSecKeyDataStorePtr store,
+                                                                                 X509_CRL* crl);
+XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAddCertsPath      (xmlSecKeyDataStorePtr store,
+                                                                                 const char* path);
+XMLSEC_CRYPTO_EXPORT int                xmlSecOpenSSLX509StoreAddCertsFile      (xmlSecKeyDataStorePtr store,
+                                                                                 const char* filename);
 
 #ifdef __cplusplus
 }

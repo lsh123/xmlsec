@@ -19,12 +19,17 @@
 #include <time.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/openssl/crypto.h>
 #include <xmlsec/keysdata.h>
+
 #include <xmlsec/private/list.h>
 #ifndef XMLSEC_NO_X509
 #include <xmlsec/private/x509.h>
 #endif /* XMLSEC_NO_X509 */
+
+#include <xmlsec/openssl/crypto.h>
+
+#include <xmlsec/openssl/private/crypto.h>
+#include <xmlsec/openssl/private/evp.h>
 
 #include <openssl/evp.h>
 #include <openssl/x509.h>

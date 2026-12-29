@@ -67,7 +67,8 @@ static int              xmlSecTransformC14NPopBin       (xmlSecTransformPtr tran
 static int              xmlSecTransformC14NExecute      (xmlSecTransformId id,
                                                          xmlSecNodeSetPtr nodes,
                                                          xmlSecPtrListPtr nsList,
-                                                         xmlOutputBufferPtr buf);
+                                                         xmlOutputBufferPtr buf,
+                                                         xmlSecTransformCtxPtr transformCtx);
 
 #define XMLSEC_IS_XML_SPACE(ch) \
     (((ch) == ' ') || ((ch) == '\t') || ((ch) == '\n') || ((ch) == '\r'))
@@ -253,7 +254,13 @@ xmlSecTransformC14NPushXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr nodes,
         }
     }
 
-    ret = xmlSecTransformC14NExecute(transform->id, nodes, xmlSecC14NGetCtx(transform), buf);
+    ret = xmlSecTransformC14NExecute(
+        transform->id,
+        nodes,
+        xmlSecC14NGetCtx(transform),
+        buf,
+        transformCtx
+    );
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformC14NExecute", xmlSecTransformGetName(transform));
         /* the buffer must be closed to release it (the IO buffer is only
@@ -313,7 +320,8 @@ xmlSecTransformC14NExecute(
     xmlSecTransformId id,
     xmlSecNodeSetPtr nodes,
     xmlSecPtrListPtr nsList,
-    xmlOutputBufferPtr buf
+    xmlOutputBufferPtr buf,
+    xmlSecTransformCtxPtr transformCtx
 ) {
     int ret;
 
@@ -323,6 +331,22 @@ xmlSecTransformC14NExecute(
     xmlSecAssert2(nsList != NULL, -1);
     xmlSecAssert2(xmlSecPtrListCheckId(nsList, xmlSecStringListId), -1);
     xmlSecAssert2(buf != NULL, -1);
+    xmlSecAssert2(transformCtx != NULL, -1);
+
+    /* By default pre-compute hash sets so that node-set membership tests do
+     * not scan the node lists linearly or, for Tree types, walk ancestors for
+     * every node. The hash sets use memory proportional to the node-set size
+     * in exchange for O(1) membership tests; if the caller asked to optimize
+     * for memory, skip them and use the slower linear fallback instead. This
+     * applies to the RemoveXmlTags special case below as well: its text dump
+     * walks the node set through xmlSecNodeSetContains(). */
+    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
+        ret = xmlSecNodeSetMaterializeNodes(nodes);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecNodeSetMaterializeNodes", xmlSecTransformKlassGetName(id));
+            return(-1);
+        }
+    }
 
     /* special case: not a LibXML2 C14N */
     if(id == xmlSecTransformRemoveXmlTagsC14NId) {
@@ -332,14 +356,6 @@ xmlSecTransformC14NExecute(
             return(-1);
         }
         return(0);
-    }
-
-    /* pre-compute hash sets so that the visibility callback does not scan the node lists
-     * linearly or, for Tree types, for every ancestor */
-    ret = xmlSecNodeSetContainsOptimize(nodes);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecNodeSetContainsOptimize", xmlSecTransformKlassGetName(id));
-        return(-1);
     }
 
     /* execute c14n transform */

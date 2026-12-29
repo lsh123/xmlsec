@@ -349,6 +349,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
 
 #ifndef XMLSEC_NO_XMLENC
     keyInfoCtx->maxEncryptedKeyLevel = XMLSEC_KEYINFO_DEFAULT_MAX_ENCRYPTED_KEY_LEVEL;
+    keyInfoCtx->encCtxTransformCtxFlags = XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT;
 #endif /* XMLSEC_NO_XMLENC */
 
 #ifndef XMLSEC_NO_X509
@@ -445,6 +446,12 @@ xmlSecKeyInfoCtxCreateEncCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             xmlSecInternalError("xmlSecEncCtxCreate", NULL);
             return(-1);
         }
+
+        /* apply the stored transform flags when we create encCtx and encCtx->transformCtx:
+         * the enc context is created lazily here (not by the application), so it does not
+         * inherit them by itself. However transform context flags are not reset
+         * in xmlSecEncCtxReset() */
+        keyInfoCtx->encCtx->transformCtx.flags = keyInfoCtx->encCtxTransformCtxFlags;
     } else {
         /* the reset keeps the user settings of the inner key info contexts, but these
          * settings are overwritten by the copy of our preferences below (the copy
@@ -616,13 +623,14 @@ xmlSecKeyInfoCtxCopyUserPref(xmlSecKeyInfoCtxPtr dst, xmlSecKeyInfoCtxPtr src) {
 
     /* <enc:EncryptedKey /> */
 #ifndef XMLSEC_NO_XMLENC
+    dst->encCtxTransformCtxFlags = src->encCtxTransformCtxFlags;
     if((src->encCtx != NULL) && (dst->encCtx != NULL)) {
-        dst->encCtx->mode = xmlSecEncCtxModeEncryptedKey;
         ret = xmlSecEncCtxCopyUserPref(dst->encCtx, src->encCtx);
         if(ret < 0) {
             xmlSecInternalError("xmlSecEncCtxCopyUserPref", NULL);
             return(-1);
         }
+        dst->encCtx->mode = xmlSecEncCtxModeEncryptedKey;
     }
     dst->maxEncryptedKeyLevel   = src->maxEncryptedKeyLevel;
 #endif /* XMLSEC_NO_XMLENC */
@@ -734,6 +742,7 @@ xmlSecKeyInfoCtxDebugDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 #ifndef XMLSEC_NO_XMLENC
     fprintf(output, "== EncryptedKey level (cur/max): %d/%d\n",
             keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
+    fprintf(output, "== encCtxTransformCtxFlags: 0x%08x\n", keyInfoCtx->encCtxTransformCtxFlags);
     if(keyInfoCtx->encCtx != NULL) {
         xmlSecEncCtxDebugDump(keyInfoCtx->encCtx, output);
     }
@@ -790,6 +799,8 @@ xmlSecKeyInfoCtxDebugXmlDump(xmlSecKeyInfoCtxPtr keyInfoCtx, FILE* output) {
 #ifndef XMLSEC_NO_XMLENC
     fprintf(output, "<EncryptedKeyLevel cur=\"%d\" max=\"%d\" />\n",
         keyInfoCtx->curEncryptedKeyLevel, keyInfoCtx->maxEncryptedKeyLevel);
+    fprintf(output, "<EncCtxTransformCtxFlags>%08x</EncCtxTransformCtxFlags>\n",
+        keyInfoCtx->encCtxTransformCtxFlags);
     if(keyInfoCtx->encCtx != NULL) {
         xmlSecEncCtxDebugXmlDump(keyInfoCtx->encCtx, output);
     }

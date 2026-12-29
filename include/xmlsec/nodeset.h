@@ -23,6 +23,7 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/hash_map.h>
 #include <xmlsec/hash_set.h>
 
 #ifdef __cplusplus
@@ -74,7 +75,7 @@ struct _xmlSecNodeSet {
     xmlSecNodeSetPtr    next;  /**< the next node set. */
     xmlSecNodeSetPtr    prev;  /**< the previous node set. */
     xmlSecPtrHashSetPtr materializedNodes; /**< the pre-computed hash set of seed nodes (Normal/Invert) or expanded tree nodes (Tree types), built by xmlSecNodeSetMaterializeNodes() (optimization only; trades memory for faster membership tests and is skipped by C14N and XPath transforms when #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY is set) */
-    int                 materializedNodesHaveSeedNs; /**< the precomputed hash set has Namespace seed nodes (optimization only; see #materializedNodes) */
+    xmlSecPtrHashMapPtr materializedSeedNsNodes; /**< the precomputed multi-value hash map of the Namespace seed nodes from the seed nodes list, keyed by the hash of the namespace hosting element and prefix with the seed node as the value (optimization only; built by xmlSecNodeSetMaterializeNodes(), NULL before materialization and empty when the seed nodes list has no Namespace seed nodes that can be looked up by a hosting element; see #materializedNodes) */
 };
 
 /**

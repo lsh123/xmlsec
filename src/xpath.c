@@ -847,18 +847,23 @@ xmlSecTransformXPathGetKlass(void) {
  * position() or last() may select different nodes (and so produce a different
  * digest) than with another XMLDSig implementation.
  *
- * Performance note (known limitation): the template result is a fully
- * materialized node set holding every node of the document (elements,
- * attributes, text, comments, PIs and namespace nodes). Node sets with
- * namespace nodes or non-intersection operations cannot use the fast path,
- * so xmlSecNodeSetWalk() falls back to its quadratic membership tests:
- * verifying an attacker-chosen large document with an XPath/XPath2
- * transform can consume quadratic CPU. The XPath2 union clip
- * (xmlSecXPathNodeSetDuplicateForClip()) is bounded by
- * transformCtx->xpathOpsLimit, which also bounds the expression
- * evaluation, but the walk itself has no node-count cap. A full fix
- * requires a node-set layer redesign (lazy predicate evaluation or
- * non-linear membership tests) and is deferred to a dedicated design
+ * Performance note: the template result is a fully materialized node set
+ * holding every node of the document (elements, attributes, text, comments,
+ * PIs and namespace nodes). Because it contains namespace nodes, the node-set
+ * fast path is disabled, so walking the result visits every document node and
+ * runs a membership test per node. Those tests are O(1) by default: the
+ * library's node-set walks of a transform result (C14N, the XPath2 union clip)
+ * are preceded by xmlSecNodeSetMaterializeNodes(), which builds a hash set per
+ * member; callers that set XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY skip
+ * it, restoring the linear (here quadratic) membership scan by design. The
+ * XPath2 union clip is bounded by transformCtx->xpathOpsLimit, which also
+ * bounds the expression evaluation, but the walk itself has no node-count cap.
+ *
+ * The dominant cost is therefore the per-node expression evaluation, not the
+ * membership tests: the template makes libxml2 evaluate the inner expression
+ * once for every document node, an O(N * xpathOpsLimit) worst case bounded
+ * only per evaluation, not globally. Bounding it requires a global operation
+ * budget or lazy predicate evaluation and is deferred to a dedicated design
  * pass. */
 #define XMLSEC_TRANSFORM_XPATH_TMPL "(//. | //@* | //namespace::*)[boolean(%s)]"
 

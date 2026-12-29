@@ -92,7 +92,7 @@
  *     but no characters.
  *
  *   * Step 1 says that versioning instructions are processed with only the Relationships namespace
- *     treated as known. In non-legacy mode we therefore serialize only elements in the Relationships
+ *     treated as known. We therefore serialize only elements in the Relationships
  *     namespace plus unprefixed or built-in xml:* attributes; MCE attributes/elements and other
  *     foreign-namespaced content are omitted from the canonical output.
  *
@@ -211,18 +211,6 @@ xmlSecRelationshipFinalize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecRelationshipCtx));
 }
 
-/* returns 1 if the transform is in legacy mode, 0 otherwise */
-static inline int
-xmlSecTransformRelationshipIsLegacy(xmlSecTransformCtxPtr transformCtx) {
-    if(transformCtx == NULL) {
-        return(0);
-    }
-    if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY) == 0) {
-        return(0);
-    }
-    return(1);
-}
-
 /*
  * Finds the attribute that drives the SourceId processing (the Id attribute of a
  * Relationship element or the SourceId attribute of a RelationshipReference
@@ -233,11 +221,10 @@ xmlSecTransformRelationshipIsLegacy(xmlSecTransformCtxPtr transformCtx) {
  * namespaced attribute (e.g. foo:Id) would drive the filtering and sorting while
  * the serializer only emits the unprefixed attribute (or drops the foreign one),
  * so the selected element could disagree with the serialized "Id" value. To keep
- * the selection consistent with the serialized output, in non-legacy mode we
- * accept an unprefixed attribute first, then the first attribute bound to the
- * Relationships namespace (the serializer treats those as the same attribute as
- * the unprefixed one, see step 2, point 2), and ignore attributes bound to any
- * other namespace.
+ * the selection consistent with the serialized output we accept an unprefixed
+ * attribute first, then the first attribute bound to the Relationships namespace
+ * (the serializer treats those as the same attribute as the unprefixed one, see
+ * step 2, point 2), and ignore attributes bound to any other namespace.
  *
  * Note: a Relationships-namespace attribute is accepted here regardless of
  * whether it carries a prefix, while the serializer's generic branch
@@ -251,21 +238,18 @@ xmlSecTransformRelationshipIsLegacy(xmlSecTransformCtxPtr transformCtx) {
  * that never reaches the output. The check is kept as is, in the same
  * defensive class as the xml: prefix checks in
  * xmlSecTransformRelationshipIsOutputAttr().
- *
- * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old
- * behavior of matching by local name only, regardless of the namespace, for
- * backward compatibility with documents processed by older xmlsec versions.
  */
 static xmlAttrPtr
-xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name, xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformRelationshipFindAttr(xmlNodePtr node, const xmlChar* name) {
     xmlAttrPtr attr;
     xmlAttrPtr relNsAttr = NULL;
 
     xmlSecAssert2(node != NULL, NULL);
     xmlSecAssert2(name != NULL, NULL);
 
-    if((transformCtx != NULL) && (xmlSecTransformRelationshipIsLegacy(transformCtx))) {
-        return(xmlHasProp(node, name));
+    /* only element nodes have properties */
+    if(node->type != XML_ELEMENT_NODE) {
+        return(NULL);
     }
 
     for(attr = node->properties; attr != NULL; attr = attr->next) {
@@ -301,14 +285,6 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
 
     xmlSecAssert2(attr != NULL, NULL);
 
-    /* legacy mode (xmlHasProp()) may return a DTD attribute declaration
-     * for an attribute supplied only by an ATTLIST default: it has no
-     * children, and its value is the declaration's default value */
-    if(attr->type == XML_ATTRIBUTE_DECL) {
-        const xmlChar* defaultValue = ((xmlAttributePtr)attr)->defaultValue;
-
-        return(xmlStrdup(defaultValue != NULL ? defaultValue : BAD_CAST ""));
-    }
     if(attr->children != NULL) {
         value = xmlNodeListGetString(attr->doc, attr->children, 1);
         if(value == NULL) {
@@ -432,7 +408,7 @@ xmlSecRelationshipReadNode(xmlSecTransformPtr transform, xmlNodePtr node, xmlSec
          * xmlSecTransformRelationshipFindAttr()). Checking for presence first
          * lets us report the correct error: reading the value afterwards can
          * only fail on an out-of-memory condition. */
-        attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrSourceId, transformCtx);
+        attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrSourceId);
         if(attr == NULL) {
             xmlSecInvalidNodeAttributeError(cur, xmlSecRelationshipAttrSourceId,
                 xmlSecTransformGetName(transform), "missing");
@@ -484,13 +460,10 @@ static xmlSecPtrListKlass xmlSecRelationshipListItemKlass = {
  * owns the item and destroys it when the list is finalized or emptied.
  * @param node the pointer to the Relationship element.
  * @param index the position of @p node in the collected list (document order, used as a sort tie-break).
- * @param transformCtx the transform's chain processing context (may be NULL); used
- *        for reading @p node's Id attribute (the legacy relationship processing mode
- *        matches the attribute by name only, ignoring the namespace).
  * @return pointer to the newly allocated item or NULL if an error occurs.
  */
 static xmlSecRelationshipListItemPtr
-xmlSecRelationshipListItemCreate(xmlNodePtr node, xmlSecSize index, xmlSecTransformCtxPtr transformCtx) {
+xmlSecRelationshipListItemCreate(xmlNodePtr node, xmlSecSize index) {
     xmlSecRelationshipListItemPtr item;
     xmlAttrPtr attr;
 
@@ -515,7 +488,7 @@ xmlSecRelationshipListItemCreate(xmlNodePtr node, xmlSecSize index, xmlSecTransf
      * only fail to produce a value on a read failure, which is a real
      * error and fails item creation.
      */
-    attr = xmlSecTransformRelationshipFindAttr(node, xmlSecRelationshipAttrId, transformCtx);
+    attr = xmlSecTransformRelationshipFindAttr(node, xmlSecRelationshipAttrId);
     if(attr != NULL) {
         item->id = xmlSecTransformRelationshipGetAttrValue(attr);
         if(item->id == NULL) {
@@ -605,9 +578,9 @@ xmlSecTransformRelationshipIsOutputAttr(xmlAttrPtr attr) {
 
 /*
  * Step 1 processes versioning instructions with only the Relationships namespace
- * treated as known, so in non-legacy mode we drop any element outside that
- * namespace before serialization. Step 2, point 4 then filters surviving
- * Relationship elements by SourceId.
+ * treated as known, so we drop any element outside that namespace before
+ * serialization. Step 2, point 4 then filters surviving Relationship elements
+ * by SourceId.
  */
 static int
 xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBufferPtr buf, xmlNodePtr cur, unsigned int depth, xmlSecTransformCtxPtr transformCtx) {
@@ -622,14 +595,14 @@ xmlSecTransformRelationshipProcessNode(xmlSecTransformPtr transform, xmlOutputBu
     ctx = xmlSecRelationshipGetCtx(transform);
     xmlSecAssert2(ctx != NULL, -1);
 
-    if((!xmlSecTransformRelationshipIsLegacy(transformCtx)) && !xmlSecTransformRelationshipIsOutputElement(cur)) {
+    if(!xmlSecTransformRelationshipIsOutputElement(cur)) {
         return(0);
     }
 
     if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
         xmlAttrPtr attr;
 
-        attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrId, transformCtx);
+        attr = xmlSecTransformRelationshipFindAttr(cur, xmlSecRelationshipAttrId);
         if(attr == NULL) {
             /* No Id attribute (matching the xmlGetProp() behavior this
              * replaces): per step 2, point 4 the node is dropped instead of
@@ -694,14 +667,8 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
          * Step 3: remove all characters (text nodes) and comments from the Relationships
          * XML content. Only element nodes are serialized; text/comment/PI nodes are skipped
          * so they are not written out as spurious <text>/<comment> elements.
-         *
-         * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old
-         * behaviour and serialize non-element nodes as well. Nodes without a name (eg
-         * CDATA sections) cannot be serialized as elements, so they are skipped even in
-         * legacy mode.
          */
-        if((cur->type != XML_ELEMENT_NODE) &&
-           ((!xmlSecTransformRelationshipIsLegacy(transformCtx)) || (cur->name == NULL))) {
+        if(cur->type != XML_ELEMENT_NODE) {
             continue;
         }
 
@@ -714,7 +681,7 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
             xmlSecRelationshipListItemPtr item;
 
             /* the current list size is the position of the new item in the collected list (document order) */
-            item = xmlSecRelationshipListItemCreate(cur, xmlSecPtrListGetSize(list), transformCtx);
+            item = xmlSecRelationshipListItemCreate(cur, xmlSecPtrListGetSize(list));
             if(item == NULL) {
                 xmlSecInternalError("xmlSecRelationshipListItemCreate", xmlSecTransformGetName(transform));
                 xmlSecPtrListDestroy(list);
@@ -894,9 +861,9 @@ xmlSecTransformRelationshipWriteProp(xmlOutputBufferPtr buf, const xmlChar * nam
 
 /*
  * Writes a single attribute to the output buffer using the attribute itself as
- * the value source. In non-legacy mode the caller only passes attributes that
- * survive Step 1 / Step 2 filtering, which means unprefixed attributes plus
- * built-in xml:* attributes.
+ * the value source. The caller only passes attributes that survive Step 1 /
+ * Step 2 filtering, which means unprefixed attributes plus built-in xml:*
+ * attributes.
  */
 static int
 xmlSecTransformRelationshipWriteAttribute(xmlSecTransformPtr transform, xmlOutputBufferPtr buf, xmlAttrPtr attr) {
@@ -971,10 +938,9 @@ xmlSecTransformRelationshipWriteAttribute(xmlSecTransformPtr transform, xmlOutpu
 /*
  * Write children.
  *
- * Step 3, point 2: remove any contents of the Relationship element. In
- * non-legacy mode a Relationship element is written with no content even
- * if the (non-conformant) input has content inside it; legacy mode keeps
- * the old behaviour of serializing the children.
+ * Step 3, point 2: remove any contents of the Relationship element: a
+ * Relationship element is written with no content even if the (non-conformant)
+ * input has content inside it.
  */
 static int
 xmlSecTransformRelationshipProcessElementNodeChildren(
@@ -992,16 +958,18 @@ xmlSecTransformRelationshipProcessElementNodeChildren(
     xmlSecAssert2(cur->name != NULL, -1);
     xmlSecAssert2(transformCtx != NULL, -1);
 
+    /* only element nodes have children */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
+    }
+
     /* do nothing if there are no children */
     if(cur->children == NULL) {
         return(0);
     }
 
-    /* in non-legacy mode, skip writing children for the Relationship element */
-    if(
-        (!xmlSecTransformRelationshipIsLegacy(transformCtx)) &&
-        (xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs) == 1)
-     ) {
+    /* skip writing children for the Relationship element */
+    if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs) == 1) {
         return(0);
     }
 
@@ -1079,32 +1047,16 @@ xmlSecTransformRelationshipAddSeenName(xmlHashTablePtr seenNames, const xmlChar*
  *
  * Step 2, point 2: attributes bound to the Relationships namespace with a
  * prefix (e.g. rel:Id="...") are the same attributes as the unprefixed ones, so
- * in non-legacy mode they are serialized unprefixed to keep the output well
- * formed; when both forms are present the unprefixed one takes precedence.
- * (In legacy mode a prefixed TargetMode is also serialized unprefixed to
- * preserve the historical output, while other prefixed attributes are kept
- * as is.) A prefixed or unprefixed TargetMode counts as present and
- * suppresses the default value (step 3, point 6); in legacy mode any
- * TargetMode attribute counts as present, matched on the local name only
- * regardless of the namespace (see the presence scan below).
- *
- * Diagnostic note for legacy mode: the namespace section above writes at
- * most a single default xmlns="..." declaration, so a prefixed attribute
- * kept as is (e.g. foo:Target="x") can reference a prefix that the output
- * never declares, making the output not re-parseable. Since the chain
- * inserts a parser between this transform's binary output and the
- * following c14n transform, this surfaces as an obscure namespace parse
- * error there rather than a clear error from this transform. This is the
- * documented historical 1.2.x behavior and it fails closed (verification
- * fails rather than passing wrongly), so it is noted here only to aid
- * diagnostics and interop debugging.
+ * they are serialized unprefixed to keep the output well formed; when both
+ * forms are present the unprefixed one takes precedence. A prefixed or
+ * unprefixed TargetMode counts as present and suppresses the default value
+ * (step 3, point 6).
  */
 static int
 xmlSecTransformRelationshipWriteAttributes(
     xmlSecTransformPtr transform,
     xmlOutputBufferPtr buf,
     xmlNodePtr cur,
-    xmlSecTransformCtxPtr transformCtx,
     int *foundTargetMode
 ) {
     /* Local names that suppress a prefixed Relationships-namespace
@@ -1127,9 +1079,13 @@ xmlSecTransformRelationshipWriteAttributes(
     xmlSecAssert2(buf != NULL, -1);
     xmlSecAssert2(cur != NULL, -1);
     xmlSecAssert2(cur->name != NULL, -1);
-    xmlSecAssert2(transformCtx != NULL, -1);
     xmlSecAssert2(foundTargetMode != NULL, -1);
     (*foundTargetMode) = 0;
+
+    /* only element nodes have properties */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
+    }
 
     /* create the hash table for tracking attribute names */
     seenNames = xmlHashCreate(16);
@@ -1148,13 +1104,7 @@ xmlSecTransformRelationshipWriteAttributes(
         if(xmlStrcmp(attr->name, xmlSecRelationshipAttrTargetMode) != 0) {
             continue;
         }
-        if(xmlSecTransformRelationshipIsLegacy(transformCtx)) {
-            /* legacy mode: matching on the local name only, regardless of
-             * the namespace (as xmlSecTransformRelationshipFindAttr() does),
-             * so a TargetMode attribute bound to a foreign namespace still suppresses
-             * the default value like in older xmlsec versions. */
-            (*foundTargetMode) = 1;
-        } else if(attr->ns == NULL) {
+        if(attr->ns == NULL) {
             (*foundTargetMode) = 1;
         } else if((attr->ns->href != NULL) && (xmlStrcmp(attr->ns->href, xmlSecRelationshipsNs) == 0)) {
             (*foundTargetMode) = 1;
@@ -1164,7 +1114,7 @@ xmlSecTransformRelationshipWriteAttributes(
     for(attr = cur->properties; attr != NULL; attr = attr->next) {
         /* a TargetMode attribute bound to the Relationships namespace (with a
          * prefix) is the same attribute as the unprefixed one; serialize it
-         * unprefixed so that the output is well formed in both modes */
+         * unprefixed so that the output is well formed */
         if(xmlSecTransformRelationshipIsTargetModeAttr(attr) == 1) {
             if(xmlHashLookup(seenNames, attr->name) != NULL) {
                 /* the unprefixed attribute (or the first prefixed attribute bound
@@ -1210,10 +1160,7 @@ xmlSecTransformRelationshipWriteAttributes(
          * declaration of the element or change its effective default namespace
          * in the output; the attribute is then dropped by the output
          * attributes filter below, like other foreign prefixed attributes */
-        if(
-            (!xmlSecTransformRelationshipIsLegacy(transformCtx)) &&
-            (xmlSecTransformRelationshipIsRelationshipAttrWithPrefix(attr))
-        ) {
+        if(xmlSecTransformRelationshipIsRelationshipAttrWithPrefix(attr)) {
             if(xmlHashLookup(seenNames, attr->name) != NULL) {
                 /* the unprefixed attribute (or the first prefixed attribute bound
                  * to the Relationships namespace) is the authoritative one;
@@ -1246,7 +1193,7 @@ xmlSecTransformRelationshipWriteAttributes(
             continue;
         }
 
-        if((!xmlSecTransformRelationshipIsLegacy(transformCtx)) && !xmlSecTransformRelationshipIsOutputAttr(attr)) {
+        if(!xmlSecTransformRelationshipIsOutputAttr(attr)) {
             continue;
         }
 
@@ -1267,11 +1214,69 @@ done:
     return(res);
 }
 
+/**
+ * Write namespaces.
+ *
+ * Step 2, point 1: remove all namespace declarations except the Relationships namespace
+ * declaration. Step 1 has already filtered out versioning instructions and
+ * foreign-namespaced content from the serialized output, so we emit only the
+ * namespace binding for Relationships itself here. Foreign namespace
+ * declarations (e.g. xmlns:foo="...") are dropped so they do not leak into
+ * the canonical output.
+ *
+ * Step 2, point 2: remove the Relationships namespace prefix, if it is present. Element
+ * names are written bare, so the Relationships namespace is bound as the default
+ * namespace (xmlns="...") for them to resolve into it.
+ */
 static int
-xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlOutputBufferPtr buf, xmlNodePtr cur, unsigned int depth, xmlSecTransformCtxPtr transformCtx) {
+xmlSecTransformRelationshipWriteNamespaces(
+    xmlSecTransformPtr transform,
+    xmlOutputBufferPtr buf,
+    xmlNodePtr cur
+) {
     xmlNsPtr ns;
-    int foundTargetMode = 0;
     int relNsWritten = 0;
+    int ret;
+
+    xmlSecAssert2(transform != NULL, -1);
+    xmlSecAssert2(buf != NULL, -1);
+    xmlSecAssert2(cur != NULL, -1);
+    xmlSecAssert2(cur->name != NULL, -1);
+
+    /* process only element nodes */
+    if(cur->type != XML_ELEMENT_NODE) {
+        return(0);
+    }
+
+    for(ns = cur->nsDef; ns != NULL; ns = ns->next) {
+        if((ns->href == NULL) || (xmlStrcmp(ns->href, xmlSecRelationshipsNs) != 0)) {
+            continue;
+        }
+        if(relNsWritten) {
+            /* The Relationships namespace is already emitted as the default
+             * namespace; skip any further declarations bound to it. */
+            continue;
+        }
+        ret = xmlSecTransformRelationshipWriteProp(buf, BAD_CAST "xmlns", ns->href);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecTransformRelationshipWriteProp(xmlns)", xmlSecTransformGetName(transform));
+            return(-1);
+        }
+        relNsWritten = 1;
+    }
+
+    return(0);
+}
+
+static int
+xmlSecTransformRelationshipProcessElementNode(
+    xmlSecTransformPtr transform,
+    xmlOutputBufferPtr buf,
+    xmlNodePtr cur,
+    unsigned int depth,
+    xmlSecTransformCtxPtr transformCtx
+) {
+    int foundTargetMode = 0;
     int ret;
 
     xmlSecAssert2(transform != NULL, -1);
@@ -1283,67 +1288,24 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
     /* write open node */
     ret = xmlOutputBufferWriteString(buf, "<");
     if(ret < 0) {
-        xmlSecXmlError("xmlOutputBufferWriteString",
-                            xmlSecTransformGetName(transform));
+        xmlSecXmlError("xmlOutputBufferWriteString", xmlSecTransformGetName(transform));
         return(-1);
     }
     ret = xmlOutputBufferWriteString(buf, (const char *)cur->name);
     if(ret < 0) {
-        xmlSecXmlError("xmlOutputBufferWriteString",
-                            xmlSecTransformGetName(transform));
+        xmlSecXmlError("xmlOutputBufferWriteString", xmlSecTransformGetName(transform));
         return(-1);
     }
 
-    /*
-     * Write namespaces.
-     *
-     * Step 2, point 1: remove all namespace declarations except the Relationships namespace
-     * declaration. Step 1 has already filtered out versioning instructions and
-     * foreign-namespaced content from the serialized output, so we emit only the
-     * namespace binding for Relationships itself here. Foreign namespace
-     * declarations (e.g. xmlns:foo="...") are dropped so they do not leak into
-     * the canonical output.
-     *
-     * Step 2, point 2: remove the Relationships namespace prefix, if it is present. Element
-     * names are written bare, so the Relationships namespace is bound as the default
-     * namespace (xmlns="...") for them to resolve into it.
-     *
-     * Legacy mode (XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY): restore the old behaviour
-     * of writing a single unprefixed xmlns="..." declaration for the first declared namespace,
-     * regardless of whether it is the Relationships namespace.
-     */
-    if(xmlSecTransformRelationshipIsLegacy(transformCtx)) {
-        if(cur->nsDef != NULL) {
-            ret = xmlSecTransformRelationshipWriteProp(buf, BAD_CAST "xmlns",
-                        (cur->nsDef->href != NULL) ? cur->nsDef->href : BAD_CAST "");
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecTransformRelationshipWriteProp(xmlns)",
-                                    xmlSecTransformGetName(transform));
-                return(-1);
-            }
-        }
-    } else {
-        for(ns = cur->nsDef; ns != NULL; ns = ns->next) {
-            if((ns->href == NULL) || (xmlStrcmp(ns->href, xmlSecRelationshipsNs) != 0)) {
-                continue;
-            }
-            if(relNsWritten) {
-                /* The Relationships namespace is already emitted as the default
-                 * namespace; skip any further declarations bound to it. */
-                continue;
-            }
-            ret = xmlSecTransformRelationshipWriteProp(buf, BAD_CAST "xmlns", ns->href);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecTransformRelationshipWriteProp(xmlns)",
-                                    xmlSecTransformGetName(transform));
-                return(-1);
-            }
-            relNsWritten = 1;
-        }
+    /* Write namespaces: Step 2, point 1 */
+    ret = xmlSecTransformRelationshipWriteNamespaces(transform, buf, cur);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRelationshipWriteNamespaces", xmlSecTransformGetName(transform));
+        return(-1);
     }
 
-    /* write attributes */
-    ret = xmlSecTransformRelationshipWriteAttributes(transform, buf, cur, transformCtx, &foundTargetMode);
+    /* Write attributes: Step 2, point 2 */
+    ret = xmlSecTransformRelationshipWriteAttributes(transform, buf, cur, &foundTargetMode);
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformRelationshipWriteAttributes", xmlSecTransformGetName(transform));
         return(-1);
@@ -1400,6 +1362,8 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
 
 static int
 xmlSecTransformRelationshipExecute(xmlSecTransformPtr transform, xmlOutputBufferPtr buf, xmlDocPtr doc, xmlSecTransformCtxPtr transformCtx) {
+    xmlNodePtr top;
+    int foundTopLevelElement = 0;
     int ret;
 
     xmlSecAssert2(transform != NULL, -1);
@@ -1408,33 +1372,28 @@ xmlSecTransformRelationshipExecute(xmlSecTransformPtr transform, xmlOutputBuffer
     xmlSecAssert2(transformCtx != NULL, -1);
 
     /*
-     * In non-legacy mode the top-level content must be in the Relationships namespace;
-     * otherwise the whole document would be silently dropped and the transform would
-     * produce empty output. Fail explicitly instead.
+     * The top-level content must be in the Relationships namespace; otherwise the whole
+     * document would be silently dropped and the transform would produce empty output.
+     * Fail explicitly instead.
      */
-    if(!xmlSecTransformRelationshipIsLegacy(transformCtx)) {
-        xmlNodePtr top;
-        int foundTopLevelElement = 0;
-
-        for(top = doc->children; top != NULL; top = top->next) {
-            if(top->type != XML_ELEMENT_NODE) {
-                continue;
-            }
-            foundTopLevelElement = 1;
-            ret = xmlSecTransformRelationshipIsOutputElement(top);
-            if(ret != 1) {
-                xmlSecInvalidNodeContentError(top, xmlSecTransformGetName(transform),
-                    "top-level node is not in the Relationships namespace");
-                return(-1);
-            }
+    for(top = doc->children; top != NULL; top = top->next) {
+        if(top->type != XML_ELEMENT_NODE) {
+            continue;
         }
-        if(foundTopLevelElement == 0) {
-            /* no element nodes at all (e.g. an empty document); fail explicitly
-             * instead of producing empty output */
-            xmlSecInvalidNodeContentError((xmlNodePtr)NULL, xmlSecTransformGetName(transform),
-                "no top-level element nodes in the document");
+        foundTopLevelElement = 1;
+        ret = xmlSecTransformRelationshipIsOutputElement(top);
+        if(ret != 1) {
+            xmlSecInvalidNodeContentError(top, xmlSecTransformGetName(transform),
+                "top-level node is not in the Relationships namespace");
             return(-1);
         }
+    }
+    if(foundTopLevelElement == 0) {
+        /* no element nodes at all (e.g. an empty document); fail explicitly
+         * instead of producing empty output */
+        xmlSecInvalidNodeContentError((xmlNodePtr)NULL, xmlSecTransformGetName(transform),
+            "no top-level element nodes in the document");
+        return(-1);
     }
 
     if(doc->children != NULL) {

@@ -972,20 +972,6 @@ static xmlSecAppCmdLineParam enableAsn1SignaturesHackParam = {
     NULL
 };
 
-static xmlSecAppCmdLineParam relationshipLegacyParam = {
-    xmlSecAppCmdLineTopicDSigCommon,
-    "--relationship-legacy",
-    NULL,
-    "--relationship-legacy"
-    "\n\tuse the legacy Relationship transform behaviour: keep foreign namespace"
-    "\n\tdeclarations (written as a single unprefixed xmlns=\"...\") and do not remove"
-    "\n\ttext/comment nodes. This restores the pre-spec-conformance output for backward"
-    "\n\tcompatibility with documents signed by older xmlsec versions.",
-    xmlSecAppCmdLineParamTypeFlag,
-    xmlSecAppCmdLineParamFlagNone,
-    NULL
-};
-
 static xmlSecAppCmdLineParam allowEmptyInputParam = {
     xmlSecAppCmdLineTopicDSigCommon,
     "--allow-empty-input",
@@ -1277,7 +1263,6 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &maxReferencesParam,
     &enableVisa3DHackParam,
     &enableAsn1SignaturesHackParam,
-    &relationshipLegacyParam,
     &allowEmptyInputParam,
     &rsaPkcs1AllowAbsentDigestParamsParam,
 
@@ -2205,9 +2190,6 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     }
     if(xmlSecAppCmdLineParamIsSet(&enableAsn1SignaturesHackParam)) {
         flags |= XMLSEC_DSIG_FLAGS_USE_ASN1_SIGNATURE_VALUES;
-    }
-    if(xmlSecAppCmdLineParamIsSet(&relationshipLegacyParam)) {
-        flags |= XMLSEC_DSIG_FLAGS_RELATIONSHIP_LEGACY;
     }
     if(xmlSecAppCmdLineParamIsSet(&allowEmptyInputParam)) {
         flags |= XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT;

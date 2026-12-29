@@ -2120,9 +2120,6 @@ xmlSecDSigReferenceCtxInitialize(
     if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_USE_ASN1_SIGNATURE_VALUES) != 0) {
         dsigRefCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_SUPPORT_ASN1_SIGNATURE_VALUES;
     }
-    if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_RELATIONSHIP_LEGACY) != 0) {
-        dsigRefCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY;
-    }
     if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_ALLOW_EMPTY_INPUT) != 0) {
         dsigRefCtx->transformCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
     }

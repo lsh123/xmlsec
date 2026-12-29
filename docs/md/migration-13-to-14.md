@@ -11,18 +11,29 @@ their declarations moved to `xmlsec/private/` headers or to other headers
 (for example, the declarations from `membuf.h` are now in `transforms.h` and
 `private/transforms.h`).
 
-Bumped the minimum supported versions:
+The minimum supported versions of the following dependencies were bumped:
   - LibXML2 version from 2.9.13 to 2.13.5;
   - LibXSLT version from 1.1.35 to 1.1.42;
-  - OpenSSL version to 3.5.0 and removed support for OpenSSL 1.1.1 (OpenSSL forks BoringSSL, AWS-LC,
+  - OpenSSL version to 3.5.0 (support for OpenSSL 1.1.1 was removed; OpenSSL forks BoringSSL, AWS-LC,
     and LibreSSL are still based on the OpenSSL 1.1.1 API and remain supported);
   - AWS-LC version to FIPS-2.0.17;
   - BoringSSL version to 0.20241209.0;
-  - NSS version from 3.91 to 3.107 and of NSPR from 4.34.1 to 4.35;
+  - NSS version from 3.91 to 3.107 and NSPR version from 4.34.1 to 4.35;
   - GnuTLS version from 3.8.4 to 3.8.8;
   - LibGCrypt version from 1.5.0 to 1.11.
 
-The `win32/configure.js` script was removed; use `win32/configure.ps1`
+## 0. Removed deprecated and legacy features
+
+### Legacy Relationship transform
+
+The "legacy" Relationship transform mode that was added in 1.3.13 as a temporary backward-compatibility
+measure was removed: the `--relationship-legacy` command-line option and the
+`XMLSEC_DSIG_FLAGS_RELATIONSHIP_LEGACY` / `XMLSEC_TRANSFORMCTX_FLAGS_RELATIONSHIP_LEGACY`
+flags no longer exist; the Relationship transform now always uses behaviour conformant with ECMA-376.
+
+### The `win32/configure.js` script
+
+The `win32/configure.js` script was removed; use the `win32/configure.ps1`
 script instead.
 
 ## 1. Structure changes
@@ -45,7 +56,7 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 ### `xmlSecDSigCtx`
 
 - Removed field `flags2` (`unsigned int`).
-- Changed `enabledReferenceTransforms` type from `xmlSecPtrListPtr` to `xmlSecPtrHashSetPtr`.
+- Changed the `enabledReferenceTransforms` field type from `xmlSecPtrListPtr` to `xmlSecPtrHashSetPtr`.
 
 ### `xmlSecEncCtx`
 
@@ -55,9 +66,9 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 ### `xmlSecKeyInfoCtx`
 
 - Removed field `flags2` (`unsigned int`).
-- Changed `enabledKeyData` type from `xmlSecPtrList` to `xmlSecEnabledKeyDataPtr`.
-- Changed `retrievalMethodCtx` type from `xmlSecTransformCtx` to `xmlSecTransformCtxPtr`.
-- Changed `keyInfoReferenceCtx` type from `xmlSecTransformCtx` to `xmlSecTransformCtxPtr`.
+- Changed the `enabledKeyData` field type from `xmlSecPtrList` to `xmlSecEnabledKeyDataPtr`.
+- Changed the `retrievalMethodCtx` field type from `xmlSecTransformCtx` to `xmlSecTransformCtxPtr`.
+- Changed the `keyInfoReferenceCtx` field type from `xmlSecTransformCtx` to `xmlSecTransformCtxPtr`.
 
 ### `xmlSecKeyReq`
 
@@ -79,7 +90,7 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 
 ### `xmlSecTransformCtx`
 
-- Changed `enabledTransforms` type from `xmlSecPtrList` to `xmlSecPtrHashSetPtr`.
+- Changed the `enabledTransforms` field type from `xmlSecPtrList` to `xmlSecPtrHashSetPtr`.
 - Removed reserved field `reserved0` (`void*`).
 
 ## 2. Function changes
@@ -98,17 +109,14 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 
 ### Function signature changes
 
-Many declarations were moved to different headers (including
-`include/xmlsec/private/` and backend `private/` headers).
-
-| 1.3 name | 1.4 replacement |
+| 1.3 function(s) | 1.4 replacement |
 | --- | --- |
 | `xmlSecBufferSetDefaultAllocMode`, `xmlSecPtrListSetDefaultAllocMode` | `xmlSecAllocModeSetDefault` (without the initial size parameter) |
 
 ### Removed functions
 
 * The unused `xmlSecKeyUseWith*` API was removed.
-* The `xmlSecSetExternalEntityLoader` was removed, use XML_PARSE_NO_XXE option available since 2.13.0 instead.
+* The `xmlSecSetExternalEntityLoader()` function was removed; use the `XML_PARSE_NO_XXE` parser option (available since LibXML2 2.13.0) instead.
 * The backend declarations `xmlSecCryptoGetFunctions_*` were removed from installed headers.
 * Several previously deprecated functions were removed.
 
@@ -120,8 +128,8 @@ The string values are unchanged, but the following compatibility issues apply:
 - Taking the address of a constant no longer produces a pointer to a static
   array object.
 - Pointer identity across translation units and shared-library boundaries is no
-  longer guaranteed; compare strings by value instead using `xmlStrcmp` or `xmlStrEqual`
-  functions.
+  longer guaranteed; compare strings by value using `xmlStrcmp()` or `xmlStrEqual()`
+  instead.
 - `sizeof(xmlSecNs)` now yields the pointer size.
 
 ### All `*KlassGetName` macros were replaced by `*IdGetName` functions

@@ -1914,53 +1914,6 @@ execDSigTest $res_success \
     "--enabled-key-data key-value,key-name,rsa $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--enabled-key-data key-value,rsa"
 
-# Relationship transform (legacy mode): with --relationship-legacy the old behaviour is restored,
-# so text/comment nodes are serialized as spurious elements instead of being removed.
-execDSigTest $res_success \
-    "aleksey-xmldsig-01" \
-    "enveloping-sha256-rsa-sha256-relationship-whitespace-legacy" \
-    "sha256 rsa-sha256 relationship" \
-    "rsa x509" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
-    "--relationship-legacy --enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
-
-# Relationship transform (legacy mode): the input also contains a CDATA section. Nodes without
-# a name (eg CDATA) cannot be serialized as elements, so even in legacy mode they are dropped
-# instead of failing the transform with a "cur->name != NULL" assertion.
-execDSigTest $res_success \
-    "aleksey-xmldsig-01" \
-    "enveloping-sha256-rsa-sha256-relationship-cdata-legacy" \
-    "sha256 rsa-sha256 relationship" \
-    "rsa x509" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
-    "--relationship-legacy --enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
-
-# Relationship transform (legacy mode): with --relationship-legacy the old behaviour is restored,
-# so foreign namespace declarations are written as a single unprefixed xmlns="..." instead of being removed.
-execDSigTest $res_success \
-    "aleksey-xmldsig-01" \
-    "enveloping-sha256-rsa-sha256-relationship-ns-legacy" \
-    "sha256 rsa-sha256 relationship" \
-    "rsa x509" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
-    "--relationship-legacy --enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
-
-# Relationship transform (legacy mode): a prefixed TargetMode attribute bound to the Relationships
-# namespace is serialized unprefixed in legacy mode as well, without duplicating it with the default
-# value (before the fix the output contained an undeclared prefix and a duplicate TargetMode
-# attribute, which was not well formed).
-execDSigTest $res_success \
-    "aleksey-xmldsig-01" \
-    "enveloping-sha256-rsa-sha256-relationship-targetmode-legacy" \
-    "sha256 rsa-sha256 relationship" \
-    "rsa x509" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
-    "--relationship-legacy --enabled-reference-uris any $priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
-    "--relationship-legacy --enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
-
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha384-rsa-sha384" \

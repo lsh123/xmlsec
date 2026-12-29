@@ -493,8 +493,8 @@ xmlSecGetNodeNsHref(const xmlNodePtr cur) {
 
     xmlSecAssert2(cur != NULL, NULL);
 
-    /* A document node has no namespace */
-    if((cur->type == XML_DOCUMENT_NODE) || (cur->type == XML_HTML_DOCUMENT_NODE)) {
+    /* only element nodes and attributes have -> ns */
+    if((cur->type != XML_ELEMENT_NODE) && (cur->type != XML_ATTRIBUTE_NODE)) {
         return(NULL);
     }
 

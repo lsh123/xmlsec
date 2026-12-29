@@ -852,9 +852,9 @@ xmlSecOpenSSLCreateKey(EVP_PKEY ** pKey,  X509 ** keyCert, STACK_OF(X509) ** cer
     if(((*keyCert) != NULL) || ((*certs) != NULL)) {
         xmlSecKeyDataPtr x509Data;
 
-        x509Data = xmlSecKeyDataListEnsure(key, xmlSecOpenSSLKeyDataX509Id);
+        x509Data = xmlSecKeyEnsureData(key, xmlSecOpenSSLKeyDataX509Id);
         if(x509Data == NULL) {
-            xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecOpenSSLKeyDataX509Id)", NULL);
+            xmlSecInternalError("xmlSecKeyEnsureData(xmlSecOpenSSLKeyDataX509Id)", NULL);
             goto done;
         }
         if((*keyCert) != NULL) {
@@ -1214,9 +1214,9 @@ xmlSecOpenSSLAppKeyCertAdopt(xmlSecKeyPtr key, X509 *cert) {
     xmlSecAssert2(cert != NULL, -1);
 
     /* add cert to key */
-    x509Data = xmlSecKeyDataListEnsure(key, xmlSecOpenSSLKeyDataX509Id);
+    x509Data = xmlSecKeyEnsureData(key, xmlSecOpenSSLKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
         return(-1);
     }
 
@@ -1712,9 +1712,9 @@ xmlSecOpenSSLAppKeyFromCertLoadBIO(BIO* bio, xmlSecKeyDataFormat format) {
     keyData = NULL; /* owned by key now */
 
     /* put cert as the key's cert in the x509 data */
-    certData = xmlSecKeyDataListEnsure(key, xmlSecOpenSSLKeyDataX509Id);
+    certData = xmlSecKeyEnsureData(key, xmlSecOpenSSLKeyDataX509Id);
     if(certData == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
         goto done;
     }
     ret = xmlSecOpenSSLKeyDataX509AdoptKeyCert(certData, cert);

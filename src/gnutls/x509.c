@@ -579,7 +579,7 @@ xmlSecGnuTLSKeyDataX509XmlWrite(
     xmlSecAssert2(key != NULL, -1);
 
     /* get x509 data */
-    data = xmlSecKeyDataListGet(key, id);
+    data = xmlSecKeyGetData(key, id);
     if(data == NULL) {
         /* no x509 data in the key */
         return(0);
@@ -1082,9 +1082,9 @@ xmlSecGnuTLSVerifyAndAdoptX509KeyData(
     /* THIS MUST BE THE LAST THING WE DO: add data to the key
      * if we do it sooner and fail later then both the caller and the key will free data
      * which would lead to double free */
-    ret = xmlSecKeyDataListAdopt(key, data);
+    ret = xmlSecKeyAdoptData(key, data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataListAdopt", xmlSecKeyDataGetName(data));
+        xmlSecInternalError("xmlSecKeyAdoptData", xmlSecKeyDataGetName(data));
         goto restore;
     }
 

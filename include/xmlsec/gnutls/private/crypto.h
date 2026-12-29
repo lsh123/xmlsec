@@ -15,6 +15,7 @@
 #endif /* XMLSEC_PRIVATE */
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
+#include <xmlsec/private/list.h>
 #include <xmlsec/gnutls/crypto.h>
 
 #ifndef XMLSEC_NO_X509
@@ -67,6 +68,14 @@ XMLSEC_CRYPTO_EXPORT gnutls_x509_crl_t  xmlSecGnuTLSKeyDataX509GetCrl           
                                                                                  xmlSecSize pos);
 XMLSEC_CRYPTO_EXPORT xmlSecSize         xmlSecGnuTLSKeyDataX509GetCrlsSize      (xmlSecKeyDataPtr data);
 
+
+XMLSEC_CRYPTO_EXPORT gnutls_x509_crt_t  xmlSecGnuTLSX509StoreVerify             (xmlSecKeyDataStorePtr store,
+                                                                                 xmlSecPtrListPtr certs,
+                                                                                 xmlSecPtrListPtr crls,
+                                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_CRYPTO_EXPORT int                xmlSecGnuTLSX509StoreVerifyCrl          (xmlSecKeyDataStorePtr store,
+                                                                                 gnutls_x509_crl_t crl,
+                                                                                 xmlSecKeyInfoCtxPtr keyInfoCtx);
 #endif /* XMLSEC_NO_X509 */
 
 #ifdef __cplusplus

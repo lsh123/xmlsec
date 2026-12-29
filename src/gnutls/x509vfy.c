@@ -23,11 +23,15 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/errors.h>
+
 #include <xmlsec/gnutls/crypto.h>
 #include <xmlsec/gnutls/x509.h>
+
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/gnutls/private/crypto.h>
 
 #include "private.h"
 #include "../cast_helpers.h"
@@ -160,7 +164,7 @@ xmlSecGnuTLSX509FindKeyByValue(xmlSecPtrListPtr keysList, xmlSecKeyX509DataValue
         if(key == NULL) {
             continue;
         }
-        keyData = xmlSecKeyDataListGet(key, xmlSecGnuTLSKeyDataX509Id);
+        keyData = xmlSecKeyGetData(key, xmlSecGnuTLSKeyDataX509Id);
         if(keyData == NULL) {
             continue;
         }
@@ -885,13 +889,13 @@ xmlSecGnuTLSX509StoreVerifyKey(xmlSecKeyDataStorePtr store, xmlSecKeyPtr key, xm
     xmlSecAssert2(ctx != NULL, -1);
 
     /* retrieve X509 data and get key cert, other certs and crls */
-    x509Data = xmlSecKeyDataListGet(key, xmlSecGnuTLSKeyDataX509Id);
+    x509Data = xmlSecKeyGetData(key, xmlSecGnuTLSKeyDataX509Id);
     if(x509Data == NULL) {
         /* policy note: a key without the X509 key-data component is an internal
          * error (-1) while a component without a key cert is "not verified"
          * (0). Both fail closed; the distinction reflects that this function
          * is only expected to run for keys that carry X509 data. */
-        xmlSecInternalError("xmlSecKeyDataListGet(xmlSecGnuTLSKeyDataX509Id)", xmlSecKeyDataStoreGetName(store));
+        xmlSecInternalError("xmlSecKeyGetData(xmlSecGnuTLSKeyDataX509Id)", xmlSecKeyDataStoreGetName(store));
         return(-1);
     }
     key_cert = xmlSecGnuTLSKeyDataX509GetKeyCert(x509Data);

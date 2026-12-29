@@ -1273,9 +1273,9 @@ xmlSecNssAppKeyCertLoadSECItem(xmlSecKeyPtr key, SECItem* secItem, xmlSecKeyData
     xmlSecAssert2(cert != NULL, -1);
 
     /* add cert to the key */
-    x509Data = xmlSecKeyDataListEnsure(key, xmlSecNssKeyDataX509Id);
+    x509Data = xmlSecKeyEnsureData(key, xmlSecNssKeyDataX509Id);
     if(x509Data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure(xmlSecNssKeyDataX509Id)", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData(xmlSecNssKeyDataX509Id)", NULL);
         goto done;
     }
 
@@ -1647,9 +1647,9 @@ xmlSecNssAppPkcs12LoadSECItem(
     }
     keyValueData = NULL; /* owned by key now */
 
-    ret = xmlSecKeyDataListAdopt(key, x509Data);
+    ret = xmlSecKeyAdoptData(key, x509Data);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyDataListAdopt", NULL);
+        xmlSecInternalError("xmlSecKeyAdoptData", NULL);
         goto done;
     }
     x509Data = NULL; /* owned by key now */
@@ -1788,9 +1788,9 @@ xmlSecNssAppKeyFromCertLoadSECItem(SECItem* secItem, xmlSecKeyDataFormat format)
     keyData = NULL; /* owned by key now */
 
     /* create cert data put key's cert into it */
-    certData = xmlSecKeyDataListEnsure(key, xmlSecNssKeyDataX509Id);
+    certData = xmlSecKeyEnsureData(key, xmlSecNssKeyDataX509Id);
     if(certData == NULL) {
-        xmlSecInternalError("xmlSecKeyDataListEnsure", NULL);
+        xmlSecInternalError("xmlSecKeyEnsureData", NULL);
         goto done;
     }
     ret = xmlSecNssKeyDataX509AdoptKeyCert(certData, cert);

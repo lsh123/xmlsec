@@ -184,14 +184,14 @@ XMLSEC_EXPORT int               xmlSecKeySetNotValidBeforeAfter
                                                          time_t notValidAfter);
 
 /* data attached to the key (e.g. X509 certificates) */
-XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataListGet    (xmlSecKeyPtr key,
+XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyGetData        (xmlSecKeyPtr key,
                                                          xmlSecKeyDataId dataId);
-XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataListEnsure (xmlSecKeyPtr key,
+XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyEnsureData     (xmlSecKeyPtr key,
                                                          xmlSecKeyDataId dataId);
-XMLSEC_EXPORT int               xmlSecKeyDataListAdopt  (xmlSecKeyPtr key,
+XMLSEC_EXPORT int               xmlSecKeyAdoptData      (xmlSecKeyPtr key,
                                                          xmlSecKeyDataPtr data);
-XMLSEC_EXPORT xmlSecSize        xmlSecKeyDataListGetSize(xmlSecKeyPtr key);
-XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataListGetAt  (xmlSecKeyPtr key,
+XMLSEC_EXPORT xmlSecSize        xmlSecKeyGetDataSize    (xmlSecKeyPtr key);
+XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyGetDataAt      (xmlSecKeyPtr key,
                                                          xmlSecSize pos);
 
 /* debugging */

@@ -238,3 +238,8 @@ a first step in the debugging process.
 
 Same advice (question 3.9 above) applies.
 
+### 3.11. I am upgrading from XML Security Library 1.3 to 1.4 and my application no longer works. What changed?
+
+XML Security Library 1.4 includes several API-breaking changes. See the [migration to 1.4 guide](migration-13-to-14.md)
+for the complete list of API changes.
+

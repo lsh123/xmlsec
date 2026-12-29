@@ -19,7 +19,7 @@ one of the following functions:
 - [xmlSecCryptoAppPkcs12Load](../api/xmlsec_core_app.md#xmlseccryptoapppkcs12load):
   loads a private key and all the certificates associated with it from
   a PKCS12 file;
-- [xmlSecKeyDataListAdopt](../api/xmlsec_core_keys.md#xmlseckeydatalistadopt):
+- [xmlSecKeyAdoptData](../api/xmlsec_core_keys.md#xmlseckeyadoptdata):
     low-level function to add key data (including X509 key data) to the key.
 
 ### Example: Loading private key and X509 certificate

@@ -212,7 +212,7 @@ typedef void                    (*xmlSecPtrDebugDumpItemMethod) (xmlSecPtr ptr,
  * finalizing both lists will free each shared item twice, so
  * xmlSecPtrListCopyAndReplace and xmlSecPtrListCopy reject such list klasses.
  */
-typedef struct _xmlSecPtrListKlass {
+typedef const struct _xmlSecPtrListKlass {
     const xmlChar*                      name;  /**< the list klass name. */
     xmlSecPtrDuplicateItemMethod        duplicateItem;  /**< the duplicate item method; requires destroyItem when not NULL. */
     xmlSecPtrDestroyItemMethod          destroyItem;  /**< the destroy item method for list-owned items, including duplicated items. */

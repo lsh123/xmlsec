@@ -21,14 +21,14 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/keymngr.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/parser.h>
+#include <xmlsec/private/list.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private/keymngr.h>
+#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
@@ -641,7 +641,8 @@ xmlSecSimpleKeysStoreLoad(xmlSecKeyStorePtr store, const char *uri,
  * the store can hold must round-trip through Save()/Load(), including the placeholder
  * nodes written by xmlSecSimpleKeysStoreSave(). The registered-disabled state only
  * governs the processing of untrusted <dsig:KeyInfo/> nodes from other applications'
- * documents (the global enabled list used when keyInfoCtx->enabledKeyData is empty). */
+ * documents (the global enabled list used when the context has no non-empty
+ * local enabled key data). */
 static int
 xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecPtrListPtr list;

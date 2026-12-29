@@ -18,22 +18,22 @@
 #include <time.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/base64.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/x509.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private/keydata.h>
-#include <openssl/pem.h>
-#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
-
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>
 #include <xmlsec/openssl/x509.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private/keyinfo.h>
+#include <xmlsec/private/x509.h>
+#include <xmlsec/private/keydata.h>
+#include <xmlsec/private.h>
+
+#include <openssl/pem.h>
 
 /* Windows overwrites X509_NAME and other things that break openssl */
 #include <openssl/evp.h>

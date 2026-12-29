@@ -20,12 +20,10 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/transforms.h>
 #include <xmlsec/errors.h>
-
 #include <xmlsec/gnutls/app.h>
 #include <xmlsec/gnutls/crypto.h>
-
+#include <xmlsec/private/transforms.h>
 
 #include "../cast_helpers.h"
 

@@ -17,13 +17,13 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/openssl/crypto.h>
+#include <xmlsec/private/keys.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/keydata.h>
 
-#include <xmlsec/openssl/crypto.h>
 #include "openssl_compat.h"
 
 #if !defined(XMLSEC_OPENSSL_API_111)

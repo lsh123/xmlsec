@@ -437,11 +437,13 @@ xmlSecEnabledKeyDataClear(xmlSecEnabledKeyDataPtr list) {
  *
  * @param list the pointer to the enabled key data list.
  *
- * @returns 1 if list is empty, 1 otherwise, or a negative value if an error occurs.
+ * @returns 1 if list is empty, 1 otherwise (including if list is NULL).
  */
 int
 xmlSecEnabledKeyDataIsEmpty(xmlSecEnabledKeyDataPtr list) {
-    xmlSecAssert2(list != NULL, -1);
+    if(list == NULL) {
+        return(1);
+    }
     return(xmlSecPtrListGetSize(&(list->list)) == 0);
 }
 

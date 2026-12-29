@@ -19,10 +19,10 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/errors.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"

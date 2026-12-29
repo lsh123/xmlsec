@@ -16,24 +16,24 @@
 #include <string.h>
 #include <stdlib.h>
 
+#include <xmlsec/xmlsec.h>
+#include <xmlsec/keys.h>
+#include <xmlsec/keyinfo.h>
+#include <xmlsec/transforms.h>
+#include <xmlsec/errors.h>
+#include <xmlsec/mscrypto/certkeys.h>
+#include <xmlsec/mscrypto/crypto.h>
+#include <xmlsec/mscrypto/x509.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private/bn.h>
+#include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
+
 #if !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012)
 #include "csp_oid.h"
 #include "csp_calg.h"
 #endif /* !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012) */
 
-#include <xmlsec/xmlsec.h>
-#include <xmlsec/private/base64.h>
-#include <xmlsec/keys.h>
-#include <xmlsec/keyinfo.h>
-#include <xmlsec/transforms.h>
-#include <xmlsec/errors.h>
-#include <xmlsec/private/bn.h>
-#include <xmlsec/private.h>
-#include <xmlsec/private/keydata.h>
-
-#include <xmlsec/mscrypto/certkeys.h>
-#include <xmlsec/mscrypto/crypto.h>
-#include <xmlsec/mscrypto/x509.h>
 #include "private.h"
 
 #include "../cast_helpers.h"

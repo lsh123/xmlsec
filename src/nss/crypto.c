@@ -28,13 +28,12 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private/dl.h>
-#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
-
 #include <xmlsec/nss/app.h>
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/x509.h>
+#include <xmlsec/private/dl.h>
+#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

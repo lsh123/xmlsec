@@ -20,17 +20,16 @@
 #include <openssl/objects.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/buffer.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
-#include <xmlsec/private.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/keydata.h>
-
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>
+#include <xmlsec/private/buffer.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/keydata.h>
 
 #if !defined(XMLSEC_OPENSSL_API_111)
 #include <openssl/core_names.h>

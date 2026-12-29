@@ -8,16 +8,18 @@
 /**
  * @brief XML Security Library XML Encryption unit tests.
  */
+#include <assert.h>
 #include <libxml/tree.h>
 
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
-#include <xmlsec/private.h>
+
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmlenc.h>
+#include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/xmlenc.h>
 
@@ -60,8 +62,11 @@ test_xmlSecEncCtxAccessors(void) {
 
     /* embedded contexts are present and their address is stable */
     keyInfoReadCtx = xmlSecEncCtxGetKeyInfoReadCtx(encCtx);
+    assert(keyInfoReadCtx);
     keyInfoWriteCtx = xmlSecEncCtxGetKeyInfoWriteCtx(encCtx);
+    assert(keyInfoWriteCtx);
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    assert(transformCtx);
     if((keyInfoReadCtx == NULL) || (keyInfoWriteCtx == NULL) || (transformCtx == NULL) ||
        (keyInfoReadCtx == keyInfoWriteCtx) ||
        (xmlSecEncCtxGetKeyInfoReadCtx(encCtx) != keyInfoReadCtx) ||

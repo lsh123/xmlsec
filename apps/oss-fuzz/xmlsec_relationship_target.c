@@ -15,12 +15,15 @@
 #include <libxml/xmlerror.h>
 
 #include <xmlsec/errors.h>
-#include <xmlsec/private/nodeset.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/parser.h>
+
+/* needed for internal functions tested in this file */
+#define XMLSEC_ALLOW_PRIVATE_HEADERS    1
+#include <xmlsec/private/nodeset.h>
+#include <xmlsec/private/transforms_ctx.h>
 
 int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 

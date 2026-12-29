@@ -16,15 +16,15 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/app.h>
-#include <xmlsec/private/list.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/private/keydata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/list.h>
+#include <xmlsec/private/keydata.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private.h>
 #include <xmlsec/private/dl.h>
 
 #ifndef XMLSEC_NO_CRYPTO_DYNAMIC_LOADING

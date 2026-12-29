@@ -43,6 +43,10 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/crypto.h>
+
+/* use private headers for building custom keys manager, XMLSEC_ALLOW_PRIVATE_HEADERS silences
+ * the warning pragma */
+#define XMLSEC_ALLOW_PRIVATE_HEADERS    1
 #include <xmlsec/private/keymngr.h>
 
 xmlSecKeyStoreId  files_keys_store_get_klass(void);
@@ -373,6 +377,7 @@ files_keys_store_find_key(xmlSecKeyStorePtr store, const xmlChar* name, xmlSecKe
     assert(keyInfoCtx);
 
     keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+    assert(keyReq);
 
     /* it is possible that the key name or desired key type is missing,
      * and there is nothing we can do in that case */

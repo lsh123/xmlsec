@@ -229,12 +229,16 @@ XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxKeyInfoChildren
                                                                              xmlSecSize maxKeyInfoChildren);
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxGetRetrievalMethodCtx
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxEnsureRetrievalMethodCtx
+                                                                            (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              int maxRetrievalMethodLevel);
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxGetKeyInfoReferenceCtx
+                                                                            (xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);

@@ -15,18 +15,17 @@
 #include <string.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/base64.h>
-#include <xmlsec/private/bn.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/private.h>
-#include <xmlsec/private/keydata.h>
-
 #include <xmlsec/mscng/certkeys.h>
 #include <xmlsec/mscng/crypto.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private/bn.h>
+#include <xmlsec/private.h>
+#include <xmlsec/private/keydata.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

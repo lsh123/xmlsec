@@ -256,6 +256,7 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file) {
     xmlNodePtr rootNode = NULL;
     xmlNodePtr node = NULL;
     xmlSecDSigCtxPtr dsigCtx = NULL;
+    xmlSecKeyInfoCtxPtr keyInfoCtx = NULL;
     int res = -1;
 
     assert(mngr);
@@ -331,11 +332,13 @@ verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file) {
     }
 
     /* in addition, limit possible key data to valid X.509 certificates and key names */
-    if(xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx), xmlSecKeyDataX509Id) < 0) {
+    keyInfoCtx = xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx);
+    assert(keyInfoCtx);
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(keyInfoCtx, xmlSecKeyDataX509Id) < 0) {
         fprintf(stderr, "Error: failed to limit allowed key data\n");
         goto done;
     }
-    if(xmlSecKeyInfoCtxAddEnabledKeyData(xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx), xmlSecKeyDataNameId) < 0) {
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(keyInfoCtx, xmlSecKeyDataNameId) < 0) {
         fprintf(stderr, "Error: failed to limit allowed key data\n");
         goto done;
     }
@@ -413,6 +416,7 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
 
     /* check transforms: we expect only one "enveloped signature" transform */
     transformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    assert(transformCtx);
     transform = xmlSecTransformCtxGetFirst(transformCtx);
     if(transform == NULL) {
         fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", "NULL", xmlSecNameEnveloped);

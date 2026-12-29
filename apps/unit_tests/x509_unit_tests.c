@@ -17,11 +17,13 @@
 
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
-#include "../../src/cast_helpers.h"
-#include "../../src/x509_helpers.h"
+
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private.h>
+
+#include "../../src/cast_helpers.h"
+#include "../../src/x509_helpers.h"
 
 #ifndef XMLSEC_NO_X509
 

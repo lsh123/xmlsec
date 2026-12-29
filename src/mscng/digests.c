@@ -16,11 +16,10 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
-#include <xmlsec/private/transforms.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/strings.h>
-
 #include <xmlsec/mscng/crypto.h>
+#include <xmlsec/private/transforms.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

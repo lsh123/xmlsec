@@ -18,17 +18,16 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private/keymngr.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/private.h>
-
 #include <xmlsec/mscng/app.h>
 #include <xmlsec/mscng/keysstore.h>
 #include <xmlsec/mscng/certkeys.h>
 #include <xmlsec/mscng/x509.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private/keyinfo.h>
+#include <xmlsec/private/keymngr.h>
+#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "private.h"

@@ -8,15 +8,17 @@
 /**
  * @brief XML Security Library XMLDSig unit tests.
  */
+#include <assert.h>
 #include <libxml/tree.h>
 
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
-#include <xmlsec/private.h>
+
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmldsig.h>
+#include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/xmldsig.h>
 
@@ -184,8 +186,11 @@ test_xmlSecDSigCtxAccessors(void) {
 
     /* embedded contexts are present and their address is stable */
     keyInfoReadCtx = xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx);
+    assert(keyInfoReadCtx);
     keyInfoWriteCtx = xmlSecDSigCtxGetKeyInfoWriteCtx(dsigCtx);
+    assert(keyInfoWriteCtx);
     transformCtx = xmlSecDSigCtxGetTransformCtx(dsigCtx);
+    assert(transformCtx);
     if((keyInfoReadCtx == NULL) || (keyInfoWriteCtx == NULL) || (transformCtx == NULL) ||
        (keyInfoReadCtx == keyInfoWriteCtx) ||
        (xmlSecDSigCtxGetKeyInfoReadCtx(dsigCtx) != keyInfoReadCtx) ||
@@ -333,6 +338,7 @@ test_xmlSecDSigReferenceCtxAccessors(void) {
     /* defaults of a fresh context: userData is inherited from the parent,
      * origin is the one passed to Create, results are empty */
     transformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    assert(transformCtx);
     if((xmlSecDSigReferenceCtxGetUserData(dsigRefCtx) != &sentinel) ||
        (xmlSecDSigReferenceCtxGetOrigin(dsigRefCtx) != xmlSecDSigReferenceOriginSignedInfo) ||
        (transformCtx == NULL) ||

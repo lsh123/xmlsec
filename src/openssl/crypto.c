@@ -15,19 +15,18 @@
 #include <string.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/dl.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private.h>
 #include <xmlsec/transforms.h>
-
-#include <openssl/rand.h>
-
 #include <xmlsec/openssl/app.h>
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>
 #include <xmlsec/openssl/x509.h>
+#include <xmlsec/private/dl.h>
+#include <xmlsec/private.h>
+
+#include <openssl/rand.h>
 
 #include "openssl_compat.h"
 #include "../cast_helpers.h"

@@ -18,8 +18,8 @@
 #include "globals.h"
 
 #include <xmlsec/exports.h>
-#include <xmlsec/private/bn.h>
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/private/bn.h>
 
 #include "../keysdata_helpers.h"
 

@@ -15,9 +15,11 @@
 #include <libxml/tree.h>
 
 #include "unit_tests.h"
-#include <xmlsec/private/base64.h>
+
 #include <xmlsec/strings.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/base64.h>
+
 #include "../../src/transform_helpers.h"
 
 #if !defined(XMLSEC_NO_CHACHA20) || !defined(XMLSEC_NO_HMAC) || !defined(XMLSEC_NO_MLDSA) || !defined(XMLSEC_NO_SLHDSA) || !defined(XMLSEC_NO_EDDSA) || !defined(XMLSEC_NO_PBKDF2) || !defined(XMLSEC_NO_HKDF)

@@ -23,14 +23,13 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/app.h>
-#include <xmlsec/private/dl.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/private.h>
 #include <xmlsec/errors.h>
-
+#include <xmlsec/private/dl.h>
+#include <xmlsec/private.h>
 static const char missingMethodError[] = "Crypto library was not loaded or the method is missing in the dynamically loaded library: %s";
 
 /******************************************************************************

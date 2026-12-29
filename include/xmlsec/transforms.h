@@ -36,27 +36,6 @@ extern "C" {
 
 /******************************************************************************
  *
- * xmlSecTransformKlass
- *
- *****************************************************************************/
- /**
- * @brief Pointer to #xmlSecTransformKlass.
- */
-typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
-
-/**
- * @brief The "unknown" transform id (NULL).
- */
-#define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
-
-/* field accessors (the xmlSecTransformKlass struct itself is defined in the private header) */
-XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetName     (xmlSecTransformId klass);
-XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetHref     (xmlSecTransformId klass);
-
-XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetRegistered(void);
-
-/******************************************************************************
- *
  * xmlSecTransform enums
  *
  *****************************************************************************/
@@ -294,6 +273,33 @@ typedef unsigned int                            xmlSecTransformUsage;
  */
 #define XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT                               0x00000000
 
+
+
+/******************************************************************************
+ *
+ * xmlSecTransformKlass
+ *
+ *****************************************************************************/
+ /**
+ * @brief Pointer to #xmlSecTransformKlass.
+ */
+typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
+
+/**
+ * @brief The "unknown" transform id (NULL).
+ */
+#define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
+
+/* field accessors (the xmlSecTransformKlass struct itself is defined in the private header) */
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetName     (xmlSecTransformId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetHref     (xmlSecTransformId klass);
+
+/**
+ * Global transforms list
+ */
+XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetRegistered(void);
+XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByName   (const xmlChar* name,
+                                                                 xmlSecTransformUsage usage);
 /******************************************************************************
  *
  * xmlSecTransformCtx

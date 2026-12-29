@@ -16,17 +16,17 @@
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/buffer.h>
-#include <xmlsec/private/hashset.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/private/keydata.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/io.h>
 #include <xmlsec/membuf.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/buffer.h>
+#include <xmlsec/private/hashset.h>
+#include <xmlsec/private/keydata.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private.h>
 
 #include "cast_helpers.h"

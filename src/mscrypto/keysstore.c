@@ -26,16 +26,15 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/private/keymngr.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private/keys.h>
-
 #include <xmlsec/mscrypto/app.h>
 #include <xmlsec/mscrypto/crypto.h>
 #include <xmlsec/mscrypto/keysstore.h>
 #include <xmlsec/mscrypto/x509.h>
 #include <xmlsec/mscrypto/certkeys.h>
+#include <xmlsec/private/keymngr.h>
+#include <xmlsec/private/keyinfo.h>
+#include <xmlsec/private/keys.h>
 
 #include "private.h"
 #include "../cast_helpers.h"

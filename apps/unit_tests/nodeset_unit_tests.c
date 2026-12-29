@@ -19,9 +19,9 @@
 
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
-#include <xmlsec/private/nodeset.h>
-#include <xmlsec/parser.h>
 
+#include <xmlsec/parser.h>
+#include <xmlsec/private/nodeset.h>
 static xmlDocPtr
 nodesetTestParseDoc(const char* xml) {
     xmlDocPtr doc;

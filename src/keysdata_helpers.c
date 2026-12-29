@@ -16,16 +16,16 @@
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/private/buffer.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
-#include <xmlsec/private/base64.h>
 #include <xmlsec/membuf.h>
 #include <xmlsec/strings.h>
 #include <xmlsec/errors.h>
+#include <xmlsec/private/buffer.h>
+#include <xmlsec/private/keys.h>
+#include <xmlsec/private/keyinfo.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 

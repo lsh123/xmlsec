@@ -41,7 +41,7 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
 /**
  * @brief Creates a new nodes set.
  * @details Creates a new nodes set. Caller is responsible for freeing returned object
- * by calling #xmlSecNodeSetDestroy function.
+ * by calling xmlSecNodeSetDestroy function.
  * @param doc the pointer to a parent XML document.
  * @param nodes the list of nodes; the node set takes ownership of this list
  * and frees it (with xmlXPathFreeNodeSet, so the tree nodes the list points
@@ -49,7 +49,7 @@ static int      xmlSecNodeSetWalkRecursive              (xmlSecNodeSetPtr nset,
  * xmlXPathFreeNodeSet() releases the XPath namespace copies stored in the
  * list, e.g. the ones produced by namespace:: expressions) when the node set
  * is destroyed. The caller must not free the list itself or use it after
- * #xmlSecNodeSetDestroy. The list must
+ * xmlSecNodeSetDestroy. The list must
  * not contain NULL entries: they can only appear in a manually built list or
  * after an allocation failure in an older libxml2 version, and the membership
  * and walk code paths dereference the entries without a NULL check, so such
@@ -78,11 +78,11 @@ xmlSecNodeSetCreate(xmlDocPtr doc, xmlNodeSetPtr nodes, xmlSecNodeSetType type) 
 
 /**
  * @brief Destroys a nodes set.
- * @details Destroys the nodes set created with #xmlSecNodeSetCreate function.
+ * @details Destroys the nodes set created with xmlSecNodeSetCreate function.
  * Node sets are linked into a circular doubly-linked list and this function
  * destroys the entire list, so destroying a node set that is also reachable
  * through a second pointer double-frees the chain. The parent document is
- * destroyed if any member of the list was marked with #xmlSecNodeSetDocDestroy;
+ * destroyed if any member of the list was marked with xmlSecNodeSetDocDestroy;
  * otherwise the caller must free the document itself.
  * @param nset the pointer to node set.
  */
@@ -494,7 +494,7 @@ xmlSecNodeSetCheckSeedNsNodes(xmlSecNodeSetPtr nset, xmlNodePtr node, xmlNodePtr
  * checked as well: an attribute, attribute value child or namespace node is
  * in the set if it is in the hash set or if its owning/hosting element is in
  * the hash set. For
- * #xmlSecNodeSetNormal and #xmlSecNodeSetInvert the hash set contains
+ * xmlSecNodeSetNormal and xmlSecNodeSetInvert the hash set contains
  * exactly the seed nodes (including attributes, namespace nodes and a
  * document node), so only the node itself is checked: no descendant and
  * no owning/hosting element is implied. A namespace node that is not in
@@ -998,8 +998,8 @@ xmlSecNodeSetMaterializeSubtrees(xmlSecNodeSetPtr nset) {
     return(0);
 }
 
-/* Builds the pre-computed hash set for a #xmlSecNodeSetNormal or
- * #xmlSecNodeSetInvert member of @p nset: exactly the seed nodes in
+/* Builds the pre-computed hash set for a xmlSecNodeSetNormal or
+ * xmlSecNodeSetInvert member of @p nset: exactly the seed nodes in
  * nset->nodes, with no subtree expansion. Unlike the Tree types, every
  * kind of seed is stored verbatim: an attribute or namespace seed matches
  * only itself, and a document node seed matches only the document node
@@ -1076,10 +1076,10 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
  * @details For each member of the node set list whose node list is
  * non-NULL, builds a pointer hash set stored in the member's
  * xmlSecNodeSet.materializedNodes field:
- *   - #xmlSecNodeSetNormal and #xmlSecNodeSetInvert: exactly the nodes
+ *   - xmlSecNodeSetNormal and xmlSecNodeSetInvert: exactly the nodes
  *     in the list, with no subtree expansion.
- *   - #xmlSecNodeSetTree, #xmlSecNodeSetTreeWithoutComments,
- *     #xmlSecNodeSetTreeInvert and #xmlSecNodeSetTreeWithoutCommentsInvert:
+ *   - xmlSecNodeSetTree, xmlSecNodeSetTreeWithoutComments,
+ *     xmlSecNodeSetTreeInvert and xmlSecNodeSetTreeWithoutCommentsInvert:
  *     every XPath node in the list together with all of its descendant
  *     XPath child nodes (an attribute seed is matched together with its
  *     value text children, a namespace seed is added as-is). DTD/entity
@@ -1087,18 +1087,18 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
  *     XPath nodes and are skipped (including their children). Attribute
  *     and namespace nodes of non-seed elements are not added to the hash
  *     set: they are resolved through their owning/hosting element by the
- *     existing code in #xmlSecNodeSetCheckNode().
+ *     existing code in xmlSecNodeSetCheckNode().
  * Namespace seed nodes are additionally recorded in a multi-value pointer
  * hash map stored in the member's xmlSecNodeSet.materializedSeedNsNodes
  * field, keyed by the hash of the namespace hosting element and prefix with
  * the seed node as the value (a seed node with no hosting element recorded
- * is skipped, since it can never be matched): #xmlSecNodeSetContains() then
+ * is skipped, since it can never be matched): xmlSecNodeSetContains() then
  * finds libxml2 namespace copies, which are matched by hosting element,
  * prefix and URI rather than by pointer identity, with a hash lookup
  * instead of a linear scan of the node list. The map is built for every
  * materialized member and is empty when the member has no lookupable
  * namespace seed nodes.
- * #xmlSecNodeSetContains() then tests membership against the hash set
+ * xmlSecNodeSetContains() then tests membership against the hash set
  * instead of scanning the node list (and, for Tree types, instead of
  * scanning the node list for every ancestor). The hash sets trade memory for
  * speed: they allocate memory proportional to the number of nodes in the
@@ -1106,16 +1106,16 @@ xmlSecNodeSetMaterializeSeedNodes(xmlSecNodeSetPtr nset) {
  * membership tests instead of linear scans; callers that prefer lower memory
  * usage over speed (for example canonicalization with the
  * #XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY flag set) should skip this
- * call and use the linear fallback in #xmlSecNodeSetContains().
+ * call and use the linear fallback in xmlSecNodeSetContains().
  * Members with a NULL node list (the whole document) and members whose hash
  * set was already built are left unchanged.
  * The document tree must not be modified between this call and the
- * subsequent #xmlSecNodeSetContains() calls using the pre-computed hash
+ * subsequent xmlSecNodeSetContains() calls using the pre-computed hash
  * sets. The function is not all-or-nothing: processing stops at the
  * first failing member, members already processed keep their hash
  * sets and namespace maps, and the failing member and any unprocessed
  * members keep materializedNodes == NULL and materializedSeedNsNodes ==
- * NULL. #xmlSecNodeSetContains() falls back to
+ * NULL. xmlSecNodeSetContains() falls back to
  * the existing linear scans (and ancestor walk for Tree types) for
  * members without a hash set, so a later call retries only the
  * members that are still unmaterialized.

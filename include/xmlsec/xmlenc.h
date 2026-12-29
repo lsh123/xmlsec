@@ -41,7 +41,7 @@ extern "C" {
  *****************************************************************************/
 
 /**
- * @brief The xmlSecEncCtx mode.
+ * @brief The encryption context mode.
  */
 typedef enum {
     xmlSecEncCtxModeEncryptedData = 0,  /**< the &lt;enc:EncryptedData/&gt; element processing. */
@@ -52,7 +52,7 @@ typedef enum {
  * @brief XML Encryption processing failure reason.
  * @details The application should use the returned value from the encrypt/decrypt
  * functions to find out whether the operation succeeded or failed first; on failure
- * the specific reason (if known) is stored in the failureReason field of xmlSecEncCtx.
+ * the specific reason (if known) can be obtained with #xmlSecEncCtxGetFailureReason.
  */
 typedef enum {
     xmlSecEncFailureReasonUnknown = 0,  /**< the failure reason is unknown. */

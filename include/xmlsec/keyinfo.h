@@ -38,7 +38,7 @@ extern "C" {
 
 /**
  * @brief The KeyInfo context operation mode.
- * @details The xmlSecKeyInfoCtx operation mode (read or write).
+ * @details The key info context operation mode (read or write).
  */
 typedef enum {
     xmlSecKeyInfoModeRead = 0,  /**< read <dsig:KeyInfo /> element. */
@@ -180,10 +180,10 @@ typedef enum {
 
 
 /**
- * @brief The default flags for the xmlSecKeyInfoCtx struct.
+ * @brief The default flags for a key info context.
  * @details These flags are used when the key info context is created and can be
- * changed at compile time or at runtime by setting the flags field of the
- * xmlSecKeyInfoCtx struct.
+ * changed at compile time or at runtime by setting the flags of a key info
+ * context with #xmlSecKeyInfoCtxSetFlags.
  */
 #if !defined(XMLSEC_KEYINFO_FLAGS_DEFAULT)
 #define XMLSEC_KEYINFO_FLAGS_DEFAULT                            (XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_MISMATCH_HREF)

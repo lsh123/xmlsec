@@ -83,7 +83,7 @@ XMLSEC_EXPORT void                  xmlSecPtrHashSetDestroy           (xmlSecPtr
 #ifndef XMLSEC_PTR_HASH_SET_GROW_MAX_SIZE_DELTA
 /**
  * @brief The max delta used to grow the hash set size, must be 0 (unlimited) or
- * at least #XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA (can be changed at compile time).
+ * at least XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA (can be changed at compile time).
  * @details When non-zero, the delta is capped at this value: once the
  * multiplicative growth (1.5x or 2x) would produce a larger delta, growth
  * flattens to a fixed increment of this value.

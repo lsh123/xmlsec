@@ -108,7 +108,7 @@ xmlSecPtrHashSetProbe(
  * @brief Grows the hash set to at least one more entry.
  * @details Grows the table by the factor selected by the set allocation
  * mode via xmlSecAllocModeGrowSize(); an empty hash set grows
- * to #XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA. The existing entries are
+ * to XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA. The existing entries are
  * reinserted into the new table. On failure the hash set is left unchanged.
  * @param set the pointer to the hash set.
  * @return 0 on success or a negative value if an error occurs.
@@ -189,8 +189,8 @@ xmlSecPtrHashSetGrow(xmlSecPtrHashSetPtr set) {
  * @brief Initializes a hash set object with the default callbacks and flags.
  * @details Initializes the hash set embedded in @p set with the
  * default pointer hash, pointer identity check, and no flags. The caller is
- * responsible for cleaning up by calling #xmlSecPtrHashSetFinalize. Use
- * #xmlSecPtrHashSetInitializeEx to select custom callbacks or flags.
+ * responsible for cleaning up by calling xmlSecPtrHashSetFinalize. Use
+ * xmlSecPtrHashSetInitializeEx to select custom callbacks or flags.
  * @param set the pointer to the hash set to initialize.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -202,12 +202,12 @@ xmlSecPtrHashSetInitialize(xmlSecPtrHashSetPtr set) {
 /**
  * @brief Initializes a hash set object with custom callbacks and flags.
  * @details Initializes the hash set embedded in @p set. The caller is
- * responsible for cleaning up by calling #xmlSecPtrHashSetFinalize.
+ * responsible for cleaning up by calling xmlSecPtrHashSetFinalize.
  * The callbacks and @p flags are saved in @p set and used by all
  * subsequent operations on it; a NULL @p hashFunc or @p equalFunc
  * selects the default pointer hash / pointer identity check. The table
  * growth factor is set to the project-wide default allocation mode (see
- * #xmlSecAllocModeSetDefault); call #xmlSecPtrHashSetSetAllocMode on @p set
+ * #xmlSecAllocModeSetDefault); call xmlSecPtrHashSetSetAllocMode on @p set
  * to select a different allocation mode.
  * @param set the pointer to the hash set to initialize.
  * @param hashFunc the hash callback to save, or NULL for the default.
@@ -235,7 +235,7 @@ xmlSecPtrHashSetInitializeEx(
 /**
  * @brief Cleans up a hash set object.
  * @details Cleans up the hash set initialized with
- * #xmlSecPtrHashSetInitialize. Calling this function on a zeroed
+ * xmlSecPtrHashSetInitialize. Calling this function on a zeroed
  * (never initialized or already finalized) hash set is a no-op. The
  * stored pointers are not freed.
  * @param set the pointer to the hash set.
@@ -254,8 +254,8 @@ xmlSecPtrHashSetFinalize(xmlSecPtrHashSetPtr set) {
  * @brief Creates a new hash set object with the default callbacks and flags.
  * @details Creates a new hash set object with the default pointer hash,
  * pointer identity check, and no flags. The caller is responsible
- * for freeing the returned hash set by calling #xmlSecPtrHashSetDestroy.
- * Use #xmlSecPtrHashSetCreateEx to select custom callbacks or flags.
+ * for freeing the returned hash set by calling xmlSecPtrHashSetDestroy.
+ * Use xmlSecPtrHashSetCreateEx to select custom callbacks or flags.
  * @return pointer to the newly allocated hash set or NULL if an error occurs.
  */
 xmlSecPtrHashSetPtr
@@ -266,12 +266,12 @@ xmlSecPtrHashSetCreate(void) {
 /**
  * @brief Creates a new hash set object with custom callbacks and flags.
  * @details Creates a new hash set object. The caller is responsible for
- * freeing the returned hash set by calling #xmlSecPtrHashSetDestroy.
+ * freeing the returned hash set by calling xmlSecPtrHashSetDestroy.
  * The callbacks and @p flags are saved in the returned hash set and
  * used by all subsequent operations on it; a NULL @p hashFunc or
  * @p equalFunc selects the default pointer hash / pointer identity
  * check. The table growth factor is set to the project-wide default
- * allocation mode (see #xmlSecPtrHashSetInitializeEx).
+ * allocation mode (see xmlSecPtrHashSetInitializeEx).
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
  * @param flags the hash set flags.
@@ -304,7 +304,7 @@ xmlSecPtrHashSetCreateEx(
 
 /**
  * @brief Destroys a hash set object.
- * @details Destroys @p set created with #xmlSecPtrHashSetCreate. The stored
+ * @details Destroys @p set created with xmlSecPtrHashSetCreate. The stored
  * pointers are not freed. Destroying a NULL @p set is a no-op.
  * @param set the pointer to the hash set (might be NULL).
  */
@@ -419,7 +419,7 @@ xmlSecPtrHashSetAdd(xmlSecPtrHashSetPtr set, xmlSecPtr ptr) {
 /**
  * @brief Clears the hash set.
  * @details Removes all pointers from @p set and releases the hash table: the
- * capacity grown by earlier #xmlSecPtrHashSetAdd() calls is discarded and the
+ * capacity grown by earlier xmlSecPtrHashSetAdd() calls is discarded and the
  * stored pointers are erased along with it, which is deliberate for a security
  * library. The set does not own the pointers and does not free them. The set
  * remains initialized and usable (the callbacks, flags and allocation mode
@@ -539,7 +539,7 @@ xmlSecPtrHashSetGetAll(xmlSecPtrHashSetPtr set) {
  * @details Returns the allocation mode that controls how the table of @p set
  * grows (see #xmlSecAllocModeGrowSize); it is the project-wide default captured
  * when @p set was initialized (see #xmlSecAllocModeSetDefault) unless it was
- * changed afterwards with #xmlSecPtrHashSetSetAllocMode.
+ * changed afterwards with xmlSecPtrHashSetSetAllocMode.
  * @param set the pointer to the hash set.
  * @return the hash set memory allocation mode or #xmlSecAllocModeInvalid if
  * @p set is NULL.

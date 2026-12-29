@@ -324,9 +324,9 @@ xmlSecKeyInfoCtxDestroy(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 /**
  * @brief Initializes a KeyInfo processing context.
  * @details Initializes &lt;dsig:KeyInfo/&gt; element processing context. Caller is
- * responsible for cleaning it up by #xmlSecKeyInfoCtxFinalize function. If an error
+ * responsible for cleaning it up by xmlSecKeyInfoCtxFinalize function. If an error
  * occurs then everything initialized before the error is cleaned up and the caller
- * does not need to call #xmlSecKeyInfoCtxFinalize function.
+ * does not need to call xmlSecKeyInfoCtxFinalize function.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @param keysMngr the pointer to keys manager (may be NULL).
  *
@@ -367,7 +367,7 @@ xmlSecKeyInfoCtxInitialize(xmlSecKeyInfoCtxPtr keyInfoCtx, xmlSecKeysMngrPtr key
 
 /**
  * @brief Cleans up a KeyInfo processing context.
- * @details Cleans up the @p keyInfoCtx initialized with #xmlSecKeyInfoCtxInitialize
+ * @details Cleans up the @p keyInfoCtx initialized with xmlSecKeyInfoCtxInitialize
  * function.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  */
@@ -943,7 +943,7 @@ xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel(xmlSecKeyInfoCtxPtr keyInfoCtx, int 
 /**
  * @brief Gets the encryption context of a KeyInfo context.
  * @details The returned context is owned by @p keyInfoCtx and is created
- * lazily by #xmlSecKeyInfoCtxCreateEncCtx; do not destroy it.
+ * lazily as needed; do not destroy it.
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @return the pointer to the encryption context, or NULL if @p keyInfoCtx
  * is NULL or the encryption context has not been created yet.
@@ -969,10 +969,9 @@ xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 }
 
 /**
- * @brief Sets the transform context flags applied to a lazily created encryption context.
- * @details The flags are applied only when the encryption context is created
- * by #xmlSecKeyInfoCtxCreateEncCtx; an already created encryption context
- * keeps its current transform context flags.
+ * @brief Sets the transform context flags.
+ * @details The flags are applied either immediately (if encryption context was already
+ * created) or when encryption context will be lazily created..
  * @param keyInfoCtx the pointer to &lt;dsig:KeyInfo/&gt; element processing context.
  * @param encCtxTransformCtxFlags the transform context flags.
  * @return 0 on success or a negative value if an error occurs.
@@ -982,6 +981,9 @@ xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(xmlSecKeyInfoCtxPtr keyInfoCtx, unsig
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
     keyInfoCtx->encCtxTransformCtxFlags = encCtxTransformCtxFlags;
+    if(keyInfoCtx->encCtx != NULL) {
+        keyInfoCtx->encCtx->transformCtx.flags = keyInfoCtx->encCtxTransformCtxFlags;
+    }
     return(0);
 }
 

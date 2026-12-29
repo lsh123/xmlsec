@@ -858,7 +858,7 @@ done:
  * result into the @p str buffer). The input must be a NUL-terminated string.
  * Because the buffer is assumed to have room for the existing terminator,
  * the decoded data is always NUL-terminated at @p str[*outWritten].
- * @note Decoding is as lenient as in #xmlSecBase64Decode_ex (see its notes):
+ * @note Decoding is as lenient as in xmlSecBase64Decode_ex (see its notes):
  * different encoded strings may decode to the same octets.
  * @param str the NUL-terminated base64 encoded string to decode in place.
  * @param outWritten the pointer to store the number of bytes written into the output.

@@ -632,8 +632,8 @@ test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list(voi
 }
 
 /* xmlSecNodeSetMaterializeNodes() must not change the answer of
- * xmlSecNodeSetContains() for #xmlSecNodeSetNormal and
- * #xmlSecNodeSetInvert: their hash set holds exactly the seed nodes,
+ * xmlSecNodeSetContains() for xmlSecNodeSetNormal and
+ * xmlSecNodeSetInvert: their hash set holds exactly the seed nodes,
  * so an element seed does not imply its descendants, an attribute or
  * namespace seed matches only itself, and a document node seed matches
  * only the document node. Every seed is therefore queried (before and

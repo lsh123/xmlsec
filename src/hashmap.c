@@ -209,7 +209,7 @@ xmlSecPtrHashMapFindValue(
  * @brief Grows the hash map to at least one more pair.
  * @details Grows the table by the factor selected by the map allocation
  * mode via xmlSecAllocModeGrowSize(); an empty hash map grows
- * to #XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA. The existing pairs are moved into
+ * to XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA. The existing pairs are moved into
  * the new table. On failure the hash map is left unchanged.
  * @param map the pointer to the hash map.
  * @return 0 on success or a negative value if an error occurs.
@@ -285,8 +285,8 @@ xmlSecPtrHashMapGrow(xmlSecPtrHashMapPtr map) {
  * @brief Initializes a hash map object with the default callbacks and flags.
  * @details Initializes the hash map embedded in @p map with the
  * default pointer hash, pointer identity check, and no flags. The caller is
- * responsible for cleaning up by calling #xmlSecPtrHashMapFinalize. Use
- * #xmlSecPtrHashMapInitializeEx to select custom callbacks or flags.
+ * responsible for cleaning up by calling xmlSecPtrHashMapFinalize. Use
+ * xmlSecPtrHashMapInitializeEx to select custom callbacks or flags.
  * @param map the pointer to the hash map to initialize.
  * @return 0 on success or a negative value if an error occurs.
  */
@@ -298,17 +298,17 @@ xmlSecPtrHashMapInitialize(xmlSecPtrHashMapPtr map) {
 /**
  * @brief Initializes a hash map object with custom callbacks and flags.
  * @details Initializes the hash map embedded in @p map. The caller is
- * responsible for cleaning up by calling #xmlSecPtrHashMapFinalize.
+ * responsible for cleaning up by calling xmlSecPtrHashMapFinalize.
  * The callbacks and @p flags are saved in @p map and used by all
  * subsequent operations on it; a NULL @p hashFunc or @p equalFunc
  * selects the default pointer hash / pointer identity check. The table
  * growth factor is set to the project-wide default allocation mode (see
- * #xmlSecAllocModeSetDefault); call #xmlSecPtrHashMapSetAllocMode on @p map
+ * #xmlSecAllocModeSetDefault); call xmlSecPtrHashMapSetAllocMode on @p map
  * to select a different allocation mode.
  * @param map the pointer to the hash map to initialize.
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
- * @param flags the hash map flags, e.g. #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI.
+ * @param flags the hash map flags, e.g. XMLSEC_PTR_HASH_MAP_FLAGS_MULTI.
  * @return 0 on success or a negative value if an error occurs.
  */
 int
@@ -332,7 +332,7 @@ xmlSecPtrHashMapInitializeEx(
 /**
  * @brief Cleans up a hash map object.
  * @details Cleans up the hash map initialized with
- * #xmlSecPtrHashMapInitialize. Calling this function on a zeroed
+ * xmlSecPtrHashMapInitialize. Calling this function on a zeroed
  * (never initialized or already finalized) hash map is a no-op. The
  * stored keys and values are not freed.
  * @param map the pointer to the hash map.
@@ -351,8 +351,8 @@ xmlSecPtrHashMapFinalize(xmlSecPtrHashMapPtr map) {
  * @brief Creates a new hash map object with the default callbacks and flags.
  * @details Creates a new hash map object with the default pointer
  * hash, pointer identity check, and no flags. The caller is responsible
- * for freeing the returned hash map by calling #xmlSecPtrHashMapDestroy.
- * Use #xmlSecPtrHashMapCreateEx to select custom callbacks or flags.
+ * for freeing the returned hash map by calling xmlSecPtrHashMapDestroy.
+ * Use xmlSecPtrHashMapCreateEx to select custom callbacks or flags.
  * @return pointer to the newly allocated hash map or NULL if an error occurs.
  */
 xmlSecPtrHashMapPtr
@@ -363,15 +363,15 @@ xmlSecPtrHashMapCreate(void) {
 /**
  * @brief Creates a new hash map object with custom callbacks and flags.
  * @details Creates a new hash map object. The caller is responsible for
- * freeing the returned hash map by calling #xmlSecPtrHashMapDestroy.
+ * freeing the returned hash map by calling xmlSecPtrHashMapDestroy.
  * The callbacks and @p flags are saved in the returned hash map and
  * used by all subsequent operations on it; a NULL @p hashFunc or
  * @p equalFunc selects the default pointer hash / pointer identity
  * check. The table growth factor is set to the project-wide default
- * allocation mode (see #xmlSecPtrHashMapInitializeEx).
+ * allocation mode (see xmlSecPtrHashMapInitializeEx).
  * @param hashFunc the hash callback to save, or NULL for the default.
  * @param equalFunc the equality callback to save, or NULL for the default.
- * @param flags the hash map flags, e.g. #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI.
+ * @param flags the hash map flags, e.g. XMLSEC_PTR_HASH_MAP_FLAGS_MULTI.
  * @return pointer to the newly allocated hash map or NULL if an error occurs.
  */
 xmlSecPtrHashMapPtr
@@ -401,7 +401,7 @@ xmlSecPtrHashMapCreateEx(
 
 /**
  * @brief Destroys a hash map object.
- * @details Destroys @p map created with #xmlSecPtrHashMapCreate. The
+ * @details Destroys @p map created with xmlSecPtrHashMapCreate. The
  * stored keys and values are not freed. Destroying a NULL @p map is a no-op.
  * @param map the pointer to the hash map (might be NULL).
  */
@@ -457,7 +457,7 @@ xmlSecPtrHashMapDuplicate(xmlSecPtrHashMapPtr map) {
 
 /**
  * @brief Associates @p value with @p key in the hash map.
- * @details Without #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI, setting a key
+ * @details Without XMLSEC_PTR_HASH_MAP_FLAGS_MULTI, setting a key
  * that is already present replaces its value. With that flag, @p value
  * is stored as an additional pair for @p key instead, so a key may
  * hold several values; a pair that is already stored for @p key (by
@@ -556,7 +556,7 @@ xmlSecPtrHashMapSet(xmlSecPtrHashMapPtr map, xmlSecPtr key, xmlSecPtr value) {
 /**
  * @brief Gets a value associated with @p key in the hash map.
  * @details For a single-value map returns the value associated with @p key.
- * Calling this function on a map created with #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI
+ * Calling this function on a map created with XMLSEC_PTR_HASH_MAP_FLAGS_MULTI
  * returns one of the elements with the key (no ordering guarantees).
  * @param map the pointer to the hash map.
  * @param key the key to look up.
@@ -590,7 +590,7 @@ xmlSecPtrHashMapGet(xmlSecPtrHashMapPtr map, xmlSecPtr key) {
  * chain order, passing @p ctx through unchanged. This works for both
  * single-value and multi-value maps and does not modify the map; the
  * callback must not modify the map either. Iteration stops early when
- * the callback returns #XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP, a negative
+ * the callback returns XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP, a negative
  * value, or an invalid value.
  * @param map the pointer to the hash map.
  * @param key the key to look up.
@@ -654,7 +654,7 @@ xmlSecPtrHashMapGetMulti(
 /**
  * @brief Clears the hash map.
  * @details Removes all key/value pairs from @p map and releases the hash
- * table: the capacity grown by earlier #xmlSecPtrHashMapSet() calls is
+ * table: the capacity grown by earlier xmlSecPtrHashMapSet() calls is
  * discarded and the stored keys and values are erased along with it, which is
  * deliberate for a security library. The map does not own the keys and values
  * and does not free them. The map remains initialized and usable (the
@@ -731,7 +731,7 @@ xmlSecPtrHashMapIsEmpty(xmlSecPtrHashMapPtr map) {
  * @details Returns the allocation mode that controls how the table of @p map
  * grows (see #xmlSecAllocModeGrowSize); it is the project-wide default captured
  * when @p map was initialized (see #xmlSecAllocModeSetDefault) unless it was
- * changed afterwards with #xmlSecPtrHashMapSetAllocMode.
+ * changed afterwards with xmlSecPtrHashMapSetAllocMode.
  * @param map the pointer to the hash map.
  * @return the hash map memory allocation mode or #xmlSecAllocModeInvalid if
  * @p map is NULL.

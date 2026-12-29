@@ -107,7 +107,7 @@ static xmlSecPtrListKlass g_xmlSecListTestFailKlass = {
 };
 
 /* a broken test klass: destroyItem without duplicateItem; the copy and the
- * append functions must reject it (see the #xmlSecPtrListKlass documentation) */
+ * append functions must reject it (see the xmlSecPtrListKlass documentation) */
 static xmlSecPtrListKlass g_xmlSecListTestNoDupKlass = {
     BAD_CAST "test-list-no-dup",
     NULL,

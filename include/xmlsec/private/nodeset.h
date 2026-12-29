@@ -61,19 +61,19 @@ typedef enum {
 
 /**
  * @brief The enhanced node set.
- * @details The node set adopts the node list passed to #xmlSecNodeSetCreate:
- * #xmlSecNodeSetDestroy frees it and the caller must not free it. The document
- * is adopted (and freed by #xmlSecNodeSetDestroy) only if
- * #xmlSecNodeSetDocDestroy was called; otherwise the caller must free the
+ * @details The node set adopts the node list passed to xmlSecNodeSetCreate:
+ * xmlSecNodeSetDestroy frees it and the caller must not free it. The document
+ * is adopted (and freed by xmlSecNodeSetDestroy) only if
+ * xmlSecNodeSetDocDestroy was called; otherwise the caller must free the
  * document itself. Node sets are linked into a circular doubly-linked list
- * via #next and #prev; #xmlSecNodeSetDestroy destroys the entire list.
+ * via #next and #prev; xmlSecNodeSetDestroy destroys the entire list.
  * Destroying a member that is
  * also reachable through a second pointer double-frees the chain.
  */
 typedef struct _xmlSecNodeSet {
     xmlNodeSetPtr       nodes;  /**< the nodes list (adopted from the caller; NULL means the whole document). */
     int                 destroyNodes;  /**< the flag: if set to 1 then @p nodes will be destroyed when the node set is destroyed. */
-    xmlDocPtr           doc;  /**< the parent XML document (adopted from the caller only if #xmlSecNodeSetDocDestroy was called). */
+    xmlDocPtr           doc;  /**< the parent XML document (adopted from the caller only if xmlSecNodeSetDocDestroy was called). */
     int                 destroyDoc;  /**< the flag: if set to 1 then @p doc will be destroyed when the node set is destroyed. */
     xmlSecNodeSetType   type;  /**< the node set type. */
     xmlSecNodeSetOp     op;  /**< the operation type. */

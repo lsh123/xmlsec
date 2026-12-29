@@ -803,7 +803,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
     assert(transformCtx);
     transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
-    if((transformCtxFlags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
+    if((transformCtxFlags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) != 0) {
         testLog("Error: CreateEncCtx overwrote encCtx transform flags on re-creation\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);

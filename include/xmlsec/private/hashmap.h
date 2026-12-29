@@ -24,12 +24,12 @@ extern "C" {
 
 /**
  * @brief Allows multiple values for the same key.
- * @details When this flag is set, #xmlSecPtrHashMapSet appends @p value
+ * @details When this flag is set, xmlSecPtrHashMapSet appends @p value
  * to the values already stored for @p key instead of replacing them.
  * Without this flag, setting an existing key replaces its (single)
- * value. #xmlSecPtrHashMapGet returns the value of a single-value key;
+ * value. xmlSecPtrHashMapGet returns the value of a single-value key;
  * on a multi-value map it returns one of the values stored for the
- * key (no ordering guarantees), so #xmlSecPtrHashMapGetMulti must be
+ * key (no ordering guarantees), so xmlSecPtrHashMapGetMulti must be
  * used to retrieve all values for a key.
  */
 #define XMLSEC_PTR_HASH_MAP_FLAGS_MULTI                             0x00000001
@@ -52,14 +52,14 @@ typedef int                         (*xmlSecPtrHashMapEqualFunc)      (xmlSecPtr
 
 /**
  * @brief Continue the iteration over the values of a key.
- * @details Return value for #xmlSecPtrHashMapGetMultiCallback: visit the
+ * @details Return value for xmlSecPtrHashMapGetMultiCallback: visit the
  * remaining values.
  */
 #define XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE                    0
 
 /**
  * @brief Stop the iteration over the values of a key.
- * @details Return value for #xmlSecPtrHashMapGetMultiCallback: stop the
+ * @details Return value for xmlSecPtrHashMapGetMultiCallback: stop the
  * iteration successfully.
  */
 #define XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP                        1
@@ -67,16 +67,16 @@ typedef int                         (*xmlSecPtrHashMapEqualFunc)      (xmlSecPtr
 /**
  * @brief Callback invoked for each value associated with a key.
  * @details Invoked once per value stored for the key, in probe chain
- * order. Returning #XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE visits the
- * remaining values; returning #XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP stops
+ * order. Returning XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE visits the
+ * remaining values; returning XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP stops
  * the iteration successfully; returning a negative value stops the
  * iteration with an error; any other value is invalid and also stops
  * the iteration with an error. The callback must not modify the hash
  * map being iterated.
  * @param value the value associated with the key.
- * @param callbackCtx the user data passed to #xmlSecPtrHashMapGetMulti.
- * @return #XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE to visit the remaining
- * values, #XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP to stop successfully, a
+ * @param callbackCtx the user data passed to xmlSecPtrHashMapGetMulti.
+ * @return XMLSEC_PTR_HASH_MAP_GET_MULTI_CONTINUE to visit the remaining
+ * values, XMLSEC_PTR_HASH_MAP_GET_MULTI_STOP to stop successfully, a
  * negative value to stop with an error, or any other value as an
  * invalid return that stops with an error.
  */
@@ -114,7 +114,7 @@ XMLSEC_EXPORT int                   xmlSecPtrHashMapSetAllocMode      (xmlSecPtr
 #ifndef XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA
 /**
  * @brief The min delta used to grow the hash map size, must be greater than 0
- * and, when #XMLSEC_PTR_HASH_MAP_GROW_MAX_SIZE_DELTA is non-zero, must not exceed it (can
+ * and, when XMLSEC_PTR_HASH_MAP_GROW_MAX_SIZE_DELTA is non-zero, must not exceed it (can
  * be changed at compile time).
  */
 #define XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA           256
@@ -123,7 +123,7 @@ XMLSEC_EXPORT int                   xmlSecPtrHashMapSetAllocMode      (xmlSecPtr
 #ifndef XMLSEC_PTR_HASH_MAP_GROW_MAX_SIZE_DELTA
 /**
  * @brief The max delta used to grow the hash map size, must be 0 (unlimited) or
- * at least #XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA (can be changed at compile time).
+ * at least XMLSEC_PTR_HASH_MAP_GROW_MIN_SIZE_DELTA (can be changed at compile time).
  * @details When non-zero, the delta is capped at this value: once the
  * multiplicative growth (1.5x or 2x) would produce a larger delta, growth
  * flattens to a fixed increment of this value.
@@ -145,7 +145,7 @@ typedef struct _xmlSecPtrHashMap {
     xmlSecSize                 size;  /**< the number of slots in @p entries (or 0). */
     xmlSecSize                 count; /**< the number of occupied slots (key/value pairs) in @p entries. */
     xmlSecAllocMode            allocMode;  /**< the memory allocation mode (the table growth factor), the project-wide default (see xmlSecAllocModeSetDefault()). */
-    unsigned int               flags;  /**< the hash map flags, e.g. #XMLSEC_PTR_HASH_MAP_FLAGS_MULTI. */
+    unsigned int               flags;  /**< the hash map flags, e.g. XMLSEC_PTR_HASH_MAP_FLAGS_MULTI. */
     xmlSecPtrHashMapHashFunc   hashFunc; /**< the hash callback, or NULL for the default pointer hash. */
     xmlSecPtrHashMapEqualFunc  equalFunc; /**< the equality callback, or NULL for the default pointer identity check. */
 } xmlSecPtrHashMap;

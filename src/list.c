@@ -24,7 +24,7 @@ static int              xmlSecPtrListEnsureSize                 (xmlSecPtrListPt
 /**
  * @brief Creates a new list object.
  * @details Creates new list object. Caller is responsible for freeing returned list
- * by calling #xmlSecPtrListDestroy function.
+ * by calling xmlSecPtrListDestroy function.
  * @param id the list klass.
  * @return pointer to newly allocated list or NULL if an error occurs.
  */
@@ -56,7 +56,7 @@ xmlSecPtrListCreate(xmlSecPtrListId id) {
 
 /**
  * @brief Destroys a list object.
- * @details Destroys @p list created with #xmlSecPtrListCreate function.
+ * @details Destroys @p list created with xmlSecPtrListCreate function.
  * @param list the pointer to list.
  */
 void
@@ -69,7 +69,7 @@ xmlSecPtrListDestroy(xmlSecPtrListPtr list) {
 /**
  * @brief Initializes a list object.
  * @details Initializes the list of given klass. Caller is responsible
- * for cleaning up by calling #xmlSecPtrListFinalize function.
+ * for cleaning up by calling xmlSecPtrListFinalize function.
  * @param list the pointer to list.
  * @param id the list klass.
  * @return 0 on success or a negative value if an error occurs.
@@ -88,12 +88,12 @@ xmlSecPtrListInitialize(xmlSecPtrListPtr list, xmlSecPtrListId id) {
 
 /**
  * @brief Cleans up a list object.
- * @details Cleans up the list initialized with #xmlSecPtrListInitialize function. Calling
+ * @details Cleans up the list initialized with xmlSecPtrListInitialize function. Calling
  * this function on a zeroed (never initialized or already finalized) list is a no-op, so
  * unlike the other functions of this API it does not require a valid list: this makes the
  * "finalize" functions of the objects that embed a list idempotent, which is needed because
  * many init functions clean up after themselves on failure and the caller may still call
- * the matching finalize function (see #xmlSecKeyInfoCtxInitialize).
+ * the matching finalize function (see xmlSecKeyInfoCtxInitialize).
  * @param list the pointer to list.
  */
 void
@@ -141,7 +141,7 @@ xmlSecPtrListClear(xmlSecPtrListPtr list) {
  * @brief Checks that the @p dst list klass can be used to copy or append items.
  * @details The copy and append functions duplicate the source items when the
  * list klass provides the duplicateItem method; the duplicateItem and
- * destroyItem methods must be provided together (see the #xmlSecPtrListKlass
+ * destroyItem methods must be provided together (see the xmlSecPtrListKlass
  * documentation) so the duplicated items can be released on errors and on
  * finalize.
  * @param dst the pointer to destination list.
@@ -186,10 +186,10 @@ xmlSecPtrListCheckKlass(xmlSecPtrListPtr dst, const char* funcName) {
  * @brief Copies items from one list to another.
  * @details Makes the @p dst list a copy of the @p src list: the @p dst list
  * is emptied first and then the @p src list items are copied into it using
- * the duplicateItem method of the list klass (see #xmlSecPtrListCopy for
+ * the duplicateItem method of the list klass (see xmlSecPtrListCopy for
  * the copying rules and the error handling details). Copying a list to
  * itself is a no-op. A list klass that cannot safely duplicate items (see
- * the #xmlSecPtrListKlass documentation) is rejected before @p dst is
+ * the xmlSecPtrListKlass documentation) is rejected before @p dst is
  * touched.
  * @param dst the pointer to destination list.
  * @param src the pointer to source list.
@@ -309,7 +309,7 @@ xmlSecPtrListCopy(xmlSecPtrListPtr dst, xmlSecPtrListPtr src) {
 /**
  * @brief Creates a new copy of @p list.
  * @details Creates a new copy of @p list and copies its items using the
- * #xmlSecPtrListCopyAndReplace function. The items are duplicated only when the list
+ * xmlSecPtrListCopyAndReplace function. The items are duplicated only when the list
  * klass provides a duplicateItem method; otherwise the new list shares the
  * raw item pointers with @p list.
  * @param list the pointer to list.
@@ -361,7 +361,7 @@ xmlSecPtrListGetSize(xmlSecPtrListPtr list) {
  * or error from a legitimate NULL item stored at @p pos (the list functions
  * accept NULL items): callers that dereference the result must either know
  * that their list never contains NULL items or check @p pos against
- * #xmlSecPtrListGetSize() first.
+ * xmlSecPtrListGetSize() first.
  * @param list the pointer to list.
  * @param pos the item position.
  * @return the list item at position @p pos or NULL if @p pos is greater
@@ -430,7 +430,7 @@ xmlSecPtrListGetAll(xmlSecPtrListPtr list) {
  * @details Returns the allocation mode that controls how @p list grows (see
  * #xmlSecAllocModeGrowSize); it is the project-wide default captured when @p list
  * was initialized (see #xmlSecAllocModeSetDefault) unless it was changed
- * afterwards with #xmlSecPtrListSetAllocMode.
+ * afterwards with xmlSecPtrListSetAllocMode.
  * @param list the pointer to list.
  * @return the list memory allocation mode or #xmlSecAllocModeInvalid if
  * @p list is not valid.
@@ -623,7 +623,7 @@ xmlSecPtrListRemoveAndReturn(xmlSecPtrListPtr list, xmlSecSize pos) {
  * or error from a legitimate NULL item stored as the last item (the list
  * functions accept NULL items): callers that dereference the result must
  * know that their list never contains NULL items or check
- * #xmlSecPtrListGetSize() first.
+ * xmlSecPtrListGetSize() first.
  * @param list the pointer to list.
  * @return the pointer to the last list item, or NULL if the list is empty or an error occurs. The caller is
  * responsible for destroying the returned item.
@@ -699,7 +699,7 @@ xmlSecPtrListHeapSiftDown(xmlSecPtr* data, xmlSecSize size, xmlSecSize root, xml
  * passed to @p compare as-is, so a comparator that dereferences its arguments
  * (as most do) would crash on them.
  * @param list the pointer to list.
- * @param compare the comparison function (see #xmlSecPtrListCompareMethod).
+ * @param compare the comparison function (see xmlSecPtrListCompareMethod).
  * @return 0 on success or a negative value if an error occurs.
  */
 int

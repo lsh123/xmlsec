@@ -281,7 +281,7 @@ typedef unsigned int                            xmlSecTransformUsage;
  *
  *****************************************************************************/
  /**
- * @brief Pointer to #xmlSecTransformKlass.
+ * @brief Pointer to a transform definition.
  */
 typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
 

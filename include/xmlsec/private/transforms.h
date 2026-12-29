@@ -298,7 +298,7 @@ typedef int             (*xmlSecTransformVerifyMethod)          (xmlSecTransform
  * @details The transform specific method to process data from @p data and push
  * result to the next transform in the chain. A custom method must update the transform's
  * "inTotalSize" member the way #xmlSecTransformDefaultPushBin does, otherwise the empty input
- * check in #xmlSecTransformExecute fails closed and rejects valid non empty input.
+ * check in xmlSecTransformExecute fails closed and rejects valid non empty input.
  * When @p final is set to 1 the method must consume all the input data and push all the
  * produced output to the next transform, otherwise the transforms chain execution fails
  * with an error instead of silently truncating the data (see #xmlSecTransformExecuteMethod).
@@ -321,7 +321,7 @@ typedef int             (*xmlSecTransformPushBinMethod)         (xmlSecTransform
  * in the chain and return the result in the @p data buffer. The size of returned
  * data is placed in the @p dataSize. A custom method must update the transform's
  * "inTotalSize" member the way #xmlSecTransformDefaultPopBin does, otherwise the empty input
- * check in #xmlSecTransformExecute fails closed and rejects valid non empty input.
+ * check in xmlSecTransformExecute fails closed and rejects valid non empty input.
  * Once the previous transform reports the end of the data stream (returns no data) the method
  * must return the transform's final output, otherwise the transforms chain execution or
  * #xmlSecTransformPump fails with an error instead of silently truncating the data

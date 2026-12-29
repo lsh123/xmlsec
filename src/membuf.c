@@ -72,7 +72,7 @@ static xmlSecTransformKlass xmlSecTransformMemBufKlass = {
  * total number of bytes read from a uri (see
  * #xmlSecTransformCtxSetDefaultUriReadBytesLimit) is disabled by default and
  * only covers the data produced by the InputURI transform, not data pushed in
- * through #xmlSecTransformPushBin().
+ * through the transform's binary push interface.
  *
  * @return memory buffer transform klass.
  */
@@ -85,11 +85,11 @@ xmlSecTransformMemBufGetKlass(void) {
  * @brief Gets the pointer to the memory buffer transform's buffer.
  * @param transform the pointer to memory buffer transform.
  *
- * @return pointer to the transform's xmlSecBuffer.
+ * @return pointer to the transform's buffer.
  *
  * @details The returned buffer is owned by the transform and freed when the
- * transform is destroyed, so the pointer becomes invalid after
- * #xmlSecTransformDestroy. Do not destroy it and treat it as read-only.
+ * transform is destroyed, so the pointer becomes invalid after the
+ * transform is destroyed. Do not destroy it and treat it as read-only.
  */
 xmlSecBufferPtr
 xmlSecTransformMemBufGetBuffer(xmlSecTransformPtr transform) {
@@ -160,7 +160,7 @@ xmlSecTransformMemBufFinalize(xmlSecTransformPtr transform) {
 
 /*
  * Note: in case of failure, the transform state is undefined until
- * the #xmlSecTransformDestroy function is called.
+ * the xmlSecTransformDestroy function is called.
  */
 static int
 xmlSecTransformMemBufExecute(xmlSecTransformPtr transform, int last, xmlSecTransformCtxPtr transformCtx) {

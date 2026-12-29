@@ -114,7 +114,7 @@ xmlSecBufferDestroy(xmlSecBufferPtr buf) {
 /**
  * @brief Initializes a buffer object.
  * @details Initializes buffer object @p buf. Caller is responsible for calling
- * #xmlSecBufferFinalize function to free allocated resources.
+ * xmlSecBufferFinalize function to free allocated resources.
  * @param buf the pointer to buffer object.
  * @param size the initial buffer size.
  * @return 0 on success or a negative value if an error occurs.
@@ -133,7 +133,7 @@ xmlSecBufferInitialize(xmlSecBufferPtr buf, xmlSecSize size) {
 
 /**
  * @brief Frees resources for an initialized buffer.
- * @details Frees allocated resources for a buffer initialized with #xmlSecBufferInitialize
+ * @details Frees allocated resources for a buffer initialized with xmlSecBufferInitialize
  * function.
  * @param buf the pointer to buffer object.
  */

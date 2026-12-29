@@ -14,7 +14,7 @@
  * password callback (see xmlSecCryptoAppGetDefaultPwdCallback()), such
  * klass ids are only guaranteed to be valid while the crypto back-end
  * remains loaded and MUST NOT be stored across crypto shutdown or a call
- * to xmlSecCryptoDLUnloadLibrary(), otherwise they may become dangling
+ * to unload a crypto library, otherwise they may become dangling
  * pointers.
  */
 #include "globals.h"

@@ -3,8 +3,12 @@
 
 Strips the leading copyright header comment block (the one containing the
 free-software notice) before Doxygen parses the file, so the license text
-does not end up in the generated documentation.  All other content is passed
-through unchanged.
+does not end up in the generated documentation.  It also drops
+``#include <xmlsec/private.h>`` and ``#include <xmlsec/private/...>``
+directives, so the private headers do not appear in the generated include
+lists (EXCLUDE_PATTERNS alone only keeps them out of the input scan, not
+out of the ``#include`` directives recorded for each parsed file).
+All other content is passed through unchanged.
 
 Usage:
     doxygen_filter.py [FILE ...]     # filter the given files to stdout
@@ -22,6 +26,13 @@ FREE_SOFTWARE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Private header includes, e.g. <xmlsec/private.h> or
+# <xmlsec/private/buffer.h>.  The closing delimiter is not anchored, so
+# trailing comments on the include line are tolerated.
+PRIVATE_INCLUDE_RE = re.compile(
+    r'^\s*#\s*include\s*[<"]xmlsec/private(?:\.h(?=[>\"\s]|$)|/)',
+)
+
 
 def should_skip(line: str) -> bool:
     return FREE_SOFTWARE_RE.search(line) is not None
@@ -36,7 +47,8 @@ class UnterminatedCommentError(ValueError):
 
 
 def filter_lines(lines) -> list[str]:
-    """Return *lines* with the leading copyright header comment removed.
+    """Return *lines* with the leading copyright header comment removed
+    and private-header ``#include`` directives dropped.
 
     Raises UnterminatedCommentError if a top comment block is opened but
     never closed, so the caller can fail loudly instead of silently
@@ -48,6 +60,9 @@ def filter_lines(lines) -> list[str]:
     top_comment_lines: list[str] = []
 
     for line in lines:
+        if not in_top_comment and PRIVATE_INCLUDE_RE.match(line):
+            continue
+
         stripped = line.lstrip()
 
         if not top_comment_done:

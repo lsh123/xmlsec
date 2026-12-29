@@ -21,14 +21,6 @@
 extern "C" {
 #endif /* __cplusplus */
 
-/* initial hash set size */
-#ifndef XMLSEC_PTR_HASH_SET_INITIAL_SIZE
-/**
- * @brief The initial hash set size (can be changed at compile time).
- */
-#define XMLSEC_PTR_HASH_SET_INITIAL_SIZE                        ((xmlSecSize)32)
-#endif /* XMLSEC_PTR_HASH_SET_INITIAL_SIZE */
-
 /**
  * @brief Grow the hash set table by a factor of 2.
  * @details Takes precedence over #XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X
@@ -43,10 +35,15 @@ extern "C" {
 
 #ifndef XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT
 /**
- * @brief The default hash set flags.
+ * @brief The default hash set flags (can be changed at compile time).
  */
-#define XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT                       XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X
+#define XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT                       (XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X)
 #endif /* XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT */
+
+/**
+ * @brief Pointer to xmlSecPtrHashSet.
+ */
+typedef struct _xmlSecPtrHashSet    *xmlSecPtrHashSetPtr;
 
 /**
  * @brief Hashes a pointer for the hash set.
@@ -64,44 +61,10 @@ typedef xmlSecSize                  (*xmlSecPtrHashSetHashFunc)       (xmlSecPtr
 typedef int                         (*xmlSecPtrHashSetEqualFunc)      (xmlSecPtr ptr1,
                                                                        xmlSecPtr ptr2);
 
-/**
- * @brief A set of pointers, keyed by the hash/equality callbacks stored in
- * the set.
- *
- * The set stores raw pointers only: it does not own the pointed-to objects
- * and never frees them. The table is open-addressed with linear probing
- * and grows by the factor selected by the
- * #XMLSEC_PTR_HASH_SET_FLAGS_GROW_2_X / #XMLSEC_PTR_HASH_SET_FLAGS_GROW_1_5_X
- * flags to keep the load factor at or below 50%. NULL is the empty-slot
- * marker, so NULL is not a valid member. A NULL @p hashFunc or
- * @p equalFunc passed to #xmlSecPtrHashSetInitializeEx or
- * #xmlSecPtrHashSetCreateEx selects the default callback, which hashes the
- * pointer value itself and compares pointers by identity (membership by
- * pointer identity, not by the value pointed to).
- */
-typedef struct _xmlSecPtrHashSet                xmlSecPtrHashSet,
-                                                *xmlSecPtrHashSetPtr;
-
-struct _xmlSecPtrHashSet {
-    xmlSecPtr*                  data;  /**< the hash table slots; NULL marks an empty slot. */
-    xmlSecSize                  size;  /**< the number of slots in @p data (or 0). */
-    xmlSecSize                  count; /**< the number of occupied slots in @p data. */
-    unsigned int                flags;  /**< the hash set flags. */
-    xmlSecPtrHashSetHashFunc    hashFunc; /**< the hash callback, or NULL for the default pointer hash. */
-    xmlSecPtrHashSetEqualFunc   equalFunc; /**< the equality callback, or NULL for the default pointer identity check. */
-};
-
-XMLSEC_EXPORT int                   xmlSecPtrHashSetInitialize        (xmlSecPtrHashSetPtr set);
-XMLSEC_EXPORT int                   xmlSecPtrHashSetInitializeEx      (xmlSecPtrHashSetPtr set,
-                                                                       xmlSecPtrHashSetHashFunc hashFunc,
-                                                                       xmlSecPtrHashSetEqualFunc equalFunc,
-                                                                       unsigned int flags);
-XMLSEC_EXPORT void                  xmlSecPtrHashSetFinalize          (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetCreate            (void);
 XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetCreateEx          (xmlSecPtrHashSetHashFunc hashFunc,
                                                                        xmlSecPtrHashSetEqualFunc equalFunc,
                                                                        unsigned int flags);
-XMLSEC_EXPORT void                  xmlSecPtrHashSetDestroy           (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetDuplicate         (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT int                   xmlSecPtrHashSetAdd               (xmlSecPtrHashSetPtr set,
                                                                        xmlSecPtr ptr);
@@ -109,6 +72,7 @@ XMLSEC_EXPORT int                   xmlSecPtrHashSetContains          (xmlSecPtr
                                                                        xmlSecPtr ptr);
 XMLSEC_EXPORT xmlSecSize            xmlSecPtrHashSetGetSize           (xmlSecPtrHashSetPtr set);
 XMLSEC_EXPORT int                   xmlSecPtrHashSetIsEmpty           (xmlSecPtrHashSetPtr set);
+XMLSEC_EXPORT void                  xmlSecPtrHashSetDestroy           (xmlSecPtrHashSetPtr set);
 
 #ifdef __cplusplus
 }

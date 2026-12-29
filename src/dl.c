@@ -6,8 +6,7 @@
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
 /**
- * @addtogroup xmlsec_core_dl
- * @brief Dynamic crypto-engine library loading functions.
+ * Dynamic crypto-engine library loading functions.
  */
 #include "globals.h"
 
@@ -17,7 +16,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/app.h>
-#include <xmlsec/list.h>
+#include <xmlsec/private/list.h>
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
@@ -25,7 +24,7 @@
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/dl.h>
+#include <xmlsec/private/dl.h>
 
 #ifndef XMLSEC_NO_CRYPTO_DYNAMIC_LOADING
 

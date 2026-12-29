@@ -15,7 +15,7 @@
  * @{
  */
 
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/buffer.h>
 
 #ifdef __cplusplus
 extern "C" {

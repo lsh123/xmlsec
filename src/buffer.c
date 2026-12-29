@@ -24,9 +24,10 @@
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/base64.h>
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private/buffer.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/exports.h>
 

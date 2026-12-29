@@ -22,12 +22,12 @@
 #endif /* !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012) */
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/bn.h>
+#include <xmlsec/private/bn.h>
 #include <xmlsec/private.h>
 
 #include <xmlsec/mscrypto/certkeys.h>

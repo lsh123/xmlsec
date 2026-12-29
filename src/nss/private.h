@@ -22,7 +22,7 @@
 #include <cert.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/list.h>
+#include <xmlsec/private/list.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 

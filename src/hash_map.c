@@ -15,7 +15,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/hash_map.h>
+#include <xmlsec/private/hash_map.h>
 
 
 /**

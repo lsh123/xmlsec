@@ -23,11 +23,11 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
-#include <xmlsec/list.h>
+#include <xmlsec/private/list.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/private.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/errors.h>
 
 #include "cast_helpers.h"

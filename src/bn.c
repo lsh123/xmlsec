@@ -7,8 +7,7 @@
  * Copyright (C) 2003 Cordys R&D BV, All rights reserved.
  */
 /**
- * @addtogroup xmlsec_core_bn
- * @brief Big numbers support functions.
+ * Big numbers support functions.
  */
 #include "globals.h"
 
@@ -21,8 +20,8 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/base64.h>
-#include <xmlsec/bn.h>
+#include <xmlsec/private/base64.h>
+#include <xmlsec/private/bn.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 

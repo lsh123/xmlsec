@@ -5,16 +5,15 @@
  *
  * Copyright (C) 2002-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-#ifndef XMLSEC_BASE64_H
-#define XMLSEC_BASE64_H
+#ifndef XMLSEC_PRIVATE_BASE64_H
+#define XMLSEC_PRIVATE_BASE64_H
 
-/**
- * @defgroup xmlsec_core_base64 Base64 Encode/Decode
- * @ingroup xmlsec_core
- * @brief Base64 encoding/decoding functions.
- *
- * @{
- */
+/* Private file warning */
+#ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
+#ifndef XMLSEC_PRIVATE
+#pragma message("This file contains private xmlsec definitions and should not be used outside xmlsec or xmlsec-crypto libraries. The API in this file is unstable and subject to change without notice.")
+#endif /* XMLSEC_PRIVATE */
+#endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <libxml/tree.h>
 
@@ -26,15 +25,14 @@ extern "C" {
 #endif /* __cplusplus */
 
 
+#ifndef XMLSEC_BASE64_LINESIZE
 /**
  * @brief The initial default base64 encoded line size.
  * @details The initial default base64 encoded line size; it can be changed
- * at runtime with xmlSecBase64SetDefaultLineSize().
+ * at compile time or at runtime with xmlSecBase64SetDefaultLineSize().
  */
 #define XMLSEC_BASE64_LINESIZE                          64
-
-XMLSEC_EXPORT int               xmlSecBase64GetDefaultLineSize  (void);
-XMLSEC_EXPORT void              xmlSecBase64SetDefaultLineSize  (int columns);
+#endif /* XMLSEC_BASE64_LINESIZE */
 
 /**
  * @brief Base64 Context
@@ -75,6 +73,4 @@ XMLSEC_EXPORT int               xmlSecBase64DecodeInPlace       (xmlChar* str,
 }
 #endif /* __cplusplus */
 
-/** @} */ /* xmlsec_core_base64 */
-
-#endif /* XMLSEC_BASE64_H */
+#endif /* XMLSEC_PRIVATE_BASE64_H */

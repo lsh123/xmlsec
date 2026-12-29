@@ -18,7 +18,7 @@
 
 /* must be included before any other xmlsec header */
 #include "xmlsec_unit_tests.h"
-#include <xmlsec/buffer.h>
+#include <xmlsec/private/buffer.h>
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */

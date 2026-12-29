@@ -22,7 +22,7 @@
 #include <gnutls/x509.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/base64.h>
+#include <xmlsec/private/base64.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>

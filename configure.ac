@@ -3106,6 +3106,7 @@ fi
 if test "z$XMLSEC_NO_GNUTLS" != "z1" ; then
 AC_CONFIG_FILES([
     include/xmlsec/gnutls/Makefile
+    include/xmlsec/gnutls/private/Makefile
     src/gnutls/Makefile
 ])
 fi

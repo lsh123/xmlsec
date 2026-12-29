@@ -1,5 +1,7 @@
 NULL =
 
+SUBDIRS = private
+
 xmlsecgnutlsincdir = $(includedir)/xmlsec1/xmlsec/gnutls
 
 xmlsecgnutlsinc_HEADERS = \

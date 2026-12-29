@@ -34,7 +34,7 @@ extern "C" {
 
 /**
  * @brief The library version info string in the libtool "$current:$revision:$age" format,
- *         where current = 10000*major + 100*minor + subminor.
+ * where current = 10000*major + 100*minor + subminor, revision = 0, and age = subminor.
  */
 #define XMLSEC_VERSION_INFO     "@XMLSEC_VERSION_INFO@"
 

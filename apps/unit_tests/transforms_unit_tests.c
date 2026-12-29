@@ -24,7 +24,8 @@
 #include "xmlsec_unit_tests.h"
 #include <xmlsec/io.h>
 #include <xmlsec/private.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/private/hash_set.h>
 
 /******************************************************************************
@@ -2229,7 +2230,7 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
 
 /******************************************************************************
  * Relationship transform: the number of distinct SourceId values is capped
- * at XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS
+ * at XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS
  *
  * readNode() collects the SourceId values from the RelationshipReference
  * children into a hash table; only distinct SourceId values count against
@@ -2329,10 +2330,10 @@ test_xmlSecTransformRelationship_sourceIdLimit(void) {
 
     testStart("Relationship: SourceId limit");
 
-    if(testRelationshipReadNodeCase(XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS, 1) != 1) {
+    if(testRelationshipReadNodeCase(XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS, 1) != 1) {
         ok = 0;
     }
-    if(testRelationshipReadNodeCase(XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS + 1, 0) != 1) {
+    if(testRelationshipReadNodeCase(XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS + 1, 0) != 1) {
         ok = 0;
     }
 

@@ -20,7 +20,8 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/private/list.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 
@@ -186,7 +187,7 @@ xmlSecRelationshipInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecRelationshipCtx));
 
-    ctx->sourceIdsHashTable = xmlHashCreate(XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS);
+    ctx->sourceIdsHashTable = xmlHashCreate(XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS);
     if(ctx->sourceIdsHashTable == NULL) {
         xmlSecInternalError("xmlHashCreate", xmlSecTransformGetName(transform));
         return(-1);
@@ -322,11 +323,12 @@ xmlSecTransformRelationshipGetAttrValue(xmlAttrPtr attr) {
 
 /* Adds the attribute value of @p attr to the SourceId hash table of @p ctx.
  * The number of distinct SourceId values is capped at
- * XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS: duplicate values map to an existing
+ * XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS: duplicate values map to an existing
  * hash entry and do not count against the limit. */
 static int
 xmlSecRelationshipCtxAddSourceId(xmlSecRelationshipCtxPtr ctx, xmlAttrPtr attr) {
     xmlChar* sourceId;
+    xmlSecSize hashSize;
     int ret;
 
     xmlSecAssert2(ctx != NULL, -1);
@@ -345,9 +347,17 @@ xmlSecRelationshipCtxAddSourceId(xmlSecRelationshipCtxPtr ctx, xmlAttrPtr attr) 
     }
 
     /* check size: only distinct SourceId values count against the limit */
-    if((xmlSecSize)xmlHashSize(ctx->sourceIdsHashTable) + 1 > XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS) {
+    ret = xmlHashSize(ctx->sourceIdsHashTable);
+    if(ret < 0) {
+        xmlSecXmlError("xmlHashSize", NULL);
+        xmlFree(sourceId);
+        return(-1);
+    }
+    hashSize = (xmlSecSize)ret; /* safe cast since we just checked ret >= 0 */
+    if((hashSize + 1) > XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS) {
         xmlSecInvalidSizeMoreThanError("distinct SourceId values",
-            (xmlSecSize)xmlHashSize(ctx->sourceIdsHashTable) + 1, XMLSEC_RELATIONSHIP_MAX_SOURCE_IDS,
+            hashSize + 1,
+            (xmlSecSize)XMLSEC_TRANSFORMS_RELATIONSHIP_MAX_SOURCE_IDS,
             NULL);
         xmlFree(sourceId);
         return(-1);

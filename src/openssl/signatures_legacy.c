@@ -24,7 +24,8 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/errors.h>
 
 #include <xmlsec/openssl/crypto.h>
@@ -83,7 +84,6 @@ struct _xmlSecOpenSSLSignatureLegacyCtx {
     unsigned char                        dgst[EVP_MAX_MD_SIZE];
     unsigned int                         dgstSize;
 };
-
 
 
 /******************************************************************************

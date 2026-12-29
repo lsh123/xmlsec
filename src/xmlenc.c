@@ -28,7 +28,8 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/errors.h>

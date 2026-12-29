@@ -31,6 +31,8 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/transforms.h>
+#include <xmlsec/private/transform_ctx.h>
 
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>

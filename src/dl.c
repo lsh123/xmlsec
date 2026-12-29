@@ -20,7 +20,7 @@
 #include <xmlsec/keysdata.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
 #include <xmlsec/private.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>

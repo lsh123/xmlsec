@@ -30,6 +30,11 @@ extern "C" {
 void                        xmlSecTransformCtxClearNodeRefs     (xmlSecTransformCtxPtr ctx,
                                                                  xmlSecNodeSetPtr nodes);
 
+/* Internal helper to check that the transform reached the end of the data stream
+ * (the end-of-stream part of the transform klass contract; defined in transforms.c
+ * and shared with the transforms chain context code) */
+int                         xmlSecTransformCheckFinished        (xmlSecTransformPtr transform);
+
 
 /* Internal helpers used by key-agreement code: read / write key info inside transforms */
 /**

@@ -15,7 +15,7 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
-#include <xmlsec/transforms.h>
+#include <xmlsec/private/transforms.h>
 #include <xmlsec/errors.h>
 
 /******************************************************************************

@@ -21,10 +21,9 @@
 
 #include <libxml/parser.h>
 
-#include <xmlsec/exports.h>
+#include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private/errors.h>
-#include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/transforms.h>
 

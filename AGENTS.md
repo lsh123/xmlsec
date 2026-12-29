@@ -140,6 +140,7 @@ Windows notes:
   - Use build-openssl/, build-nss/, build-memcheck/, and other folders to do out-of-tree builds
 - DO NOT run tests manually
   - use 'make check' or (on windows) 'nmake check' commands (or its variations check-dsig, check-enc, etc)
+- DO NOT modify docs/md/index.md or docs/md/news.md unless explicitly asked
 
 
 ## Useful information

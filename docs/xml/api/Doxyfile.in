@@ -103,11 +103,10 @@ INCLUDE_FILE_PATTERNS  = *.h
 # stub headers in this directory (windows.h, wincrypt.h), included via
 # INCLUDE_PATH; do not redefine them here.
 PREDEFINED             = XMLSEC_EXPORT= \
-                          XMLSEC_EXPORT_VAR= \
                           XMLSEC_CRYPTO_EXPORT= \
                           XMLSEC_PRIVATE= \
                           XMLSEC_DEPRECATED= \
-                          XMLSEC_ERRORS_PRINTF_ATTRIBUTE= \
+                          XMLSEC_PRINTF_ATTRIBUTE(a,b)= \
                           XMLSEC_OPENSSL_API_410= \
                           XMLSEC_OPENSSL_API_400= \
                           XMLSEC_OPENSSL_API_350= \

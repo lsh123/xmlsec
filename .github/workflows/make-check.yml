@@ -186,6 +186,8 @@ jobs:
       run: |
           autoreconf -i -f ..
           ../configure --prefix=${GITHUB_WORKSPACE}/install.dir --enable-werror --enable-pedantic \
+            --with-libxml2=`brew --prefix libxml2` \
+            --with-libxslt=`brew --prefix libxslt` \
             --with-openssl=`brew --prefix openssl@4` \
             --without-nss \
             --with-gnutls=`brew --prefix gnutls` \
@@ -199,6 +201,8 @@ jobs:
       working-directory: build.dir
       run: |
           export PATH=`brew --prefix openssl@4`/bin:$PATH
+          export LD_LIBRARY_PATH=`brew --prefix libxml2`/lib:$LD_LIBRARY_PATH
+          export LD_LIBRARY_PATH=`brew --prefix libxslt`/lib:$LD_LIBRARY_PATH
           export LD_LIBRARY_PATH=`brew --prefix openssl@4`/lib:$LD_LIBRARY_PATH
           export LD_LIBRARY_PATH=`brew --prefix nspr`/lib:$LD_LIBRARY_PATH
           export LD_LIBRARY_PATH=`brew --prefix nss`/lib:$LD_LIBRARY_PATH

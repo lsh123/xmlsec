@@ -18,7 +18,6 @@
 #include <stdio.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/exports.h>
 #include <xmlsec/buffer.h>
 
 #ifdef __cplusplus

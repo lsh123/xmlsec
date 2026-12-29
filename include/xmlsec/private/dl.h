@@ -15,8 +15,6 @@
 #endif /* XMLSEC_PRIVATE */
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
-#include <xmlsec/exports.h>
-
 #include <libxml/tree.h>
 
 #include <xmlsec/xmlsec.h>

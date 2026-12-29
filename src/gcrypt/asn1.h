@@ -16,7 +16,6 @@
 #endif /* XMLSEC_PRIVATE */
 
 
-#include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
 
 

@@ -22,7 +22,7 @@
 #include "crypto.h"
 
 /**
- * @brief Macro used to signal unused function parameters or unused variables (see xmlsec/exports.h).
+ * @brief Macro used to signal unused function parameters or unused variables (see xmlsec/platforms.h).
  * @param param the parameter or variable without references.
  */
 #ifndef XMLSEC_UNREFERENCED

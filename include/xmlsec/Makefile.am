@@ -13,13 +13,13 @@ xmlsecinc_HEADERS = \
 	buffer.h \
 	crypto.h \
 	errors.h \
-	exports.h \
 	io.h \
 	keyinfo.h \
 	keys.h \
 	keysdata.h \
 	keysmngr.h \
 	parser.h \
+	platforms.h \
 	strings.h \
 	templates.h \
 	transforms.h \

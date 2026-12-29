@@ -5,9 +5,9 @@
 #include <libxml/parser.h>
 #include <libxml/xmlerror.h>
 
+#include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/parser.h>
-#include <xmlsec/xmlsec.h>
 
 int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 

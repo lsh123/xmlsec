@@ -21,7 +21,6 @@
 #include <libxml/tree.h>
 #include <libxml/xpath.h>
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 

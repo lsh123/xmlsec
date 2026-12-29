@@ -18,7 +18,6 @@
 #include <libxml/tree.h>
 #include <libxml/parser.h>
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/transforms.h>
 

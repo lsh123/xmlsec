@@ -18,7 +18,6 @@
 
 #ifndef XMLSEC_NO_X509
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 

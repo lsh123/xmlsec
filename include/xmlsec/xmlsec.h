@@ -18,8 +18,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#include <xmlsec/version.h>
 #include <xmlsec/platforms.h>
+#include <xmlsec/version.h>
 #include <xmlsec/strings.h>
 
 #ifdef __cplusplus

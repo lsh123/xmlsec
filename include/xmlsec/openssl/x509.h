@@ -19,7 +19,6 @@
 
 #include <openssl/x509.h>
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 

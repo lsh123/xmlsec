@@ -20,7 +20,6 @@
 #include <libxml/tree.h>
 #include <libxml/xmlIO.h>
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 
 #ifdef __cplusplus

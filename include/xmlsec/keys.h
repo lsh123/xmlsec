@@ -18,7 +18,6 @@
 #include <stdio.h>
 #include <time.h>
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keysdata.h>
 

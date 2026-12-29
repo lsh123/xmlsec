@@ -26,7 +26,6 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/platforms.h>
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/private/xmltree.h>
@@ -34,7 +33,8 @@
 #include "cast_helpers.h"
 
 /* SecureZeroMemory() is declared in <windows.h>, this must be included
- * after xmlsec/platforms.h file that defines XMLSEC_WINDOWS. */
+ * after xmlsec/xmlsec.h which includes xmlsec/platforms.h file that
+ * defines XMLSEC_WINDOWS. */
 #if defined(XMLSEC_WINDOWS)
 #include <windows.h>
 #endif /* defined(XMLSEC_WINDOWS) */

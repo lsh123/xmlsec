@@ -22,7 +22,6 @@
 #include <libxml/xpath.h>
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/platforms.h>
 #include <xmlsec/private/hashset.h>
 #include <xmlsec/private/hashmap.h>
 

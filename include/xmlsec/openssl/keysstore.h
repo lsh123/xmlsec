@@ -15,7 +15,6 @@
  * @{
  */
 
-#include <xmlsec/platforms.h>
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keysmngr.h>
 

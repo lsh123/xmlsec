@@ -14,9 +14,9 @@
 #include <libxml/tree.h>
 #include <libxml/xmlerror.h>
 
+#include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/strings.h>
-#include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/parser.h>
 

@@ -20,7 +20,7 @@
 #include <nss.h>
 #include <keyhi.h>
 
-#include <xmlsec/platforms.h>
+#include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 
 #ifdef __cplusplus

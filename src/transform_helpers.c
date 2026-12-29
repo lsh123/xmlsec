@@ -21,9 +21,7 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
-#include <xmlsec/membuf.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keys.h>
@@ -32,6 +30,7 @@
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/base64.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 #include "keysdata_helpers.h"

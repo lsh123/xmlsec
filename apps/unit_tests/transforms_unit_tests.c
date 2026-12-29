@@ -23,7 +23,7 @@
 
 #include "unit_tests.h"
 #include <xmlsec/io.h>
-#include <xmlsec/private.h>
+#include <xmlsec/private/io.h>
 #include <xmlsec/private/transforms.h>
 
 /******************************************************************************
@@ -2124,7 +2124,7 @@ test_xmlSecTransform_accessors(void) {
     if(xmlSecTransformGetId(transform) != xmlSecTransformBase64Id ||
        xmlSecTransformGetOperation(transform) != xmlSecTransformOperationDecode ||
        xmlSecTransformGetStatus(transform) != xmlSecTransformStatusNone ||
-       xmlSecTransformGetFlags(transform) != (uintptr_t)0 ||
+       xmlSecTransformGetFlags(transform) != 0 ||
        xmlSecTransformGetNext(transform) != NULL ||
        xmlSecTransformGetPrev(transform) != NULL) {
         testLog("Error: unexpected defaults of a new transform\n");
@@ -2142,7 +2142,7 @@ test_xmlSecTransform_accessors(void) {
     if(xmlSecTransformGetId(NULL) != xmlSecTransformIdUnknown ||
        xmlSecTransformGetOperation(NULL) != xmlSecTransformOperationNone ||
        xmlSecTransformGetStatus(NULL) != xmlSecTransformStatusNone ||
-       xmlSecTransformGetFlags(NULL) != (uintptr_t)0 ||
+       xmlSecTransformGetFlags(NULL) != 0 ||
        xmlSecTransformGetNext(NULL) != NULL ||
        xmlSecTransformGetPrev(NULL) != NULL ||
        xmlSecTransformSetFlags(NULL, 0) >= 0) {

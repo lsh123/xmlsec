@@ -28,7 +28,6 @@
 #include <xmlsec/mscrypto/x509.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
-#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

@@ -25,7 +25,6 @@
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>
 #include <xmlsec/private/base64.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #if !defined(XMLSEC_OPENSSL_API_111)

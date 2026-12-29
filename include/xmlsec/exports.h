@@ -126,6 +126,64 @@ extern "C" {
 #  endif /* defined(XMLSEC_WINDOWS) */
 #endif /* !defined(XMLSEC_EXPORT_VAR) */
 
+
+/**
+ * @brief Macro used to signal unused function parameters
+ */
+#ifndef XMLSEC_ATTRIBUTE_UNUSED
+#if defined(__GNUC__) || defined(__clang__)
+#define XMLSEC_ATTRIBUTE_UNUSED __attribute__((unused))
+#else  /*  defined(__GNUC__) || defined(__clang__) */
+#define XMLSEC_ATTRIBUTE_UNUSED
+#endif /*  defined(__GNUC__) || defined(__clang__) */
+#endif  /* XMLSEC_ATTRIBUTE_UNUSED */
+
+/**
+ * @brief Macro used to signal unused function parameters or unused variables.
+ * @param param the parameter or variable without references.
+ */
+#ifndef XMLSEC_UNREFERENCED
+#define XMLSEC_UNREFERENCED(param)   ((void)(param))
+#endif /* XMLSEC_UNREFERENCED */
+
+
+/**
+ * @brief Marks a function as deprecated.
+ */
+#if !defined(XMLSEC_DEPRECATED)
+#  if !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO)
+#    if defined(__GNUC__) || defined(__clang__)
+#      define XMLSEC_DEPRECATED __attribute__((deprecated))
+#    elif defined(_MSC_VER)
+#      define XMLSEC_DEPRECATED __declspec(deprecated)
+#    else /* !defined(__GNUC__) && !defined(__clang__) && !defined(_MSC_VER) */
+/* No deprecation attribute is available for this compiler; XMLSEC_DEPRECATED is a no-op. */
+#      define XMLSEC_DEPRECATED
+#    endif /* defined(__GNUC__) || defined(__clang__) */
+#  else  /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
+#    define XMLSEC_DEPRECATED
+#  endif /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
+#endif /* !defined(XMLSEC_DEPRECATED) */
+
+/**
+ * @brief Marks a struct member as deprecated. Not supported on MSVC because
+ * it requires the attribute BEFORE the member declaration, which is not compatible
+ * with the current usage.
+ */
+#ifndef XMLSEC_DEPRECATED_MEMBER
+#  if !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO)
+#   if (__GNUC__ * 100 + __GNUC_MINOR__) >= 301
+#     define XMLSEC_DEPRECATED_MEMBER __attribute__((deprecated))
+#   elif defined(__clang__)
+#     define XMLSEC_DEPRECATED_MEMBER __attribute__((deprecated))
+#   else /* !GNUC && !CLANG*/
+#     define XMLSEC_DEPRECATED_MEMBER
+#   endif /* !GNUC && !CLANG */
+#  else  /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
+#   define XMLSEC_DEPRECATED_MEMBER
+#  endif /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
+#endif /* XMLSEC_DEPRECATED_MEMBER */
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

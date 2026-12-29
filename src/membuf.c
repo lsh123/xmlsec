@@ -12,7 +12,6 @@
 #include "globals.h"
 
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/membuf.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/private/transforms.h>

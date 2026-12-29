@@ -27,7 +27,6 @@
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/nss/pkikeys.h>
 #include <xmlsec/private/base64.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #include "../cast_helpers.h"

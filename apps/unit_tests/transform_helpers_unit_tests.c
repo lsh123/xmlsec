@@ -20,6 +20,7 @@
 #include <xmlsec/xmltree.h>
 
 #include <xmlsec/private/base64.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "../../src/transform_helpers.h"
 

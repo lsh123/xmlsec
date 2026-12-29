@@ -24,7 +24,6 @@
 #include <xmlsec/nss/crypto.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private.h>
 
 #include "../cast_helpers.h"
 #include "../keysdata_helpers.h"

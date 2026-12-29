@@ -149,7 +149,7 @@ typedef xmlSecByte                              xmlSecTransformDataType;
 /**
  * @brief The transform usage bit mask.
  */
-typedef unsigned int                            xmlSecTransformUsage;
+typedef unsigned int  xmlSecTransformUsage;
 
 /**
  * @brief Transforms usage is unknown or undefined.
@@ -283,23 +283,30 @@ typedef unsigned int                            xmlSecTransformUsage;
  /**
  * @brief Pointer to a transform definition.
  */
-typedef const struct _xmlSecTransformKlass              *xmlSecTransformId;
+typedef const struct _xmlSecTransformKlass * xmlSecTransformId;
 
 /**
  * @brief The "unknown" transform id (NULL).
  */
-#define xmlSecTransformIdUnknown                        ((xmlSecTransformId)NULL)
+#define xmlSecTransformIdUnknown                                        ((xmlSecTransformId)NULL)
 
 /* field accessors (the xmlSecTransformKlass struct itself is defined in the private header) */
-XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetName     (xmlSecTransformId klass);
-XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetHref     (xmlSecTransformId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetName                (xmlSecTransformId klass);
+XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetHref                (xmlSecTransformId klass);
 
-/**
- * Global transforms list
- */
-XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetRegistered(void);
-XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByName   (const xmlChar* name,
-                                                                 xmlSecTransformUsage usage);
+
+/******************************************************************************
+ *
+ * Global transforms ids list
+ *
+ *****************************************************************************/
+XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetRegistered        (void);
+XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByHref           (const xmlChar* href,
+                                                                         xmlSecTransformUsage usage);
+XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByName           (const xmlChar* name,
+                                                                         xmlSecTransformUsage usage);
+
+
 /******************************************************************************
  *
  * xmlSecTransformCtx
@@ -315,7 +322,7 @@ XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByName   (const xmlChar* 
  * @return 0 on success and a negative value otherwise (in this case,
  * the transforms chain will not be executed and xmlsec processing stops).
  */
-typedef int             (*xmlSecTransformCtxPreExecuteCallback)         (xmlSecTransformCtxPtr transformCtx);
+typedef int (*xmlSecTransformCtxPreExecuteCallback)                             (xmlSecTransformCtxPtr transformCtx);
 
 
 XMLSEC_EXPORT xmlSecTransformCtxPtr     xmlSecTransformCtxCreate                (void);
@@ -350,7 +357,7 @@ XMLSEC_EXPORT xmlSecTransformUriType    xmlSecTransformCtxGetEnabledUris        
 XMLSEC_EXPORT int                       xmlSecTransformCtxSetEnabledUris        (xmlSecTransformCtxPtr ctx,
                                                                                  xmlSecTransformUriType enabledUris);
 XMLSEC_EXPORT xmlSecTransformCtxPreExecuteCallback
-                                         xmlSecTransformCtxGetPreExecCallback    (xmlSecTransformCtxPtr ctx);
+                                        xmlSecTransformCtxGetPreExecCallback    (xmlSecTransformCtxPtr ctx);
 XMLSEC_EXPORT int                       xmlSecTransformCtxSetPreExecCallback    (xmlSecTransformCtxPtr ctx,
                                                                                  xmlSecTransformCtxPreExecuteCallback preExecCallback);
 XMLSEC_EXPORT xmlSecBufferPtr           xmlSecTransformCtxGetResult             (xmlSecTransformCtxPtr ctx);
@@ -437,9 +444,9 @@ XMLSEC_EXPORT void                      xmlSecTransformCtxSetDefaultMaxTransform
 XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformGetId            (xmlSecTransformPtr transform);
 XMLSEC_EXPORT xmlSecTransformOperation  xmlSecTransformGetOperation     (xmlSecTransformPtr transform);
 XMLSEC_EXPORT xmlSecTransformStatus     xmlSecTransformGetStatus        (xmlSecTransformPtr transform);
-XMLSEC_EXPORT uintptr_t                 xmlSecTransformGetFlags         (xmlSecTransformPtr transform);
+XMLSEC_EXPORT unsigned int              xmlSecTransformGetFlags         (xmlSecTransformPtr transform);
 XMLSEC_EXPORT int                       xmlSecTransformSetFlags         (xmlSecTransformPtr transform,
-                                                                         uintptr_t flags);
+                                                                         unsigned int flags);
 XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformGetNext          (xmlSecTransformPtr transform);
 XMLSEC_EXPORT xmlSecTransformPtr        xmlSecTransformGetPrev          (xmlSecTransformPtr transform);
 
@@ -449,91 +456,97 @@ XMLSEC_EXPORT void                      xmlSecTransformDebugXmlDump     (xmlSecT
                                                                          FILE* output);
 
 
-
-
 /******************************************************************************
  *
  * XMLSec Library Transform Ids
  *
  *****************************************************************************/
+/**
+ * @brief The Input URI transform id.
+ */
+#define xmlSecTransformInputURIId       xmlSecTransformInputURIGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformInputURIGetKlass         (void);
+
+/**
+ * @brief The XML Parser transform klass.
+ */
+#define xmlSecTransformXmlParserId      xmlSecTransformXmlParserGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformXmlParserGetKlass(void);
 
 /**
  * @brief The base64 encode transform klass.
  */
-#define xmlSecTransformBase64Id \
-        xmlSecTransformBase64GetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformBase64GetKlass           (void);
-XMLSEC_EXPORT void              xmlSecTransformBase64SetLineSize        (xmlSecTransformPtr transform,
-                                                                         xmlSecSize lineSize);
+#define xmlSecTransformBase64Id         xmlSecTransformBase64GetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformBase64GetKlass           (void);
+
+XMLSEC_EXPORT int                       xmlSecBase64GetDefaultLineSize          (void);
+XMLSEC_EXPORT void                      xmlSecBase64SetDefaultLineSize          (int columns);
+
+/**
+ * @brief The Memory Buffer transform klass.
+ */
+#define xmlSecTransformMemBufId         xmlSecTransformMemBufGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformMemBufGetKlass           (void);
+
 /**
  * @brief The inclusive C14N without comments transform klass.
  */
-#define xmlSecTransformInclC14NId \
-        xmlSecTransformInclC14NGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformInclC14NGetKlass         (void);
+#define xmlSecTransformInclC14NId       xmlSecTransformInclC14NGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformInclC14NGetKlass         (void);
 
 /**
  * @brief The inclusive C14N with comments transform klass.
  */
-#define xmlSecTransformInclC14NWithCommentsId \
-        xmlSecTransformInclC14NWithCommentsGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformInclC14NWithCommentsGetKlass(void);
+#define xmlSecTransformInclC14NWithCommentsId xmlSecTransformInclC14NWithCommentsGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformInclC14NWithCommentsGetKlass(void);
 
 /**
  * @brief The inclusive C14N 1.1 without comments transform klass.
  */
-#define xmlSecTransformInclC14N11Id \
-        xmlSecTransformInclC14N11GetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformInclC14N11GetKlass       (void);
+#define xmlSecTransformInclC14N11Id     xmlSecTransformInclC14N11GetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformInclC14N11GetKlass       (void);
 
 /**
  * @brief The inclusive C14N 1.1 with comments transform klass.
  */
-#define xmlSecTransformInclC14N11WithCommentsId \
-        xmlSecTransformInclC14N11WithCommentsGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformInclC14N11WithCommentsGetKlass(void);
+#define xmlSecTransformInclC14N11WithCommentsId xmlSecTransformInclC14N11WithCommentsGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformInclC14N11WithCommentsGetKlass(void);
 
 /**
  * @brief The exclusive C14N without comments transform klass.
  */
-#define xmlSecTransformExclC14NId \
-        xmlSecTransformExclC14NGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformExclC14NGetKlass         (void);
+#define xmlSecTransformExclC14NId       xmlSecTransformExclC14NGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformExclC14NGetKlass         (void);
 
 /**
  * @brief The exclusive C14N with comments transform klass.
  */
-#define xmlSecTransformExclC14NWithCommentsId \
-        xmlSecTransformExclC14NWithCommentsGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformExclC14NWithCommentsGetKlass(void);
+#define xmlSecTransformExclC14NWithCommentsId xmlSecTransformExclC14NWithCommentsGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformExclC14NWithCommentsGetKlass(void);
 
 /**
  * @brief The "enveloped" transform klass.
  */
-#define xmlSecTransformEnvelopedId \
-        xmlSecTransformEnvelopedGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformEnvelopedGetKlass        (void);
+#define xmlSecTransformEnvelopedId      xmlSecTransformEnvelopedGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformEnvelopedGetKlass        (void);
 
 /**
  * @brief The XPath transform klass.
  */
-#define xmlSecTransformXPathId \
-        xmlSecTransformXPathGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXPathGetKlass            (void);
+#define xmlSecTransformXPathId          xmlSecTransformXPathGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformXPathGetKlass            (void);
 
 /**
  * @brief The XPath2 transform klass.
  */
-#define xmlSecTransformXPath2Id \
-        xmlSecTransformXPath2GetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXPath2GetKlass           (void);
+#define xmlSecTransformXPath2Id         xmlSecTransformXPath2GetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformXPath2GetKlass           (void);
 
 /**
  * @brief The XPointer transform klass.
  */
-#define xmlSecTransformXPointerId \
-        xmlSecTransformXPointerGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXPointerGetKlass         (void);
+#define xmlSecTransformXPointerId       xmlSecTransformXPointerGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformXPointerGetKlass         (void);
 
 /**
  * @brief Deprecated. The legacy (RFC 4051) XPointer transform klass.
@@ -542,34 +555,30 @@ XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXPointerGetKlass         (void);
  * XPointer transform (xmlSecTransformXPointerId) and exists for backward
  * compatibility with documents that use the legacy identifier.
  */
-#define xmlSecTransformXPointerLegacyId \
-        xmlSecTransformXPointerLegacyGetKlass()
+#define xmlSecTransformXPointerLegacyId xmlSecTransformXPointerLegacyGetKlass()
 XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecTransformId xmlSecTransformXPointerLegacyGetKlass   (void);
 /**
  * @brief The Relationship transform klass.
  */
-#define xmlSecTransformRelationshipId \
-        xmlSecTransformRelationshipGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformRelationshipGetKlass     (void);
+#define xmlSecTransformRelationshipId   xmlSecTransformRelationshipGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformRelationshipGetKlass     (void);
 
 #ifndef XMLSEC_NO_XSLT
 
 /**
  * @brief The XSLT transform klass.
  */
-#define xmlSecTransformXsltId \
-        xmlSecTransformXsltGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformXsltGetKlass             (void);
-XMLSEC_EXPORT void              xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec);
+#define xmlSecTransformXsltId           xmlSecTransformXsltGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformXsltGetKlass             (void);
+XMLSEC_EXPORT void                      xmlSecTransformXsltSetDefaultSecurityPrefs(xsltSecurityPrefsPtr sec);
 #endif /* XMLSEC_NO_XSLT */
 
 /**
  * @brief The 'remove all xml tags' transform klass.
  * @details The "remove all xml tags" transform klass (used before base64 transforms).
  */
-#define xmlSecTransformRemoveXmlTagsC14NId \
-        xmlSecTransformRemoveXmlTagsC14NGetKlass()
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformRemoveXmlTagsC14NGetKlass(void);
+#define xmlSecTransformRemoveXmlTagsC14NId xmlSecTransformRemoveXmlTagsC14NGetKlass()
+XMLSEC_EXPORT xmlSecTransformId         xmlSecTransformRemoveXmlTagsC14NGetKlass(void);
 
 /**
  * @brief Deprecated. Selects node subtree by node id string (Visa3D hack).
@@ -578,11 +587,8 @@ XMLSEC_EXPORT xmlSecTransformId xmlSecTransformRemoveXmlTagsC14NGetKlass(void);
  * invalid XPointer expressions in the URI attribute. Since we couldn't evaluate
  * such expressions through the XPath/XPointer engine, we need to have this hack here.
  */
-#define xmlSecTransformVisa3DHackId \
-        xmlSecTransformVisa3DHackGetKlass()
-XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecTransformId xmlSecTransformVisa3DHackGetKlass     (void);
-XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecTransformVisa3DHackSetID        (xmlSecTransformPtr transform,
-                                                                                         const xmlChar* id);
+#define xmlSecTransformVisa3DHackId     xmlSecTransformVisa3DHackGetKlass()
+XMLSEC_EXPORT XMLSEC_DEPRECATED xmlSecTransformId xmlSecTransformVisa3DHackGetKlass(void);
 
 
 
@@ -593,8 +599,8 @@ XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecTransformVisa3DHackSetID
  *****************************************************************************/
 
 #ifndef XMLSEC_NO_HMAC
-XMLSEC_EXPORT xmlSecSize        xmlSecTransformHmacGetMinOutputBitsSize(void);
-XMLSEC_EXPORT void              xmlSecTransformHmacSetMinOutputBitsSize(xmlSecSize val);
+XMLSEC_EXPORT xmlSecSize        xmlSecTransformHmacGetMinOutputBitsSize         (void);
+XMLSEC_EXPORT void              xmlSecTransformHmacSetMinOutputBitsSize         (xmlSecSize val);
 #endif /* XMLSEC_NO_HMAC */
 
 #ifdef __cplusplus

@@ -27,8 +27,8 @@
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/private/list.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/base64.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 
@@ -62,6 +62,19 @@ xmlSecSetDefaultLineFeed(const xmlChar *linefeed)
     xmlSecAssert(linefeed != NULL);
 
     g_xmlsec_xmltree_default_linefeed = linefeed;
+}
+
+/**
+ * @brief Returns node's name.
+ * @param node the pointer to the node.
+ * @return pointer to the node's name, or NULL if @p node is NULL.
+ */
+const char*
+xmlSecNodeGetName(const xmlNodePtr node) {
+    if(node == NULL) {
+        return(NULL);
+    }
+    return((const char*)(node->name));
 }
 
 
@@ -1379,6 +1392,8 @@ typedef struct {
     const xmlChar** ids;
     const xmlChar* nsHref;
     int checkNs;
+    const xmlChar* nodeName;
+    const xmlChar* nodeNsHref;
 } xmlSecAddIDsCtx;
 
 /* fail on any error during ID registration except duplicate IDs, the caller is
@@ -1399,6 +1414,28 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
     }
     if(cur->type != XML_ELEMENT_NODE) {
         return(XMLSEC_TREE_WALK_CONTINUE_NO_CHILDREN);
+    }
+
+    /* if needed, only elements with the given name (and namespace) qualify */
+    if(ctx->nodeName != NULL) {
+        if(xmlStrEqual(cur->name, ctx->nodeName) == 0) {
+            return(XMLSEC_TREE_WALK_CONTINUE);
+        }
+        if(ctx->nodeNsHref != NULL) {
+            const xmlChar* nsHref = xmlSecGetNodeNsHref(cur);
+
+            /* an empty ns href matches empty or no namespace, the same as a NULL ns href
+             * returned by xmlSecGetNodeNsHref (e.g. for xmlns="") */
+            if(ctx->nodeNsHref[0] == '\0') {
+                if((nsHref != NULL) && (nsHref[0] != '\0')) {
+                    return(XMLSEC_TREE_WALK_CONTINUE);
+                }
+            } else {
+                if((nsHref == NULL) || (xmlStrEqual(nsHref, ctx->nodeNsHref) == 0)) {
+                    return(XMLSEC_TREE_WALK_CONTINUE);
+                }
+            }
+        }
     }
 
     for(attr = cur->properties; attr != NULL; attr = attr->next) {
@@ -1455,6 +1492,38 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
     return(XMLSEC_TREE_WALK_CONTINUE); /* continue walk */
 }
 
+/* Walks the subtree rooted at @p node (or every root element of @p doc when
+ * @p node is NULL or the document node) registering IDs per @p ctx. */
+static int
+xmlSecAddIDsWalk(xmlDocPtr doc, xmlNodePtr node, xmlSecAddIDsCtx* ctx) {
+    xmlNodePtr cur;
+    int ret;
+
+    if((node != NULL) && (node->type == XML_ELEMENT_NODE)) {
+        ret = xmlSecDepthFirstTreeWalk(node, xmlSecAddIDsCallback, ctx);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
+            return(-1);
+        }
+    } else if(
+        (node == NULL) ||
+        (node->type == XML_DOCUMENT_NODE) ||
+        (node->type == XML_HTML_DOCUMENT_NODE)
+    ) {
+        for(cur = doc->children; cur != NULL; cur = cur->next) {
+            if(cur->type != XML_ELEMENT_NODE) {
+                continue;
+            }
+            ret = xmlSecDepthFirstTreeWalk(cur, xmlSecAddIDsCallback, ctx);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
+                return(-1);
+            }
+        }
+    }
+    return(0);
+}
+
 /**
  * @brief Deprecated (use #xmlSecAddIDsWithNs instead). Registers ID attributes
  * from a node subtree in the document's ID table without checking namespace.
@@ -1474,7 +1543,6 @@ xmlSecAddIDsCallback(xmlNodePtr cur, void* data) {
 void
 xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
     xmlSecAddIDsCtx ctx;
-    xmlNodePtr cur;
     int ret;
 
     xmlSecAssert(doc != NULL);
@@ -1484,28 +1552,13 @@ xmlSecAddIDs(xmlDocPtr doc, xmlNodePtr node, const xmlChar** ids) {
     ctx.ids = ids;
     ctx.nsHref = NULL;
     ctx.checkNs = 0; /* legacy mode */
+    ctx.nodeName = NULL;
+    ctx.nodeNsHref = NULL;
 
-    if((node != NULL) && (node->type == XML_ELEMENT_NODE)) {
-        ret = xmlSecDepthFirstTreeWalk(node, xmlSecAddIDsCallback, &ctx);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
-            return;
-        }
-    } else if(
-        (node == NULL) ||
-        (node->type == XML_DOCUMENT_NODE) ||
-        (node->type == XML_HTML_DOCUMENT_NODE)
-    ) {
-        for(cur = doc->children; cur != NULL; cur = cur->next) {
-            if(cur->type != XML_ELEMENT_NODE) {
-                continue;
-            }
-            ret = xmlSecDepthFirstTreeWalk(cur, xmlSecAddIDsCallback, &ctx);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
-                return;
-            }
-        }
+    ret = xmlSecAddIDsWalk(doc, node, &ctx);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecAddIDs", NULL);
+        return;
     }
 }
 
@@ -1538,8 +1591,6 @@ xmlSecAddIDsWithNs(
     const xmlChar* nsHref
 ) {
     xmlSecAddIDsCtx ctx;
-    xmlNodePtr cur;
-    int ret;
 
     xmlSecAssert2(doc != NULL, -1);
     xmlSecAssert2(ids != NULL, -1);
@@ -1548,30 +1599,64 @@ xmlSecAddIDsWithNs(
     ctx.ids = ids;
     ctx.nsHref = nsHref;
     ctx.checkNs = 1; /* check namespace */
+    ctx.nodeName = NULL;
+    ctx.nodeNsHref = NULL;
 
-    if((node != NULL) && (node->type == XML_ELEMENT_NODE)) {
-        ret = xmlSecDepthFirstTreeWalk(node, xmlSecAddIDsCallback, &ctx);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
-            return(-1);
-        }
-    } else if(
-        (node == NULL) ||
-        (node->type == XML_DOCUMENT_NODE) ||
-        (node->type == XML_HTML_DOCUMENT_NODE)
-    ) {
-        for(cur = doc->children; cur != NULL; cur = cur->next) {
-            if(cur->type != XML_ELEMENT_NODE) {
-                continue;
-            }
-            ret = xmlSecDepthFirstTreeWalk(cur, xmlSecAddIDsCallback, &ctx);
-            if(ret < 0) {
-                xmlSecInternalError("xmlSecDepthFirstTreeWalk", NULL);
-                return(-1);
-            }
-        }
-    }
-    return(0);
+    return(xmlSecAddIDsWalk(doc, node, &ctx));
+}
+
+/**
+ * @brief Registers ID attributes from a node subtree in the document's ID table,
+ * but only on elements with the given name.
+ * @details Walks through @p node and all of its children and adds attributes
+ * from the @p ids list to the @p doc document IDs attributes hash, but only
+ * for elements whose local name is @p nodeName. Unlike
+ * #xmlSecAddIDsWithNs, the namespace of the attributes themselves is not
+ * checked: qualified and unqualified attributes with a matching name are
+ * both registered. Attributes with an empty value and attributes with a
+ * value already registered for another attribute are skipped.
+ * Note that @p doc must be the document @p node belongs to; the behavior
+ * is unspecified if it is not.
+ * Passing NULL or the document node registers the IDs of every root element of
+ * @p doc; passing a node that is neither an element nor the document (e.g. a
+ * text or attribute node) registers nothing, because only element nodes carry
+ * attributes.
+ * @param doc the pointer to an XML document.
+ * @param node the pointer to an XML node.
+ * @param ids the pointer to a NULL terminated list of ID attributes.
+ * @param nodeName the local name of the elements whose ID attributes are
+ *        registered.
+ * @param nodeNsHref the namespace href the elements must be qualified with;
+ *        when NULL, elements in any namespace (including no namespace) match;
+ *        an empty string matches only elements in no namespace (the same as
+ *        #xmlSecGetNodeNsHref returning NULL, e.g. for xmlns="").
+ *        The namespace is resolved the same way as by
+ *        #xmlSecGetNodeNsHref, so elements in a default namespace match.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecAddIDsWithNodeName(
+    xmlDocPtr doc,
+    xmlNodePtr node,
+    const xmlChar** ids,
+    const xmlChar* nodeName,
+    const xmlChar* nodeNsHref
+) {
+    xmlSecAddIDsCtx ctx;
+
+    xmlSecAssert2(doc != NULL, -1);
+    xmlSecAssert2(ids != NULL, -1);
+    xmlSecAssert2(nodeName != NULL, -1);
+
+    ctx.doc = doc;
+    ctx.ids = ids;
+    ctx.nsHref = NULL;
+    ctx.checkNs = 0; /* attribute namespace is not checked */
+    ctx.nodeName = nodeName;
+    ctx.nodeNsHref = nodeNsHref;
+
+    return(xmlSecAddIDsWalk(doc, node, &ctx));
 }
 /**
  * @brief Creates a new XML document with a single root node.

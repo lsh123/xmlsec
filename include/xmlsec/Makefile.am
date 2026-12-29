@@ -19,9 +19,7 @@ xmlsecinc_HEADERS = \
 	keys.h \
 	keysdata.h \
 	keysmngr.h \
-	membuf.h \
 	parser.h \
-	private.h \
 	strings.h \
 	templates.h \
 	transforms.h \

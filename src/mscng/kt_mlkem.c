@@ -35,7 +35,6 @@
 #include <xmlsec/mscng/certkeys.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/private/keys.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/keydata.h>

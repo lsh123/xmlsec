@@ -20,7 +20,6 @@
 
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private.h>
 
 #include "../../src/cast_helpers.h"
 #include "../../src/x509_helpers.h"

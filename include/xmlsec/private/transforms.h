@@ -55,8 +55,8 @@ typedef struct _xmlSecTransform {
     /* used for some transform (e.g. KDF) to determine the desired output size */
     xmlSecSize                          expectedOutputSize;  /**< the expected transform output size (e.g. for KDF transforms). */
 
-    /* transform flags (use uintptr_t to ensure struct size stays the same) */
-    uintptr_t                           flags;  /**< the transform flags (eg user specified vs inserted by XMLSec). */
+    /* transform flags */
+    unsigned int                        flags;  /**< the transform flags (eg user specified vs inserted by XMLSec). */
 
     /* used for empty input checks */
     xmlSecSize                          inTotalSize;  /**< the total size of the input binary data received by the transform so far. */
@@ -451,11 +451,7 @@ XMLSEC_EXPORT int               xmlSecTransformIdListFind       (xmlSecPtrListPt
 XMLSEC_EXPORT xmlSecTransformId xmlSecTransformIdListFindByHref (xmlSecPtrListPtr list,
                                                                  const xmlChar* href,
                                                                  xmlSecTransformUsage usage);
-/* Global-list version of xmlSecTransformIdListFindByHref(), using the href
- * hash index built by xmlSecTransformIdsRegister() over
- * xmlSecTransformIdsGet() instead of scanning the list. */
-XMLSEC_EXPORT xmlSecTransformId xmlSecTransformIdsFindByHref    (const xmlChar* href,
-                                                                  xmlSecTransformUsage usage);
+
 XMLSEC_EXPORT xmlSecTransformId xmlSecTransformIdListFindByName (xmlSecPtrListPtr list,
                                                                  const xmlChar* name,
                                                                  xmlSecTransformUsage usage);
@@ -490,10 +486,23 @@ XMLSEC_EXPORT void              xmlSecTransformIdListDebugXmlDump(xmlSecPtrListP
  * XMLSec transform helpers
  *
  *****************************************************************************/
+XMLSEC_EXPORT void              xmlSecTransformBase64SetLineSize        (xmlSecTransformPtr transform,
+                                                                         xmlSecSize lineSize);
+
+XMLSEC_EXPORT int               xmlSecTransformInputURIOpen             (xmlSecTransformPtr transform,
+                                                                         const xmlChar* uri);
+XMLSEC_EXPORT int               xmlSecTransformInputURIClose            (xmlSecTransformPtr transform);
+
+XMLSEC_EXPORT xmlSecBufferPtr   xmlSecTransformMemBufGetBuffer          (xmlSecTransformPtr transform);
+XMLSEC_EXPORT void              xmlSecTransformMemBufMakeSecure         (xmlSecTransformPtr transform);
+
 XMLSEC_EXPORT int               xmlSecTransformXPointerSetExpr          (xmlSecTransformPtr transform,
                                                                          const xmlChar* expr,
                                                                          xmlSecNodeSetType nodeSetType,
                                                                          xmlNodePtr hereNode);
+
+XMLSEC_EXPORT XMLSEC_DEPRECATED int               xmlSecTransformVisa3DHackSetID        (xmlSecTransformPtr transform,
+                                                                                         const xmlChar* id);
 
 #ifdef __cplusplus
 }

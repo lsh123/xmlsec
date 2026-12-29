@@ -24,7 +24,6 @@
 #include <xmlsec/mscrypto/crypto.h>
 #include <xmlsec/mscrypto/x509.h>
 #include <xmlsec/private/dl.h>
-#include <xmlsec/private.h>
 
 #include "private.h"
 #include "../cast_helpers.h"

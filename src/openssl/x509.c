@@ -23,15 +23,17 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/xmltree.h>
+
 #include <xmlsec/openssl/crypto.h>
 #include <xmlsec/openssl/evp.h>
 #include <xmlsec/openssl/x509.h>
+
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/x509.h>
 #include <xmlsec/private/keydata.h>
-#include <xmlsec/private.h>
+#include <xmlsec/private/xmltree.h>
 
 #include <openssl/pem.h>
 

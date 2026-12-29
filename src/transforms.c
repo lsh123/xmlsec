@@ -57,12 +57,13 @@
 #include <xmlsec/io.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/errors.h>
+
+#include <xmlsec/private/base64.h>
 #include <xmlsec/private/buffer.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/transforms.h>
 #include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/base64.h>
-#include <xmlsec/private.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 #include "io_helpers.h"
@@ -617,9 +618,9 @@ xmlSecTransformGetStatus(xmlSecTransformPtr transform) {
  * @param transform the pointer to transform.
  * @return the transform flags, or 0 if @p transform is NULL.
  */
-uintptr_t
+unsigned int
 xmlSecTransformGetFlags(xmlSecTransformPtr transform) {
-    xmlSecAssert2(transform != NULL, (uintptr_t)0);
+    xmlSecAssert2(transform != NULL, 0);
 
     return(transform->flags);
 }
@@ -631,7 +632,7 @@ xmlSecTransformGetFlags(xmlSecTransformPtr transform) {
  * @return 0 on success or a negative value if an error occurs.
  */
 int
-xmlSecTransformSetFlags(xmlSecTransformPtr transform, uintptr_t flags) {
+xmlSecTransformSetFlags(xmlSecTransformPtr transform, unsigned int flags) {
     xmlSecAssert2(transform != NULL, -1);
 
     transform->flags = flags;

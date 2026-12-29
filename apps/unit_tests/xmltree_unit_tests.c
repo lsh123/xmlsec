@@ -18,6 +18,7 @@
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
 #include <xmlsec/xmltree.h>
+#include <xmlsec/private/xmltree.h>
 #include <xmlsec/strings.h>
 
 #define TEST_NS BAD_CAST "http://test.ns"
@@ -3616,6 +3617,272 @@ test_xmlSecAddIDsWithNs_other_ns_registers_nothing(void) {
 }
 
 /******************************************************************************
+ * xmlSecAddIDsWithNodeName
+ *****************************************************************************/
+static void
+test_xmlSecAddIDsWithNodeName_only_matching_element_name(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodePtr other;
+    xmlNodePtr nested;
+    xmlNsPtr ns;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNodeName: only elements with the given name register ids");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    other = xmlNewDocNode(doc, NULL, BAD_CAST "other", NULL);
+    nested = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    if((child == NULL) || (other == NULL) || (nested == NULL) ||
+       (xmlNewProp(root, BAD_CAST "Id", BAD_CAST "root-id") == NULL) ||
+       ((ns = xmlNewNs(child, TEST_NS, BAD_CAST "p")) == NULL) ||
+       (xmlNewNsProp(child, ns, BAD_CAST "Id", BAD_CAST "namespaced-attr-id") == NULL) ||
+       (xmlNewProp(other, BAD_CAST "Id", BAD_CAST "other-id") == NULL) ||
+       (xmlNewProp(nested, BAD_CAST "Id", BAD_CAST "nested-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL) ||
+       (xmlAddChild(root, other) == NULL) ||
+       (xmlAddChild(other, nested) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNodeName(doc, root, ids, BAD_CAST "child", NULL) != 0) {
+        testLog("Error: xmlSecAddIDsWithNodeName failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* matching elements register, even nested and with a namespaced attribute */
+    if((xmlGetID(doc, BAD_CAST "namespaced-attr-id") == NULL) ||
+       (xmlGetID(doc, BAD_CAST "nested-id") == NULL)) {
+        testLog("Error: an id of a matching element was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* elements with other names do not register */
+    if((xmlGetID(doc, BAD_CAST "root-id") != NULL) || (xmlGetID(doc, BAD_CAST "other-id") != NULL)) {
+        testLog("Error: an id of a non-matching element was registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecAddIDsWithNodeName_matching_ns_registers_only_qualified_elements(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodePtr plain;
+    xmlNodePtr other;
+    xmlNsPtr ns;
+    xmlNsPtr otherNs;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNodeName: a matching ns href registers qualified elements only");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    plain = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    other = xmlNewDocNode(doc, NULL, BAD_CAST "other", NULL);
+    if((child == NULL) || (plain == NULL) || (other == NULL) ||
+       ((ns = xmlNewNs(child, TEST_NS, BAD_CAST "p")) == NULL) ||
+       ((otherNs = xmlNewNs(other, TEST_NS, BAD_CAST "p")) == NULL) ||
+       (xmlNewProp(child, BAD_CAST "Id", BAD_CAST "prefixed-id") == NULL) ||
+       (xmlNewProp(plain, BAD_CAST "Id", BAD_CAST "plain-id") == NULL) ||
+       (xmlNewProp(other, BAD_CAST "Id", BAD_CAST "other-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL) ||
+       (xmlAddChild(root, plain) == NULL) ||
+       (xmlAddChild(root, other) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSetNs(child, ns);
+    xmlSetNs(other, otherNs);
+    if((child->ns == NULL) || (other->ns == NULL)) {
+        testLog("Error: failed to set the element namespaces\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNodeName(doc, root, ids, BAD_CAST "child", TEST_NS) != 0) {
+        testLog("Error: xmlSecAddIDsWithNodeName failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* only the element with both the name and the namespace registers */
+    if(xmlGetID(doc, BAD_CAST "prefixed-id") == NULL) {
+        testLog("Error: the qualified matching id was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if((xmlGetID(doc, BAD_CAST "plain-id") != NULL) || (xmlGetID(doc, BAD_CAST "other-id") != NULL)) {
+        testLog("Error: an id of an element with a mismatching name or namespace was registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecAddIDsWithNodeName_null_ns_registers_any_namespace(void) {
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr child;
+    xmlNodePtr plain;
+    xmlNodePtr other;
+    xmlNsPtr ns;
+    xmlNsPtr otherNs;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNodeName: a NULL ns href registers matching elements in any namespace");
+
+    doc = xmltreeTestCreateDoc(BAD_CAST "test", NULL);
+    if(doc == NULL) {
+        testLog("Error: failed to create doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    child = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    plain = xmlNewDocNode(doc, NULL, BAD_CAST "child", NULL);
+    other = xmlNewDocNode(doc, NULL, BAD_CAST "other", NULL);
+    if((child == NULL) || (plain == NULL) || (other == NULL) ||
+       ((ns = xmlNewNs(child, TEST_NS, BAD_CAST "p")) == NULL) ||
+       ((otherNs = xmlNewNs(other, TEST_NS, BAD_CAST "p")) == NULL) ||
+       (xmlNewProp(child, BAD_CAST "Id", BAD_CAST "prefixed-id") == NULL) ||
+       (xmlNewProp(plain, BAD_CAST "Id", BAD_CAST "plain-id") == NULL) ||
+       (xmlNewProp(other, BAD_CAST "Id", BAD_CAST "other-id") == NULL) ||
+       (xmlAddChild(root, child) == NULL) ||
+       (xmlAddChild(root, plain) == NULL) ||
+       (xmlAddChild(root, other) == NULL)) {
+        testLog("Error: failed to build the test tree\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSetNs(child, ns);
+    xmlSetNs(other, otherNs);
+    if((child->ns == NULL) || (other->ns == NULL)) {
+        testLog("Error: failed to set the element namespaces\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNodeName(doc, root, ids, BAD_CAST "child", NULL) != 0) {
+        testLog("Error: xmlSecAddIDsWithNodeName failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* qualified and unqualified matching elements both register */
+    if((xmlGetID(doc, BAD_CAST "prefixed-id") == NULL) || (xmlGetID(doc, BAD_CAST "plain-id") == NULL)) {
+        testLog("Error: an id of a matching element was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlGetID(doc, BAD_CAST "other-id") != NULL) {
+        testLog("Error: an id of a non-matching element was registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecAddIDsWithNodeName_empty_ns_registers_only_no_namespace_elements(void) {
+    static const char xml[] =
+        "<test>"
+        "<child Id=\"plain-id\"/>"
+        "<child xmlns=\"\" Id=\"empty-ns-id\"/>"
+        "<p:child xmlns:p=\"http://test.ns\" Id=\"prefixed-id\"/>"
+        "<other Id=\"other-id\"/>"
+        "</test>";
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    const xmlChar* ids[] = { BAD_CAST "Id", NULL };
+
+    testStart("xmlSecAddIDsWithNodeName: an empty ns href registers no-namespace elements only");
+
+    doc = xmlReadMemory(xml, (int)sizeof(xml) - 1, "test.xml", NULL, 0);
+    if(doc == NULL) {
+        testLog("Error: failed to parse the test doc\n");
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    if(root == NULL) {
+        testLog("Error: failed to get the root element\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    if(xmlSecAddIDsWithNodeName(doc, root, ids, BAD_CAST "child", BAD_CAST "") != 0) {
+        testLog("Error: xmlSecAddIDsWithNodeName failed\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* both plain and xmlns="" elements are in no namespace and register */
+    if((xmlGetID(doc, BAD_CAST "plain-id") == NULL) || (xmlGetID(doc, BAD_CAST "empty-ns-id") == NULL)) {
+        testLog("Error: an id of a no-namespace matching element was not registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    /* namespaced and differently named elements do not register */
+    if((xmlGetID(doc, BAD_CAST "prefixed-id") != NULL) || (xmlGetID(doc, BAD_CAST "other-id") != NULL)) {
+        testLog("Error: an id of a namespaced or differently named element was registered\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlFreeDoc(doc);
+    testFinishedSuccess();
+}
+
+/******************************************************************************
  * xmlSecReplaceContent / xmlSecReplaceContentAndReturn
  *****************************************************************************/
 /*
@@ -4911,6 +5178,13 @@ test_xmltree(void) {
     test_xmlSecAddIDsWithNs_null_ns_registers_only_unqualified_ids();
     test_xmlSecAddIDsWithNs_matching_ns_registers_only_qualified_ids();
     test_xmlSecAddIDsWithNs_other_ns_registers_nothing();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecAddIDsWithNodeName");
+    test_xmlSecAddIDsWithNodeName_only_matching_element_name();
+    test_xmlSecAddIDsWithNodeName_matching_ns_registers_only_qualified_elements();
+    test_xmlSecAddIDsWithNodeName_null_ns_registers_any_namespace();
+    test_xmlSecAddIDsWithNodeName_empty_ns_registers_only_no_namespace_elements();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecQName2Integer");

@@ -29,6 +29,7 @@
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/keydata.h>
+#include <xmlsec/private/xmltree.h>
 
 #include "cast_helpers.h"
 

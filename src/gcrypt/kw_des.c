@@ -24,7 +24,6 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/gcrypt/crypto.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private.h>
 
 #include "../kw_helpers.h"
 #include "../cast_helpers.h"

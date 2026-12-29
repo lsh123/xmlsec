@@ -26,6 +26,60 @@
 extern "C" {
 #endif /* __cplusplus */
 
+/**
+ * @defgroup xmlsec_core_helpers XML Security core library
+ * @ingroup xmlsec_core
+ * @brief Core types, library initialization, shutdown, configuration, and
+ * other helper functions and macros.
+ * @{
+ */
+
+/******************************************************************************
+ *
+ * Basic types to make ports to exotic platforms easier
+ *
+ *****************************************************************************/
+/**
+ * @brief Void pointer.
+ */
+typedef void*                                   xmlSecPtr;
+
+
+/**
+ * @brief The printf format specifier for size_t.
+ * @details The only reason we need this is that MinGW doesn't recognize "%zu"
+ * despite the fact that MSVC runtime supports it for 10+ years.
+ */
+#if defined(__MINGW64__)
+#define XMLSEC_SIZE_T_FMT                      "%llu"
+#elif defined(__MINGW32__)
+#define XMLSEC_SIZE_T_FMT                      "%lu"
+#else /* !defined(__MINGW64__) && !defined(__MINGW32__) */
+#define XMLSEC_SIZE_T_FMT                      "%zu"
+#endif /* defined(__MINGW64__) */
+
+/**
+ * @brief Size of something.
+ */
+typedef size_t                                  xmlSecSize;
+
+/**
+ * @brief The minimum value of #xmlSecSize (0).
+ */
+#define XMLSEC_SIZE_MIN                         ((xmlSecSize)0)
+/**
+ * @brief The maximum value of #xmlSecSize.
+ */
+#define XMLSEC_SIZE_MAX                         SIZE_MAX
+/**
+ * @brief The printf format specifier for #xmlSecSize.
+ */
+#define XMLSEC_SIZE_FMT                         XMLSEC_SIZE_T_FMT
+
+/**
+ * @brief One byte.
+ */
+typedef unsigned char                           xmlSecByte;
 
 /******************************************************************************
  *
@@ -106,96 +160,6 @@ typedef struct _xmlSecDSigCtx           *xmlSecDSigCtxPtr;
 typedef struct _xmlSecEncCtx            *xmlSecEncCtxPtr;
 #endif /* XMLSEC_NO_XMLENC */
 
-/**
- * @defgroup xmlsec_core_helpers XML Security Init/Shutdown
- * @ingroup xmlsec_core
- * @brief Library initialization, shutdown, configuration, and other helper functions and macros.
- * @{
- */
-
-/**
- * @brief Marks a function as deprecated.
- */
-#if !defined(XMLSEC_DEPRECATED)
-#  if !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO)
-#    if defined(__GNUC__) || defined(__clang__)
-#      define XMLSEC_DEPRECATED __attribute__((deprecated))
-#    elif defined(_MSC_VER)
-#      define XMLSEC_DEPRECATED __declspec(deprecated)
-#    else /* !defined(__GNUC__) && !defined(__clang__) && !defined(_MSC_VER) */
-/* No deprecation attribute is available for this compiler; XMLSEC_DEPRECATED is a no-op. */
-#      define XMLSEC_DEPRECATED
-#    endif /* defined(__GNUC__) || defined(__clang__) */
-#  else  /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
-#    define XMLSEC_DEPRECATED
-#  endif /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
-#endif /* !defined(XMLSEC_DEPRECATED) */
-
-/**
- * @brief Marks a struct member as deprecated. Not supported on MSVC because
- * it requires the attribute BEFORE the member declaration, which is not compatible
- * with the current usage.
- */
-#ifndef XMLSEC_DEPRECATED_MEMBER
-#  if !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO)
-#   if (__GNUC__ * 100 + __GNUC_MINOR__) >= 301
-#     define XMLSEC_DEPRECATED_MEMBER __attribute__((deprecated))
-#   elif defined(__clang__)
-#     define XMLSEC_DEPRECATED_MEMBER __attribute__((deprecated))
-#   else /* !GNUC && !CLANG*/
-#     define XMLSEC_DEPRECATED_MEMBER
-#   endif /* !GNUC && !CLANG */
-#  else  /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
-#   define XMLSEC_DEPRECATED_MEMBER
-#  endif /* !defined(IN_XMLSEC) && !defined(IN_XMLSEC_CRYPTO) */
-#endif /* XMLSEC_DEPRECATED_MEMBER */
-
-/******************************************************************************
- *
- * Basic types to make ports to exotic platforms easier
- *
- *****************************************************************************/
-/**
- * @brief Void pointer.
- */
-typedef void*                                   xmlSecPtr;
-
-
-/**
- * @brief The printf format specifier for size_t.
- * @details The only reason we need this is that MinGW doesn't recognize "%zu"
- * despite the fact that MSVC runtime supports it for 10+ years.
- */
-#if defined(__MINGW64__)
-#define XMLSEC_SIZE_T_FMT                      "%llu"
-#elif defined(__MINGW32__)
-#define XMLSEC_SIZE_T_FMT                      "%lu"
-#else /* !defined(__MINGW64__) && !defined(__MINGW32__) */
-#define XMLSEC_SIZE_T_FMT                      "%zu"
-#endif /* defined(__MINGW64__) */
-
-/**
- * @brief Size of something.
- */
-typedef size_t                                  xmlSecSize;
-
-/**
- * @brief The minimum value of #xmlSecSize (0).
- */
-#define XMLSEC_SIZE_MIN                         ((xmlSecSize)0)
-/**
- * @brief The maximum value of #xmlSecSize.
- */
-#define XMLSEC_SIZE_MAX                         SIZE_MAX
-/**
- * @brief The printf format specifier for #xmlSecSize.
- */
-#define XMLSEC_SIZE_FMT                         XMLSEC_SIZE_T_FMT
-
-/**
- * @brief One byte.
- */
-typedef unsigned char                           xmlSecByte;
 
 /******************************************************************************
  *
@@ -221,6 +185,9 @@ XMLSEC_EXPORT xmlSecSize                        xmlSecAllocModeGrowSize     (xml
                                                                              xmlSecSize size,
                                                                              xmlSecSize minDelta,
                                                                              xmlSecSize maxDelta);
+
+
+
 /******************************************************************************
  *
  * Init/ shutdown / config
@@ -234,17 +201,7 @@ XMLSEC_EXPORT const xmlChar *                   xmlSecGetDefaultCrypto      (voi
 XMLSEC_EXPORT int                               xmlSecCryptoDLLoadLibrary   (const xmlChar* crypto);
 #endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
 
-XMLSEC_EXPORT void                              xmlSecSetExternalEntityLoader
-                                                                            (xmlExternalEntityLoader entityLoader);
-
-/******************************************************************************
- *
- * Base64 helpers
- *
- *****************************************************************************/
-
-XMLSEC_EXPORT int               xmlSecBase64GetDefaultLineSize              (void);
-XMLSEC_EXPORT void              xmlSecBase64SetDefaultLineSize              (int columns);
+XMLSEC_EXPORT void                              xmlSecSetExternalEntityLoader (xmlExternalEntityLoader entityLoader);
 
 
 /******************************************************************************

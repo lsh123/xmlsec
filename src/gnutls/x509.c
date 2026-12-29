@@ -32,7 +32,6 @@
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/x509.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #include "private.h"

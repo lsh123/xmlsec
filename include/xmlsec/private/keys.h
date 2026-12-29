@@ -62,8 +62,13 @@ typedef struct _xmlSecKey {
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyGenerateByName (const xmlChar* name,
                                                          xmlSecSize sizeBits,
                                                          xmlSecKeyDataType type);
-
-
+XMLSEC_EXPORT int               xmlSecKeyMatch          (xmlSecKeyPtr key,
+                                                         const xmlChar* name,
+                                                         xmlSecKeyReqPtr keyReq);
+XMLSEC_EXPORT int               xmlSecKeyCheckAndSetValue
+                                                        (xmlSecKeyPtr key,
+                                                         xmlSecKeyDataPtr value,
+                                                         xmlSecKeyReqPtr keyReq);
 /**
  * @brief Macro. Returns 1 if @p key is valid.
  * @details Macro. Returns 1 if @p key is not NULL, @p key->value is not NULL

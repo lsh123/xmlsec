@@ -21,11 +21,13 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private/nodeset.h>
-#include <xmlsec/private/list.h>
+
 #include <xmlsec/private/hashset.h>
 #include <xmlsec/private/hashmap.h>
-#include <xmlsec/private.h>
+#include <xmlsec/private/list.h>
+#include <xmlsec/private/nodeset.h>
+#include <xmlsec/private/xmltree.h>
+
 
 #include "cast_helpers.h"
 

@@ -62,7 +62,6 @@ RECURSIVE              = YES
 # (see doxygen_filter.py) to keep private headers out of the include lists.
 EXCLUDE_PATTERNS       = */src/*.h \
                          */src/*/*.h \
-                         */include/xmlsec/private.h \
                          */include/xmlsec/private/*
 INPUT_FILTER           = python3 @abs_top_srcdir@/docs/xml/api/doxygen_filter.py
 # Also apply the filter when generating source listings, so dropped

@@ -27,7 +27,6 @@
 #include <xmlsec/gnutls/x509.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/base64.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #include "private.h"

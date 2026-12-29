@@ -21,11 +21,12 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/errors.h>
+
+#include <xmlsec/private/dl.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private.h>
-#include <xmlsec/private/dl.h>
+#include <xmlsec/private/xmltree.h>
 
 #ifndef XMLSEC_NO_CRYPTO_DYNAMIC_LOADING
 

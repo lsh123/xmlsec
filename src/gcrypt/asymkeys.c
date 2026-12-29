@@ -22,7 +22,6 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/gcrypt/crypto.h>
 #include <xmlsec/private/base64.h>
-#include <xmlsec/private.h>
 #include <xmlsec/private/keydata.h>
 
 #include "../cast_helpers.h"

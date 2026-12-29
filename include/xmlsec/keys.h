@@ -102,7 +102,6 @@ XMLSEC_EXPORT void              xmlSecKeyReqDestroy    (xmlSecKeyReqPtr keyReq);
 XMLSEC_EXPORT void              xmlSecKeyReqReset      (xmlSecKeyReqPtr keyReq);
 XMLSEC_EXPORT int               xmlSecKeyReqCopy       (xmlSecKeyReqPtr dst,
                                                         xmlSecKeyReqPtr src);
-
 /* field accessors (the xmlSecKeyReq struct itself is defined in the private header) */
 XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyReqGetKeyId         (xmlSecKeyReqPtr keyReq);
 XMLSEC_EXPORT int               xmlSecKeyReqSetKeyId         (xmlSecKeyReqPtr keyReq,
@@ -117,14 +116,17 @@ XMLSEC_EXPORT xmlSecSize        xmlSecKeyReqGetKeyBitsSize   (xmlSecKeyReqPtr ke
 XMLSEC_EXPORT int               xmlSecKeyReqSetKeyBitsSize   (xmlSecKeyReqPtr keyReq,
                                                               xmlSecSize keyBitsSize);
 
-XMLSEC_EXPORT int               xmlSecKeyReqMatchKey   (xmlSecKeyReqPtr keyReq,
-                                                        xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeyReqMatchKeyValue(xmlSecKeyReqPtr keyReq,
-                                                         xmlSecKeyDataPtr value);
-XMLSEC_EXPORT void              xmlSecKeyReqDebugDump   (xmlSecKeyReqPtr keyReq,
-                                                         FILE* output);
-XMLSEC_EXPORT void              xmlSecKeyReqDebugXmlDump(xmlSecKeyReqPtr keyReq,
-                                                         FILE* output);
+/* key matching */
+XMLSEC_EXPORT int               xmlSecKeyReqMatchKey        (xmlSecKeyReqPtr keyReq,
+                                                             xmlSecKeyPtr key);
+XMLSEC_EXPORT int               xmlSecKeyReqMatchKeyValue   (xmlSecKeyReqPtr keyReq,
+                                                             xmlSecKeyDataPtr value);
+
+/* debugging */
+XMLSEC_EXPORT void              xmlSecKeyReqDebugDump       (xmlSecKeyReqPtr keyReq,
+                                                             FILE* output);
+XMLSEC_EXPORT void              xmlSecKeyReqDebugXmlDump    (xmlSecKeyReqPtr keyReq,
+                                                             FILE* output);
 
 /******************************************************************************
  *
@@ -140,43 +142,11 @@ XMLSEC_EXPORT int               xmlSecKeyCopy           (xmlSecKeyPtr keyDst,
                                                          xmlSecKeyPtr keySrc);
 XMLSEC_EXPORT int               xmlSecKeySwap           (xmlSecKeyPtr key1,
                                                          xmlSecKeyPtr key2);
+
+/* generating / reading the key */
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyGenerate       (xmlSecKeyDataId dataId,
                                                          xmlSecSize sizeBits,
                                                          xmlSecKeyDataType type);
-XMLSEC_EXPORT const xmlChar*    xmlSecKeyGetName        (xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeySetName        (xmlSecKeyPtr key,
-                                                         const xmlChar* name);
-XMLSEC_EXPORT int               xmlSecKeySetNameEx      (xmlSecKeyPtr key,
-                                                         const xmlChar* name,
-                                                         xmlSecSize nameSize);
-XMLSEC_EXPORT xmlSecKeyDataType xmlSecKeyGetType        (xmlSecKeyPtr key);
-
-/* field accessors (the xmlSecKey struct itself is defined in the private header) */
-XMLSEC_EXPORT xmlSecKeyUsage    xmlSecKeyGetUsage           (xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeySetUsage           (xmlSecKeyPtr key,
-                                                             xmlSecKeyUsage usage);
-XMLSEC_EXPORT time_t            xmlSecKeyGetNotValidBefore  (xmlSecKeyPtr key);
-XMLSEC_EXPORT time_t            xmlSecKeyGetNotValidAfter   (xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeySetNotValidBeforeAfter
-                                                             (xmlSecKeyPtr key,
-                                                              time_t notValidBefore,
-                                                              time_t notValidAfter);
-
-XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyGetValue       (xmlSecKeyPtr key);
-XMLSEC_EXPORT int               xmlSecKeySetValue       (xmlSecKeyPtr key,
-                                                         xmlSecKeyDataPtr value);
-XMLSEC_EXPORT int               xmlSecKeyCheckAndSetValue
-                                                        (xmlSecKeyPtr key,
-                                                         xmlSecKeyDataPtr value,
-                                                         xmlSecKeyReqPtr keyReq);
-
-XMLSEC_EXPORT xmlSecSize        xmlSecKeyGetSize        (xmlSecKeyPtr key);
-
-
-XMLSEC_EXPORT int               xmlSecKeyMatch          (xmlSecKeyPtr key,
-                                                         const xmlChar* name,
-                                                         xmlSecKeyReqPtr keyReq);
-
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyReadBuffer     (xmlSecKeyDataId dataId,
                                                          xmlSecBufferPtr buffer);
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyReadBinaryFile (xmlSecKeyDataId dataId,
@@ -184,7 +154,36 @@ XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyReadBinaryFile (xmlSecKeyDataId dataId,
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyReadMemory     (xmlSecKeyDataId dataId,
                                                          const xmlSecByte* data,
                                                          xmlSecSize dataSize);
+/* key name */
+XMLSEC_EXPORT const xmlChar*    xmlSecKeyGetName        (xmlSecKeyPtr key);
+XMLSEC_EXPORT int               xmlSecKeySetName        (xmlSecKeyPtr key,
+                                                         const xmlChar* name);
+XMLSEC_EXPORT int               xmlSecKeySetNameEx      (xmlSecKeyPtr key,
+                                                         const xmlChar* name,
+                                                         xmlSecSize nameSize);
+/* key value */
+XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyGetValue       (xmlSecKeyPtr key);
+XMLSEC_EXPORT int               xmlSecKeySetValue       (xmlSecKeyPtr key,
+                                                         xmlSecKeyDataPtr value);
 
+/* key type and size (read only) */
+XMLSEC_EXPORT xmlSecKeyDataType xmlSecKeyGetType        (xmlSecKeyPtr key);
+XMLSEC_EXPORT xmlSecSize        xmlSecKeyGetSize        (xmlSecKeyPtr key);
+
+/* field accessors */
+XMLSEC_EXPORT xmlSecKeyUsage    xmlSecKeyGetUsage       (xmlSecKeyPtr key);
+XMLSEC_EXPORT int               xmlSecKeySetUsage       (xmlSecKeyPtr key,
+                                                         xmlSecKeyUsage usage);
+XMLSEC_EXPORT time_t            xmlSecKeyGetNotValidBefore
+                                                        (xmlSecKeyPtr key);
+XMLSEC_EXPORT time_t            xmlSecKeyGetNotValidAfter
+                                                        (xmlSecKeyPtr key);
+XMLSEC_EXPORT int               xmlSecKeySetNotValidBeforeAfter
+                                                        (xmlSecKeyPtr key,
+                                                         time_t notValidBefore,
+                                                         time_t notValidAfter);
+
+/* data attached to the key (e.g. X509 certificates) */
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataListGet    (xmlSecKeyPtr key,
                                                          xmlSecKeyDataId dataId);
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataListEnsure (xmlSecKeyPtr key,
@@ -195,6 +194,7 @@ XMLSEC_EXPORT xmlSecSize        xmlSecKeyDataListGetSize(xmlSecKeyPtr key);
 XMLSEC_EXPORT xmlSecKeyDataPtr  xmlSecKeyDataListGetAt  (xmlSecKeyPtr key,
                                                          xmlSecSize pos);
 
+/* debugging */
 XMLSEC_EXPORT void              xmlSecKeyDebugDump      (xmlSecKeyPtr key,
                                                          FILE* output);
 XMLSEC_EXPORT void              xmlSecKeyDebugXmlDump   (xmlSecKeyPtr key,

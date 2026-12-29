@@ -19,7 +19,6 @@
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/private.h>
 
 #define XMLSEC_ERRORS_BUFFER_SIZE       1024
 

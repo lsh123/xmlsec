@@ -6,15 +6,15 @@
  * Copyright (C) 2018-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  * Copyright (C) 2018 Miklos Vajna. All Rights Reserved.
  */
-#ifndef XMLSEC_MSCNG_CERTKEYS_H
-#define XMLSEC_MSCNG_CERTKEYS_H
+#ifndef XMLSEC_MSCNG_PRIVATE_CERTKEYS_H
+#define XMLSEC_MSCNG_PRIVATE_CERTKEYS_H
 
-/**
- * @defgroup xmlsec_mscng_certkeys MSCng Certificate Keys
- * @ingroup xmlsec_mscng
- * @brief Certificate-based key handling for the MSCng back-end.
- * @{
- */
+/* Private file warning */
+#ifndef XMLSEC_ALLOW_PRIVATE_HEADERS
+#ifndef XMLSEC_PRIVATE
+#pragma message("This file contains private xmlsec definitions and should not be used outside xmlsec or xmlsec-mscng libraries. The API in this file is unstable and subject to change without notice.")
+#endif /* XMLSEC_PRIVATE */
+#endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
@@ -48,6 +48,4 @@ XMLSEC_CRYPTO_EXPORT NCRYPT_KEY_HANDLE  xmlSecMSCngKeyDataGetPrivkey    (xmlSecK
 }
 #endif /* __cplusplus */
 
-/** @} */ /* xmlsec_mscng_certkeys */
-
-#endif /* XMLSEC_MSCNG_CERTKEYS_H */
+#endif /* XMLSEC_MSCNG_PRIVATE_CERTKEYS_H */

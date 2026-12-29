@@ -5,10 +5,7 @@
  *
  * Copyright (C) 2018-2026 Aleksey Sanin <aleksey@aleksey.com>. All Rights Reserved.
  */
-/**
- * @addtogroup xmlsec_mscng_certkeys
- * @brief ML-DSA (FIPS 204) key support functions for Microsoft Cryptography API: Next Generation (CNG).
- */
+
 #include "globals.h"
 
 #include <string.h>
@@ -17,7 +14,7 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/buffer.h>
-#include <xmlsec/mscng/certkeys.h>
+#include <xmlsec/mscng/private/certkeys.h>
 #include <xmlsec/mscng/crypto.h>
 
 #include "../cast_helpers.h"

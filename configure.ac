@@ -3114,6 +3114,7 @@ fi
 if test "z$XMLSEC_NO_MSCNG" != "z1" ; then
 AC_CONFIG_FILES([
     include/xmlsec/mscng/Makefile
+    include/xmlsec/mscng/private/Makefile
     src/mscng/Makefile
 ])
 fi

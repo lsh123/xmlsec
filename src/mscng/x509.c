@@ -23,9 +23,11 @@
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/xmltree.h>
 
-#include <xmlsec/mscng/certkeys.h>
 #include <xmlsec/mscng/crypto.h>
 #include <xmlsec/mscng/x509.h>
+
+#include <xmlsec/mscng/private/certkeys.h>
+#include <xmlsec/mscng/private/crypto.h>
 
 #include <xmlsec/private/base64.h>
 #include <xmlsec/private/bn.h>

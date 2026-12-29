@@ -15,12 +15,10 @@
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/private/keydata.h>
 #include <xmlsec/keyinfo.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
+#include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
 #include <xmlsec/private/x509.h>
 
@@ -99,7 +97,7 @@ xmlSecTestKeyDataGetMarker(xmlSecKeyPtr key) {
         return(-1);
     }
     data = xmlSecKeyGetValue(key);
-    if(data->id != xmlSecTestKeyDataId) {
+    if(xmlSecKeyDataGetId(data) != xmlSecTestKeyDataId) {
         return(-1);
     }
     return(((xmlSecTestKeyData*)data)->marker);
@@ -148,21 +146,88 @@ testMakeKey(const char* name, int marker) {
 static xmlSecKeyInfoCtxPtr
 testInitKeyInfoCtx(xmlSecKeysMngrPtr keysMngr) {
     xmlSecKeyInfoCtxPtr keyInfoCtx;
+    xmlSecKeyReqPtr keyReq;
 
     keyInfoCtx = xmlSecKeyInfoCtxCreate(keysMngr);
     if(keyInfoCtx == NULL) {
         return(NULL);
     }
-    keyInfoCtx->keyReq.keyId     = xmlSecKeyDataIdUnknown;
-    keyInfoCtx->keyReq.keyType   = xmlSecKeyDataTypeUnknown;
-    keyInfoCtx->keyReq.keyUsage  = xmlSecKeyUsageAny;
-    keyInfoCtx->keyReq.keyBitsSize = 0;
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+    (void)xmlSecKeyReqSetKeyId(keyReq, xmlSecKeyDataIdUnknown);
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeUnknown);
+    (void)xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageAny);
+    (void)xmlSecKeyReqSetKeyBitsSize(keyReq, 0);
     return(keyInfoCtx);
 }
 
 static xmlSecKeyStorePtr
 testCreateSimpleKeysStore(void) {
     return(xmlSecKeyStoreCreate(xmlSecSimpleKeysStoreId));
+}
+
+/* A minimal test-only key data store klass, so the store accessors can be
+ * exercised without a crypto backend. */
+static xmlSecKeyDataStoreKlass xmlSecTestKeyDataStoreKlass = {
+    sizeof(xmlSecKeyDataStoreKlass),
+    sizeof(xmlSecKeyDataStore),
+
+    /* data */
+    BAD_CAST "test-key-data-store",       /* const xmlChar* name; */
+
+    /* constructors/destructor */
+    NULL,                                 /* xmlSecKeyDataStoreInitializeMethod initialize; */
+    NULL,                                 /* xmlSecKeyDataStoreFinalizeMethod finalize; */
+
+    /* reserved for the future */
+    NULL,                                 /* void* reserved0; */
+    NULL,                                 /* void* reserved1; */
+};
+#define xmlSecTestKeyDataStoreId  (&xmlSecTestKeyDataStoreKlass)
+
+static void
+test_Stores_accessors(void) {
+    xmlSecKeyStorePtr keyStore;
+    xmlSecKeyDataStorePtr dataStore;
+
+    testStart("xmlSecKeyStore/xmlSecKeyDataStore GetId/IdGetName accessors");
+
+    keyStore = testCreateSimpleKeysStore();
+    dataStore = xmlSecKeyDataStoreCreate(xmlSecTestKeyDataStoreId);
+    if((keyStore == NULL) || (dataStore == NULL)) {
+        testLog("Error: failed to create a test store\n");
+        if(keyStore != NULL) { xmlSecKeyStoreDestroy(keyStore); }
+        if(dataStore != NULL) { xmlSecKeyDataStoreDestroy(dataStore); }
+        testFinishedFailure();
+        return;
+    }
+
+    if((xmlSecKeyStoreGetId(keyStore) != xmlSecSimpleKeysStoreId) ||
+       (xmlStrcmp(xmlSecKeyStoreIdGetName(xmlSecKeyStoreGetId(keyStore)), BAD_CAST "simple-keys-store") != 0) ||
+       (xmlStrcmp(xmlSecKeyStoreIdGetName(xmlSecSimpleKeysStoreId), BAD_CAST "simple-keys-store") != 0) ||
+       (xmlSecKeyDataStoreGetId(dataStore) != xmlSecTestKeyDataStoreId) ||
+       (xmlStrcmp(xmlSecKeyDataStoreIdGetName(xmlSecKeyDataStoreGetId(dataStore)), BAD_CAST "test-key-data-store") != 0) ||
+       (xmlStrcmp(xmlSecKeyDataStoreIdGetName(xmlSecTestKeyDataStoreId), BAD_CAST "test-key-data-store") != 0)) {
+        testLog("Error: a store GetId/IdGetName accessor did not return the store klass\n");
+        xmlSecKeyStoreDestroy(keyStore);
+        xmlSecKeyDataStoreDestroy(dataStore);
+        testFinishedFailure();
+        return;
+    }
+
+    if((xmlSecKeyStoreGetId(NULL) != xmlSecKeyStoreIdUnknown) ||
+       (xmlSecKeyStoreIdGetName(xmlSecKeyStoreIdUnknown) != NULL) ||
+       (xmlSecKeyDataStoreGetId(NULL) != xmlSecKeyDataStoreIdUnknown) ||
+       (xmlSecKeyDataStoreIdGetName(xmlSecKeyDataStoreIdUnknown) != NULL)) {
+        testLog("Error: the store accessors should handle NULL / unknown klasses\n");
+        xmlSecKeyStoreDestroy(keyStore);
+        xmlSecKeyDataStoreDestroy(dataStore);
+        testFinishedFailure();
+        return;
+    }
+
+    xmlSecKeyStoreDestroy(keyStore);
+    xmlSecKeyDataStoreDestroy(dataStore);
+    testFinishedSuccess();
 }
 
 static xmlSecSize
@@ -694,6 +759,7 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     xmlSecKeyPtr key;
     xmlSecKeyPtr found;
     xmlSecKeyInfoCtxPtr keyInfoCtx;
+    xmlSecKeyReqPtr keyReq;
 
     testStart("SimpleKeysStoreFindKey: a named hit is still filtered by key requirements");
 
@@ -723,8 +789,10 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
         return;
     }
 
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+
     /* the test key data is symmetric, so a public-key request must miss */
-    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypePublic;
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypePublic);
     if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx) != NULL) {
         testLog("Error: a public-key request matched a symmetric key\n");
         xmlSecKeyInfoCtxDestroy(keyInfoCtx);
@@ -734,8 +802,8 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
     }
 
     /* a request for a different key data klass must miss as well */
-    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypeUnknown;
-    keyInfoCtx->keyReq.keyId = xmlSecKeyDataNameId;
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeUnknown);
+    (void)xmlSecKeyReqSetKeyId(keyReq, xmlSecKeyDataNameId);
     if(xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx) != NULL) {
         testLog("Error: a KeyName request matched a test key\n");
         xmlSecKeyInfoCtxDestroy(keyInfoCtx);
@@ -744,7 +812,7 @@ test_SimpleKeysStoreFindKey_byName_respectsKeyRequirements(void) {
         return;
     }
 
-    keyInfoCtx->keyReq.keyId = xmlSecTestKeyDataId;
+    (void)xmlSecKeyReqSetKeyId(keyReq, xmlSecTestKeyDataId);
     found = xmlSecKeyStoreFindKey(store, BAD_CAST "sym", keyInfoCtx);
     if((found == NULL) || (xmlSecTestKeyDataGetMarker(found) != 5)) {
         testLog("Error: a matching request did not find the key\n");
@@ -1183,6 +1251,7 @@ test_keysmngr(void) {
 
     testGroupStart("simple keys store");
 
+    test_Stores_accessors();
     test_SimpleKeysStoreAdoptKey_namedKey();
     test_SimpleKeysStoreAdoptKey_duplicateNameRejected();
     test_SimpleKeysStoreAdoptKey_unnamedKeysMayRepeat();

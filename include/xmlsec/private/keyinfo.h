@@ -40,10 +40,9 @@ extern "C" {
 typedef struct _xmlSecKeyInfoCtx {
     void*                               userData;  /**< the pointer to user data (xmlsec and xmlsec-crypto never touch this). */
     unsigned int                        flags;  /**< the bit mask for flags that control processing. */
-    unsigned int                        flags2;  /**< reserved for future. */
     xmlSecKeysMngrPtr                   keysMngr;  /**< the pointer to current keys manager. */
     xmlSecKeyInfoMode                   mode;  /**< do we read or write <dsig:KeyInfo /> element. */
-    xmlSecEnabledKeyData            enabledKeyData;  /**< the enabled #xmlSecKeyDataId klasses with their href and node lookup indexes (if empty then all data ids are enabled). */
+    xmlSecEnabledKeyData                enabledKeyData;  /**< the enabled #xmlSecKeyDataId klasses with their href and node lookup indexes (if empty then all data ids are enabled). */
     int                                 base64LineSize;  /**< the maximum column size for base64 encoding. */
     xmlSecSize                          maxKeyInfoChildren;  /**< the max number of child elements of the <dsig:KeyInfo /> element processed when reading; the remaining child elements are ignored and the #XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
 

@@ -17,6 +17,16 @@
 #include <xmlsec/errors.h>
 #include <xmlsec/private/hashmap.h>
 
+/**
+ * @brief One key/value pair stored in a hash map slot.
+ * @details A slot with @p key set to NULL is empty. The map does not
+ * own the key or the value and never frees them.
+ */
+typedef struct _xmlSecPtrHashMapEntry {
+    xmlSecPtr                  key;  /**< the key, or NULL for an empty slot. */
+    xmlSecPtr                  value;  /**< the value associated with @p key. */
+} xmlSecPtrHashMapEntry;
+
 
 /**
  * @brief Hashes a pointer for the hash map.

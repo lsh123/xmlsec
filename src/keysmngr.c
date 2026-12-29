@@ -324,7 +324,7 @@ xmlSecKeyStoreCreate(xmlSecKeyStoreId id) {
     store = (xmlSecKeyStorePtr)xmlMalloc(id->objSize);
     if(store == NULL) {
         xmlSecMallocError(id->objSize,
-                          xmlSecKeyStoreKlassGetName(id));
+                          xmlSecKeyStoreIdGetName(id));
         return(NULL);
     }
     memset(store, 0, id->objSize);
@@ -334,7 +334,7 @@ xmlSecKeyStoreCreate(xmlSecKeyStoreId id) {
         ret = (id->initialize)(store);
         if(ret < 0) {
             xmlSecInternalError("id->initialize",
-                                xmlSecKeyStoreKlassGetName(id));
+                                xmlSecKeyStoreIdGetName(id));
             xmlSecKeyStoreDestroy(store);
             return(NULL);
         }
@@ -364,6 +364,30 @@ xmlSecKeyStoreDestroy(xmlSecKeyStorePtr store) {
     }
     xmlSecMemCleanse(store, objSize);
     xmlFree(store);
+}
+
+/**
+ * @brief Gets the id (klass) of a keys store.
+ * @param store the pointer to keys store.
+ * @return the keys store id, or #xmlSecKeyStoreIdUnknown if @p store is NULL.
+ */
+xmlSecKeyStoreId
+xmlSecKeyStoreGetId(xmlSecKeyStorePtr store) {
+    xmlSecAssert2(store != NULL, xmlSecKeyStoreIdUnknown);
+
+    return(store->id);
+}
+
+/**
+ * @brief Gets the name of a keys store klass.
+ * @param klass the keys store klass.
+ * @return the keys store klass name, or NULL if @p klass is
+ * #xmlSecKeyStoreIdUnknown. The returned string is owned by the klass
+ * and must not be modified or freed.
+ */
+const xmlChar*
+xmlSecKeyStoreIdGetName(xmlSecKeyStoreId klass) {
+    return((klass != NULL) ? klass->name : NULL);
 }
 
 /**

@@ -131,21 +131,17 @@ XMLSEC_EXPORT int                   xmlSecPtrHashMapSetAllocMode      (xmlSecPtr
 #define XMLSEC_PTR_HASH_MAP_GROW_MAX_SIZE_DELTA           (1*1024*1024)
 #endif /* XMLSEC_PTR_HASH_MAP_GROW_MAX_SIZE_DELTA */
 
+
 /**
- * @brief One key/value pair stored in a hash map slot.
- * @details A slot with @p key set to NULL is empty. The map does not
- * own the key or the value and never frees them.
+ * Forward declaration for key/value storage.
  */
-typedef struct _xmlSecPtrHashMapEntry {
-    xmlSecPtr                  key;  /**< the key, or NULL for an empty slot. */
-    xmlSecPtr                  value;  /**< the value associated with @p key. */
-} xmlSecPtrHashMapEntry;
+typedef struct _xmlSecPtrHashMapEntry * xmlSecPtrHashMapEntryPtr;
 
 /**
  * @brief The pointer hash map.
  */
 typedef struct _xmlSecPtrHashMap {
-    xmlSecPtrHashMapEntry*     entries;  /**< the hash table slots; entries[pos].key == NULL marks an empty slot. */
+    xmlSecPtrHashMapEntryPtr   entries;  /**< the hash table slots; entries[pos].key == NULL marks an empty slot. */
     xmlSecSize                 size;  /**< the number of slots in @p entries (or 0). */
     xmlSecSize                 count; /**< the number of occupied slots (key/value pairs) in @p entries. */
     xmlSecAllocMode            allocMode;  /**< the memory allocation mode (the table growth factor), the project-wide default (see xmlSecAllocModeSetDefault()). */

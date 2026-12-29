@@ -458,7 +458,7 @@ test_buffer_set_get_data(void) {
         goto done;
     }
     /* old data beyond the new size must be wiped */
-    if((buf->maxSize > sizeof(data2)) && (buf->data[sizeof(data2)] != 0)) {
+    if((xmlSecBufferGetMaxSize(buf) > sizeof(data2)) && (xmlSecBufferGetData(buf)[sizeof(data2)] != 0)) {
         testLog("Error: old data is not wiped after SetData(data2)\n");
         goto done;
     }
@@ -653,8 +653,8 @@ test_buffer_swap(void) {
 
     /* give the buffers different alloc modes and flags so the swap of
      * the allocMode and flags fields can be verified */
-    buf1->allocMode = xmlSecAllocModeExact;
-    buf2->allocMode = xmlSecAllocModeDouble;
+    (void)xmlSecBufferSetAllocMode(buf1, xmlSecAllocModeExact);
+    (void)xmlSecBufferSetAllocMode(buf2, xmlSecAllocModeDouble);
     xmlSecBufferMakeSecure(buf2);
 
     ret = xmlSecBufferSetData(buf1, data1, sizeof(data1));
@@ -708,7 +708,7 @@ test_buffer_swap(void) {
             xmlSecBufferGetMaxSize(buf1), max2);
         goto done;
     }
-    if(buf1->allocMode != xmlSecAllocModeDouble) {
+    if(xmlSecBufferGetAllocMode(buf1) != xmlSecAllocModeDouble) {
         testLog("Error: buf1 allocation mode not swapped after xmlSecBufferSwap\n");
         goto done;
     }
@@ -732,7 +732,7 @@ test_buffer_swap(void) {
             xmlSecBufferGetMaxSize(buf2), max1);
         goto done;
     }
-    if(buf2->allocMode != xmlSecAllocModeExact) {
+    if(xmlSecBufferGetAllocMode(buf2) != xmlSecAllocModeExact) {
         testLog("Error: buf2 allocation mode not swapped after xmlSecBufferSwap\n");
         goto done;
     }

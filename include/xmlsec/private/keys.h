@@ -37,9 +37,6 @@ typedef struct _xmlSecKeyReq {
     xmlSecKeyDataType           keyType;  /**< the desired key type. */
     xmlSecKeyUsage              keyUsage;  /**< the desired key usage. */
     xmlSecSize                  keyBitsSize;  /**< the desired key size (in bits!). */
-
-    void*                       reserved1;  /**< reserved for the future. */
-    void*                       reserved2;  /**< reserved for the future. */
 } xmlSecKeyReq;
 
 XMLSEC_EXPORT int       xmlSecKeyReqInitialize                  (xmlSecKeyReqPtr keyReq);
@@ -62,9 +59,6 @@ typedef struct _xmlSecKey {
     time_t                              notValidAfter;  /**< the end of the key validity interval. */
 } xmlSecKey;
 
-XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyGenerate       (xmlSecKeyDataId dataId,
-                                                         xmlSecSize sizeBits,
-                                                         xmlSecKeyDataType type);
 XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyGenerateByName (const xmlChar* name,
                                                          xmlSecSize sizeBits,
                                                          xmlSecKeyDataType type);

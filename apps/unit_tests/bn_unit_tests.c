@@ -19,7 +19,6 @@
 #include <xmlsec/private.h>
 
 #include <xmlsec/private/bn.h>
-#include <xmlsec/private/buffer.h>
 
 /******************************************************************************
  * helpers

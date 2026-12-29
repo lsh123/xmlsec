@@ -171,21 +171,21 @@ xmlSecMSCngKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key
 
     ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* no children are expected */
     cur = xmlSecGetNextElementNode(node->children);
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* read base64 node content */
     ret = xmlSecBufferBase64NodeContentRead(&buffer, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = xmlSecBufferGetData(&buffer);
@@ -205,25 +205,25 @@ xmlSecMSCngKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr key
      * See https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-cryptdecodeobjectex */
     tlvEnd = xmlSecMSCngDerReadTopLevelTlv(data, data + dataSize);
     if(tlvEnd == NULL) {
-        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER SEQUENCE TLV", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER SEQUENCE TLV", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(tlvEnd != data + dataSize) {
-        xmlSecInvalidSizeDataError("Remaining bytes", (xmlSecSize)(data + dataSize - tlvEnd), "0 bytes", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidSizeDataError("Remaining bytes", (xmlSecSize)(data + dataSize - tlvEnd), "0 bytes", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* read key from DER (SPKI public key) */
     keyData = xmlSecMSCngAppKeyReadPubKeyFromDer(data, dataSize);
     if(keyData == NULL) {
-        xmlSecInternalError("xmlSecMSCngAppKeyReadPubKeyFromDer", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngAppKeyReadPubKeyFromDer", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, keyData, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     keyData = NULL; /* ownership transferred to the key */
@@ -259,21 +259,21 @@ xmlSecMSCngKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr ke
     keyData = xmlSecKeyGetValue(key);
     if(keyData == NULL) {
         xmlSecInvalidDataError("key value is missing",
-                               xmlSecKeyDataKlassGetName(id));
+                               xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* build DER encoded subject public key info */
     ret = xmlSecMSCngCreateDerForBCryptPubkey(keyData, &keyDer, &keyDerLen);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCngCreateDerForBCryptPubkey", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngCreateDerForBCryptPubkey", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* write to XML */
     content = xmlSecBase64Encode(keyDer, keyDerLen, xmlSecBase64GetDefaultLineSize());
     if(content == NULL) {
-        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecNodeAddContent(node, content);

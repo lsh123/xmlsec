@@ -2253,8 +2253,8 @@ test_xmlSecTransformPbkdf2ParamsRead_valid(void) {
         return;
     }
     if((xmlSecBufferGetSize(&(params->salt)) != sizeof(expectedSalt)) ||
-       (params->salt.data == NULL) ||
-       (memcmp(params->salt.data, expectedSalt, sizeof(expectedSalt)) != 0)) {
+       (xmlSecBufferGetData(&(params->salt)) == NULL) ||
+       (memcmp(xmlSecBufferGetData(&(params->salt)), expectedSalt, sizeof(expectedSalt)) != 0)) {
         testLog("Error: unexpected salt content\n");
         xmlSecTransformPbkdf2ParamsDestroy(params);
         xmlFreeDoc(doc);
@@ -2908,8 +2908,8 @@ test_xmlSecTransformHkdfParamsRead_valid_all(void) {
         return;
     }
     if((xmlSecBufferGetSize(&(params->salt)) != sizeof(expectedSalt)) ||
-       (params->salt.data == NULL) ||
-       (memcmp(params->salt.data, expectedSalt, sizeof(expectedSalt)) != 0)) {
+       (xmlSecBufferGetData(&(params->salt)) == NULL) ||
+       (memcmp(xmlSecBufferGetData(&(params->salt)), expectedSalt, sizeof(expectedSalt)) != 0)) {
         testLog("Error: unexpected salt content\n");
         xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);
@@ -2917,8 +2917,8 @@ test_xmlSecTransformHkdfParamsRead_valid_all(void) {
         return;
     }
     if((xmlSecBufferGetSize(&(params->info)) != sizeof(expectedInfo)) ||
-       (params->info.data == NULL) ||
-       (memcmp(params->info.data, expectedInfo, sizeof(expectedInfo)) != 0)) {
+       (xmlSecBufferGetData(&(params->info)) == NULL) ||
+       (memcmp(xmlSecBufferGetData(&(params->info)), expectedInfo, sizeof(expectedInfo)) != 0)) {
         testLog("Error: unexpected info content\n");
         xmlSecTransformHkdfParamsDestroy(params);
         xmlFreeDoc(doc);

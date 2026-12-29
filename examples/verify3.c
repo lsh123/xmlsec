@@ -40,8 +40,6 @@
 #include <xmlsec/xmltree.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/crypto.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
 
 xmlSecKeysMngrPtr load_trusted_certs(char** files, int files_size);
 int verify_file(xmlSecKeysMngrPtr mngr, const char* xml_file);
@@ -309,7 +307,10 @@ done:
 int
 verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
     xmlSecDSigReferenceCtxPtr dsigRefCtx;
+    xmlSecTransformCtxPtr transformCtx;
     xmlSecTransformPtr transform;
+    const xmlChar* transformName;
+    uintptr_t transformFlags;
 
     assert(dsigCtx);
 
@@ -339,20 +340,28 @@ verify_signature_results(xmlSecDSigCtxPtr dsigCtx) {
     }
 
     /* check transforms: we expect only one "enveloped signature" transform */
-    transform = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx)->first;
-    if((transform == NULL) || (!xmlStrEqual(transform->id->name, xmlSecNameEnveloped))) {
-        fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", (transform != NULL ? transform->id->name : BAD_CAST "NULL"), xmlSecNameEnveloped);
+    transformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    transform = xmlSecTransformCtxGetFirst(transformCtx);
+    if(transform == NULL) {
+        fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", "NULL", xmlSecNameEnveloped);
+        return(-1);
+    }
+    transformName = xmlSecTransformIdGetName(xmlSecTransformGetId(transform));
+    if(!xmlStrEqual(transformName, xmlSecNameEnveloped)) {
+        fprintf(stderr, "Error: First Transform name '%s' doesn't match expected '%s'\n", transformName, xmlSecNameEnveloped);
         return(-1);
     }
 
     /* all other transforms should be inserted by XMLSec */
-    transform = transform->next;
+    transform = xmlSecTransformGetNext(transform);
     while(transform != NULL) {
-        if((transform->flags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
-            fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transform->id->name);
+        transformFlags = xmlSecTransformGetFlags(transform);
+        if((transformFlags & XMLSEC_TRANSFORM_FLAGS_USER_SPECIFIED) != 0) {
+            transformName = xmlSecTransformIdGetName(xmlSecTransformGetId(transform));
+            fprintf(stderr, "Error: Found unexpected Transform name '%s'\n", transformName);
             return(-1);
         }
-        transform = transform->next;
+        transform = xmlSecTransformGetNext(transform);
     }
 
     /* all good! */

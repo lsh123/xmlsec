@@ -170,14 +170,8 @@ XMLSEC_EXPORT unsigned int      xmlSecDSigCtxGetFlags                   (xmlSecD
 XMLSEC_EXPORT int               xmlSecDSigCtxSetFlags                   (xmlSecDSigCtxPtr dsigCtx,
                                                                          unsigned int flags);
 XMLSEC_EXPORT xmlSecKeyInfoCtxPtr xmlSecDSigCtxGetKeyInfoReadCtx        (xmlSecDSigCtxPtr dsigCtx);
-XMLSEC_EXPORT int               xmlSecDSigCtxSetKeyInfoReadCtx          (xmlSecDSigCtxPtr dsigCtx,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT xmlSecKeyInfoCtxPtr xmlSecDSigCtxGetKeyInfoWriteCtx       (xmlSecDSigCtxPtr dsigCtx);
-XMLSEC_EXPORT int               xmlSecDSigCtxSetKeyInfoWriteCtx         (xmlSecDSigCtxPtr dsigCtx,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT xmlSecTransformCtxPtr xmlSecDSigCtxGetTransformCtx        (xmlSecDSigCtxPtr dsigCtx);
-XMLSEC_EXPORT int               xmlSecDSigCtxSetTransformCtx            (xmlSecDSigCtxPtr dsigCtx,
-                                                                         xmlSecTransformCtxPtr transformCtx);
 XMLSEC_EXPORT xmlSecTransformUriType xmlSecDSigCtxGetEnabledReferenceUris
                                                                         (xmlSecDSigCtxPtr dsigCtx);
 XMLSEC_EXPORT int               xmlSecDSigCtxSetEnabledReferenceUris    (xmlSecDSigCtxPtr dsigCtx,
@@ -287,13 +281,8 @@ XMLSEC_EXPORT int               xmlSecDSigReferenceCtxSetUserData   (xmlSecDSigR
                                                                      void* userData);
 XMLSEC_EXPORT xmlSecDSigReferenceOrigin xmlSecDSigReferenceCtxGetOrigin
                                                                     (xmlSecDSigReferenceCtxPtr dsigRefCtx);
-XMLSEC_EXPORT int               xmlSecDSigReferenceCtxSetOrigin     (xmlSecDSigReferenceCtxPtr dsigRefCtx,
-                                                                     xmlSecDSigReferenceOrigin origin);
 XMLSEC_EXPORT xmlSecTransformCtxPtr xmlSecDSigReferenceCtxGetTransformCtx
                                                                     (xmlSecDSigReferenceCtxPtr dsigRefCtx);
-XMLSEC_EXPORT int               xmlSecDSigReferenceCtxSetTransformCtx
-                                                                    (xmlSecDSigReferenceCtxPtr dsigRefCtx,
-                                                                     xmlSecTransformCtxPtr transformCtx);
 XMLSEC_EXPORT xmlSecTransformPtr xmlSecDSigReferenceCtxGetDigestMethod
                                                                     (xmlSecDSigReferenceCtxPtr dsigRefCtx);
 XMLSEC_EXPORT xmlSecBufferPtr   xmlSecDSigReferenceCtxGetResult     (xmlSecDSigReferenceCtxPtr dsigRefCtx);

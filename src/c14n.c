@@ -337,7 +337,7 @@ xmlSecTransformC14NExecute(
     if((transformCtx->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
         ret = xmlSecNodeSetMaterializeNodes(nodes);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecNodeSetMaterializeNodes", xmlSecTransformKlassGetName(id));
+            xmlSecInternalError("xmlSecNodeSetMaterializeNodes", xmlSecTransformIdGetName(id));
             return(-1);
         }
     }
@@ -346,7 +346,7 @@ xmlSecTransformC14NExecute(
     if(id == xmlSecTransformRemoveXmlTagsC14NId) {
         ret = xmlSecNodeSetDumpTextNodes(nodes, buf);
         if(ret < 0) {
-            xmlSecXmlError("xmlSecNodeSetDumpTextNodes", xmlSecTransformKlassGetName(id));
+            xmlSecXmlError("xmlSecNodeSetDumpTextNodes", xmlSecTransformIdGetName(id));
             return(-1);
         }
         return(0);
@@ -373,7 +373,7 @@ xmlSecTransformC14NExecute(
          * and this is exactly what the xmlSecPtrListGetAll() function returns */
         nsListData = xmlSecPtrListGetAll(nsList);
         if(nsListData == NULL) {
-            xmlSecInternalError("xmlSecPtrListGetAll", xmlSecTransformKlassGetName(id));
+            xmlSecInternalError("xmlSecPtrListGetAll", xmlSecTransformIdGetName(id));
             return(-1);
         }
         ret = xmlC14NExecute(nodes->doc, xmlSecTransformC14NIsVisible, nodes,
@@ -384,11 +384,11 @@ xmlSecTransformC14NExecute(
     } else {
         /* this should not be reachable */
         xmlSecOtherError(XMLSEC_ERRORS_R_INVALID_TRANSFORM,
-            xmlSecTransformKlassGetName(id), NULL);
+            xmlSecTransformIdGetName(id), NULL);
         return(-1);
     }
     if(ret < 0) {
-        xmlSecXmlError("xmlC14NExecute", xmlSecTransformKlassGetName(id));
+        xmlSecXmlError("xmlC14NExecute", xmlSecTransformIdGetName(id));
         return(-1);
     }
 

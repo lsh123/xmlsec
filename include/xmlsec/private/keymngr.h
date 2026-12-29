@@ -51,6 +51,13 @@ typedef struct _xmlSecKeysMngr {
 XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrGetKey            (xmlNodePtr keyInfoNode,
                                                                          xmlSecKeyInfoCtxPtr keyInfoCtx);
 
+XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrFindKey           (xmlSecKeysMngrPtr mngr,
+                                                                         const xmlChar* name,
+                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
+
+XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrFindKeyFromX509Data(xmlSecKeysMngrPtr mngr,
+                                                                         xmlSecKeyX509DataValuePtr x509Data,
+                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
 
 /******************************************************************************
  *
@@ -80,7 +87,7 @@ XMLSEC_EXPORT xmlSecKeyPtr      xmlSecKeyStoreFindKeyFromX509Data(xmlSecKeyStore
  */
 #define xmlSecKeyStoreGetName(store) \
     ((xmlSecKeyStoreIsValid((store))) ? \
-      xmlSecKeyStoreKlassGetName((store)->id) : NULL)
+      xmlSecKeyStoreIdGetName((store)->id) : NULL)
 
 /**
  * @brief Macro. Returns 1 if @p store is valid.
@@ -184,15 +191,6 @@ typedef const struct _xmlSecKeyStoreKlass {
     void*                               reserved0;  /**< reserved for the future. */
 } xmlSecKeyStoreKlass;
 
-/**
- * @brief Macro. Returns store klass name.
- * @param klass the pointer to store klass.
- */
-#define xmlSecKeyStoreKlassGetName(klass) \
-        (((klass)) ? ((klass)->name) : NULL)
-
-
-
 /******************************************************************************
  *
  * xmlSecKeyDataStore
@@ -252,19 +250,12 @@ typedef const struct _xmlSecKeyDataStoreKlass {
 } xmlSecKeyDataStoreKlass;
 
 /**
- * @brief Macro. Returns store klass name.
- * @param klass the pointer to store klass.
- */
-#define xmlSecKeyDataStoreKlassGetName(klass) \
-        (((klass)) ? ((klass)->name) : NULL)
-
-/**
  * @brief Macro. Returns key data store name.
  * @param store the pointer to store.
  */
 #define xmlSecKeyDataStoreGetName(store) \
     ((xmlSecKeyDataStoreIsValid((store))) ? \
-      xmlSecKeyDataStoreKlassGetName((store)->id) : NULL)
+      xmlSecKeyDataStoreIdGetName((store)->id) : NULL)
 
 /**
  * @brief Macro. Returns 1 if @p store is valid.

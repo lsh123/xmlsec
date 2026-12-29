@@ -1075,7 +1075,7 @@ xmlSecMSCngKeyDataDsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     ret = xmlSecMSCngKeyDataDsaPubkeyWrite(ctx->pubkey, dsaValue);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecMSCngKeyDataDsaPubkeyWrite", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngKeyDataDsaPubkeyWrite", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
     return(0);
@@ -1225,7 +1225,7 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     /* BCRYPT_RSAKEY_BLOB.BitLength is a DWORD, so reject modulus values whose
      * bit count (mSize * 8) does not fit in that field. */
     if(mSize > (ULONG_MAX / 8)) {
-        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, mSize);
         goto done;
     }
@@ -1236,14 +1236,14 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
      * blob header would overflow (XMLSEC_SAFE_CAST_SIZE_TO_ULONG degenerates
      * to an unchecked cast on 32-bit builds) */
     if(peSize > (XMLSEC_SIZE_MAX - sizeof(BCRYPT_RSAKEY_BLOB))) {
-        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, peSize);
         goto done;
     }
     /* the check below relies on the one above: sizeof(header) + peSize is
      * known to fit in size_t there, so the subtraction does not underflow */
     if(mSize > (XMLSEC_SIZE_MAX - sizeof(BCRYPT_RSAKEY_BLOB) - peSize)) {
-        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecMSCngKeyDataRsaRead", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, mSize);
         goto done;
     }
@@ -1255,7 +1255,7 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
 
     ret = xmlSecBufferInitialize(&blob, blobBufferSize);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, blobBufferSize);
         goto done;
     }
@@ -1269,7 +1269,7 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     }
     blobData = xmlSecBufferGetData(&blob);
     if (blobData == NULL) {
-        xmlSecInternalError2("xmlSecBufferGetData", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferGetData", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, blobBufferSize);
         goto done;
     }
@@ -1279,9 +1279,9 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
     rsakey = (BCRYPT_RSAKEY_BLOB*)blobData;
     rsakey->Magic = BCRYPT_RSAPUBLIC_MAGIC;
 
-    XMLSEC_SAFE_CAST_SIZE_TO_ULONG((mSize * 8), rsakey->BitLength, goto done, xmlSecKeyDataKlassGetName(id));
-    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(peSize, rsakey->cbPublicExp, goto done, xmlSecKeyDataKlassGetName(id));
-    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(mSize, rsakey->cbModulus, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG((mSize * 8), rsakey->BitLength, goto done, xmlSecKeyDataIdGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(peSize, rsakey->cbPublicExp, goto done, xmlSecKeyDataIdGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(mSize, rsakey->cbModulus, goto done, xmlSecKeyDataIdGetName(id));
     offset = sizeof(BCRYPT_RSAKEY_BLOB);
 
     /* public exponent */
@@ -1299,11 +1299,11 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
         NULL,
         0);
     if(status != STATUS_SUCCESS) {
-        xmlSecMSCngNtError("BCryptOpenAlgorithmProvider", xmlSecKeyDataKlassGetName(id), status);
+        xmlSecMSCngNtError("BCryptOpenAlgorithmProvider", xmlSecKeyDataIdGetName(id), status);
         goto done;
     }
 
-    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(blobBufferSize, dwSize, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_ULONG(blobBufferSize, dwSize, goto done, xmlSecKeyDataIdGetName(id));
     status = BCryptImportKeyPair(
         hAlg,
         NULL,
@@ -1313,14 +1313,14 @@ xmlSecMSCngKeyDataRsaRead(xmlSecKeyDataId id, xmlSecKeyValueRsaPtr rsaValue) {
         dwSize,
         0);
     if (status != STATUS_SUCCESS) {
-        xmlSecMSCngNtError2("BCryptImportKeyPair", xmlSecKeyDataKlassGetName(id),
+        xmlSecMSCngNtError2("BCryptImportKeyPair", xmlSecKeyDataIdGetName(id),
             status, "dwSize=%lu", dwSize);
         goto done;
     }
 
     data = xmlSecKeyDataCreate(id);
     if (data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1384,14 +1384,14 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         &bufLen,
         0);
     if ((status != STATUS_SUCCESS) || (bufLen == 0)) {
-        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataKlassGetName(id),
+        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataIdGetName(id),
             status, "bufLen=%lu", bufLen);
         goto done;
     }
 
     ret = xmlSecBufferInitialize(&buf, bufLen);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id),
             "size=%lu", bufLen);
         goto done;
     }
@@ -1399,7 +1399,7 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     bufData = xmlSecBufferGetData(&buf);
     if (bufData == NULL) {
-        xmlSecInternalError("xmlSecBufferGetData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferGetData", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1411,21 +1411,21 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
         &bufLen,
         0);
     if ((status != STATUS_SUCCESS) || (bufLen == 0)) {
-        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataKlassGetName(id),
+        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataIdGetName(id),
             status, "bufLen=%lu", bufLen);
         goto done;
     }
 
     ret = xmlSecBufferSetSize(&buf, bufLen);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferSetSize", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferSetSize", xmlSecKeyDataIdGetName(id),
             "size=%lu", bufLen);
         goto done;
     }
 
     /* check BCRYPT_RSAKEY_BLOB */
     if (bufLen < sizeof(BCRYPT_RSAKEY_BLOB)) {
-        xmlSecInternalError2("BCRYPT_RSAKEY_BLOB", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("BCRYPT_RSAKEY_BLOB", xmlSecKeyDataIdGetName(id),
             "dwBlobLen=%lu", bufLen);
         goto done;
     }
@@ -1433,7 +1433,7 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     /* check sizes */
     if (bufLen < (sizeof(BCRYPT_RSAKEY_BLOB) + rsakey->cbPublicExp + rsakey->cbModulus)) {
-        xmlSecInternalError4("BCryptExportKey", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError4("BCryptExportKey", xmlSecKeyDataIdGetName(id),
             "dwBlobLen: %lu; cbPublicExp: %lu; cbModulus: %lu", bufLen, rsakey->cbPublicExp, rsakey->cbModulus);
         goto done;
 
@@ -1443,7 +1443,7 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* public exponent */
     ret = xmlSecBufferSetData(&(rsaValue->publicExponent), bufData, rsakey->cbPublicExp);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferSetData(publicExponent)", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferSetData(publicExponent)", xmlSecKeyDataIdGetName(id),
             "cbPublicExp=%lu", rsakey->cbPublicExp);
         goto done;
     }
@@ -1452,7 +1452,7 @@ xmlSecMSCngKeyDataRsaWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
     /* modulus */
     ret = xmlSecBufferSetData(&(rsaValue->modulus), bufData, rsakey->cbModulus);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferSetData(modulus)", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferSetData(modulus)", xmlSecKeyDataIdGetName(id),
             "cbModulus=%lu", rsakey->cbModulus);
         goto done;
     }
@@ -1659,7 +1659,7 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     }
     if(pubkeyData[0] != 0x04) {
         xmlSecInvalidIntegerDataError("EC public key point marker", (int)pubkeyData[0],
-            "0x04 (uncompressed point)", xmlSecKeyDataKlassGetName(id));
+            "0x04 (uncompressed point)", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pubkeyData += 1;
@@ -1669,7 +1669,7 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
      * 32-bit there): reject a pubkey size whose sum with the blob header would
      * overflow before allocating and copying the full size */
     if(pubkeySize > (XMLSEC_SIZE_MAX - sizeof(BCRYPT_ECCKEY_BLOB))) {
-        xmlSecInternalError2("xmlSecMSCngKeyDataEcRead", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecMSCngKeyDataEcRead", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, pubkeySize);
         goto done;
     }
@@ -1685,7 +1685,7 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
 
     ret = xmlSecBufferInitialize(&blob, blobSize);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, blobSize);
         goto done;
     }
@@ -1693,13 +1693,13 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
 
     ret = xmlSecBufferSetSize(&blob, blobSize);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferSetSize", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferSetSize", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, blobSize);
         goto done;
     }
     blobData = xmlSecBufferGetData(&blob);
     if (blobData == NULL) {
-        xmlSecInternalError2("xmlSecBufferGetData", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferGetData", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, blobSize);
         goto done;
     }
@@ -1709,15 +1709,15 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
     eckey = (BCRYPT_ECCKEY_BLOB*)blobData;
     blobType = xmlSecMSCngKeyDataEcGetTypeAndMagicFromOid(ecValue->curve, &(eckey->dwMagic));
     if ((blobType == NULL) || (eckey->dwMagic == 0)) {
-        xmlSecInternalError2("xmlSecMSCngKeyDataEcGetTypeAndMagicFromOid", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecMSCngKeyDataEcGetTypeAndMagicFromOid", xmlSecKeyDataIdGetName(id),
             "curve=%s", xmlSecErrorsSafeString(ecValue->curve));
         goto done;
     }
     if((pubkeySize % 2) != 0) {
-        xmlSecInvalidSizeNotMultipleOfError("EC public key size", pubkeySize, (xmlSecSize)2, xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidSizeNotMultipleOfError("EC public key size", pubkeySize, (xmlSecSize)2, xmlSecKeyDataIdGetName(id));
         goto done;
     }
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(pubkeySize / 2, eckey->cbKey, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(pubkeySize / 2, eckey->cbKey, goto done, xmlSecKeyDataIdGetName(id));
 
     /* pubkey */
     memcpy(blobData + offset, pubkeyData, pubkeySize);
@@ -1729,11 +1729,11 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
         NULL,
         0);
     if (status != STATUS_SUCCESS) {
-        xmlSecMSCngNtError("BCryptOpenAlgorithmProvider", xmlSecKeyDataKlassGetName(id), status);
+        xmlSecMSCngNtError("BCryptOpenAlgorithmProvider", xmlSecKeyDataIdGetName(id), status);
         goto done;
     }
 
-    XMLSEC_SAFE_CAST_SIZE_TO_UINT(blobSize, dwBlobSize, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_UINT(blobSize, dwBlobSize, goto done, xmlSecKeyDataIdGetName(id));
     status = BCryptImportKeyPair(
         hAlg,
         NULL,
@@ -1743,13 +1743,13 @@ xmlSecMSCngKeyDataEcRead(xmlSecKeyDataId id, xmlSecKeyValueEcPtr ecValue) {
         dwBlobSize,
         0);
     if (status != STATUS_SUCCESS) {
-        xmlSecMSCngNtError("BCryptImportKeyPair", xmlSecKeyDataKlassGetName(id), status);
+        xmlSecMSCngNtError("BCryptImportKeyPair", xmlSecKeyDataIdGetName(id), status);
         goto done;
     }
 
     data = xmlSecKeyDataCreate(id);
     if (data == NULL) {
-        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyDataCreate", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1812,14 +1812,14 @@ xmlSecMSCngKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyVa
         &bufLen,
         0);
     if ((status != STATUS_SUCCESS) || (bufLen == 0)) {
-        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataKlassGetName(id),
+        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataIdGetName(id),
             status, "bufLen=%lu", bufLen);
         goto done;
     }
 
     ret = xmlSecBufferInitialize(&buf, bufLen);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id),
             "size=%lu", bufLen);
         goto done;
     }
@@ -1827,7 +1827,7 @@ xmlSecMSCngKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyVa
 
     bufData = xmlSecBufferGetData(&buf);
     if (bufData == NULL) {
-        xmlSecInternalError("xmlSecBufferGetData", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferGetData", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1839,14 +1839,14 @@ xmlSecMSCngKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyVa
         &bufLen,
         0);
     if ((status != STATUS_SUCCESS) || (bufLen == 0)) {
-        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataKlassGetName(id),
+        xmlSecMSCngNtError2("BCryptExportKey", xmlSecKeyDataIdGetName(id),
             status, "bufLen=%lu", bufLen);
         goto done;
     }
 
     /* check BCRYPT_ECCKEY_BLOB */
     if (bufLen < sizeof(BCRYPT_ECCKEY_BLOB)) {
-        xmlSecInternalError2("BCRYPT_ECCKEY_BLOB", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("BCRYPT_ECCKEY_BLOB", xmlSecKeyDataIdGetName(id),
             "dwBlobLen=%lu", bufLen);
         goto done;
     }
@@ -1854,20 +1854,20 @@ xmlSecMSCngKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyVa
     bufData += sizeof(BCRYPT_ECCKEY_BLOB);
     bufLen  -= (DWORD)sizeof(BCRYPT_ECCKEY_BLOB);
     if (bufLen != 2 * eckey->cbKey) {
-        xmlSecInternalError3("BCRYPT_ECCKEY_BLOB", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError3("BCRYPT_ECCKEY_BLOB", xmlSecKeyDataIdGetName(id),
             "bufLen=%lu, eckey->cbKey=%lu", bufLen, eckey->cbKey);
         goto done;
     }
     /* curve */
     curve = xmlSecMSCngKeyDataEcGetOidFromMagic(eckey->dwMagic);
     if (curve == NULL) {
-        xmlSecInternalError2("xmlSecMSCngKeyDataEcGetOidFromMagic", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecMSCngKeyDataEcGetOidFromMagic", xmlSecKeyDataIdGetName(id),
             "magic=%lu", eckey->dwMagic);
         goto done;
     }
     ecValue->curve = xmlStrdup(curve);
     if (ecValue->curve == NULL) {
-        xmlSecStrdupError(curve, xmlSecKeyDataKlassGetName(id));
+        xmlSecStrdupError(curve, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
@@ -1875,13 +1875,13 @@ xmlSecMSCngKeyDataEcWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data, xmlSecKeyVa
     xmlSecByte magic[] = { 0x04 };
     ret = xmlSecBufferSetData(&(ecValue->pubkey), magic, sizeof(magic));
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferSetData(pubkey)", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferSetData(pubkey)", xmlSecKeyDataIdGetName(id),
             "magic size=%d", (int)sizeof(magic));
         goto done;
     }
     ret = xmlSecBufferAppend(&(ecValue->pubkey), bufData, bufLen);
     if (ret < 0) {
-        xmlSecInternalError2("xmlSecBufferAppend(pubkey)", xmlSecKeyDataKlassGetName(id),
+        xmlSecInternalError2("xmlSecBufferAppend(pubkey)", xmlSecKeyDataIdGetName(id),
             "bufLen=%lu", bufLen);
         goto done;
     }
@@ -1961,7 +1961,7 @@ xmlSecMSCngKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
 
     ret = xmlSecMSCngKeyDataDhPubkeyWrite(ctx->pubkey, dhValue);
     if (ret < 0) {
-        xmlSecInternalError("xmlSecMSCngKeyDataDhPubkeyWrite", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecMSCngKeyDataDhPubkeyWrite", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
@@ -1970,7 +1970,7 @@ xmlSecMSCngKeyDataDhWrite(xmlSecKeyDataId id, xmlSecKeyDataPtr data,
             xmlSecBufferGetData(&(ctx->dhQ)),
             xmlSecBufferGetSize(&(ctx->dhQ)));
         if(ret < 0) {
-            xmlSecInternalError("xmlSecBufferSetData(q)", xmlSecKeyDataKlassGetName(id));
+            xmlSecInternalError("xmlSecBufferSetData(q)", xmlSecKeyDataIdGetName(id));
             return(-1);
         }
     }

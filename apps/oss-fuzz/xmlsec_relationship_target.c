@@ -156,13 +156,13 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     if (transform_ctx == NULL) {
         goto done;
     }
-    transform_ctx->enabledUris = xmlSecTransformUriTypeEmpty |
-                                 xmlSecTransformUriTypeSameDocument;
+    (void)xmlSecTransformCtxSetEnabledUris(transform_ctx,
+        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
     /* Deeper than the library default (16) so that deeply nested
      * Relationships inputs are processed instead of being rejected by the
      * recursion-depth check, which the fuzzer still exercises at greater
      * nesting. */
-    transform_ctx->maxDepth = 64;
+    (void)xmlSecTransformCtxSetMaxDepth(transform_ctx, 64);
     if (xmlSecTransformCtxNodeRead(transform_ctx, transform_node,
                                    xmlSecTransformUsageDSigTransform) == NULL) {
         goto done;

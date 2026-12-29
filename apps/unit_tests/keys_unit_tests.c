@@ -16,14 +16,11 @@
 /* must be included before any other xmlsec header */
 #include "unit_tests.h"
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/private/keydata.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/app.h>
-#include <xmlsec/private/transforms_ctx.h>
 
 /******************************************************************************
  *
@@ -43,9 +40,9 @@ test_xmlSecKeyCreate_usageIsAny(void) {
         return;
     }
 
-    if(key->usage != xmlSecKeyUsageAny) {
+    if(xmlSecKeyGetUsage(key) != xmlSecKeyUsageAny) {
         testLog("Error: expected usage=xmlSecKeyUsageAny (0x%x), got usage=0x%x\n",
-            (unsigned int)xmlSecKeyUsageAny, (unsigned int)key->usage);
+            (unsigned int)xmlSecKeyUsageAny, (unsigned int)xmlSecKeyGetUsage(key));
         xmlSecKeyDestroy(key);
         testFinishedFailure();
         return;
@@ -69,7 +66,7 @@ test_xmlSecKeyClear_resetsUsageToAny(void) {
         return;
     }
 
-    key->usage = xmlSecKeyUsageEncrypt;
+    (void)xmlSecKeySetUsage(key, xmlSecKeyUsageEncrypt);
     ret = xmlSecKeySetName(key, BAD_CAST "test-key");
     if(ret < 0) {
         testLog("Error: xmlSecKeySetName failed\n");
@@ -82,14 +79,14 @@ test_xmlSecKeyClear_resetsUsageToAny(void) {
 
     /* a zeroed key with "unknown" usage would not match any key request that
      * asks for xmlSecKeyUsageAny, so the usage must go back to Any */
-    if(key->usage != xmlSecKeyUsageAny) {
+    if(xmlSecKeyGetUsage(key) != xmlSecKeyUsageAny) {
         testLog("Error: expected usage=xmlSecKeyUsageAny (0x%x) after xmlSecKeyClear(), got usage=0x%x\n",
-            (unsigned int)xmlSecKeyUsageAny, (unsigned int)key->usage);
+            (unsigned int)xmlSecKeyUsageAny, (unsigned int)xmlSecKeyGetUsage(key));
         xmlSecKeyDestroy(key);
         testFinishedFailure();
         return;
     }
-    if(key->name != NULL) {
+    if(xmlSecKeyGetName(key) != NULL) {
         testLog("Error: expected the key name to be cleared by xmlSecKeyClear()\n");
         xmlSecKeyDestroy(key);
         testFinishedFailure();
@@ -721,6 +718,9 @@ static void
 test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     xmlSecKeyInfoCtxPtr ctx;
     xmlSecKeyInfoCtxPtr ctxCopy;
+    xmlSecEncCtxPtr encCtx;
+    xmlSecTransformCtxPtr transformCtx;
+    unsigned int transformCtxFlags;
 
     testStart("xmlSecKeyInfoCtx: encCtxTransformCtxFlags is copied and applied to encCtx");
 
@@ -733,7 +733,7 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
         testFinishedFailure();
         return;
     }
-    if(ctx->encCtxTransformCtxFlags != 0) {
+    if(xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(ctx) != 0) {
         testLog("Error: a new context should have encCtxTransformCtxFlags 0\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -741,9 +741,15 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
         return;
     }
 
-    ctx->encCtxTransformCtxFlags = XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+    if(xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(ctx, XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) < 0) {
+        testLog("Error: setting encCtxTransformCtxFlags failed\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
     if(xmlSecKeyInfoCtxCopyUserPref(ctxCopy, ctx) < 0 ||
-       (ctxCopy->encCtxTransformCtxFlags != XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY)) {
+       (xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(ctxCopy) != XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY)) {
         testLog("Error: CopyUserPref did not copy encCtxTransformCtxFlags\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -751,8 +757,17 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
         return;
     }
 
-    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 || (ctxCopy->encCtx == NULL) ||
-       ((xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
+    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 || (xmlSecKeyInfoCtxGetEncCtx(ctxCopy) == NULL)) {
+        testLog("Error: CreateEncCtx did not apply encCtxTransformCtxFlags\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
+    transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+    if((transformCtxFlags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
         testLog("Error: CreateEncCtx did not apply encCtxTransformCtxFlags\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -763,9 +778,24 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
     /* only creation applies the stored flags: clearing the stored flags
      * and re-creating an existing encCtx must not clear the flags already
      * applied to it, since the user could have changed them directly */
-    ctxCopy->encCtxTransformCtxFlags = 0;
-    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
-       ((xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0)) {
+    if(xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(ctxCopy, 0) < 0) {
+        testLog("Error: clearing encCtxTransformCtxFlags failed\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0) {
+        testLog("Error: CreateEncCtx overwrote encCtx transform flags on re-creation\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
+    transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+    if((transformCtxFlags & XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY) == 0) {
         testLog("Error: CreateEncCtx overwrote encCtx transform flags on re-creation\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -775,9 +805,20 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
 
     /* a direct change to the encCtx transform context flags is likewise kept on
      * re-creation instead of being replaced by the stored flags */
-    xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
-    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0 ||
-       (xmlSecEncCtxGetTransformCtx(ctxCopy->encCtx)->flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT)) {
+    encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
+    transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    (void)xmlSecTransformCtxSetFlags(transformCtx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT);
+    if(xmlSecKeyInfoCtxCreateEncCtx(ctxCopy) < 0) {
+        testLog("Error: CreateEncCtx did not keep the directly changed encCtx transform flags\n");
+        xmlSecKeyInfoCtxDestroy(ctxCopy);
+        xmlSecKeyInfoCtxDestroy(ctx);
+        testFinishedFailure();
+        return;
+    }
+    encCtx = xmlSecKeyInfoCtxGetEncCtx(ctxCopy);
+    transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
+    transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+    if(transformCtxFlags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) {
         testLog("Error: CreateEncCtx did not keep the directly changed encCtx transform flags\n");
         xmlSecKeyInfoCtxDestroy(ctxCopy);
         xmlSecKeyInfoCtxDestroy(ctx);
@@ -791,6 +832,450 @@ test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags(void) {
 }
 #endif /* XMLSEC_NO_XMLENC */
 
+static xmlSecKeyDataKlass xmlSecTestKeyDataKlass = {
+    sizeof(xmlSecKeyDataKlass),              /* klassSize */
+    sizeof(xmlSecKeyData),                   /* objSize */
+    BAD_CAST "test-key-data",                /* name */
+    xmlSecKeyDataUsageAny,                   /* usage */
+    BAD_CAST "urn:xmlsec:test:key-data",     /* href */
+    NULL,                                    /* dataNodeName */
+    NULL,                                    /* dataNodeNs */
+    NULL, NULL, NULL, NULL,                  /* initialize, duplicate, finalize, generate */
+    NULL, NULL, NULL,                        /* getType, getSize, getIdentifier */
+    NULL, NULL, NULL, NULL,                  /* xmlRead, xmlWrite, binRead, binWrite */
+    NULL, NULL,                              /* debugDump, debugXmlDump */
+    NULL, NULL                               /* reserved0, reserved1 */
+};
+
+static void
+test_xmlSecKeyData_get_id_and_klass_accessors(void) {
+    xmlSecKeyDataPtr data;
+
+    testStart("xmlSecKeyDataGetId/xmlSecKeyDataIdGetName/GetHref: accessors");
+
+    if(xmlStrcmp(xmlSecKeyDataIdGetName((xmlSecKeyDataId)&xmlSecTestKeyDataKlass),
+            BAD_CAST "test-key-data") != 0 ||
+       xmlStrcmp(xmlSecKeyDataIdGetHref((xmlSecKeyDataId)&xmlSecTestKeyDataKlass),
+            BAD_CAST "urn:xmlsec:test:key-data") != 0) {
+        testLog("Error: the test klass should report its name and href\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyDataIdGetName(xmlSecKeyDataIdUnknown) != NULL ||
+       xmlSecKeyDataIdGetHref(xmlSecKeyDataIdUnknown) != NULL) {
+        testLog("Error: an unknown klass should report NULL name and href\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyDataIdGetHref(xmlSecKeyDataNameId) != NULL) {
+        testLog("Error: the key-name klass has no href and should report NULL\n");
+        testFinishedFailure();
+        return;
+    }
+
+    data = xmlSecKeyDataCreate((xmlSecKeyDataId)&xmlSecTestKeyDataKlass);
+    if(data == NULL) {
+        testLog("Error: xmlSecKeyDataCreate failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyDataGetId(data) != (xmlSecKeyDataId)&xmlSecTestKeyDataKlass ||
+       xmlSecKeyDataGetId(NULL) != xmlSecKeyDataIdUnknown) {
+        testLog("Error: xmlSecKeyDataGetId should report the klass used to create the data\n");
+        xmlSecKeyDataDestroy(data);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecKeyDataDestroy(data);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyReq_accessors(void) {
+    xmlSecKeyReqPtr keyReq;
+
+    testStart("xmlSecKeyReqGet*/Set*: field accessors");
+
+    keyReq = xmlSecKeyReqCreate();
+    if(keyReq == NULL) {
+        testLog("Error: xmlSecKeyReqCreate returned NULL\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyReqGetKeyId(keyReq) != xmlSecKeyDataIdUnknown ||
+       xmlSecKeyReqGetKeyType(keyReq) != xmlSecKeyDataTypeUnknown ||
+       xmlSecKeyReqGetKeyUsage(keyReq) != xmlSecKeyUsageAny ||
+       xmlSecKeyReqGetKeyBitsSize(keyReq) != 0) {
+        testLog("Error: unexpected defaults of a new key requirements object\n");
+        xmlSecKeyReqDestroy(keyReq);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyReqSetKeyId(keyReq, xmlSecKeyDataNameId) < 0 ||
+       xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypePublic) < 0 ||
+       xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageSign | xmlSecKeyUsageVerify) < 0 ||
+       xmlSecKeyReqSetKeyBitsSize(keyReq, 2048) < 0 ||
+       xmlSecKeyReqGetKeyId(keyReq) != xmlSecKeyDataNameId ||
+       xmlSecKeyReqGetKeyType(keyReq) != xmlSecKeyDataTypePublic ||
+       xmlSecKeyReqGetKeyUsage(keyReq) != (xmlSecKeyUsageSign | xmlSecKeyUsageVerify) ||
+       xmlSecKeyReqGetKeyBitsSize(keyReq) != 2048) {
+        testLog("Error: the key requirements accessors should round-trip their values\n");
+        xmlSecKeyReqDestroy(keyReq);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyReqSetKeyId(NULL, xmlSecKeyDataNameId) >= 0 ||
+       xmlSecKeyReqGetKeyId(NULL) != xmlSecKeyDataIdUnknown ||
+       xmlSecKeyReqGetKeyType(NULL) != xmlSecKeyDataTypeUnknown ||
+       xmlSecKeyReqGetKeyUsage(NULL) != xmlSecKeyUsageUnknown ||
+       xmlSecKeyReqGetKeyBitsSize(NULL) != 0) {
+        testLog("Error: the key requirements accessors should reject NULL\n");
+        xmlSecKeyReqDestroy(keyReq);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecKeyReqDestroy(keyReq);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKey_accessors(void) {
+    xmlSecKeyPtr key;
+
+    testStart("xmlSecKeyGet*/Set*: usage and validity accessors");
+
+    key = xmlSecKeyCreate();
+    if(key == NULL) {
+        testLog("Error: xmlSecKeyCreate returned NULL\n");
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyGetUsage(key) != xmlSecKeyUsageAny ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)0 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)0) {
+        testLog("Error: unexpected defaults of a new key\n");
+        xmlSecKeyDestroy(key);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeySetUsage(key, xmlSecKeyUsageSign | xmlSecKeyUsageVerify) < 0 ||
+       xmlSecKeySetNotValidBeforeAfter(key, (time_t)1000, (time_t)2000) < 0 ||
+       xmlSecKeyGetUsage(key) != (xmlSecKeyUsageSign | xmlSecKeyUsageVerify) ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)1000 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)2000) {
+        testLog("Error: the key accessors should round-trip their values\n");
+        xmlSecKeyDestroy(key);
+        testFinishedFailure();
+        return;
+    }
+    /* an inverted validity interval is rejected and both previous values
+     * are kept; a 0 bound clears that bound */
+    if(xmlSecKeySetNotValidBeforeAfter(key, (time_t)1000, (time_t)500) >= 0 ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)1000 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)2000 ||
+       xmlSecKeySetNotValidBeforeAfter(key, (time_t)3000, (time_t)2000) >= 0 ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)1000 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)2000 ||
+       xmlSecKeySetNotValidBeforeAfter(key, 0, (time_t)2000) < 0 ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)0 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)2000 ||
+       xmlSecKeySetNotValidBeforeAfter(key, (time_t)1000, 0) < 0 ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)1000 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)0 ||
+       xmlSecKeySetNotValidBeforeAfter(key, 0, 0) < 0 ||
+       xmlSecKeyGetNotValidBefore(key) != (time_t)0 ||
+       xmlSecKeyGetNotValidAfter(key) != (time_t)0) {
+        testLog("Error: the key setters should reject invalid values and keep the previous values\n");
+        xmlSecKeyDestroy(key);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeySetNotValidBeforeAfter(NULL, (time_t)1000, (time_t)2000) >= 0 ||
+       xmlSecKeySetUsage(NULL, xmlSecKeyUsageAny) >= 0 ||
+       xmlSecKeyGetUsage(NULL) != xmlSecKeyUsageUnknown ||
+       xmlSecKeyGetNotValidBefore(NULL) != (time_t)0 ||
+       xmlSecKeyGetNotValidAfter(NULL) != (time_t)0) {
+        testLog("Error: the key accessors should reject NULL\n");
+        xmlSecKeyDestroy(key);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecKeyDestroy(key);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecKeyInfoCtx_accessors(void) {
+    xmlSecKeyInfoCtxPtr ctx;
+    xmlSecKeysMngrPtr mngr;
+    xmlSecKeyDataId* enabledKeyDataIds;
+    int sentinel = 42;
+
+    testStart("xmlSecKeyInfoCtxGet*/Set* field accessors");
+
+    mngr = xmlSecKeysMngrCreate();
+    if(mngr == NULL) {
+        testLog("Error: xmlSecKeysMngrCreate failed\n");
+        testFinishedFailure();
+        return;
+    }
+    ctx = xmlSecKeyInfoCtxCreate(mngr);
+    if(ctx == NULL) {
+        testLog("Error: xmlSecKeyInfoCtxCreate failed\n");
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+
+    /* defaults of a fresh context */
+    if((xmlSecKeyInfoCtxGetUserData(ctx) != NULL) ||
+       (xmlSecKeyInfoCtxGetFlags(ctx) != XMLSEC_KEYINFO_FLAGS_DEFAULT) ||
+       (xmlSecKeyInfoCtxGetKeysMngr(ctx) != mngr) ||
+       (xmlSecKeyInfoCtxGetMode(ctx) != xmlSecKeyInfoModeRead) ||
+       (xmlSecKeyInfoCtxGetBase64LineSize(ctx) != xmlSecBase64GetDefaultLineSize()) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoChildren(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_CHILDREN) ||
+       (xmlSecKeyInfoCtxGetRetrievalMethodCtx(ctx) != &(ctx->retrievalMethodCtx)) ||
+       (xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_RETRIEVAL_METHOD_LEVEL) ||
+       (xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(ctx) != &(ctx->keyInfoReferenceCtx)) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_KEYINFO_REFERENCE_LEVEL) ||
+       (xmlSecKeyInfoCtxGetOperation(ctx) != xmlSecTransformOperationNone) ||
+       (xmlSecKeyInfoCtxGetKeyReq(ctx) != &(ctx->keyReq))) {
+        testLog("Error: a fresh context does not have the expected defaults\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#ifndef XMLSEC_NO_XMLENC
+    if((xmlSecKeyInfoCtxGetEncCtx(ctx) != NULL) ||
+       (xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(ctx) != XMLSEC_TRANSFORMCTX_FLAGS_DEFAULT) ||
+       (xmlSecKeyInfoCtxGetMaxEncryptedKeyLevel(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_ENCRYPTED_KEY_LEVEL)) {
+        testLog("Error: a fresh context does not have the expected XML Encryption defaults\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_XMLENC */
+#ifndef XMLSEC_NO_X509
+    if((xmlSecKeyInfoCtxGetCertsVerificationTime(ctx) != (time_t)0) ||
+       (xmlSecKeyInfoCtxGetCertsVerificationDepth(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_CERT_VERIFICATION_DEPTH) ||
+       (xmlSecKeyInfoCtxGetMaxX509DataChildren(ctx) != XMLSEC_KEYINFO_DEFAULT_MAX_X509DATA_CHILDREN)) {
+        testLog("Error: a fresh context does not have the expected X.509 defaults\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_X509 */
+
+    /* scalar setters */
+    if((xmlSecKeyInfoCtxSetUserData(ctx, &sentinel) < 0) ||
+       (xmlSecKeyInfoCtxSetFlags(ctx, XMLSEC_KEYINFO_FLAGS_DONT_STOP_ON_KEY_FOUND) < 0) ||
+       (xmlSecKeyInfoCtxSetKeysMngr(ctx, NULL) < 0) ||
+       (xmlSecKeyInfoCtxSetMode(ctx, xmlSecKeyInfoModeWrite) < 0) ||
+       (xmlSecKeyInfoCtxSetBase64LineSize(ctx, 0) < 0) ||
+       (xmlSecKeyInfoCtxSetMaxKeyInfoChildren(ctx, 0) < 0) ||
+       (xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel(ctx, 2) < 0) ||
+       (xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel(ctx, 3) < 0)) {
+        testLog("Error: a scalar setter failed\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#ifndef XMLSEC_NO_XMLENC
+    if((xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(ctx, 0x00000001u) < 0) ||
+       (xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel(ctx, 2) < 0)) {
+        testLog("Error: an XML Encryption setter failed\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_XMLENC */
+#ifndef XMLSEC_NO_X509
+    if((xmlSecKeyInfoCtxSetCertsVerificationTime(ctx, (time_t)1234567890) < 0) ||
+       (xmlSecKeyInfoCtxSetCertsVerificationDepth(ctx, 5) < 0) ||
+       (xmlSecKeyInfoCtxSetMaxX509DataChildren(ctx, 0) < 0)) {
+        testLog("Error: an X.509 setter failed\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_X509 */
+    if((xmlSecKeyInfoCtxGetUserData(ctx) != &sentinel) ||
+       (xmlSecKeyInfoCtxGetFlags(ctx) != XMLSEC_KEYINFO_FLAGS_DONT_STOP_ON_KEY_FOUND) ||
+       (xmlSecKeyInfoCtxGetKeysMngr(ctx) != NULL) ||
+       (xmlSecKeyInfoCtxGetMode(ctx) != xmlSecKeyInfoModeWrite) ||
+       (xmlSecKeyInfoCtxGetBase64LineSize(ctx) != 0) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoChildren(ctx) != 0) ||
+       (xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel(ctx) != 2) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel(ctx) != 3)) {
+        testLog("Error: a scalar getter did not return the value set by its setter\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#ifndef XMLSEC_NO_XMLENC
+    if((xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(ctx) != 0x00000001u) ||
+       (xmlSecKeyInfoCtxGetMaxEncryptedKeyLevel(ctx) != 2)) {
+        testLog("Error: an XML Encryption getter did not return the value set by its setter\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_XMLENC */
+#ifndef XMLSEC_NO_X509
+    if((xmlSecKeyInfoCtxGetCertsVerificationTime(ctx) != (time_t)1234567890) ||
+       (xmlSecKeyInfoCtxGetCertsVerificationDepth(ctx) != 5) ||
+       (xmlSecKeyInfoCtxGetMaxX509DataChildren(ctx) != 0)) {
+        testLog("Error: an X.509 getter did not return the value set by its setter\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_X509 */
+
+    /* invalid values are rejected and the previous values are kept */
+    if((xmlSecKeyInfoCtxSetMode(ctx, (xmlSecKeyInfoMode)2) >= 0) ||
+       (xmlSecKeyInfoCtxGetMode(ctx) != xmlSecKeyInfoModeWrite) ||
+       (xmlSecKeyInfoCtxSetBase64LineSize(ctx, 1) >= 0) ||
+       (xmlSecKeyInfoCtxGetBase64LineSize(ctx) != 0) ||
+       (xmlSecKeyInfoCtxSetBase64LineSize(ctx, -1) >= 0) ||
+       (xmlSecKeyInfoCtxGetBase64LineSize(ctx) != 0) ||
+       (xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel(ctx, -1) >= 0) ||
+       (xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel(ctx) != 2) ||
+       (xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel(ctx, -1) >= 0) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel(ctx) != 3)) {
+        testLog("Error: the KeyInfo setters should reject invalid values and keep the previous values\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#ifndef XMLSEC_NO_XMLENC
+    if((xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel(ctx, -1) >= 0) ||
+       (xmlSecKeyInfoCtxGetMaxEncryptedKeyLevel(ctx) != 2)) {
+        testLog("Error: the EncryptedKey level setter should reject invalid values\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_XMLENC */
+#ifndef XMLSEC_NO_X509
+    if((xmlSecKeyInfoCtxSetCertsVerificationDepth(ctx, -1) >= 0) ||
+       (xmlSecKeyInfoCtxGetCertsVerificationDepth(ctx) != 5)) {
+        testLog("Error: the certificate depth setter should reject invalid values\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_X509 */
+
+    /* enabled key data: clearing restores the "all enabled" empty state and
+     * the context stays usable afterwards */
+    if((xmlSecKeyInfoCtxSetKeysMngr(ctx, mngr) < 0) ||
+       (xmlSecKeyInfoCtxSetMode(ctx, xmlSecKeyInfoModeRead) < 0) ||
+       (xmlSecKeyInfoCtxAddEnabledKeyData(ctx, xmlSecKeyDataNameId) < 0) ||
+       (xmlSecKeyInfoCtxClearEnabledKeyData(ctx) < 0)) {
+        testLog("Error: clearing the enabled key data failed\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+    enabledKeyDataIds = xmlSecKeyInfoCtxGetEnabledKeyData(ctx);
+    if((enabledKeyDataIds == NULL) || (enabledKeyDataIds[0] != xmlSecKeyDataIdUnknown)) {
+        testLog("Error: the enabled key data should be empty after clearing\n");
+        if(enabledKeyDataIds != NULL) { xmlFree(enabledKeyDataIds); }
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(enabledKeyDataIds);
+    if(xmlSecKeyInfoCtxAddEnabledKeyData(ctx, xmlSecKeyDataNameId) < 0) {
+        testLog("Error: adding enabled key data after clearing failed\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+    if(xmlSecKeyInfoCtxClearEnabledKeyData(NULL) >= 0) {
+        testLog("Error: clearing the enabled key data of NULL should fail\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+
+    /* NULL accessors */
+    if((xmlSecKeyInfoCtxGetUserData(NULL) != NULL) ||
+       (xmlSecKeyInfoCtxGetFlags(NULL) != 0) ||
+       (xmlSecKeyInfoCtxGetKeysMngr(NULL) != NULL) ||
+       (xmlSecKeyInfoCtxGetMode(NULL) != xmlSecKeyInfoModeRead) ||
+       (xmlSecKeyInfoCtxGetBase64LineSize(NULL) != -1) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoChildren(NULL) != 0) ||
+       (xmlSecKeyInfoCtxGetRetrievalMethodCtx(NULL) != NULL) ||
+       (xmlSecKeyInfoCtxGetMaxRetrievalMethodLevel(NULL) != -1) ||
+       (xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(NULL) != NULL) ||
+       (xmlSecKeyInfoCtxGetMaxKeyInfoReferenceLevel(NULL) != -1) ||
+       (xmlSecKeyInfoCtxGetOperation(NULL) != xmlSecTransformOperationNone) ||
+       (xmlSecKeyInfoCtxGetKeyReq(NULL) != NULL) ||
+       (xmlSecKeyInfoCtxSetUserData(NULL, NULL) >= 0) ||
+       (xmlSecKeyInfoCtxSetFlags(NULL, 0) >= 0) ||
+       (xmlSecKeyInfoCtxSetKeysMngr(NULL, NULL) >= 0) ||
+       (xmlSecKeyInfoCtxSetMode(NULL, xmlSecKeyInfoModeRead) >= 0) ||
+       (xmlSecKeyInfoCtxSetBase64LineSize(NULL, 0) >= 0) ||
+       (xmlSecKeyInfoCtxSetMaxKeyInfoChildren(NULL, 0) >= 0) ||
+       (xmlSecKeyInfoCtxSetMaxRetrievalMethodLevel(NULL, 1) >= 0) ||
+       (xmlSecKeyInfoCtxSetMaxKeyInfoReferenceLevel(NULL, 1) >= 0)) {
+        testLog("Error: the KeyInfo accessors should handle NULL\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#ifndef XMLSEC_NO_XMLENC
+    if((xmlSecKeyInfoCtxGetEncCtx(NULL) != NULL) ||
+       (xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(NULL) != 0) ||
+       (xmlSecKeyInfoCtxGetMaxEncryptedKeyLevel(NULL) != -1) ||
+       (xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(NULL, 0) >= 0) ||
+       (xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel(NULL, 1) >= 0)) {
+        testLog("Error: the XML Encryption KeyInfo accessors should handle NULL\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_XMLENC */
+#ifndef XMLSEC_NO_X509
+    if((xmlSecKeyInfoCtxGetCertsVerificationTime(NULL) != (time_t)0) ||
+       (xmlSecKeyInfoCtxGetCertsVerificationDepth(NULL) != -1) ||
+       (xmlSecKeyInfoCtxGetMaxX509DataChildren(NULL) != 0) ||
+       (xmlSecKeyInfoCtxSetCertsVerificationTime(NULL, (time_t)0) >= 0) ||
+       (xmlSecKeyInfoCtxSetCertsVerificationDepth(NULL, 1) >= 0) ||
+       (xmlSecKeyInfoCtxSetMaxX509DataChildren(NULL, 0) >= 0)) {
+        testLog("Error: the X.509 KeyInfo accessors should handle NULL\n");
+        xmlSecKeyInfoCtxDestroy(ctx);
+        xmlSecKeysMngrDestroy(mngr);
+        testFinishedFailure();
+        return;
+    }
+#endif /* XMLSEC_NO_X509 */
+
+    xmlSecKeyInfoCtxDestroy(ctx);
+    xmlSecKeysMngrDestroy(mngr);
+    testFinishedSuccess();
+}
+
 int
 test_keys(void) {
     int success = 1;
@@ -799,8 +1284,12 @@ test_keys(void) {
 #ifndef XMLSEC_NO_XMLENC
     test_xmlSecKeyInfoCtx_encCtxTransformCtxFlags();
 #endif /* XMLSEC_NO_XMLENC */
+    test_xmlSecKeyInfoCtx_accessors();
     test_xmlSecKeyCreate_usageIsAny();
     test_xmlSecKeyClear_resetsUsageToAny();
+    test_xmlSecKeyData_get_id_and_klass_accessors();
+    test_xmlSecKeyReq_accessors();
+    test_xmlSecKey_accessors();
     test_xmlSecKeyDataListAdopt_ownValueNotAddedToDataList();
     test_xmlSecKeyReadBuffer_empty_rejected();
     if(testGroupFinished() != 1) { success = 0; }

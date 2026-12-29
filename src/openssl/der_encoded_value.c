@@ -200,21 +200,21 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
 
     ret = xmlSecBufferInitialize(&buffer, XMLSEC_KEYDATA_DER_ENCODED_VALUE_DEFAULT_BUFFER_SIZE);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferInitialize", xmlSecKeyDataIdGetName(id));
         return(-1);
     }
 
     /* no children are expected */
     cur = xmlSecGetNextElementNode(node->children);
     if(cur != NULL) {
-        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataKlassGetName(id));
+        xmlSecUnexpectedNodeError(cur, xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* read base64 node content */
     ret = xmlSecBufferBase64NodeContentRead(&buffer, node);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBufferBase64NodeContentRead", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     data = xmlSecBufferGetData(&buffer);
@@ -233,24 +233,24 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
      * and MSCng back-ends.
      */
     if(xmlSecOpenSSLDerSingleTlvCheck(data, dataSize) == 0) {
-        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER SEQUENCE TLV", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidDataError("invalid DER encoded value: expected a single complete DER SEQUENCE TLV", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* read pkey */
-    XMLSEC_SAFE_CAST_SIZE_TO_LONG(dataSize, dataLen, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_SIZE_TO_LONG(dataSize, dataLen, goto done, xmlSecKeyDataIdGetName(id));
 
 #if !defined(XMLSEC_OPENSSL_API_111)
     pKey = d2i_PUBKEY_ex(NULL, &data, dataLen, xmlSecOpenSSLGetLibCtx(), NULL);
     if(pKey == NULL) {
-        xmlSecOpenSSLError2("d2i_PUBKEY_ex", xmlSecKeyDataKlassGetName(id),
+        xmlSecOpenSSLError2("d2i_PUBKEY_ex", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, dataSize);
         goto done;
     }
 #else /* !defined(XMLSEC_OPENSSL_API_111) */
     pKey = d2i_PUBKEY(NULL, &data, dataLen);
     if(pKey == NULL) {
-        xmlSecOpenSSLError2("d2i_PUBKEY", xmlSecKeyDataKlassGetName(id),
+        xmlSecOpenSSLError2("d2i_PUBKEY", xmlSecKeyDataIdGetName(id),
             "size=" XMLSEC_SIZE_FMT, dataSize);
         goto done;
     }
@@ -258,9 +258,9 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
 
     /* check that no bytes remain */
     consumed = data - (xmlSecBufferGetData(&buffer));
-    XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_PTRDIFF_TO_SIZE(consumed, consumedSize, goto done, xmlSecKeyDataIdGetName(id));
     if(consumedSize < dataSize) {
-        xmlSecInvalidSizeDataError("Remaining bytes", (dataSize - consumedSize), "0 bytes", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidSizeDataError("Remaining bytes", (dataSize - consumedSize), "0 bytes", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     if(consumedSize > dataSize) {
@@ -268,14 +268,14 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
          * over-consumption is not expected: d2i_PUBKEY() and d2i_PUBKEY_ex()
          * never advance the input pointer past the end of the buffer
          */
-        xmlSecInvalidSizeDataError("Consumed bytes", (consumedSize - dataSize), "0 bytes", xmlSecKeyDataKlassGetName(id));
+        xmlSecInvalidSizeDataError("Consumed bytes", (consumedSize - dataSize), "0 bytes", xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* add to key */
     keyData = xmlSecOpenSSLEvpKeyAdopt(pKey);
     if(keyData == NULL) {
-        xmlSecInternalError("xmlSecOpenSSLEvpKeyAdopt", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecOpenSSLEvpKeyAdopt", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     pKey = NULL; /* owned by key data now */
@@ -283,7 +283,7 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlRead(xmlSecKeyDataId id, xmlSecKeyPtr k
     /* set the key value only if it matches the key requirements */
     ret = xmlSecKeyCheckAndSetValue(key, keyData, &(keyInfoCtx->keyReq));
     if(ret < 0) {
-        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecKeyCheckAndSetValue", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     keyData = NULL; /* ownership transferred to the key */
@@ -321,22 +321,22 @@ xmlSecOpenSSLKeyDataDEREncodedKeyValueXmlWrite(xmlSecKeyDataId id, xmlSecKeyPtr 
     pKey = xmlSecOpenSSLKeyGetEvp(key);
     if(pKey == NULL) {
         xmlSecInvalidDataError("key value is missing or is not an OpenSSL EVP key data object",
-                               xmlSecKeyDataKlassGetName(id));
+                               xmlSecKeyDataIdGetName(id));
         goto done;
     }
 
     /* encode pubkey */
     ret = i2d_PUBKEY(pKey, &data);
     if((ret <= 0) || (data == NULL)) {
-        xmlSecOpenSSLError("i2d_PUBKEY", xmlSecKeyDataKlassGetName(id));
+        xmlSecOpenSSLError("i2d_PUBKEY", xmlSecKeyDataIdGetName(id));
         goto done;
     }
-    XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, dataSize, goto done, xmlSecKeyDataKlassGetName(id));
+    XMLSEC_SAFE_CAST_INT_TO_SIZE(ret, dataSize, goto done, xmlSecKeyDataIdGetName(id));
 
     /* write to XML */
     content = xmlSecBase64Encode(data, dataSize, xmlSecBase64GetDefaultLineSize());
     if(content == NULL) {
-        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataKlassGetName(id));
+        xmlSecInternalError("xmlSecBase64Encode", xmlSecKeyDataIdGetName(id));
         goto done;
     }
     ret = xmlSecNodeAddContent(node, content);

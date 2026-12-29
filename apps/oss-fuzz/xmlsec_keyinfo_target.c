@@ -27,13 +27,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/xmltree.h>
 #include <xmlsec/keys.h>
-#include <xmlsec/private/keys.h>
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/private/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/parser.h>
 #include <xmlsec/keysdata.h>
-#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/strings.h>
 
@@ -114,6 +112,9 @@ fail:
 static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
     xmlSecKeyPtr key = NULL;
     xmlSecKeyInfoCtxPtr keyInfoCtx = NULL;
+    xmlSecKeyReqPtr keyReq = NULL;
+    xmlSecTransformCtxPtr retrievalMethodCtx = NULL;
+    xmlSecTransformCtxPtr keyInfoReferenceCtx = NULL;
 
     key = xmlSecKeyCreate();
     if (key == NULL) {
@@ -124,15 +125,18 @@ static void read_keyinfo(xmlNodePtr node, xmlSecKeyDataId keyId) {
         xmlSecKeyDestroy(key);
         return;
     }
+    keyReq = xmlSecKeyInfoCtxGetKeyReq(keyInfoCtx);
+    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
 
-    keyInfoCtx->mode = xmlSecKeyInfoModeRead;
-    keyInfoCtx->keyReq.keyId = keyId;
-    keyInfoCtx->keyReq.keyType = xmlSecKeyDataTypeAny;
-    keyInfoCtx->keyReq.keyUsage = xmlSecKeyUsageAny;
-    keyInfoCtx->retrievalMethodCtx.enabledUris =
-        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
-    keyInfoCtx->keyInfoReferenceCtx.enabledUris =
-        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument;
+    (void)xmlSecKeyInfoCtxSetMode(keyInfoCtx, xmlSecKeyInfoModeRead);
+    (void)xmlSecKeyReqSetKeyId(keyReq, keyId);
+    (void)xmlSecKeyReqSetKeyType(keyReq, xmlSecKeyDataTypeAny);
+    (void)xmlSecKeyReqSetKeyUsage(keyReq, xmlSecKeyUsageAny);
+    (void)xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx,
+        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
+    (void)xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx,
+        xmlSecTransformUriTypeEmpty | xmlSecTransformUriTypeSameDocument);
 
     (void)xmlSecKeyInfoNodeRead(node, key, keyInfoCtx);
 

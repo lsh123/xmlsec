@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 #include <limits.h>
+#include <assert.h>
 
 #if !defined(_MSC_VER)
 #include <libgen.h>
@@ -39,9 +40,6 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/keysmngr.h>
 #include <xmlsec/io.h>
-#include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/xmldsig.h>
 #include <xmlsec/xmlenc.h>
 #include <xmlsec/parser.h>
@@ -1469,9 +1467,9 @@ static int                      xmlSecAppPrepareEncCtx          (xmlSecEncCtxPtr
 static void                     xmlSecAppPrintEncCtx            (xmlSecEncCtxPtr encCtx);
 #endif /* XMLSEC_NO_XMLENC */
 
-static void                     xmlSecAppListKeyData            (void);
+static int                      xmlSecAppListKeyData            (void);
 static int                      xmlSecAppCheckKeyData           (const char * name);
-static void                     xmlSecAppListTransforms         (void);
+static int                      xmlSecAppListTransforms         (void);
 static int                      xmlSecAppCheckTransform         (const char * name);
 
 static xmlSecTransformUriType   xmlSecAppGetUriType             (const char* string);
@@ -1864,7 +1862,10 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
     for(; g_repeats > 0; --g_repeats) {
         switch(command) {
         case xmlSecAppCommandListKeyData:
-            xmlSecAppListKeyData();
+            if(xmlSecAppListKeyData() < 0) {
+                fprintf(stderr, "Error: printing key data IDs failed\n");
+                goto done;
+            }
             break;
         case xmlSecAppCommandCheckKeyData:
             for(ii = 0; ii < argc; ++ii) {
@@ -1877,7 +1878,10 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
             }
             break;
         case xmlSecAppCommandListTransforms:
-            xmlSecAppListTransforms();
+            if(xmlSecAppListTransforms() < 0) {
+                fprintf(stderr, "Error: printing transform IDs failed\n");
+                goto done;
+            }
             break;
         case xmlSecAppCommandCheckTransforms:
             for(ii = 0; ii < argc; ++ii) {
@@ -2140,6 +2144,7 @@ done2:
 
 static int
 xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
+    xmlSecTransformCtxPtr transformCtx;
     xmlSecKeyPtr signKey = NULL;
     unsigned int flags;
 
@@ -2175,9 +2180,17 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
     }
 
     /* set dsig params */
+    transformCtx = xmlSecDSigCtxGetTransformCtx(dsigCtx);
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
-        /* skip pre-computing node-set hash tables in C14N and other transforms to save memory */
-        xmlSecDSigCtxGetTransformCtx(dsigCtx)->flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        unsigned int transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+
+        /* skip pre-computing node-set hash tables in C14N and other transforms to
+         * save memory */
+        transformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecTransformCtxSetFlags(transformCtx, transformCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set transform context flags\n");
+            return(-1);
+        }
     }
 
     flags = xmlSecDSigCtxGetFlags(dsigCtx);
@@ -2455,6 +2468,7 @@ done:
 
 static int
 xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
+    xmlSecTransformCtxPtr transformCtx;
     xmlSecKeyPtr encKey = NULL;
 
     if(encCtx == NULL) {
@@ -2488,15 +2502,25 @@ xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
         }
     }
 
+    transformCtx = xmlSecEncCtxGetTransformCtx(encCtx);
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
+        unsigned int transformCtxFlags = xmlSecTransformCtxGetFlags(transformCtx);
+
         /* skip pre-computing node-set hash tables in transforms to save memory */
-        xmlSecEncCtxGetTransformCtx(encCtx)->flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        transformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecTransformCtxSetFlags(transformCtx, transformCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set transform context flags\n");
+            return(-1);
+        }
     }
 
     if(xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam) != NULL) {
         xmlSecTransformUriType enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
-        xmlSecEncCtxGetTransformCtx(encCtx)->enabledUris = enabledUris;
+        if(xmlSecTransformCtxSetEnabledUris(transformCtx, enabledUris) < 0) {
+            fprintf(stderr, "Error: failed to set transform context enabled URIs\n");
+            return(-1);
+        }
         if(enabledUris == xmlSecTransformUriTypeNone) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
@@ -2524,10 +2548,33 @@ xmlSecAppPrintEncCtx(xmlSecEncCtxPtr encCtx) {
 
 #endif /* XMLSEC_NO_XMLENC */
 
-static void
+static int
 xmlSecAppListKeyData(void) {
+    xmlSecKeyDataId* ids;
+    xmlSecKeyDataId* cur;
+    xmlSecSize count = 0;
+    const xmlChar* name;
+
+    ids = xmlSecKeyDataIdsGetAllRegistered();
+    if(ids == NULL) {
+        return(-1);
+    }
     fprintf(stdout, "Registered key data klasses:\n");
-    xmlSecKeyDataIdListDebugDump(xmlSecKeyDataIdsGet(), stdout);
+    for(cur = ids; *cur != NULL; ++cur) {
+        name = xmlSecKeyDataIdGetName(*cur);
+        if(name == NULL) {
+            continue;
+        }
+        if(count == 0) {
+            fprintf(stdout, "\"%s\"", (const char*)name);
+        } else {
+            fprintf(stdout, ",\"%s\"", (const char*)name);
+        }
+        ++count;
+    }
+    fprintf(stdout, "\n");
+    xmlFree(ids);
+    return(0);
 }
 
 static int
@@ -2538,23 +2585,64 @@ xmlSecAppCheckKeyData(const char * name) {
     return 0;
 }
 
-static void
+static int
 xmlSecAppListTransforms(void) {
+    xmlSecTransformId* ids;
+    xmlSecTransformId* cur;
+    xmlSecSize count = 0;
+    const xmlChar* name;
+
+    ids = xmlSecTransformIdsGetRegistered();
+    if(ids == NULL) {
+        return(-1);
+    }
     fprintf(stdout, "Registered transform klasses:\n");
-    xmlSecTransformIdListDebugDump(xmlSecTransformIdsGet(), stdout);
+    for(cur = ids; *cur != NULL; ++cur) {
+        name = xmlSecTransformIdGetName(*cur);
+        if(name == NULL) {
+            continue;
+        }
+        if(count == 0) {
+            fprintf(stdout, "\"%s\"", (const char*)name);
+        } else {
+            fprintf(stdout, ",\"%s\"", (const char*)name);
+        }
+        ++count;
+    }
+    fprintf(stdout, "\n");
+    xmlFree(ids);
+    return(0);
 }
 
 static int
 xmlSecAppCheckTransform(const char * name) {
-    if(xmlSecTransformIdListFindByName(xmlSecTransformIdsGet(), BAD_CAST name, xmlSecTransformUsageAny) == xmlSecTransformIdUnknown) {
-        return -1;
+    xmlSecTransformId* ids;
+    xmlSecTransformId* cur;
+    int found = 0;
+
+    ids = xmlSecTransformIdsGetRegistered();
+    if(ids == NULL) {
+        return(-1);
     }
-    return 0;
+    for(cur = ids; *cur != NULL; ++cur) {
+        if(xmlStrEqual(BAD_CAST name, xmlSecTransformIdGetName(*cur))) {
+            found = 1;
+            break;
+        }
+    }
+    xmlFree(ids);
+    return(found ? 0 : -1);
 }
 
 static int
 xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
     xmlSecAppCmdLineValuePtr value;
+    xmlSecTransformCtxPtr retrievalMethodCtx;
+    xmlSecTransformCtxPtr keyInfoReferenceCtx;
+    xmlSecTransformUriType enabledUris;
+    unsigned int flags;
+    unsigned int retrievalMethodCtxFlags;
+    unsigned int keyInfoReferenceCtxFlags;
     int ret;
     xmlSecKeyDataId dataId;
     const char* p;
@@ -2563,16 +2651,33 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
         fprintf(stderr, "Error: key info context is null\n");
         return(-1);
     }
+    retrievalMethodCtx = xmlSecKeyInfoCtxGetRetrievalMethodCtx(keyInfoCtx);
+    assert(retrievalMethodCtx);
+    keyInfoReferenceCtx = xmlSecKeyInfoCtxGetKeyInfoReferenceCtx(keyInfoCtx);
+    assert(keyInfoReferenceCtx);
 
+    flags = xmlSecKeyInfoCtxGetFlags(keyInfoCtx);
 #ifndef XMLSEC_NO_X509
     if(xmlSecAppCmdLineParamIsSet(&verificationTimeParam)) {
-        keyInfoCtx->certsVerificationTime = xmlSecAppCmdLineParamGetTime(&verificationTimeParam, 0);
+        if(xmlSecKeyInfoCtxSetCertsVerificationTime(keyInfoCtx,
+                xmlSecAppCmdLineParamGetTime(&verificationTimeParam, 0)) < 0) {
+            fprintf(stderr, "Error: failed to set certificate verification time\n");
+            return(-1);
+        }
     }
     if(xmlSecAppCmdLineParamIsSet(&verificationGmtTimeParam)) {
-        keyInfoCtx->certsVerificationTime = xmlSecAppCmdLineParamGetTime(&verificationGmtTimeParam, 0);
+        if(xmlSecKeyInfoCtxSetCertsVerificationTime(keyInfoCtx,
+                xmlSecAppCmdLineParamGetTime(&verificationGmtTimeParam, 0)) < 0) {
+            fprintf(stderr, "Error: failed to set certificate verification time\n");
+            return(-1);
+        }
     }
     if(xmlSecAppCmdLineParamIsSet(&X509SkipTimeChecksParam)) {
-        keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS;
+        flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_TIME_CHECKS;
+        if(xmlSecKeyInfoCtxSetFlags(keyInfoCtx, flags) < 0) {
+            fprintf(stderr, "Error: failed to set key info flags\n");
+            return(-1);
+        }
     }
     if(xmlSecAppCmdLineParamIsSet(&depthParam)) {
         int depth = xmlSecAppCmdLineParamGetInt(&depthParam, 0);
@@ -2580,7 +2685,10 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             fprintf(stderr, "Error: certificate verification depth should be greater than or equal to zero\n");
             return(-1);
         }
-        keyInfoCtx->certsVerificationDepth = depth;
+        if(xmlSecKeyInfoCtxSetCertsVerificationDepth(keyInfoCtx, depth) < 0) {
+            fprintf(stderr, "Error: failed to set certificate verification depth\n");
+            return(-1);
+        }
     }
     if(xmlSecAppCmdLineParamIsSet(&maxX509DataChildrenParam)) {
         int maxX509DataChildren = xmlSecAppCmdLineParamGetInt(&maxX509DataChildrenParam, 0);
@@ -2588,27 +2696,62 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             fprintf(stderr, "Error: max number of X509Data children should be greater than or equal to zero\n");
             return(-1);
         }
-        keyInfoCtx->maxX509DataChildren = (xmlSecSize)maxX509DataChildren;
+        if(xmlSecKeyInfoCtxSetMaxX509DataChildren(keyInfoCtx, (xmlSecSize)maxX509DataChildren) < 0) {
+            fprintf(stderr, "Error: failed to set max number of X509Data children\n");
+            return(-1);
+        }
     }
     if(xmlSecAppCmdLineParamIsSet(&X509SkipStrictChecksParam)) {
-        keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_STRICT_CHECKS;
+        flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_SKIP_STRICT_CHECKS;
+        if(xmlSecKeyInfoCtxSetFlags(keyInfoCtx, flags) < 0) {
+            fprintf(stderr, "Error: failed to set key info flags\n");
+            return(-1);
+        }
     }
     if(xmlSecAppCmdLineParamIsSet(&X509DontVerifyCertsParam)) {
-        keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_DONT_VERIFY_CERTS;
+        flags |= XMLSEC_KEYINFO_FLAGS_X509DATA_DONT_VERIFY_CERTS;
+        if(xmlSecKeyInfoCtxSetFlags(keyInfoCtx, flags) < 0) {
+            fprintf(stderr, "Error: failed to set key info flags\n");
+            return(-1);
+        }
     }
 #endif /* XMLSEC_NO_X509 */
 
     if(xmlSecAppCmdLineParamIsSet(&optimizeForMemoryParam)) {
-        /* skip pre-computing node-set hash tables in KeyInfo transforms to save memory */
-        keyInfoCtx->retrievalMethodCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
-        keyInfoCtx->keyInfoReferenceCtx.flags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
 #ifndef XMLSEC_NO_XMLENC
-        keyInfoCtx->encCtxTransformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        unsigned int encCtxTransformCtxFlags;
+#endif /* XMLSEC_NO_XMLENC */
+
+        /* skip pre-computing node-set hash tables in KeyInfo transforms to save memory */
+        retrievalMethodCtxFlags = xmlSecTransformCtxGetFlags(retrievalMethodCtx);
+        keyInfoReferenceCtxFlags = xmlSecTransformCtxGetFlags(keyInfoReferenceCtx);
+
+        retrievalMethodCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecTransformCtxSetFlags(retrievalMethodCtx, retrievalMethodCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set RetrievalMethod transform flags\n");
+            return(-1);
+        }
+        keyInfoReferenceCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecTransformCtxSetFlags(keyInfoReferenceCtx, keyInfoReferenceCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set KeyInfoReference transform flags\n");
+            return(-1);
+        }
+#ifndef XMLSEC_NO_XMLENC
+        encCtxTransformCtxFlags = xmlSecKeyInfoCtxGetEncCtxTransformCtxFlags(keyInfoCtx);
+        encCtxTransformCtxFlags |= XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY;
+        if(xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags(keyInfoCtx, encCtxTransformCtxFlags) < 0) {
+            fprintf(stderr, "Error: failed to set encryption transform flags\n");
+            return(-1);
+        }
 #endif /* XMLSEC_NO_XMLENC */
     }
 
     if(xmlSecAppCmdLineParamIsSet(&laxKeySearchParam)) {
-        keyInfoCtx->flags |= XMLSEC_KEYINFO_FLAGS_LAX_KEY_SEARCH;
+        flags |= XMLSEC_KEYINFO_FLAGS_LAX_KEY_SEARCH;
+        if(xmlSecKeyInfoCtxSetFlags(keyInfoCtx, flags) < 0) {
+            fprintf(stderr, "Error: failed to set key info flags\n");
+            return(-1);
+        }
     }
 
     if(xmlSecAppCmdLineParamIsSet(&maxKeyInfoChildrenParam)) {
@@ -2617,13 +2760,21 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             fprintf(stderr, "Error: max number of KeyInfo children should be greater than or equal to zero\n");
             return(-1);
         }
-        keyInfoCtx->maxKeyInfoChildren = (xmlSecSize)maxKeyInfoChildren;
+        if(xmlSecKeyInfoCtxSetMaxKeyInfoChildren(keyInfoCtx, (xmlSecSize)maxKeyInfoChildren) < 0) {
+            fprintf(stderr, "Error: failed to set max number of KeyInfo children\n");
+            return(-1);
+        }
     }
 
     if(xmlSecAppCmdLineParamIsSet(&keyInfoFlagsParam)) {
-        ret = xmlSecAppCmdLineParamGetFlags(&keyInfoFlagsParam, keyInfoFlagsTable, &(keyInfoCtx->flags));
+        flags = xmlSecKeyInfoCtxGetFlags(keyInfoCtx);
+        ret = xmlSecAppCmdLineParamGetFlags(&keyInfoFlagsParam, keyInfoFlagsTable, &flags);
         if(ret < 0) {
             fprintf(stderr, "Error: failed to read key info flags\n");
+            return(-1);
+        }
+        if(xmlSecKeyInfoCtxSetFlags(keyInfoCtx, flags) < 0) {
+            fprintf(stderr, "Error: failed to set key info flags\n");
             return(-1);
         }
     }
@@ -2635,7 +2786,10 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             fprintf(stderr, "Error: max encrypted key level should be greater than zero\n");
             return(-1);
         }
-        keyInfoCtx->maxEncryptedKeyLevel = level;
+        if(xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel(keyInfoCtx, level) < 0) {
+            fprintf(stderr, "Error: failed to set max encrypted key level\n");
+            return(-1);
+        }
     }
 #endif /* XMLSEC_NO_XMLENC */
 
@@ -2663,9 +2817,13 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 
     /* read enabled RetrievalMethod uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam) != NULL) {
-        keyInfoCtx->retrievalMethodCtx.enabledUris = xmlSecAppGetUriType(
+        enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam));
-        if(keyInfoCtx->retrievalMethodCtx.enabledUris == xmlSecTransformUriTypeNone) {
+        if(xmlSecTransformCtxSetEnabledUris(retrievalMethodCtx, enabledUris) < 0) {
+            fprintf(stderr, "Error: failed to set enabled RetrievalMethod uris\n");
+            return(-1);
+        }
+        if(enabledUris == xmlSecTransformUriTypeNone) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam));
             return(-1);
@@ -2674,9 +2832,13 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
 
     /* read enabled KeyInfoReference uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam) != NULL) {
-        keyInfoCtx->keyInfoReferenceCtx.enabledUris = xmlSecAppGetUriType(
+        enabledUris = xmlSecAppGetUriType(
                     xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam));
-        if(keyInfoCtx->keyInfoReferenceCtx.enabledUris == xmlSecTransformUriTypeNone) {
+        if(xmlSecTransformCtxSetEnabledUris(keyInfoReferenceCtx, enabledUris) < 0) {
+            fprintf(stderr, "Error: failed to set enabled KeyInfoReference uris\n");
+            return(-1);
+        }
+        if(enabledUris == xmlSecTransformUriTypeNone) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam));
             return(-1);

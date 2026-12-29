@@ -74,7 +74,7 @@ test_ptr_hash_set_create_destroy_defaults(void) {
         testFinishedFailure();
         return;
     }
-    if((set->data != NULL) || (set->size != 0) || (set->count != 0)) {
+    if((set->data != NULL) || (set->size != 0) || (xmlSecPtrHashSetGetSize(set) != 0)) {
         testLog("Error: a newly created hash set is not empty\n");
         goto done;
     }
@@ -327,9 +327,9 @@ test_ptr_hash_set_add_duplicate_at_load_threshold(void) {
         }
     }
     if((set->size != XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA) ||
-       (set->count != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2))) {
+       (xmlSecPtrHashSetGetSize(set) != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2))) {
         testLog("Error: unexpected table after filling it to the load threshold, "
-            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, set->count);
+            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, xmlSecPtrHashSetGetSize(set));
         goto done;
     }
 
@@ -342,9 +342,9 @@ test_ptr_hash_set_add_duplicate_at_load_threshold(void) {
         }
     }
     if((set->size != XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA) ||
-       (set->count != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2))) {
+       (xmlSecPtrHashSetGetSize(set) != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2))) {
         testLog("Error: duplicate adds at the load threshold grew the table, "
-            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, set->count);
+            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, xmlSecPtrHashSetGetSize(set));
         goto done;
     }
 
@@ -357,9 +357,9 @@ test_ptr_hash_set_add_duplicate_at_load_threshold(void) {
      * so the table grows from XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA to
      * 2 * XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA slots */
     if((set->size != (2 * XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA)) ||
-       (set->count != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2 + 1))) {
+       (xmlSecPtrHashSetGetSize(set) != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2 + 1))) {
         testLog("Error: adding a new pointer at the load threshold did not grow the table to the expected size, "
-            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, set->count);
+            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, xmlSecPtrHashSetGetSize(set));
         goto done;
     }
     for(ii = 0; ii < XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2 + 1; ++ii) {
@@ -414,7 +414,7 @@ test_ptr_hash_set_null_arguments(void) {
         goto done;
     }
     /* rejected NULL adds must not have allocated or stored anything */
-    if((set->data != NULL) || (set->size != 0) || (set->count != 0)) {
+    if((set->data != NULL) || (set->size != 0) || (xmlSecPtrHashSetGetSize(set) != 0)) {
         testLog("Error: NULL arguments changed the hash set\n");
         goto done;
     }
@@ -526,9 +526,9 @@ test_ptr_hash_set_growth(void) {
     }
     /* the table capacity must keep the load factor at or below 50%,
      * i.e. at least twice the entry count */
-    if((set->size == 0) || (set->size < (set->count * 2))) {
+    if((set->size == 0) || (set->size < (xmlSecPtrHashSetGetSize(set) * 2))) {
         testLog("Error: unexpected hash table capacity after growth, size=" XMLSEC_SIZE_FMT
-            " count=" XMLSEC_SIZE_FMT "\n", set->size, set->count);
+            " count=" XMLSEC_SIZE_FMT "\n", set->size, xmlSecPtrHashSetGetSize(set));
         goto done;
     }
     /* every pointer must still be found after the rehashes; record the
@@ -914,7 +914,7 @@ test_ptr_hash_set_alloc_mode_one_and_half(void) {
         testFinishedFailure();
         return;
     }
-    if(set->allocMode != xmlSecAllocModeOneAndHalf) {
+    if(xmlSecPtrHashSetGetAllocMode(set) != xmlSecAllocModeOneAndHalf) {
         testLog("Error: xmlSecPtrHashSetCreateEx did not capture the project-wide default xmlSecAllocModeOneAndHalf alloc mode\n");
         goto done;
     }
@@ -957,9 +957,9 @@ test_ptr_hash_set_alloc_mode_one_and_half(void) {
         }
     }
     if((set->size != (2 * XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA)) ||
-       (set->count != XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA)) {
+       (xmlSecPtrHashSetGetSize(set) != XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA)) {
         testLog("Error: unexpected table after filling it to the load threshold, "
-            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, set->count);
+            "size=" XMLSEC_SIZE_FMT " count=" XMLSEC_SIZE_FMT "\n", set->size, xmlSecPtrHashSetGetSize(set));
         goto done;
     }
     /* a duplicate at the threshold must not grow the table */
@@ -978,10 +978,10 @@ test_ptr_hash_set_alloc_mode_one_and_half(void) {
         goto done;
     }
     if((set->size != (3 * XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA)) ||
-       (set->count != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA + 1))) {
+       (xmlSecPtrHashSetGetSize(set) != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA + 1))) {
         testLog("Error: expected the second growth to size=" XMLSEC_SIZE_FMT ", got size=" XMLSEC_SIZE_FMT
             " count=" XMLSEC_SIZE_FMT "\n",
-            3 * (xmlSecSize)XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA, set->size, set->count);
+            3 * (xmlSecSize)XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA, set->size, xmlSecPtrHashSetGetSize(set));
         goto done;
     }
     for(ii = 0; ii < XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA + 1; ++ii) {
@@ -1022,7 +1022,7 @@ test_ptr_hash_set_alloc_mode_double(void) {
         testFinishedFailure();
         return;
     }
-    set->allocMode = xmlSecAllocModeDouble;
+    (void)xmlSecPtrHashSetSetAllocMode(set, xmlSecAllocModeDouble);
 
     /* XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2 pointers fill the initial
      * XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA-slot table to the 50% load threshold */
@@ -1055,7 +1055,7 @@ test_ptr_hash_set_alloc_mode_double(void) {
         testLog("Error: xmlSecPtrHashSetDuplicate failed\n");
         goto done;
     }
-    if((newSet->allocMode != xmlSecAllocModeDouble) ||
+    if((xmlSecPtrHashSetGetAllocMode(newSet) != xmlSecAllocModeDouble) ||
        (xmlSecPtrHashSetGetSize(newSet) != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2 + 1)) ||
        (xmlSecPtrHashSetContains(newSet, (xmlSecPtr)&values[0]) != 1)) {
         testLog("Error: xmlSecPtrHashSetDuplicate did not preserve the allocation mode or the pointers\n");
@@ -1092,7 +1092,7 @@ test_ptr_hash_set_alloc_mode_exact(void) {
         testFinishedFailure();
         return;
     }
-    set->allocMode = xmlSecAllocModeExact;
+    (void)xmlSecPtrHashSetSetAllocMode(set, xmlSecAllocModeExact);
 
     /* XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2 pointers fill the initial
      * XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA-slot table to the 50% load threshold */
@@ -1157,7 +1157,7 @@ test_ptr_hash_set_invalid_alloc_mode(void) {
     }
     /* corrupt the allocation mode so that xmlSecPtrHashSetGrow must reject
      * it instead of silently picking a growth factor */
-    set->allocMode = (xmlSecAllocMode)99;
+    (void)xmlSecPtrHashSetSetAllocMode(set, (xmlSecAllocMode)99);
 
     /* the next pointer at the load threshold grows the table and must reject
      * the invalid allocation mode */
@@ -1165,7 +1165,7 @@ test_ptr_hash_set_invalid_alloc_mode(void) {
         testLog("Error: xmlSecPtrHashSetAdd succeeded with an invalid allocation mode\n");
         goto done;
     }
-    if((set->count != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2)) ||
+    if((xmlSecPtrHashSetGetSize(set) != (XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA / 2)) ||
        (set->size != XMLSEC_PTR_HASH_SET_GROW_MIN_SIZE_DELTA)) {
         testLog("Error: the hash set was modified after the failed add\n");
         goto done;

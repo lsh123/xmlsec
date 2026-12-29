@@ -18,9 +18,7 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/xmlenc.h>
-#include <xmlsec/private/keyinfo.h>
 #include <xmlsec/private/transforms.h>
-#include <xmlsec/private/transforms_ctx.h>
 #include <xmlsec/private/xmlenc.h>
 
 #ifndef XMLSEC_NO_XMLENC
@@ -33,11 +31,9 @@
 static void
 test_xmlSecEncCtxAccessors(void) {
     xmlSecEncCtxPtr encCtx;
-    xmlSecKeyInfoCtxPtr keyInfoCtx;
     xmlSecKeyInfoCtxPtr keyInfoReadCtx;
     xmlSecKeyInfoCtxPtr keyInfoWriteCtx;
     xmlSecTransformCtxPtr transformCtx;
-    xmlSecTransformCtxPtr srcTransformCtx;
     xmlSecKeyPtr key;
     int sentinel = 42;
 
@@ -97,6 +93,21 @@ test_xmlSecEncCtxAccessors(void) {
         return;
     }
 
+    /* invalid values are rejected and the previous values are kept */
+    {
+        xmlSecTransformKlass badKlass = {0};
+
+        if((xmlSecEncCtxSetMode(encCtx, (xmlSecEncCtxMode)2) >= 0) ||
+           (xmlSecEncCtxGetMode(encCtx) != xmlSecEncCtxModeEncryptedKey) ||
+           (xmlSecEncCtxSetDefEncMethodId(encCtx, (xmlSecTransformId)&badKlass) >= 0) ||
+           (xmlSecEncCtxGetDefEncMethodId(encCtx) != xmlSecTransformBase64Id)) {
+            testLog("Error: the enc setters should reject invalid values and keep the previous values\n");
+            xmlSecEncCtxDestroy(encCtx);
+            testFinishedFailure();
+            return;
+        }
+    }
+
     /* enc key: the context takes ownership and replaces the previous key */
     key = xmlSecKeyCreate();
     if(key == NULL) {
@@ -120,57 +131,31 @@ test_xmlSecEncCtxAccessors(void) {
         return;
     }
 
-    /* embedded context setters copy user preferences, not ownership */
-    keyInfoCtx = xmlSecKeyInfoCtxCreate(NULL);
-    srcTransformCtx = xmlSecTransformCtxCreate();
-    if((keyInfoCtx == NULL) || (srcTransformCtx == NULL)) {
-        testLog("Error: failed to create source contexts\n");
-        if(keyInfoCtx != NULL) {
-            xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-        }
-        if(srcTransformCtx != NULL) {
-            xmlSecTransformCtxDestroy(srcTransformCtx);
-        }
+    /* embedded contexts are modified through their accessors */
+    if((xmlSecKeyInfoCtxSetFlags(keyInfoReadCtx, XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) < 0) ||
+       (xmlSecKeyInfoCtxSetFlags(keyInfoWriteCtx, XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) < 0)) {
+        testLog("Error: setting the embedded KeyInfo flags failed\n");
         xmlSecEncCtxDestroy(encCtx);
         testFinishedFailure();
         return;
     }
-    keyInfoCtx->flags = XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD;
-    keyInfoCtx->userData = &sentinel;
-    srcTransformCtx->flags = XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT;
-    srcTransformCtx->enabledUris = xmlSecTransformUriTypeLocal;
-    srcTransformCtx->maxDepth = 7;
-    if((xmlSecEncCtxSetKeyInfoReadCtx(encCtx, keyInfoCtx) < 0) ||
-       (xmlSecEncCtxSetKeyInfoWriteCtx(encCtx, keyInfoCtx) < 0) ||
-       (xmlSecEncCtxSetTransformCtx(encCtx, srcTransformCtx) < 0)) {
-        testLog("Error: an embedded context setter failed\n");
-        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-        xmlSecTransformCtxDestroy(srcTransformCtx);
-        xmlSecEncCtxDestroy(encCtx);
-        testFinishedFailure();
-        return;
-    }
+    (void)xmlSecTransformCtxSetFlags(transformCtx, XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT);
+    (void)xmlSecTransformCtxSetEnabledUris(transformCtx, xmlSecTransformUriTypeLocal);
+    (void)xmlSecTransformCtxSetMaxDepth(transformCtx, 7);
     if((xmlSecEncCtxGetKeyInfoReadCtx(encCtx) != keyInfoReadCtx) ||
        (xmlSecEncCtxGetKeyInfoWriteCtx(encCtx) != keyInfoWriteCtx) ||
        (xmlSecEncCtxGetTransformCtx(encCtx) != transformCtx) ||
-       (keyInfoReadCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
-       (keyInfoWriteCtx->flags != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
-       (keyInfoReadCtx->userData != &sentinel) ||
-       (keyInfoReadCtx->mode != xmlSecKeyInfoModeRead) ||
-       (keyInfoWriteCtx->mode != xmlSecKeyInfoModeWrite) ||
-       (transformCtx->flags != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
-       (transformCtx->enabledUris != xmlSecTransformUriTypeLocal) ||
-       (transformCtx->maxDepth != 7)) {
-        testLog("Error: embedded context setter did not copy user preferences\n");
-        xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-        xmlSecTransformCtxDestroy(srcTransformCtx);
+       (xmlSecKeyInfoCtxGetFlags(keyInfoReadCtx) != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
+       (xmlSecKeyInfoCtxGetFlags(keyInfoWriteCtx) != XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD) ||
+       (xmlSecTransformCtxGetFlags(transformCtx) != XMLSEC_TRANSFORMCTX_FLAGS_ALLOW_EMPTY_INPUT) ||
+       (xmlSecTransformCtxGetEnabledUris(transformCtx) != xmlSecTransformUriTypeLocal) ||
+       (xmlSecTransformCtxGetMaxDepth(transformCtx) != 7)) {
+        testLog("Error: direct modification of an embedded context did not stick\n");
         xmlSecEncCtxDestroy(encCtx);
         testFinishedFailure();
         return;
     }
 
-    xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-    xmlSecTransformCtxDestroy(srcTransformCtx);
     xmlSecEncCtxDestroy(encCtx);
     testFinishedSuccess();
 }

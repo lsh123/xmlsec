@@ -94,14 +94,8 @@ XMLSEC_EXPORT xmlSecEncCtxMode  xmlSecEncCtxGetMode                 (xmlSecEncCt
 XMLSEC_EXPORT int               xmlSecEncCtxSetMode                 (xmlSecEncCtxPtr encCtx,
                                                                      xmlSecEncCtxMode mode);
 XMLSEC_EXPORT xmlSecKeyInfoCtxPtr xmlSecEncCtxGetKeyInfoReadCtx     (xmlSecEncCtxPtr encCtx);
-XMLSEC_EXPORT int               xmlSecEncCtxSetKeyInfoReadCtx       (xmlSecEncCtxPtr encCtx,
-                                                                     xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT xmlSecKeyInfoCtxPtr xmlSecEncCtxGetKeyInfoWriteCtx    (xmlSecEncCtxPtr encCtx);
-XMLSEC_EXPORT int               xmlSecEncCtxSetKeyInfoWriteCtx      (xmlSecEncCtxPtr encCtx,
-                                                                     xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT xmlSecTransformCtxPtr xmlSecEncCtxGetTransformCtx     (xmlSecEncCtxPtr encCtx);
-XMLSEC_EXPORT int               xmlSecEncCtxSetTransformCtx         (xmlSecEncCtxPtr encCtx,
-                                                                     xmlSecTransformCtxPtr transformCtx);
 XMLSEC_EXPORT xmlSecTransformId xmlSecEncCtxGetDefEncMethodId       (xmlSecEncCtxPtr encCtx);
 XMLSEC_EXPORT int               xmlSecEncCtxSetDefEncMethodId       (xmlSecEncCtxPtr encCtx,
                                                                      xmlSecTransformId defEncMethodId);

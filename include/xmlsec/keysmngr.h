@@ -44,22 +44,16 @@ typedef const struct _xmlSecKeyStoreKlass               *xmlSecKeyStoreId;
 XMLSEC_EXPORT xmlSecKeysMngrPtr         xmlSecKeysMngrCreate            (void);
 XMLSEC_EXPORT void                      xmlSecKeysMngrDestroy           (xmlSecKeysMngrPtr mngr);
 
-XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrFindKey           (xmlSecKeysMngrPtr mngr,
-                                                                         const xmlChar* name,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
-
-XMLSEC_EXPORT xmlSecKeyPtr              xmlSecKeysMngrFindKeyFromX509Data(xmlSecKeysMngrPtr mngr,
-                                                                         xmlSecKeyX509DataValuePtr x509Data,
-                                                                         xmlSecKeyInfoCtxPtr keyInfoCtx);
-
+/* Keys store */
 XMLSEC_EXPORT int                       xmlSecKeysMngrAdoptKeysStore    (xmlSecKeysMngrPtr mngr,
                                                                          xmlSecKeyStorePtr store);
 XMLSEC_EXPORT xmlSecKeyStorePtr         xmlSecKeysMngrGetKeysStore      (xmlSecKeysMngrPtr mngr);
 
-XMLSEC_EXPORT int                       xmlSecKeysMngrDataStoresAdopt   (xmlSecKeysMngrPtr mngr,
-                                                                         xmlSecKeyDataStorePtr store);
+/* data stores */
 XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrDataStoresGet     (xmlSecKeysMngrPtr mngr,
                                                                          xmlSecKeyDataStoreId id);
+XMLSEC_EXPORT int                       xmlSecKeysMngrDataStoresAdopt   (xmlSecKeysMngrPtr mngr,
+                                                                         xmlSecKeyDataStorePtr store);
 XMLSEC_EXPORT void                      xmlSecKeysMngrDataStoresClear   (xmlSecKeysMngrPtr mngr);
 XMLSEC_EXPORT xmlSecSize                xmlSecKeysMngrDataStoresGetSize (xmlSecKeysMngrPtr mngr);
 XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrDataStoresGetAt   (xmlSecKeysMngrPtr mngr,
@@ -73,6 +67,10 @@ XMLSEC_EXPORT xmlSecKeyDataStorePtr     xmlSecKeysMngrDataStoresGetAt   (xmlSecK
 XMLSEC_EXPORT xmlSecKeyStorePtr xmlSecKeyStoreCreate            (xmlSecKeyStoreId id);
 XMLSEC_EXPORT void              xmlSecKeyStoreDestroy           (xmlSecKeyStorePtr store);
 
+/* field accessors (the xmlSecKeyStore struct itself is defined in the private header) */
+XMLSEC_EXPORT xmlSecKeyStoreId      xmlSecKeyStoreGetId         (xmlSecKeyStorePtr store);
+XMLSEC_EXPORT const xmlChar*        xmlSecKeyStoreIdGetName  (xmlSecKeyStoreId klass);
+
 
 /******************************************************************************
  *
@@ -81,6 +79,10 @@ XMLSEC_EXPORT void              xmlSecKeyStoreDestroy           (xmlSecKeyStoreP
  *****************************************************************************/
 XMLSEC_EXPORT xmlSecKeyDataStorePtr xmlSecKeyDataStoreCreate    (xmlSecKeyDataStoreId id);
 XMLSEC_EXPORT void              xmlSecKeyDataStoreDestroy       (xmlSecKeyDataStorePtr store);
+
+/* field accessors (the xmlSecKeyDataStore struct itself is defined in the private header) */
+XMLSEC_EXPORT xmlSecKeyDataStoreId  xmlSecKeyDataStoreGetId         (xmlSecKeyDataStorePtr store);
+XMLSEC_EXPORT const xmlChar*        xmlSecKeyDataStoreIdGetName  (xmlSecKeyDataStoreId klass);
 
 /******************************************************************************
  *

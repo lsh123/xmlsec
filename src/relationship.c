@@ -367,6 +367,19 @@ xmlSecTransformRelationshipProcessNodeList(xmlSecTransformPtr transform, xmlOutp
             continue;
         }
 
+        /*
+         * Text, comment and PI nodes are processed further down and serialized as
+         * empty elements (eg <text></text> for the whitespace between Relationship
+         * elements) the same way xmlsec 1.2.43 and earlier did, so that the digests
+         * of documents already signed with those versions keep verifying. Nodes
+         * without a name (eg CDATA sections) can't be serialized as elements: skip
+         * them instead of failing the transform on the cur->name != NULL assertion
+         * in xmlSecTransformRelationshipProcessElementNode().
+         */
+        if((cur->type != XML_ELEMENT_NODE) && (cur->name == NULL)) {
+            continue;
+        }
+
         if(xmlSecCheckNodeName(cur, xmlSecNodeRelationship, xmlSecRelationshipsNs)) {
             if(xmlListInsert(list, cur) != 0) {
                 xmlSecXmlError("xmlListInsert", xmlSecTransformGetName(transform));
@@ -526,15 +539,16 @@ xmlSecTransformRelationshipProcessElementNode(xmlSecTransformPtr transform, xmlO
     xmlSecAssert2(cur != NULL, -1);
 
     /*
-     * Only element nodes are serialized: text, comment, PI and DTD nodes are skipped
-     * (step 3). In particular, LibXML2 stores a DTD as an xmlDtd whose fields at the
-     * xmlNode offsets read below (eg ns, nsDef, properties) hold hash table pointers,
-     * so walking or serializing it reads from invalid addresses.
+     * Text, comment and PI nodes are serialized as empty elements (eg <text></text>
+     * for the whitespace between Relationship elements) the same way xmlsec 1.2.43
+     * and earlier did: dropping them instead would change the digests of documents
+     * that were already signed with those versions. DTD nodes are filtered out by
+     * xmlSecTransformRelationshipProcessNodeList() (LibXML2 stores a DTD as an
+     * xmlDtd whose fields at the xmlNode offsets read below (eg ns, nsDef,
+     * properties) hold hash table pointers, so walking or serializing it reads from
+     * invalid addresses), and nodes without a name (eg CDATA sections) are skipped
+     * there as well because they can't be serialized as elements.
      */
-    if(cur->type != XML_ELEMENT_NODE) {
-        return(0);
-    }
-
     xmlSecAssert2(cur->name != NULL, -1);
     xmlSecAssert2(depth >= 0, -1);
 

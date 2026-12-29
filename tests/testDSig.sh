@@ -396,6 +396,21 @@ execDSigTest $res_success \
     "--enabled-reference-uris any $priv_key_option $topfolder/keys/rsakey$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
 
+# Relationship transform: the input has whitespace between the Relationship elements. Text,
+# comment and PI nodes are serialized as empty elements (eg <text></text> for the whitespace
+# between two Relationship elements) the same way xmlsec 1.2.43 and earlier did: dropping them
+# would change the digests of the documents already signed with those versions and break their
+# verification. DTDs (see the previous test) and nodes without a name (eg CDATA sections) are
+# still skipped.
+execDSigTest $res_success \
+    "aleksey-xmldsig-01" \
+    "enveloping-sha256-rsa-sha256-relationship-whitespace" \
+    "sha256 rsa-sha256 relationship" \
+    "rsa x509" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509" \
+    "--enabled-reference-uris any $priv_key_option $topfolder/keys/rsakey$priv_key_suffix.$priv_key_format --pwd secret123" \
+    "--enabled-reference-uris any --trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-key-data x509"
+
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha384-rsa-sha384" \

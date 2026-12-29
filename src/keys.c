@@ -391,10 +391,9 @@ xmlSecKeyReqCopy(xmlSecKeyReqPtr dst, xmlSecKeyReqPtr src) {
     dst->keyUsage       = src->keyUsage;
     dst->keyBitsSize    = src->keyBitsSize;
 
-    xmlSecPtrListEmpty(&dst->keyUseWithList);
-    ret = xmlSecPtrListCopy(&dst->keyUseWithList, &src->keyUseWithList);
+    ret = xmlSecPtrListCopyAndReplace(&dst->keyUseWithList, &src->keyUseWithList);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListCopy", NULL);
+        xmlSecInternalError("xmlSecPtrListCopyAndReplace", NULL);
         return(-1);
     }
 

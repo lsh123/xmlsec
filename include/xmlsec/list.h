@@ -19,7 +19,6 @@
 
 #include <xmlsec/exports.h>
 #include <xmlsec/xmlsec.h>
-#include <xmlsec/buffer.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,14 +50,18 @@ typedef struct _xmlSecPtrList               *xmlSecPtrListPtr;
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecPtrListCreate             (xmlSecPtrListId id);
 XMLSEC_EXPORT void              xmlSecPtrListDestroy            (xmlSecPtrListPtr list);
 XMLSEC_EXPORT void              xmlSecPtrListEmpty              (xmlSecPtrListPtr list);
-
 XMLSEC_EXPORT int               xmlSecPtrListCopy               (xmlSecPtrListPtr dst,
+                                                                 xmlSecPtrListPtr src);
+XMLSEC_EXPORT int               xmlSecPtrListCopyAndReplace     (xmlSecPtrListPtr dst,
                                                                  xmlSecPtrListPtr src);
 XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecPtrListDuplicate          (xmlSecPtrListPtr list);
 
 XMLSEC_EXPORT xmlSecSize        xmlSecPtrListGetSize            (xmlSecPtrListPtr list);
 XMLSEC_EXPORT xmlSecPtr         xmlSecPtrListGetItem            (xmlSecPtrListPtr list,
                                                                  xmlSecSize pos);
+XMLSEC_EXPORT xmlSecAllocMode   xmlSecPtrListGetAllocMode       (xmlSecPtrListPtr list);
+XMLSEC_EXPORT int               xmlSecPtrListSetAllocMode       (xmlSecPtrListPtr list,
+                                                                 xmlSecAllocMode allocMode);
 XMLSEC_EXPORT int               xmlSecPtrListAdd                (xmlSecPtrListPtr list,
                                                                  xmlSecPtr item);
 XMLSEC_EXPORT int               xmlSecPtrListInsert             (xmlSecPtrListPtr list,
@@ -78,9 +81,6 @@ XMLSEC_EXPORT void              xmlSecPtrListDebugDump          (xmlSecPtrListPt
                                                                  FILE* output);
 XMLSEC_EXPORT void              xmlSecPtrListDebugXmlDump       (xmlSecPtrListPtr list,
                                                                  FILE* output);
-
-XMLSEC_EXPORT void              xmlSecPtrListSetDefaultAllocMode(xmlSecAllocMode defAllocMode,
-                                                                 xmlSecSize defInitialSize);
 
 
 /******************************************************************************

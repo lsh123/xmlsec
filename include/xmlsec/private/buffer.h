@@ -21,6 +21,26 @@
 extern "C" {
 #endif /* __cplusplus */
 
+#ifndef XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA
+/**
+ * @brief The min delta used to grow the buffer size, must be greater than 0
+ * and, when #XMLSEC_BUFFER_GROW_MAX_SIZE_DELTA is non-zero, must not exceed it (can be
+ * changed at compile time).
+ */
+#define XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA                 4096
+#endif /* XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA */
+
+#ifndef XMLSEC_BUFFER_GROW_MAX_SIZE_DELTA
+/**
+ * @brief The max delta used to grow the buffer size, must be 0 (unlimited) or
+ * at least #XMLSEC_BUFFER_GROW_MIN_SIZE_DELTA (can be changed at compile time).
+ * @details When non-zero, the delta is capped at this value: once the
+ * multiplicative growth (1.5x or 2x) would produce a larger delta, growth
+ * flattens to a fixed increment of this value.
+ */
+#define XMLSEC_BUFFER_GROW_MAX_SIZE_DELTA                 (256*1024*1024)
+#endif /* XMLSEC_BUFFER_GROW_MAX_SIZE_DELTA */
+
 /**
  * @brief Binary data buffer.
  */
@@ -28,7 +48,7 @@ typedef struct _xmlSecBuffer {
     xmlSecByte*         data;  /**< the pointer to buffer data; the allocated area past the current size is always zeroed when the buffer grows. */
     xmlSecSize          size;  /**< the current data size. */
     xmlSecSize          maxSize;  /**< the max data size (allocated buffer size). */
-    xmlSecAllocMode     allocMode;  /**< the memory allocation mode, default xmlSecAllocModeExact. */
+    xmlSecAllocMode     allocMode;  /**< the memory allocation mode, the project-wide default (see xmlSecAllocModeSetDefault()). */
     int                 flags;  /**< the buffer behavior flags. */
 } xmlSecBuffer;
 

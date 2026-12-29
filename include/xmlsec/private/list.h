@@ -24,6 +24,26 @@
 extern "C" {
 #endif /* __cplusplus */
 
+#ifndef XMLSEC_PTR_LIST_GROW_MIN_SIZE_DELTA
+/**
+ * @brief The min delta used to grow the list size, must be greater than 0 and,
+ * when #XMLSEC_PTR_LIST_GROW_MAX_SIZE_DELTA is non-zero, must not exceed it (can be
+ * changed at compile time).
+ */
+#define XMLSEC_PTR_LIST_GROW_MIN_SIZE_DELTA               256
+#endif /* XMLSEC_PTR_LIST_GROW_MIN_SIZE_DELTA */
+
+#ifndef XMLSEC_PTR_LIST_GROW_MAX_SIZE_DELTA
+/**
+ * @brief The max delta used to grow the list size, must be 0 (unlimited) or
+ * at least #XMLSEC_PTR_LIST_GROW_MIN_SIZE_DELTA (can be changed at compile time).
+ * @details When non-zero, the delta is capped at this value: once the
+ * multiplicative growth (1.5x or 2x) would produce a larger delta, growth
+ * flattens to a fixed increment of this value.
+ */
+#define XMLSEC_PTR_LIST_GROW_MAX_SIZE_DELTA               (1*1024*1024)
+#endif /* XMLSEC_PTR_LIST_GROW_MAX_SIZE_DELTA */
+
 /**
  * @brief The pointer list.
  */
@@ -31,8 +51,8 @@ typedef struct _xmlSecPtrList {
     xmlSecPtrListId             id;  /**< the list klass. */
 
     xmlSecPtr*                  data;  /**< the list data. */
-    xmlSecSize                  use;  /**< the current list size. */
-    xmlSecSize                  max;  /**< the max (allocated) list size. */
+    xmlSecSize                  dataCapacity;  /**< the max (allocated) list size. */
+    xmlSecSize                  dataCount;  /**< the current (used) list size. */
     xmlSecAllocMode             allocMode;  /**< the memory allocation mode. */
 } xmlSecPtrList;
 
@@ -102,10 +122,11 @@ typedef void                    (*xmlSecPtrDebugDumpItemMethod) (xmlSecPtr ptr,
 
 /**
  * @brief List klass.
- * @details If #duplicateItem is NULL then #xmlSecPtrListCopy shares the raw item
- * pointers between the source and the destination lists. In that case, if
- * #destroyItem is not NULL, finalizing both lists will free each shared item
- * twice, so #xmlSecPtrListCopy rejects such list klasses.
+ * @details If #duplicateItem is NULL then #xmlSecPtrListCopyAndReplace and
+ * #xmlSecPtrListCopy share the raw item pointers between the source and
+ * the destination lists. In that case, if #destroyItem is not NULL,
+ * finalizing both lists will free each shared item twice, so
+ * #xmlSecPtrListCopyAndReplace and #xmlSecPtrListCopy reject such list klasses.
  */
 typedef struct _xmlSecPtrListKlass {
     const xmlChar*                      name;  /**< the list klass name. */

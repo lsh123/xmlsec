@@ -21,8 +21,12 @@
 #include <xmlsec/keyinfo.h>
 #include <xmlsec/transforms.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/mscrypto/crypto.h>
+
 #include <xmlsec/private/keydata.h>
+
+#include <xmlsec/mscrypto/crypto.h>
+
+#include <xmlsec/mscrypto/private/crypto.h>
 
 #include "private.h"
 #include "../cast_helpers.h"

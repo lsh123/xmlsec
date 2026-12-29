@@ -1,5 +1,7 @@
 NULL =
 
+SUBDIRS = private
+
 xmlsecmscryptoincdir = $(includedir)/xmlsec1/xmlsec/mscrypto
 
 xmlsecmscryptoinc_HEADERS = \

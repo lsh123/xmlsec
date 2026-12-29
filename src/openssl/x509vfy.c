@@ -1794,11 +1794,111 @@ xmlSecOpenSSLX509TrustedIssuerCertIsValid(X509* cert, xmlSecKeyInfoCtx* keyInfoC
     return(1);
 }
 
+/*
+ * Checks whether the certificate may be used to sign CRLs.
+ * Returns 1 if the keyUsage extension is absent or asserts the cRLSign bit,
+ * 0 if the keyUsage extension is present but does not assert cRLSign
+ * (RFC 5280 section 6.3.3), or a negative value on error.
+ *
+ * Errors are not reported through the xmlsec error log so that callers can
+ * quietly probe issuer certificate candidates and reject bad ones.
+ */
+static int
+xmlSecOpenSSLX509CertCanSignCrl(X509* cert) {
+    XMLSEC_OPENSSL400_CONST X509_EXTENSION* ext;
+    ASN1_BIT_STRING* keyUsage;
+    int index;
+    int res = -1;
+
+    xmlSecAssert2(cert != NULL, -1);
+
+    index = X509_get_ext_by_NID(cert, NID_key_usage, -1);
+    if(index < 0) {
+        /* no keyUsage extension: no restriction on the key usage */
+        return(1);
+    }
+    ext = X509_get_ext(cert, index);
+    if(ext == NULL) {
+        return(-1);
+    }
+    keyUsage = (ASN1_BIT_STRING*)X509V3_EXT_d2i(ext);
+    if(keyUsage == NULL) {
+        /* fail-closed: the keyUsage extension is present but cannot be parsed */
+        return(-1);
+    }
+
+    /* cRLSign is bit 6 (0-based, RFC 5280 section 4.2.1.3) */
+    res = (ASN1_BIT_STRING_get_bit(keyUsage, 6) != 0) ? 1 : 0;
+    ASN1_BIT_STRING_free(keyUsage);
+    return(res);
+}
+
+enum {
+    xmlSecOpenSSLCrlIssuerLookup_SubjectMatch = 1,
+    xmlSecOpenSSLCrlIssuerLookup_KeyUsageRejected = 2
+};
+
+/*
+ * Checks whether the CRL was signed by the given issuer certificate candidate:
+ * the certificate must be allowed to sign CRLs (RFC 5280 section 6.3.3) and
+ * its public key must verify the CRL signature.
+ *
+ * Several certificates may share the CRL issuer DN (e.g. CA key rollover or
+ * cross-signed CAs) and the untrusted candidates come from the document. Thus,
+ * a candidate that can't be used for any reason (including a malformed keyUsage
+ * extension or public key) is only rejected and it must not prevent the caller
+ * from trying the remaining candidates. Rejected candidates do not emit xmlsec
+ * errors and clear the OpenSSL error queue so a later successful verification
+ * is not reported as a failure or left with stale crypto library errors.
+ *
+ * The @p flags parameter accumulates lookup status bits (xmlSecOpenSSLCrlIssuerLookup_*)
+ * used for error reporting if no candidate succeeds; existing bits are never cleared.
+ *
+ * Returns 1 if the CRL is signed by the candidate or 0 otherwise.
+ */
+static int
+xmlSecOpenSSLX509IsCrlSignedByCert(X509_CRL* crl, X509* cert, unsigned int* flags) {
+    EVP_PKEY* pKey;
+    int ret;
+
+    xmlSecAssert2(crl != NULL, 0);
+    xmlSecAssert2(cert != NULL, 0);
+    xmlSecAssert2(flags != NULL, 0);
+
+    ret = xmlSecOpenSSLX509CertCanSignCrl(cert);
+    if(ret != 1) {
+        *flags |= xmlSecOpenSSLCrlIssuerLookup_KeyUsageRejected;
+        ERR_clear_error();
+        return(0);
+    }
+
+    pKey = X509_get_pubkey(cert);
+    if(pKey == NULL) {
+        ERR_clear_error();
+        return(0);
+    }
+
+    /* Note: X509_CRL_verify() returns 0 on signature mismatch and a negative
+     * value on other failures (e.g. key type mismatch); neither is fatal when
+     * probing candidates, so treat both as candidate rejection */
+    ret = X509_CRL_verify(crl, pKey);
+    EVP_PKEY_free(pKey);
+    if(ret != 1) {
+        ERR_clear_error();
+        return(0);
+    }
+
+    /* success: the CRL is signed by this candidate */
+    return(1);
+}
+
+/* Returns the trusted certificate that signed the CRL or NULL if there is none */
 static X509*
 xmlSecOpenSSLX509FindTrustedIssuer(
     X509_STORE* xst,
-    XMLSEC_OPENSSL400_CONST X509_NAME* issuer,
-    xmlSecKeyInfoCtxPtr keyInfoCtx
+    X509_CRL* crl,
+    xmlSecKeyInfoCtxPtr keyInfoCtx,
+    unsigned int* lookupFlags
 ) {
     X509_STORE_CTX* xsc = NULL;
     STACK_OF(X509)* certs = NULL;
@@ -1807,8 +1907,9 @@ xmlSecOpenSSLX509FindTrustedIssuer(
     int ret;
 
     xmlSecAssert2(xst != NULL, NULL);
-    xmlSecAssert2(issuer != NULL, NULL);
+    xmlSecAssert2(crl != NULL, NULL);
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
+    xmlSecAssert2(lookupFlags != NULL, NULL);
 
     /* Create a temporary store context: X509_STORE_CTX_get1_certs() needs
      * it to search both the store objects (added via X509_STORE_add_cert())
@@ -1832,7 +1933,7 @@ xmlSecOpenSSLX509FindTrustedIssuer(
      * reference to every cert and must be freed with sk_X509_pop_free().
      * Note: on OpenSSL 1.1.1, a NULL result also means "no match", so NULL
      * is treated as "not found" and the caller reports the missing issuer */
-    certs = X509_STORE_CTX_get1_certs(xsc, issuer);
+    certs = X509_STORE_CTX_get1_certs(xsc, X509_CRL_get_issuer(crl));
     if(certs == NULL) {
         goto done;
     }
@@ -1844,6 +1945,7 @@ xmlSecOpenSSLX509FindTrustedIssuer(
             /* defensive: skip NULL stack entries */
             continue;
         }
+        *lookupFlags |= xmlSecOpenSSLCrlIssuerLookup_SubjectMatch;
 
         /* The candidate must pass the validity check before it can be used
          * (an expired or not yet valid trusted cert must not validate CRLs) */
@@ -1854,7 +1956,7 @@ xmlSecOpenSSLX509FindTrustedIssuer(
             xmlSecInternalError("xmlSecOpenSSLX509TrustedIssuerCertIsValid", NULL);
             goto done;
         }
-        if(ret == 1) {
+        if((ret == 1) && (xmlSecOpenSSLX509IsCrlSignedByCert(crl, cert, lookupFlags) == 1)) {
             /* duplicate and return: the caller gets its own reference and
              * the stack cleanup below releases the stack reference */
             issuer_cert = X509_dup(cert);
@@ -1880,13 +1982,18 @@ done:
     return(issuer_cert);
 }
 
+/*
+ * Returns the certificate from the untrusted list that signed the CRL and has
+ * a verified chain to a trusted root, or NULL if there is none.
+ */
 static X509*
 xmlSecOpenSSLX509FindUntrustedIssuer(
-    XMLSEC_OPENSSL400_CONST X509_NAME* issuer,
+    X509_CRL* crl,
     X509_STORE* xst,
     X509_STORE_CTX* xsc,
     STACK_OF(X509)* untrusted,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtx* keyInfoCtx,
+    unsigned int* lookupFlags
 ) {
     X509* issuer_cert = NULL;
     xmlSecOpenSSLSizeT ii, num;
@@ -1895,8 +2002,9 @@ xmlSecOpenSSLX509FindUntrustedIssuer(
 
     xmlSecAssert2(xst != NULL, NULL);
     xmlSecAssert2(xsc != NULL, NULL);
-    xmlSecAssert2(issuer != NULL, NULL);
+    xmlSecAssert2(crl != NULL, NULL);
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
+    xmlSecAssert2(lookupFlags != NULL, NULL);
 
     if(untrusted == NULL) {
         return(NULL);
@@ -1917,7 +2025,14 @@ xmlSecOpenSSLX509FindUntrustedIssuer(
         }
 
         /* Check if subject matches the issuer we're looking for */
-        if(X509_NAME_cmp(cert_subject, issuer) != 0) {
+        if(X509_NAME_cmp(cert_subject, X509_CRL_get_issuer(crl)) != 0) {
+            continue;
+        }
+        *lookupFlags |= xmlSecOpenSSLCrlIssuerLookup_SubjectMatch;
+
+        /* Check the CRL signature before building the chain: other certs with
+         * the same subject (e.g. from a CA key rollover) must be skipped */
+        if(xmlSecOpenSSLX509IsCrlSignedByCert(crl, cert, lookupFlags) != 1) {
             continue;
         }
 
@@ -1965,73 +2080,38 @@ done:
     return(issuer_cert);
 }
 
+/* Returns the verified certificate that signed the CRL or NULL if there is none */
 static X509*
 xmlSecOpenSSLX509FindIssuer(
-    XMLSEC_OPENSSL400_CONST X509_NAME* issuer,
+    X509_CRL* crl,
     X509_STORE* xst,
     X509_STORE_CTX* xsc,
     STACK_OF(X509)* untrusted,
-    xmlSecKeyInfoCtx* keyInfoCtx
+    xmlSecKeyInfoCtx* keyInfoCtx,
+    unsigned int* lookupFlags
 ) {
     X509* issuer_cert = NULL;
 
     xmlSecAssert2(xst != NULL, NULL);
     xmlSecAssert2(xsc != NULL, NULL);
-    xmlSecAssert2(issuer != NULL, NULL);
+    xmlSecAssert2(crl != NULL, NULL);
     xmlSecAssert2(keyInfoCtx != NULL, NULL);
+    xmlSecAssert2(lookupFlags != NULL, NULL);
 
     /* First, search in the untrusted certificates */
-    issuer_cert = xmlSecOpenSSLX509FindUntrustedIssuer(issuer, xst, xsc, untrusted, keyInfoCtx);
+    issuer_cert = xmlSecOpenSSLX509FindUntrustedIssuer(crl, xst, xsc, untrusted, keyInfoCtx, lookupFlags);
     if(issuer_cert != NULL) {
         return(issuer_cert);
     }
 
     /* Not found in untrusted certs, search in trusted store */
-    issuer_cert = xmlSecOpenSSLX509FindTrustedIssuer(xst, issuer, keyInfoCtx);
+    issuer_cert = xmlSecOpenSSLX509FindTrustedIssuer(xst, crl, keyInfoCtx, lookupFlags);
     if(issuer_cert != NULL) {
         return(issuer_cert);
     }
 
     /* no luck */
     return(NULL);
-}
-
-/*
- * Checks whether the certificate may be used to sign CRLs.
- * Returns 1 if the keyUsage extension is absent or asserts the cRLSign bit,
- * 0 if the keyUsage extension is present but does not assert cRLSign
- * (RFC 5280 section 6.3.3), or a negative value on error.
- */
-static int
-xmlSecOpenSSLX509CertCanSignCrl(X509* cert) {
-    XMLSEC_OPENSSL400_CONST X509_EXTENSION* ext;
-    ASN1_BIT_STRING* keyUsage;
-    int index;
-    int res = -1;
-
-    xmlSecAssert2(cert != NULL, -1);
-
-    index = X509_get_ext_by_NID(cert, NID_key_usage, -1);
-    if(index < 0) {
-        /* no keyUsage extension: no restriction on the key usage */
-        return(1);
-    }
-    ext = X509_get_ext(cert, index);
-    if(ext == NULL) {
-        xmlSecOpenSSLError("X509_get_ext(keyUsage)", NULL);
-        return(-1);
-    }
-    keyUsage = (ASN1_BIT_STRING*)X509V3_EXT_d2i(ext);
-    if(keyUsage == NULL) {
-        /* fail-closed: the keyUsage extension is present but cannot be parsed */
-        xmlSecOpenSSLError("X509V3_EXT_d2i(keyUsage)", NULL);
-        return(-1);
-    }
-
-    /* cRLSign is bit 6 (0-based, RFC 5280 section 4.2.1.3) */
-    res = (ASN1_BIT_STRING_get_bit(keyUsage, 6) != 0) ? 1 : 0;
-    ASN1_BIT_STRING_free(keyUsage);
-    return(res);
 }
 
 static int
@@ -2091,80 +2171,41 @@ xmlSecOpenSSLX509VerifyCRLTimeValidity(X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoC
 static int
 xmlSecOpenSSLX509VerifyCRLSignature(X509_STORE* xst, X509_STORE_CTX* xsc, STACK_OF(X509)* untrusted, X509_CRL *crl, xmlSecKeyInfoCtx* keyInfoCtx) {
     X509 *issuer_cert = NULL;
-    EVP_PKEY *pKey = NULL;
-    int ret;
-    int res = -1;
+    unsigned int lookupFlags = 0;
 
     xmlSecAssert2(xst != NULL, -1);
     xmlSecAssert2(xsc != NULL, -1);
     xmlSecAssert2(crl != NULL, -1);
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    /* Find the CRL issuer certificate (searches untrusted first, then trusted) */
-    issuer_cert = xmlSecOpenSSLX509FindIssuer(X509_CRL_get_issuer(crl), xst, xsc, untrusted, keyInfoCtx);
+    /* Find the certificate that signed the CRL (searches untrusted first, then
+     * trusted): the lookup checks cRLSign key usage and the CRL signature for
+     * every certificate with the matching subject */
+    issuer_cert = xmlSecOpenSSLX509FindIssuer(crl, xst, xsc, untrusted, keyInfoCtx, &lookupFlags);
     if(issuer_cert == NULL) {
         char issuer[256];
+        int ret;
 
         ret = xmlSecOpenSSLX509NameToString(X509_CRL_get_issuer(crl), issuer, sizeof(issuer));
-
-        xmlSecOtherError2(XMLSEC_ERRORS_R_CERT_NOT_FOUND, NULL,
-            "issuer=%s", ((ret >= 0) ? issuer : "unknown"));
-        res = 0; /* not verified */
-        goto done;
-    }
-
-    /* RFC 5280 section 6.3.3: if the keyUsage extension is present in the
-     * CRL issuer certificate, the cRLSign bit must be asserted */
-    ret = xmlSecOpenSSLX509CertCanSignCrl(issuer_cert);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecOpenSSLX509CertCanSignCrl", NULL);
-        goto done;
-    } else if(ret != 1) {
-        char issuer[256];
-
-        ret = xmlSecOpenSSLX509NameToString(X509_CRL_get_issuer(crl), issuer, sizeof(issuer));
-        xmlSecOtherError2(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, NULL,
-            "issuer=%s; cRLSign key usage is not asserted", ((ret >= 0) ? issuer : "unknown"));
-
-        /* not verified */
-        res = 0;
-        goto done;
-    }
-
-    pKey = X509_get_pubkey(issuer_cert);
-    if(pKey == NULL) {
-        xmlSecOpenSSLError("X509_get_pubkey", NULL);
-        goto done;
-    }
-
-    ret = X509_CRL_verify(crl, pKey);
-    if(ret < 0) {
-        xmlSecOpenSSLError("X509_CRL_verify", NULL);
-        goto done;
-    } else if(ret == 0) {
-        char issuer[256];
-
-        /* the CRL signature was not verified */
-        ret = xmlSecOpenSSLX509NameToString(X509_CRL_get_issuer(crl), issuer, sizeof(issuer));
-        xmlSecOtherError2(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, NULL,
-            "issuer=%s", ((ret >= 0) ? issuer : "unknown"));
-
-        /* not verified */
-        res = 0;
-        goto done;
+        if((lookupFlags & xmlSecOpenSSLCrlIssuerLookup_SubjectMatch) == 0) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_CERT_NOT_FOUND, NULL,
+                "issuer=%s", ((ret >= 0) ? issuer : "unknown"));
+        } else if((lookupFlags & xmlSecOpenSSLCrlIssuerLookup_KeyUsageRejected) != 0) {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, NULL,
+                "issuer=%s; no valid issuer certificate for the CRL signature "
+                "(cRLSign key usage is not asserted or keyUsage is invalid for some candidates)",
+                ((ret >= 0) ? issuer : "unknown"));
+        } else {
+            xmlSecOtherError2(XMLSEC_ERRORS_R_CRL_VERIFY_FAILED, NULL,
+                "issuer=%s; no valid issuer certificate for the CRL signature",
+                ((ret >= 0) ? issuer : "unknown"));
+        }
+        return(0); /* not verified */
     }
 
     /* success: verified */
-    res = 1;
-
-done:
-    if(pKey != NULL) {
-        EVP_PKEY_free(pKey);
-    }
-    if(issuer_cert != NULL) {
-        X509_free(issuer_cert);
-    }
-    return(res);
+    X509_free(issuer_cert);
+    return(1);
 }
 
 static int

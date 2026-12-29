@@ -72,13 +72,16 @@ struct nodesetWalkStats {
     int namespaces;
     int text;
     int comments;
+    int declarations;
 };
 
 static int
-nodesetTestWalkStatsCallback(xmlSecNodeSetPtr nset,
+nodesetTestWalkStatsCallback(
+    xmlSecNodeSetPtr nset,
     xmlNodePtr cur,
     xmlNodePtr parent,
-    void* data) {
+    void* data
+) {
     struct nodesetWalkStats* stats = (struct nodesetWalkStats*)data;
 
     (void)nset;
@@ -103,6 +106,16 @@ nodesetTestWalkStatsCallback(xmlSecNodeSetPtr nset,
         break;
     case XML_COMMENT_NODE:
         ++stats->comments;
+        break;
+    case XML_DTD_NODE:
+    case XML_DOCUMENT_TYPE_NODE:
+    case XML_ENTITY_REF_NODE:
+    case XML_ENTITY_NODE:
+    case XML_ENTITY_DECL:
+    case XML_ELEMENT_DECL:
+    case XML_ATTRIBUTE_DECL:
+    case XML_NOTATION_NODE:
+        ++stats->declarations;
         break;
     default:
         break;
@@ -616,6 +629,652 @@ test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list(voi
 
     xmlFreeDoc(doc);
     testFinishedSuccess();
+}
+
+/* xmlSecNodeSetContainsOptimize() must not change the answer of
+ * xmlSecNodeSetContains() for #xmlSecNodeSetNormal and
+ * #xmlSecNodeSetInvert: their hash set holds exactly the seed nodes,
+ * so an element seed does not imply its descendants, an attribute or
+ * namespace seed matches only itself, and a document node seed matches
+ * only the document node. Every seed is therefore queried (before and
+ * after optimization, for both types) against every node kind, and the
+ * two rounds must agree; a few distinguishing expectations are checked
+ * explicitly as well. The namespace-copy form (a libxml2 copy created
+ * with xmlXPathNodeSetAddNs()) and a combined intersection are checked
+ * separately, since the copy is matched by hosting element, prefix and
+ * URI rather than by pointer identity. */
+static void
+test_xmlSecNodeSetContainsOptimize_normal_and_invert(void) {
+    static const xmlSecNodeSetType TYPES[] = {
+        xmlSecNodeSetNormal,
+        xmlSecNodeSetInvert
+    };
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr keep;
+    xmlNodePtr drop;
+    xmlNodePtr nested;
+    xmlNodePtr keepText;
+    xmlAttrPtr attr;
+    xmlNsPtr ns;
+    xmlNodePtr seeds[8];
+    xmlNodePtr queryNodes[9];
+    xmlNodePtr queryParents[9];
+    int before[9];
+    int after[9];
+    size_t si, ti, qi;
+    int failed = 0;
+
+    testStart("xmlSecNodeSetContainsOptimize materializes Normal and Invert seed nodes");
+
+    doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\" p=\"1\"><Keep>keep</Keep><Drop><Nested/></Drop></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    keep = (root != NULL) ? nodesetTestFindChild(root, BAD_CAST "Keep") : NULL;
+    drop = (root != NULL) ? nodesetTestFindChild(root, BAD_CAST "Drop") : NULL;
+    nested = (drop != NULL) ? nodesetTestFindChild(drop, BAD_CAST "Nested") : NULL;
+    keepText = (keep != NULL) ? nodesetTestFindChildByType(keep, XML_TEXT_NODE) : NULL;
+    attr = (root != NULL) ? root->properties : NULL;
+    ns = NULL;
+    for(ns = ((root != NULL) ? root->nsDef : NULL); ns != NULL; ns = ns->next) {
+        if(xmlStrEqual(ns->prefix, BAD_CAST "n")) {
+            break;
+        }
+    }
+    if((root == NULL) || (keep == NULL) || (drop == NULL) || (nested == NULL) ||
+       (keepText == NULL) || (attr == NULL) || (attr->type != XML_ATTRIBUTE_NODE) || (ns == NULL)) {
+        testLog("Error: failed to prepare ContainsOptimize test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a NULL seed builds an empty node list */
+    seeds[0] = keep;
+    seeds[1] = nested;
+    seeds[2] = root;
+    seeds[3] = (xmlNodePtr)attr;
+    seeds[4] = (xmlNodePtr)ns;
+    seeds[5] = keepText;
+    seeds[6] = (xmlNodePtr)doc;
+    seeds[7] = NULL;
+
+    queryNodes[0] = (xmlNodePtr)doc;
+    queryParents[0] = NULL;
+    queryNodes[1] = root;
+    queryParents[1] = (xmlNodePtr)doc;
+    queryNodes[2] = keep;
+    queryParents[2] = root;
+    queryNodes[3] = drop;
+    queryParents[3] = root;
+    queryNodes[4] = nested;
+    queryParents[4] = drop;
+    queryNodes[5] = keepText;
+    queryParents[5] = keep;
+    queryNodes[6] = (xmlNodePtr)attr;
+    queryParents[6] = root;
+    queryNodes[7] = (xmlNodePtr)ns;
+    queryParents[7] = root;
+    queryNodes[8] = (xmlNodePtr)ns;
+    queryParents[8] = (xmlNodePtr)attr;
+
+    for(si = 0; (si < sizeof(seeds) / sizeof(seeds[0])) && !failed; ++si) {
+        for(ti = 0; (ti < sizeof(TYPES) / sizeof(TYPES[0])) && !failed; ++ti) {
+            xmlNodeSetPtr nodes;
+            xmlSecNodeSetPtr nset;
+            int ret, ret2;
+
+            nodes = xmlXPathNodeSetCreate(seeds[si]);
+            if(nodes == NULL) {
+                testLog("Error: failed to create XPath node set (seed %d)\n", (int)si);
+                failed = 1;
+                break;
+            }
+            nset = xmlSecNodeSetCreate(doc, nodes, TYPES[ti]);
+            if((nset == NULL) || (nset->materializedNodes != NULL)) {
+                testLog("Error: xmlSecNodeSetCreate failed or built a hash set already (seed %d, type %d)\n",
+                    (int)si, (int)TYPES[ti]);
+                if(nset != NULL) {
+                    xmlSecNodeSetDestroy(nset);
+                } else {
+                    xmlXPathFreeNodeSet(nodes);
+                }
+                failed = 1;
+                break;
+            }
+
+            for(qi = 0; qi < sizeof(queryNodes) / sizeof(queryNodes[0]); ++qi) {
+                before[qi] = xmlSecNodeSetContains(nset, queryNodes[qi], queryParents[qi]);
+            }
+
+            /* optimizing twice must be a no-op the second time */
+            ret = xmlSecNodeSetContainsOptimize(nset);
+            ret2 = xmlSecNodeSetContainsOptimize(nset);
+            if((ret < 0) || (ret2 < 0) || (nset->materializedNodes == NULL)) {
+                testLog("Error: xmlSecNodeSetContainsOptimize failed (seed %d, type %d)\n",
+                    (int)si, (int)TYPES[ti]);
+                failed = 1;
+            } else {
+                for(qi = 0; qi < sizeof(queryNodes) / sizeof(queryNodes[0]); ++qi) {
+                    after[qi] = xmlSecNodeSetContains(nset, queryNodes[qi], queryParents[qi]);
+                    if(after[qi] != before[qi]) {
+                        testLog("Error: optimization changed membership for normal_and_invert (seed %d, type %d, query %d: %d -> %d)\n",
+                            (int)si, (int)TYPES[ti], (int)qi, before[qi], after[qi]);
+                        failed = 1;
+                    }
+                }
+            }
+
+            /* distinguishing expectations (checked on the unoptimized round) */
+            if(!failed) {
+                if((seeds[si] == keep) && (TYPES[ti] == xmlSecNodeSetNormal) &&
+                   ((before[2] != 1) || (before[4] != 0) || (before[5] != 0) || (before[1] != 0))) {
+                    testLog("Error: Normal set with an element seed matched a descendant or an ancestor\n");
+                    failed = 1;
+                }
+                if((seeds[si] == keep) && (TYPES[ti] == xmlSecNodeSetInvert) &&
+                   ((before[2] != 0) || (before[4] != 1) || (before[5] != 1))) {
+                    testLog("Error: Invert set with an element seed rejected a descendant\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)doc) && (TYPES[ti] == xmlSecNodeSetNormal) &&
+                   ((before[0] != 1) || (before[1] != 0) || (before[2] != 0))) {
+                    testLog("Error: Normal set with a doc node seed covered more than the doc node\n");
+                    failed = 1;
+                }
+                if((seeds[si] == NULL) && (TYPES[ti] == xmlSecNodeSetNormal) &&
+                   ((before[0] != 0) || (before[1] != 0) || (before[2] != 0))) {
+                    testLog("Error: empty Normal set matched a node\n");
+                    failed = 1;
+                }
+                if((seeds[si] == NULL) && (TYPES[ti] == xmlSecNodeSetInvert) &&
+                   ((before[0] != 1) || (before[1] != 1) || (before[2] != 1))) {
+                    testLog("Error: empty Invert set rejected a node\n");
+                    failed = 1;
+                }
+            }
+
+            xmlSecNodeSetDestroy(nset);
+        }
+    }
+
+    /* a namespace seed stored as a libxml2 copy: the real namespace node
+     * must be found through the copy-matching fallback, not the hash */
+    for(ti = 0; (ti < sizeof(TYPES) / sizeof(TYPES[0])) && !failed; ++ti) {
+        xmlNodeSetPtr nodes;
+        xmlSecNodeSetPtr nset;
+        int retElem, retAttr, expected;
+
+        nodes = xmlXPathNodeSetCreate(NULL);
+        if((nodes == NULL) || (xmlXPathNodeSetAddNs(nodes, root, ns) < 0)) {
+            testLog("Error: failed to create namespace copy node set (type %d)\n", (int)TYPES[ti]);
+            if(nodes != NULL) {
+                xmlXPathFreeNodeSet(nodes);
+            }
+            failed = 1;
+            break;
+        }
+        nset = xmlSecNodeSetCreate(doc, nodes, TYPES[ti]);
+        if(nset == NULL) {
+            testLog("Error: failed to create namespace copy node set (type %d)\n", (int)TYPES[ti]);
+            xmlXPathFreeNodeSet(nodes);
+            failed = 1;
+            break;
+        }
+
+        retElem = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root);
+        retAttr = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr);
+        if(xmlSecNodeSetContainsOptimize(nset) < 0 || (nset->materializedNodes == NULL) ||
+           (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root) != retElem) ||
+           (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr) != retAttr)) {
+            testLog("Error: optimization changed namespace copy membership (type %d)\n", (int)TYPES[ti]);
+            failed = 1;
+        }
+        expected = (TYPES[ti] == xmlSecNodeSetNormal) ? 1 : 0;
+        if((retElem != expected) || (retAttr != expected)) {
+            testLog("Error: namespace copy membership is wrong (type %d: elem=%d attr=%d, expected %d)\n",
+                (int)TYPES[ti], retElem, retAttr, expected);
+            failed = 1;
+        }
+        xmlSecNodeSetDestroy(nset);
+    }
+
+    /* a queried namespace *copy* (not the real declaration) against a
+     * different stored copy for the same hosting element: only
+     * xmlXPathNodeSetContains()'s ->next rule matches these, so the
+     * NULL-parent form must keep consulting it after optimization, when
+     * the hash set only covers pointer identity */
+    if(!failed) {
+        xmlNodeSetPtr queryNodes2;
+        xmlNodePtr queryCopy;
+        int queryFailed = 0;
+
+        queryNodes2 = xmlXPathNodeSetCreate(NULL);
+        if((queryNodes2 == NULL) || (xmlXPathNodeSetAddNs(queryNodes2, root, ns) < 0) ||
+           (queryNodes2->nodeNr != 1) || (queryNodes2->nodeTab[0] == NULL) ||
+           (queryNodes2->nodeTab[0]->type != XML_NAMESPACE_DECL)) {
+            testLog("Error: failed to create queried namespace copy\n");
+            if(queryNodes2 != NULL) {
+                xmlXPathFreeNodeSet(queryNodes2);
+            }
+            failed = 1;
+        } else {
+            queryCopy = queryNodes2->nodeTab[0];
+            for(ti = 0; (ti < sizeof(TYPES) / sizeof(TYPES[0])) && !queryFailed; ++ti) {
+                xmlNodeSetPtr nodes;
+                xmlSecNodeSetPtr nset;
+                int beforeNull, beforeRoot, expected;
+
+                nodes = xmlXPathNodeSetCreate(NULL);
+                if((nodes == NULL) || (xmlXPathNodeSetAddNs(nodes, root, ns) < 0)) {
+                    testLog("Error: failed to create stored namespace copy (type %d)\n", (int)TYPES[ti]);
+                    if(nodes != NULL) {
+                        xmlXPathFreeNodeSet(nodes);
+                    }
+                    queryFailed = 1;
+                    break;
+                }
+                nset = xmlSecNodeSetCreate(doc, nodes, TYPES[ti]);
+                if(nset == NULL) {
+                    testLog("Error: failed to create namespace copy node set (type %d)\n", (int)TYPES[ti]);
+                    xmlXPathFreeNodeSet(nodes);
+                    queryFailed = 1;
+                    break;
+                }
+
+                beforeNull = xmlSecNodeSetContains(nset, queryCopy, NULL);
+                beforeRoot = xmlSecNodeSetContains(nset, queryCopy, root);
+                if(xmlSecNodeSetContainsOptimize(nset) < 0 ||
+                   (xmlSecNodeSetContains(nset, queryCopy, NULL) != beforeNull) ||
+                   (xmlSecNodeSetContains(nset, queryCopy, root) != beforeRoot)) {
+                    testLog("Error: optimization changed namespace copy membership without a parent (type %d)\n",
+                        (int)TYPES[ti]);
+                    queryFailed = 1;
+                }
+                expected = (TYPES[ti] == xmlSecNodeSetNormal) ? 1 : 0;
+                if((beforeNull != expected) || (beforeRoot != expected)) {
+                    testLog("Error: queried namespace copy membership is wrong (type %d: null=%d root=%d, expected %d)\n",
+                        (int)TYPES[ti], beforeNull, beforeRoot, expected);
+                    queryFailed = 1;
+                }
+                xmlSecNodeSetDestroy(nset);
+            }
+            xmlXPathFreeNodeSet(queryNodes2);
+            if(queryFailed) {
+                failed = 1;
+            }
+        }
+    }
+
+    /* a combined Normal/Invert set: every member must be materialized */
+    if(!failed) {
+        xmlNodeSetPtr baseNodes;
+        xmlNodeSetPtr subNodes;
+        xmlSecNodeSetPtr baseNset;
+        xmlSecNodeSetPtr subNset;
+        xmlSecNodeSetPtr combined;
+        int retKeep, retNested, retRoot;
+
+        baseNodes = xmlXPathNodeSetCreate(keep);
+        subNodes = xmlXPathNodeSetCreate(nested);
+        if((baseNodes == NULL) || (subNodes == NULL)) {
+            testLog("Error: failed to create combined node sets\n");
+            if(baseNodes != NULL) {
+                xmlXPathFreeNodeSet(baseNodes);
+            }
+            if(subNodes != NULL) {
+                xmlXPathFreeNodeSet(subNodes);
+            }
+            failed = 1;
+        } else {
+            baseNset = xmlSecNodeSetCreate(doc, baseNodes, xmlSecNodeSetNormal);
+            subNset = xmlSecNodeSetCreate(doc, subNodes, xmlSecNodeSetInvert);
+            if((baseNset == NULL) || (subNset == NULL)) {
+                testLog("Error: failed to create combined node sets\n");
+                if(baseNset != NULL) {
+                    xmlSecNodeSetDestroy(baseNset);
+                }
+                if(subNset != NULL) {
+                    xmlSecNodeSetDestroy(subNset);
+                }
+                failed = 1;
+            } else {
+                combined = xmlSecNodeSetAdd(baseNset, subNset, xmlSecNodeSetIntersection);
+                if(combined == NULL) {
+                    testLog("Error: xmlSecNodeSetAdd failed for combined set\n");
+                    xmlSecNodeSetDestroy(baseNset);
+                    failed = 1;
+                } else {
+                    retKeep = xmlSecNodeSetContains(combined, keep, root);
+                    retNested = xmlSecNodeSetContains(combined, nested, drop);
+                    retRoot = xmlSecNodeSetContains(combined, root, (xmlNodePtr)doc);
+                    if(xmlSecNodeSetContainsOptimize(combined) < 0 ||
+                       (combined->materializedNodes == NULL) ||
+                       (combined->next->materializedNodes == NULL) ||
+                       (xmlSecNodeSetContains(combined, keep, root) != retKeep) ||
+                       (xmlSecNodeSetContains(combined, nested, drop) != retNested) ||
+                       (xmlSecNodeSetContains(combined, root, (xmlNodePtr)doc) != retRoot)) {
+                        testLog("Error: optimization changed combined set membership\n");
+                        failed = 1;
+                    }
+                    if((retKeep != 1) || (retNested != 0) || (retRoot != 0)) {
+                        testLog("Error: combined set membership is wrong (keep=%d nested=%d root=%d)\n",
+                            retKeep, retNested, retRoot);
+                        failed = 1;
+                    }
+                    xmlSecNodeSetDestroy(combined);
+                }
+            }
+        }
+    }
+
+    xmlFreeDoc(doc);
+    if(failed) {
+        testFinishedFailure();
+    } else {
+        testFinishedSuccess();
+    }
+}
+
+/* xmlSecNodeSetContainsOptimize() must not change the answer of
+ * xmlSecNodeSetContains() for the Tree types either: a seed covers
+ * itself and every descendant child node, attributes and namespace
+ * nodes are covered through their owning/hosting element, and a
+ * document node seed covers the whole document. Attribute and
+ * namespace seeds cover only themselves (plus, for an attribute, its
+ * value text children); the namespace-copy form is matched by hosting
+ * element, prefix and URI rather than by pointer identity. Every seed
+ * is therefore queried (before and after optimization, for all four
+ * Tree types) against every node kind, and the two rounds must agree;
+ * a few distinguishing expectations are checked explicitly as well. */
+static void
+test_xmlSecNodeSetContainsOptimize_tree_types(void) {
+    static const xmlSecNodeSetType TYPES[] = {
+        xmlSecNodeSetTree,
+        xmlSecNodeSetTreeWithoutComments,
+        xmlSecNodeSetTreeInvert,
+        xmlSecNodeSetTreeWithoutCommentsInvert
+    };
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr keep;
+    xmlNodePtr drop;
+    xmlNodePtr nested;
+    xmlNodePtr keepText;
+    xmlNodePtr comment;
+    xmlNodePtr attrText;
+    xmlAttrPtr attr;
+    xmlNsPtr ns;
+    xmlNodePtr seeds[8];
+    xmlNodePtr queryNodes[13];
+    xmlNodePtr queryParents[13];
+    int before[13];
+    int after[13];
+    size_t si, ti, qi;
+    int failed = 0;
+
+    testStart("xmlSecNodeSetContainsOptimize materializes Tree seed subtrees");
+
+    doc = nodesetTestParseDoc("<Root xmlns:n=\"urn:test-n\" p=\"1\"><Keep>keep</Keep><!--c--><Drop><Nested/></Drop></Root>");
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    keep = (root != NULL) ? nodesetTestFindChild(root, BAD_CAST "Keep") : NULL;
+    drop = (root != NULL) ? nodesetTestFindChild(root, BAD_CAST "Drop") : NULL;
+    nested = (drop != NULL) ? nodesetTestFindChild(drop, BAD_CAST "Nested") : NULL;
+    keepText = (keep != NULL) ? nodesetTestFindChildByType(keep, XML_TEXT_NODE) : NULL;
+    comment = (root != NULL) ? nodesetTestFindChildByType(root, XML_COMMENT_NODE) : NULL;
+    attr = (root != NULL) ? root->properties : NULL;
+    attrText = (attr != NULL) ? attr->children : NULL;
+    ns = NULL;
+    for(ns = ((root != NULL) ? root->nsDef : NULL); ns != NULL; ns = ns->next) {
+        if(xmlStrEqual(ns->prefix, BAD_CAST "n")) {
+            break;
+        }
+    }
+    if((root == NULL) || (keep == NULL) || (drop == NULL) || (nested == NULL) ||
+       (keepText == NULL) || (comment == NULL) || (attr == NULL) ||
+       (attr->type != XML_ATTRIBUTE_NODE) || (attrText == NULL) ||
+       (attrText->type != XML_TEXT_NODE) || (ns == NULL)) {
+        testLog("Error: failed to prepare ContainsOptimize Tree test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    /* a NULL seed builds an empty node list */
+    seeds[0] = keep;
+    seeds[1] = nested;
+    seeds[2] = root;
+    seeds[3] = (xmlNodePtr)attr;
+    seeds[4] = (xmlNodePtr)ns;
+    seeds[5] = keepText;
+    seeds[6] = (xmlNodePtr)doc;
+    seeds[7] = NULL;
+
+    queryNodes[0] = (xmlNodePtr)doc;
+    queryParents[0] = NULL;
+    queryNodes[1] = root;
+    queryParents[1] = (xmlNodePtr)doc;
+    queryNodes[2] = keep;
+    queryParents[2] = root;
+    queryNodes[3] = drop;
+    queryParents[3] = root;
+    queryNodes[4] = nested;
+    queryParents[4] = drop;
+    queryNodes[5] = keepText;
+    queryParents[5] = keep;
+    queryNodes[6] = (xmlNodePtr)attr;
+    queryParents[6] = root;
+    queryNodes[7] = (xmlNodePtr)ns;
+    queryParents[7] = root;
+    queryNodes[8] = (xmlNodePtr)ns;
+    queryParents[8] = (xmlNodePtr)attr;
+    queryNodes[9] = attrText;
+    queryParents[9] = (xmlNodePtr)attr;
+    queryNodes[10] = comment;
+    queryParents[10] = root;
+    queryNodes[11] = (xmlNodePtr)ns;
+    queryParents[11] = keep;
+    queryNodes[12] = (xmlNodePtr)ns;
+    queryParents[12] = drop;
+
+    for(si = 0; (si < sizeof(seeds) / sizeof(seeds[0])) && !failed; ++si) {
+        for(ti = 0; (ti < sizeof(TYPES) / sizeof(TYPES[0])) && !failed; ++ti) {
+            xmlNodeSetPtr nodes;
+            xmlSecNodeSetPtr nset;
+            int ret, ret2;
+
+            nodes = xmlXPathNodeSetCreate(seeds[si]);
+            if(nodes == NULL) {
+                testLog("Error: failed to create XPath node set (seed %d)\n", (int)si);
+                failed = 1;
+                break;
+            }
+            nset = xmlSecNodeSetCreate(doc, nodes, TYPES[ti]);
+            if((nset == NULL) || (nset->materializedNodes != NULL)) {
+                testLog("Error: xmlSecNodeSetCreate failed or built a hash set already (seed %d, type %d)\n",
+                    (int)si, (int)TYPES[ti]);
+                if(nset != NULL) {
+                    xmlSecNodeSetDestroy(nset);
+                } else {
+                    xmlXPathFreeNodeSet(nodes);
+                }
+                failed = 1;
+                break;
+            }
+
+            for(qi = 0; qi < sizeof(queryNodes) / sizeof(queryNodes[0]); ++qi) {
+                before[qi] = xmlSecNodeSetContains(nset, queryNodes[qi], queryParents[qi]);
+            }
+
+            /* optimizing twice must be a no-op the second time */
+            ret = xmlSecNodeSetContainsOptimize(nset);
+            ret2 = xmlSecNodeSetContainsOptimize(nset);
+            if((ret < 0) || (ret2 < 0) || (nset->materializedNodes == NULL)) {
+                testLog("Error: xmlSecNodeSetContainsOptimize failed (seed %d, type %d)\n",
+                    (int)si, (int)TYPES[ti]);
+                failed = 1;
+            } else {
+                for(qi = 0; qi < sizeof(queryNodes) / sizeof(queryNodes[0]); ++qi) {
+                    after[qi] = xmlSecNodeSetContains(nset, queryNodes[qi], queryParents[qi]);
+                    if(after[qi] != before[qi]) {
+                        testLog("Error: optimization changed membership (seed %d, type %d, query %d: %d -> %d)\n",
+                            (int)si, (int)TYPES[ti], (int)qi, before[qi], after[qi]);
+                        failed = 1;
+                    }
+                }
+            }
+
+            /* distinguishing expectations (checked on the unoptimized round) */
+            if(!failed) {
+                if((seeds[si] == keep) && (TYPES[ti] == xmlSecNodeSetTree) &&
+                   ((before[2] != 1) || (before[5] != 1) || (before[4] != 0) ||
+                    (before[1] != 0) || (before[3] != 0) || (before[10] != 0))) {
+                    testLog("Error: Tree set with an element seed missed a descendant or matched an outsider\n");
+                    failed = 1;
+                }
+                if((seeds[si] == keep) && (TYPES[ti] == xmlSecNodeSetTreeWithoutComments) &&
+                   ((before[2] != 1) || (before[5] != 1) || (before[10] != 0))) {
+                    testLog("Error: TreeWithoutComments set with an element seed missed a descendant or kept a comment\n");
+                    failed = 1;
+                }
+                if((seeds[si] == keep) && (TYPES[ti] == xmlSecNodeSetTreeInvert) &&
+                   ((before[2] != 0) || (before[4] != 1) || (before[1] != 1) || (before[10] != 1))) {
+                    testLog("Error: TreeInvert set with an element seed kept the seed or dropped an outsider\n");
+                    failed = 1;
+                }
+                if((seeds[si] == keep) && (TYPES[ti] == xmlSecNodeSetTreeWithoutCommentsInvert) &&
+                   ((before[2] != 0) || (before[4] != 1) || (before[10] != 0))) {
+                    testLog("Error: TreeWithoutCommentsInvert set kept the seed or kept a comment\n");
+                    failed = 1;
+                }
+                if((seeds[si] == root) && (TYPES[ti] == xmlSecNodeSetTree) &&
+                   ((before[1] != 1) || (before[2] != 1) || (before[4] != 1) || (before[6] != 1) ||
+                    (before[7] != 1) || (before[9] != 1) || (before[11] != 1) || (before[10] != 1))) {
+                    testLog("Error: Tree set with a root seed did not cover the whole document\n");
+                    failed = 1;
+                }
+                if((seeds[si] == root) && (TYPES[ti] == xmlSecNodeSetTreeWithoutComments) &&
+                   ((before[1] != 1) || (before[10] != 0))) {
+                    testLog("Error: TreeWithoutComments set with a root seed kept a comment\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)attr) && (TYPES[ti] == xmlSecNodeSetTree) &&
+                   ((before[6] != 1) || (before[9] != 1) || (before[1] != 0) ||
+                    (before[2] != 0) || (before[7] != 0) || (before[11] != 0))) {
+                    testLog("Error: Tree set with an attribute seed missed the attribute or covered more\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)attr) && (TYPES[ti] == xmlSecNodeSetTreeInvert) &&
+                   ((before[6] != 0) || (before[9] != 0) || (before[1] != 1))) {
+                    testLog("Error: TreeInvert set with an attribute seed kept the attribute or dropped the root\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)ns) && (TYPES[ti] == xmlSecNodeSetTree) &&
+                   ((before[7] != 1) || (before[8] != 1) || (before[11] != 1) ||
+                    (before[1] != 0) || (before[2] != 0) || (before[6] != 0))) {
+                    testLog("Error: Tree set with a namespace seed missed the namespace or covered more\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)ns) && (TYPES[ti] == xmlSecNodeSetTreeInvert) &&
+                   ((before[7] != 0) || (before[1] != 1))) {
+                    testLog("Error: TreeInvert set with a namespace seed kept the namespace or dropped the root\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)doc) && (TYPES[ti] == xmlSecNodeSetTree) &&
+                   ((before[0] != 1) || (before[1] != 1) || (before[2] != 1) || (before[6] != 1) ||
+                    (before[9] != 1) || (before[10] != 1))) {
+                    testLog("Error: Tree set with a doc node seed did not cover the whole document\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)doc) && (TYPES[ti] == xmlSecNodeSetTreeWithoutComments) &&
+                   ((before[0] != 1) || (before[10] != 0))) {
+                    testLog("Error: TreeWithoutComments set with a doc node seed kept a comment\n");
+                    failed = 1;
+                }
+                if((seeds[si] == (xmlNodePtr)doc) && (TYPES[ti] == xmlSecNodeSetTreeInvert) &&
+                   ((before[0] != 0) || (before[1] != 0) || (before[2] != 0))) {
+                    testLog("Error: TreeInvert set with a doc node seed kept a node\n");
+                    failed = 1;
+                }
+                if((seeds[si] == NULL) && (TYPES[ti] == xmlSecNodeSetTree) &&
+                   ((before[0] != 0) || (before[1] != 0) || (before[2] != 0) || (before[7] != 0))) {
+                    testLog("Error: empty Tree set matched a node\n");
+                    failed = 1;
+                }
+                if((seeds[si] == NULL) && (TYPES[ti] == xmlSecNodeSetTreeInvert) &&
+                   ((before[0] != 1) || (before[1] != 1) || (before[10] != 1))) {
+                    testLog("Error: empty TreeInvert set rejected a node\n");
+                    failed = 1;
+                }
+            }
+
+            xmlSecNodeSetDestroy(nset);
+        }
+    }
+
+    /* a namespace seed stored as a libxml2 copy: the real namespace node
+     * must be found through the copy-matching fallback, not the hash, and
+     * only for its hosting element (Root), not for descendant elements */
+    for(ti = 0; (ti < sizeof(TYPES) / sizeof(TYPES[0])) && !failed; ++ti) {
+        xmlNodeSetPtr nodes;
+        xmlSecNodeSetPtr nset;
+        int beforeRoot, beforeAttr, beforeDesc, beforeElem, inverted;
+
+        nodes = xmlXPathNodeSetCreate(NULL);
+        if((nodes == NULL) || (xmlXPathNodeSetAddNs(nodes, root, ns) < 0)) {
+            testLog("Error: failed to create namespace copy node set (type %d)\n", (int)TYPES[ti]);
+            if(nodes != NULL) {
+                xmlXPathFreeNodeSet(nodes);
+            }
+            failed = 1;
+            break;
+        }
+        nset = xmlSecNodeSetCreate(doc, nodes, TYPES[ti]);
+        if(nset == NULL) {
+            testLog("Error: failed to create namespace copy node set (type %d)\n", (int)TYPES[ti]);
+            xmlXPathFreeNodeSet(nodes);
+            failed = 1;
+            break;
+        }
+
+        inverted = ((TYPES[ti] == xmlSecNodeSetTreeInvert) ||
+                    (TYPES[ti] == xmlSecNodeSetTreeWithoutCommentsInvert)) ? 1 : 0;
+        beforeRoot = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root);
+        beforeAttr = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr);
+        beforeDesc = xmlSecNodeSetContains(nset, (xmlNodePtr)ns, keep);
+        beforeElem = xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc);
+        if(xmlSecNodeSetContainsOptimize(nset) < 0 || (nset->materializedNodes == NULL) ||
+           (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, root) != beforeRoot) ||
+           (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, (xmlNodePtr)attr) != beforeAttr) ||
+           (xmlSecNodeSetContains(nset, (xmlNodePtr)ns, keep) != beforeDesc) ||
+           (xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc) != beforeElem)) {
+            testLog("Error: optimization changed namespace copy membership (type %d)\n", (int)TYPES[ti]);
+            failed = 1;
+        }
+        if((beforeRoot != !inverted) || (beforeAttr != !inverted) ||
+           (beforeDesc != inverted) || (beforeElem != inverted)) {
+            testLog("Error: namespace copy membership is wrong (type %d: root=%d attr=%d desc=%d elem=%d, inverted=%d)\n",
+                (int)TYPES[ti], beforeRoot, beforeAttr, beforeDesc, beforeElem, inverted);
+            failed = 1;
+        }
+        xmlSecNodeSetDestroy(nset);
+    }
+
+    xmlFreeDoc(doc);
+    if(failed) {
+        testFinishedFailure();
+    } else {
+        testFinishedSuccess();
+    }
 }
 
 static void
@@ -2517,6 +3176,498 @@ test_xmlSecNodeSetDuplicate_walk_matches_original(void) {
     testFinishedSuccess();
 }
 
+/* XML Signature transforms operate on XPath node-sets (XML Signature 1.1
+ * sections 4.4.3.2 and 4.4.3.3, Canonical XML 1.1 section 2.1, XPath 1.0
+ * section 5). DTD, entity declaration and other declaration nodes present in
+ * the libxml2 parse tree are not XPath nodes and must never be node-set
+ * members. The DTD still has to be processed for entity expansion and default
+ * attributes, and xmlSecNodeSetContainsOptimize() must preserve these
+ * results. */
+static void
+test_xmlSecNodeSetContains_dtd_nodes_excluded(void) {
+    static const char xml[] =
+        "<!DOCTYPE Root [\n"
+        "  <!ENTITY greeting \"hello\">\n"
+        "  <!ENTITY elem \"<Child>nested</Child>\">\n"
+        "  <!ATTLIST Root defaultAttr CDATA \"default\">\n"
+        "  <!ATTLIST Root id ID #IMPLIED>\n"
+        "]>\n"
+        "<Root id=\"root\" attr=\"&greeting;\" xmlns:n=\"urn:test-n\">"
+        "<Keep n:x=\"1\">&greeting;&elem;</Keep><!--comment--></Root>";
+    static const xmlSecNodeSetType treeTypes[] = {
+        xmlSecNodeSetTree,
+        xmlSecNodeSetTreeWithoutComments,
+        xmlSecNodeSetTreeInvert,
+        xmlSecNodeSetTreeWithoutCommentsInvert
+    };
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr keep;
+    xmlNodePtr child;
+    xmlNodePtr dtd = NULL;
+    xmlNodePtr entityGreeting = NULL;
+    xmlNodePtr entityElem = NULL;
+    xmlNodePtr attrDecl = NULL;
+    xmlNodePtr cur;
+    xmlAttrPtr defaultAttr = NULL;
+    xmlAttrPtr attr;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    xmlChar* value;
+    size_t ti;
+    int phase;
+    int ret;
+    int failed = 0;
+
+    testStart("DTD and entity declaration nodes are not node-set members");
+
+    doc = nodesetTestParseDoc(xml);
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    keep = (root != NULL) ? nodesetTestFindChild(root, BAD_CAST "Keep") : NULL;
+    child = (keep != NULL) ? nodesetTestFindChild(keep, BAD_CAST "Child") : NULL;
+    for(cur = doc->children; cur != NULL; cur = cur->next) {
+        if(cur->type == XML_DTD_NODE) {
+            dtd = cur;
+            break;
+        }
+    }
+    for(cur = ((dtd != NULL) ? dtd->children : NULL); cur != NULL; cur = cur->next) {
+        if(cur->type == XML_ENTITY_DECL) {
+            if(xmlStrEqual(cur->name, BAD_CAST "greeting")) {
+                entityGreeting = cur;
+            } else if(xmlStrEqual(cur->name, BAD_CAST "elem")) {
+                entityElem = cur;
+            }
+        } else if((cur->type == XML_ATTRIBUTE_DECL) && (attrDecl == NULL)) {
+            attrDecl = cur;
+        }
+    }
+    for(attr = ((root != NULL) ? root->properties : NULL); attr != NULL; attr = attr->next) {
+        if(xmlStrEqual(attr->name, BAD_CAST "defaultAttr")) {
+            defaultAttr = attr;
+            break;
+        }
+    }
+    value = (root != NULL) ? xmlGetProp(root, BAD_CAST "attr") : NULL;
+    if((root == NULL) || (keep == NULL) || (child == NULL) || (dtd == NULL) ||
+       (entityGreeting == NULL) || (entityElem == NULL) || (attrDecl == NULL) ||
+       (defaultAttr == NULL) || (value == NULL) || (xmlStrEqual(value, BAD_CAST "hello") == 0)) {
+        testLog("Error: failed to prepare DTD node-set test data\n");
+        if(value != NULL) {
+            xmlFree(value);
+        }
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+    xmlFree(value);
+
+    /* the empty URI node set built by xmlSecNodeSetGetChildren() (and the
+     * whole-document node set used by the transforms context) must include
+     * the expanded XPath nodes but not the DTD, entity or attribute
+     * declarations, before and after optimization */
+    for(ti = 0; !failed && (ti < 2); ++ti) {
+        if(ti == 0) {
+            nset = xmlSecNodeSetGetChildren(doc, NULL, 0, 0);
+        } else {
+            nset = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments);
+        }
+        if(nset == NULL) {
+            testLog("Error: failed to create whole-document node set %d\n", (int)ti);
+            failed = 1;
+            break;
+        }
+        if((ti == 0) && ((nset->nodes == NULL) || (nset->nodes->nodeNr != 1) ||
+           (nset->nodes->nodeTab == NULL) || (nset->nodes->nodeTab[0]->type != XML_ELEMENT_NODE))) {
+            testLog("Error: xmlSecNodeSetGetChildren included non-XPath doc children "
+                "(nodeNr=%d)\n", (nset->nodes != NULL) ? nset->nodes->nodeNr : -1);
+            failed = 1;
+            xmlSecNodeSetDestroy(nset);
+            break;
+        }
+        for(phase = 0; (phase < 2) && !failed; ++phase) {
+            if(phase == 1) {
+                ret = xmlSecNodeSetContainsOptimize(nset);
+                if(ret < 0) {
+                    testLog("Error: xmlSecNodeSetContainsOptimize failed for whole-document set %d\n",
+                        (int)ti);
+                    failed = 1;
+                    break;
+                }
+            }
+            if((xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc) != 1) ||
+               (xmlSecNodeSetContains(nset, keep, root) != 1) ||
+               (xmlSecNodeSetContains(nset, child, keep) != 1) ||
+               (xmlSecNodeSetContains(nset, (xmlNodePtr)defaultAttr, root) != 1) ||
+               (xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc) != 0) ||
+               (xmlSecNodeSetContains(nset, entityGreeting, dtd) != 0) ||
+               (xmlSecNodeSetContains(nset, entityElem, dtd) != 0) ||
+               (xmlSecNodeSetContains(nset, attrDecl, dtd) != 0)) {
+                testLog("Error: whole-document node set %d membership is wrong "
+                    "(phase=%d, dtd=%d, entity=%d, attrDecl=%d)\n",
+                    (int)ti, phase,
+                    xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc),
+                    xmlSecNodeSetContains(nset, entityGreeting, dtd),
+                    xmlSecNodeSetContains(nset, attrDecl, dtd));
+                failed = 1;
+                break;
+            }
+        }
+        xmlSecNodeSetDestroy(nset);
+    }
+
+    /* a Tree set seeded with the document node covers every XPath node, but
+     * never the declarations; an inverted Tree set must not turn them into
+     * visible nodes either */
+    for(ti = 0; !failed && (ti < sizeof(treeTypes) / sizeof(treeTypes[0])); ++ti) {
+        int visible = ((treeTypes[ti] == xmlSecNodeSetTree) ||
+                       (treeTypes[ti] == xmlSecNodeSetTreeWithoutComments)) ? 1 : 0;
+
+        nodes = xmlXPathNodeSetCreate((xmlNodePtr)doc);
+        if(nodes == NULL) {
+            testLog("Error: failed to create XPath node set for type %d\n", (int)treeTypes[ti]);
+            failed = 1;
+            break;
+        }
+        nset = xmlSecNodeSetCreate(doc, nodes, treeTypes[ti]);
+        if(nset == NULL) {
+            testLog("Error: failed to create xmlsec node set for type %d\n", (int)treeTypes[ti]);
+            xmlXPathFreeNodeSet(nodes);
+            failed = 1;
+            break;
+        }
+        for(phase = 0; (phase < 2) && !failed; ++phase) {
+            if(phase == 1) {
+                ret = xmlSecNodeSetContainsOptimize(nset);
+                if(ret < 0) {
+                    testLog("Error: xmlSecNodeSetContainsOptimize failed for type %d\n",
+                        (int)treeTypes[ti]);
+                    failed = 1;
+                    break;
+                }
+            }
+            if((xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc) != visible) ||
+               (xmlSecNodeSetContains(nset, keep, root) != visible) ||
+               (xmlSecNodeSetContains(nset, child, keep) != visible) ||
+               (xmlSecNodeSetContains(nset, (xmlNodePtr)defaultAttr, root) != visible) ||
+               (xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc) != 0) ||
+               (xmlSecNodeSetContains(nset, entityGreeting, dtd) != 0) ||
+               (xmlSecNodeSetContains(nset, entityElem, dtd) != 0) ||
+               (xmlSecNodeSetContains(nset, attrDecl, dtd) != 0)) {
+                testLog("Error: doc-seeded tree node set type %d membership is wrong "
+                    "(phase=%d, visible=%d, dtd=%d, entity=%d)\n",
+                    (int)treeTypes[ti], phase, visible,
+                    xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc),
+                    xmlSecNodeSetContains(nset, entityGreeting, dtd));
+                failed = 1;
+                break;
+            }
+        }
+        xmlSecNodeSetDestroy(nset);
+    }
+
+    /* even a node list that explicitly names declaration nodes must not make
+     * them members (Normal) or visible through inversion (Invert) */
+    for(ti = 0; !failed && (ti < 2); ++ti) {
+        xmlSecNodeSetType type = (ti == 0) ? xmlSecNodeSetNormal : xmlSecNodeSetInvert;
+
+        nodes = xmlXPathNodeSetCreate(dtd);
+        if((nodes == NULL) ||
+           (xmlXPathNodeSetAdd(nodes, entityGreeting) < 0) ||
+           (xmlXPathNodeSetAdd(nodes, attrDecl) < 0)) {
+            testLog("Error: failed to create declaration XPath node set\n");
+            if(nodes != NULL) {
+                xmlXPathFreeNodeSet(nodes);
+            }
+            failed = 1;
+            break;
+        }
+        nset = xmlSecNodeSetCreate(doc, nodes, type);
+        if(nset == NULL) {
+            testLog("Error: failed to create declaration xmlsec node set\n");
+            xmlXPathFreeNodeSet(nodes);
+            failed = 1;
+            break;
+        }
+        for(phase = 0; (phase < 2) && !failed; ++phase) {
+            if(phase == 1) {
+                ret = xmlSecNodeSetContainsOptimize(nset);
+                if(ret < 0) {
+                    testLog("Error: xmlSecNodeSetContainsOptimize failed for declaration set\n");
+                    failed = 1;
+                    break;
+                }
+            }
+            if((xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc) != 0) ||
+               (xmlSecNodeSetContains(nset, entityGreeting, dtd) != 0) ||
+               (xmlSecNodeSetContains(nset, attrDecl, dtd) != 0)) {
+                testLog("Error: explicit declaration node was a member of type %d "
+                    "(phase=%d, dtd=%d, entity=%d, attrDecl=%d)\n",
+                    (int)type, phase,
+                    xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc),
+                    xmlSecNodeSetContains(nset, entityGreeting, dtd),
+                    xmlSecNodeSetContains(nset, attrDecl, dtd));
+                failed = 1;
+                break;
+            }
+        }
+        xmlSecNodeSetDestroy(nset);
+    }
+
+    xmlFreeDoc(doc);
+    if(failed) {
+        testFinishedFailure();
+    } else {
+        testFinishedSuccess();
+    }
+}
+
+/* Unexpanded entity references are not part of the XPath data model either
+ * (XPath 1.0 section 5). The documents used by transforms are expected to be
+ * parsed with XML_PARSE_NOENT, but a caller may pass a tree parsed without it;
+ * the entity reference nodes, their shared entity declarations, and the
+ * declarations under the DTD must still not become node-set members or walk
+ * results. */
+static void
+test_xmlSecNodeSetContains_unexpanded_entity_nodes_excluded(void) {
+    static const char xml[] =
+        "<!DOCTYPE Root [<!ENTITY greeting \"hello\">]>"
+        "<Root attr=\"&greeting;\">&greeting;</Root>";
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodePtr dtd = NULL;
+    xmlNodePtr entityDecl = NULL;
+    xmlNodePtr entityRef;
+    xmlNodePtr attrRef = NULL;
+    xmlNodePtr cur;
+    xmlAttrPtr attr;
+    xmlAttrPtr targetAttr = NULL;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    struct nodesetWalkStats stats;
+    int phase;
+    int ret;
+    int failed = 0;
+
+    testStart("unexpanded entity reference and declaration nodes are not node-set members");
+
+    doc = xmlReadMemory(xml, (int)strlen(xml), "nodeset-test.xml", NULL,
+        xmlSecParserGetDefaultOptions() & ~XML_PARSE_NOENT);
+    if(doc == NULL) {
+        testLog("Error: failed to parse XML without NOENT\n");
+        testFinishedFailure();
+        return;
+    }
+
+    root = xmlDocGetRootElement(doc);
+    for(cur = doc->children; cur != NULL; cur = cur->next) {
+        if(cur->type == XML_DTD_NODE) {
+            dtd = cur;
+            break;
+        }
+    }
+    for(cur = ((dtd != NULL) ? dtd->children : NULL); cur != NULL; cur = cur->next) {
+        if(cur->type == XML_ENTITY_DECL) {
+            entityDecl = cur;
+            break;
+        }
+    }
+    entityRef = (root != NULL) ? nodesetTestFindChildByType(root, XML_ENTITY_REF_NODE) : NULL;
+    for(attr = ((root != NULL) ? root->properties : NULL); attr != NULL; attr = attr->next) {
+        if(xmlStrEqual(attr->name, BAD_CAST "attr")) {
+            targetAttr = attr;
+            attrRef = attr->children;
+            break;
+        }
+    }
+    if((root == NULL) || (dtd == NULL) || (entityDecl == NULL) || (entityRef == NULL) ||
+       (targetAttr == NULL) || (attrRef == NULL) || (attrRef->type != XML_ENTITY_REF_NODE)) {
+        testLog("Error: failed to prepare unexpanded entity test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    for(phase = 0; (phase < 2) && !failed; ++phase) {
+        xmlSecNodeSetType type = (phase == 0) ? xmlSecNodeSetTreeWithoutComments : xmlSecNodeSetTree;
+        int withOptimize;
+
+        for(withOptimize = 0; (withOptimize < 2) && !failed; ++withOptimize) {
+            nodes = xmlXPathNodeSetCreate((xmlNodePtr)doc);
+            if(nodes == NULL) {
+                testLog("Error: failed to create XPath node set\n");
+                failed = 1;
+                break;
+            }
+            nset = xmlSecNodeSetCreate(doc, nodes, type);
+            if(nset == NULL) {
+                testLog("Error: failed to create xmlsec node set\n");
+                xmlXPathFreeNodeSet(nodes);
+                failed = 1;
+                break;
+            }
+            if(withOptimize != 0) {
+                ret = xmlSecNodeSetContainsOptimize(nset);
+                if(ret < 0) {
+                    testLog("Error: xmlSecNodeSetContainsOptimize failed\n");
+                    xmlSecNodeSetDestroy(nset);
+                    failed = 1;
+                    break;
+                }
+            }
+            if((xmlSecNodeSetContains(nset, root, (xmlNodePtr)doc) != 1) ||
+               (xmlSecNodeSetContains(nset, (xmlNodePtr)targetAttr, root) != 1) ||
+               (xmlSecNodeSetContains(nset, entityRef, root) != 0) ||
+               (xmlSecNodeSetContains(nset, attrRef, (xmlNodePtr)targetAttr) != 0) ||
+               (xmlSecNodeSetContains(nset, entityDecl, dtd) != 0) ||
+               (xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc) != 0)) {
+                testLog("Error: unexpanded entity node-set membership is wrong "
+                    "(type=%d, optimize=%d, ref=%d, attrRef=%d, decl=%d, dtd=%d)\n",
+                    (int)type, withOptimize,
+                    xmlSecNodeSetContains(nset, entityRef, root),
+                    xmlSecNodeSetContains(nset, attrRef, (xmlNodePtr)targetAttr),
+                    xmlSecNodeSetContains(nset, entityDecl, dtd),
+                    xmlSecNodeSetContains(nset, dtd, (xmlNodePtr)doc));
+                xmlSecNodeSetDestroy(nset);
+                failed = 1;
+                break;
+            }
+            xmlSecNodeSetDestroy(nset);
+        }
+    }
+
+    /* walking a whole-document node set must not visit the entity reference,
+     * its declaration or the DTD */
+    if(!failed) {
+        nset = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments);
+        if(nset == NULL) {
+            testLog("Error: failed to create whole-document node set\n");
+            failed = 1;
+        } else {
+            memset(&stats, 0, sizeof(stats));
+            ret = xmlSecNodeSetWalk(nset, nodesetTestWalkStatsCallback, &stats);
+            if((ret < 0) || (stats.declarations != 0) || (stats.elements != 1) ||
+               (stats.attributes != 1) || (stats.text != 0)) {
+                testLog("Error: unexpanded entity walk is wrong "
+                    "(ret=%d total=%d decl=%d elem=%d attr=%d text=%d)\n",
+                    ret, stats.total, stats.declarations, stats.elements,
+                    stats.attributes, stats.text);
+                failed = 1;
+            }
+            xmlSecNodeSetDestroy(nset);
+        }
+    }
+
+    xmlFreeDoc(doc);
+    if(failed) {
+        testFinishedFailure();
+    } else {
+        testFinishedSuccess();
+    }
+}
+
+static void
+test_xmlSecNodeSetWalk_dtd_nodes_excluded(void) {
+    static const char xml[] =
+        "<!DOCTYPE Root [\n"
+        "  <!ENTITY greeting \"hello\">\n"
+        "  <!ENTITY elem \"<Child>nested</Child>\">\n"
+        "  <!ATTLIST Root defaultAttr CDATA \"default\">\n"
+        "  <!ATTLIST Root id ID #IMPLIED>\n"
+        "]>\n"
+        "<Root id=\"root\" attr=\"&greeting;\" xmlns:n=\"urn:test-n\">"
+        "<Keep n:x=\"1\">&greeting;&elem;</Keep><!--comment--></Root>";
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlNodeSetPtr nodes;
+    xmlSecNodeSetPtr nset;
+    struct nodesetWalkStats stats;
+    int ret;
+    int phase;
+    int variant;
+    int failed = 0;
+
+    testStart("xmlSecNodeSetWalk does not visit DTD/entity declaration nodes");
+
+    doc = nodesetTestParseDoc(xml);
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    root = xmlDocGetRootElement(doc);
+    if(root == NULL) {
+        testLog("Error: failed to prepare DTD walk test data\n");
+        xmlFreeDoc(doc);
+        testFinishedFailure();
+        return;
+    }
+
+    for(variant = 0; (variant < 3) && !failed; ++variant) {
+        /* variant 0: empty URI node set with the DTD in its top-level seed list;
+         * variant 1: whole-document node set (NULL seed list);
+         * variant 2: Tree set seeded with the document node */
+        if(variant == 0) {
+            nset = xmlSecNodeSetGetChildren(doc, NULL, 0, 0);
+        } else if(variant == 1) {
+            nset = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments);
+        } else {
+            nodes = xmlXPathNodeSetCreate((xmlNodePtr)doc);
+            if(nodes == NULL) {
+                testLog("Error: failed to create doc seed node set\n");
+                failed = 1;
+                break;
+            }
+            nset = xmlSecNodeSetCreate(doc, nodes, xmlSecNodeSetTree);
+            if(nset == NULL) {
+                xmlXPathFreeNodeSet(nodes);
+                failed = 1;
+                break;
+            }
+        }
+        if(nset == NULL) {
+            testLog("Error: failed to create walk node set variant %d\n", variant);
+            failed = 1;
+            break;
+        }
+        for(phase = 0; (phase < 2) && !failed; ++phase) {
+            if(phase == 1) {
+                ret = xmlSecNodeSetContainsOptimize(nset);
+                if(ret < 0) {
+                    testLog("Error: xmlSecNodeSetContainsOptimize failed for walk variant %d\n", variant);
+                    failed = 1;
+                    break;
+                }
+            }
+            memset(&stats, 0, sizeof(stats));
+            ret = xmlSecNodeSetWalk(nset, nodesetTestWalkStatsCallback, &stats);
+            if((ret < 0) || (stats.declarations != 0) || (stats.elements != 3) ||
+               (stats.attributes != 4) || (stats.namespaces == 0) ||
+               (stats.text != 2) || (stats.comments != ((variant == 2) ? 1 : 0))) {
+                testLog("Error: DTD walk variant %d phase %d is wrong "
+                    "(ret=%d total=%d decl=%d elem=%d attr=%d ns=%d text=%d comments=%d)\n",
+                    variant, phase, ret, stats.total, stats.declarations,
+                    stats.elements, stats.attributes, stats.namespaces,
+                    stats.text, stats.comments);
+                failed = 1;
+                break;
+            }
+        }
+        xmlSecNodeSetDestroy(nset);
+    }
+
+    xmlFreeDoc(doc);
+    if(failed) {
+        testFinishedFailure();
+    } else {
+        testFinishedSuccess();
+    }
+}
+
 int
 test_nodeset(void) {
     int success = 1;
@@ -2531,6 +3682,10 @@ test_nodeset(void) {
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_matches_element_form();
     test_xmlSecNodeSetContains_namespace_with_attribute_parent_ignores_the_attribute();
     test_xmlSecNodeSetContains_namespace_with_null_parent_consults_the_node_list();
+    test_xmlSecNodeSetContainsOptimize_normal_and_invert();
+    test_xmlSecNodeSetContainsOptimize_tree_types();
+    test_xmlSecNodeSetContains_dtd_nodes_excluded();
+    test_xmlSecNodeSetContains_unexpanded_entity_nodes_excluded();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetGetChildren");
@@ -2555,6 +3710,7 @@ test_nodeset(void) {
     test_xmlSecNodeSetWalk_combined_intersection_visits_each_node_once();
     test_xmlSecNodeSetWalk_doc_node_in_set_visits_each_node_once();
     test_xmlSecNodeSetWalk_doc_node_in_tree_set_covers_whole_document();
+    test_xmlSecNodeSetWalk_dtd_nodes_excluded();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecNodeSetDumpTextNodes");

@@ -8,6 +8,17 @@
   extra memory; to restore the previous behaviour, use the `--optimize-for-memory` command line
   option or set the `XMLSEC_TRANSFORMCTX_FLAGS_OPTIMIZE_FOR_MEMORY` flag in the `xmlSecTransformCtx`
   struct.
+  - (**not backward compatible**) Updated [SECURITY.md](SECURITY.md) with the new support policy
+  for XMLSec library and dependencies. Bumped the minimum supported versions:
+    - LibXML2 version from 2.9.13 to 2.13.5;
+    - LibXSLT version from 1.1.35 to 1.1.42;
+    - OpenSSL version to 3.5.0 and removed support for OpenSSL 1.1.1 (OpenSSL forks BoringSSL, AWS-LC,
+      and LibreSSL are still based on the OpenSSL 1.1.1 API and remain supported);
+    - AWS-LC version to FIPS-2.0.17;
+    - BoringSSL version to 0.20241209.0;
+    - NSS version from 3.91 to 3.107 and of NSPR from 4.34.1 to 4.35;
+    - GnuTLS version from 3.8.4 to 3.8.8;
+    - LibGCrypt version from 1.5.0 to 1.11.
   - Many other small fixes (see [commit log](https://github.com/lsh123/xmlsec/commits/xmlsec_1_4_0) for more details).
 
 - **December 29, 2026**

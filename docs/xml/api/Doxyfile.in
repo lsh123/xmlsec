@@ -111,8 +111,6 @@ PREDEFINED             = XMLSEC_EXPORT= \
                           XMLSEC_OPENSSL_API_410= \
                           XMLSEC_OPENSSL_API_400= \
                           XMLSEC_OPENSSL_API_350= \
-                          XMLSEC_OPENSSL_API_330= \
-                          XMLSEC_OPENSSL_API_300= \
                           _WIN32=1 \
                           __GNUC__=1 \
                           XMLSEC_ATTRIBUTE_UNUSED=

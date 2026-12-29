@@ -1,10 +1,9 @@
 # XMLSec Library: XMLSEC-OPENSSL
 
 ## What version of OpenSSL?
-OpenSSL 1.1.1 is the minimum supported version (deprecated); 3.0.13 or newer
-is recommended (3.5.0 or newer is strongly recommended).
+OpenSSL 3.5.0 is the minimum supported version.
 
-Also AWS-LC (>= 1.66.0), LibreSSL (>= 4.0.0) and BoringSSL (later than Oct 2024)
+Also AWS-LC (>= FIPS-2.0.17), LibreSSL (>= 4.0.0), and BoringSSL (>= 0.20241209.0)
 should work but those libraries have less stable API/ABI and are not tested
 as frequently as OpenSSL.
 

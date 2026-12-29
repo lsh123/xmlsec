@@ -1065,20 +1065,10 @@ xmlSecTransformRelationshipAddSeenName(xmlHashTablePtr seenNames, const xmlChar*
     xmlSecAssert2(seenNames != NULL, -1);
     xmlSecAssert2(name != NULL, -1);
 
-#if LIBXML_VERSION >= 21300
     /* returns 1 on success, 0 if an entry exists and -1 in case of error. */
     if(xmlHashAdd(seenNames, name, (void*)1) < 0) {
         return(-1);
     }
-#else /* LIBXML_VERSION >= 21300 */
-    /* need to check for duplicates manually since xmlHashAddEntry returns an error if a key already exists */
-    if(xmlHashLookup(seenNames, name) != NULL) {
-        return(0);
-    }
-    if(xmlHashAddEntry(seenNames, name, (void*)1) < 0) {
-        return(-1);
-    }
-#endif /* LIBXML_VERSION >= 21300 */
 
     /* success */
     return(0);

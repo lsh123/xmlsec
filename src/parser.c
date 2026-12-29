@@ -312,10 +312,6 @@ xmlSecParserPopXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr* nodes, xmlSec
     if(input == NULL) {
         xmlSecXmlParserError("xmlNewIOInputStream", ctxt, xmlSecTransformGetName(transform));
         xmlFreeParserCtxt(ctxt);
-#if (LIBXML_VERSION < 21300)
-        /* libxml2 >= 2.13 frees the buffer itself on failure */
-        xmlFreeParserInputBuffer(buf);
-#endif /* (LIBXML_VERSION < 21300) */
         transform->status = xmlSecTransformStatusFail;
         return(-1);
     }
@@ -323,19 +319,13 @@ xmlSecParserPopXml(xmlSecTransformPtr transform, xmlSecNodeSetPtr* nodes, xmlSec
     ret = xmlCtxtPushInput(ctxt, input);
     if(ret < 0) {
         xmlSecXmlParserError("xmlCtxtPushInput", ctxt, xmlSecTransformGetName(transform));
-#if (LIBXML_VERSION >= 21000)
         /*
-         * libxml2 >= 2.10 does not free the pushed input on failure
-         * (inputPush() only returns -1), so we must destroy the input
-         * stream here; xmlFreeInputStream() releases the input buffer
-         * the input owns.
-         *
-         * libxml2 < 2.10 frees the input itself on realloc failure in
-         * inputPush() (via xmlFreeInputStream(), which releases the
-         * input buffer as well); do not double-free it here.
+         * libxml2 does not free the pushed input on failure (the push
+         * function only returns -1), so we must destroy the input stream
+         * here; xmlFreeInputStream() releases the input buffer the input
+         * owns.
          */
         xmlFreeInputStream(input);
-#endif /* (LIBXML_VERSION >= 21000) */
         if(ctxt->myDoc != NULL) {
             xmlFreeDoc(ctxt->myDoc);
             ctxt->myDoc = NULL;
@@ -592,16 +582,12 @@ xmlSecParseMemory(const xmlSecByte *buffer, xmlSecSize size, int recovery) {
 
     /* enable recovery mode */
     if(recovery != 0) {
-#if (LIBXML_VERSION < 21300)
-        ctxt->recovery = 1;
-#else  /* (LIBXML_VERSION < 21300) */
         ret = xmlCtxtSetOptions(ctxt, xmlSecParserGetDefaultOptions() | XML_PARSE_RECOVER);
         if(ret != 0) {
             /* libxml2 ignores the unknown options and returns their mask */
             xmlSecXmlError2("xmlCtxtSetOptions", NULL,
                 "unknown options mask=0x%lx were not applied", (unsigned long)ret);
         }
-#endif /* (LIBXML_VERSION < 21300) */
     }
 
     ret = xmlParseDocument(ctxt);
@@ -678,21 +664,12 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
 
     xmlSecAssert(ctxt != NULL);
 
-#if (LIBXML_VERSION < 21300)
-    ret = xmlCtxtUseOptions(ctxt, xmlSecParserGetDefaultOptions());
-    if(ret != 0) {
-        /* libxml2 ignores the unknown options and returns their mask */
-        xmlSecXmlError2("xmlCtxtUseOptions", NULL,
-            "unknown options mask=0x%lx were not applied", (unsigned long)ret);
-    }
-#else  /* (LIBXML_VERSION < 21300) */
     ret = xmlCtxtSetOptions(ctxt, xmlSecParserGetDefaultOptions());
     if(ret != 0) {
         /* libxml2 ignores the unknown options and returns their mask */
         xmlSecXmlError2("xmlCtxtSetOptions", NULL,
             "unknown options mask=0x%lx were not applied", (unsigned long)ret);
     }
-#endif /* (LIBXML_VERSION < 21300) */
 }
 
 
@@ -732,28 +709,8 @@ xmlSecParsePrepareCtxt(xmlParserCtxtPtr ctxt) {
  * the DTD subsets for ATTLIST declarations of 'xmlns'/'xmlns:*' attributes
  * with default values, or strip DOCTYPE declarations from untrusted input
  * before parsing.
- *
- * Note: for libxml2 < 2.13 (which lacks XML_PARSE_NO_XXE), XXE is mitigated by
- * the custom external entity loader installed by xmlSecInit() (see xmlsec.c,
- * xmlSecNoXxeExternalEntityLoader), not by XML_PARSE_NONET alone. That
- * mitigation lives in process-wide global state (libxml2's global external
- * entity loader) that the parser contexts created by this file do not own:
- * they are created without a SAX handler and inherit whatever global loader
- * happens to be installed at parse time. So if the application clears the
- * loader (xmlSecSetExternalEntityLoader(NULL)), calls xmlSecShutdown(), or
- * never calls xmlSecInit(), external entities and DTD subsets in
- * XML_PARSE_NOENT | XML_PARSE_DTDLOAD input are resolved by libxml2's
- * permissive default loader instead. Also note that XML_PARSE_NONET cannot
- * block network access by itself on libxml2 >= 2.15 (the built-in network
- * clients were removed there), but it is still honored by the default entity
- * loader for http:// URLs and for the XML_INPUT_NETWORK flag passed to
- * application-registered loaders.
  */
-#if (LIBXML_VERSION < 21300)
-static int g_xmlsec_parser_default_options = XML_PARSE_NONET | XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_NODICT | XML_PARSE_HUGE;
-#else  /* (LIBXML_VERSION < 21300) */
 static int g_xmlsec_parser_default_options = XML_PARSE_NO_XXE | XML_PARSE_NONET | XML_PARSE_NOENT | XML_PARSE_DTDLOAD | XML_PARSE_DTDATTR | XML_PARSE_NODICT | XML_PARSE_HUGE;
-#endif /* (LIBXML_VERSION < 21300) */
 /**
  * @brief Gets default LibXML2 parser options.
  * @note Not thread-safe: the value is a process-wide global. Set it before

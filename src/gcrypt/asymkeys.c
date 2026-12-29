@@ -1742,13 +1742,7 @@ static const xmlSecGCryptKeyDataEcCurveOidToName g_xmlSecGCryptKeyDataEcCurveOid
     { "secp256r1",       "1.2.840.10045.3.1.7" },
     { "secp384r1",       "1.3.132.0.34" },
     { "secp521r1",       "1.3.132.0.35" },
-    /* libgcrypt added the secp256k1 curve in 1.6.1; xmlsec supports
-       libgcrypt >= 1.5.0 (GCRYPT_MIN_VERSION, see configure.ac). On older
-       libgcrypt the OID is not in the table so the key is cleanly rejected
-       at load time instead of failing later with a confusing error. */
-#if GCRYPT_VERSION_NUMBER >= 0x010601
     { "secp256k1",       "1.3.132.0.10" },
-#endif /* GCRYPT_VERSION_NUMBER >= 0x010601 */
     { "brainpoolP160r1", "1.3.36.3.3.2.8.1.1.1" },
     { "brainpoolP192r1", "1.3.36.3.3.2.8.1.1.3" },
     { "brainpoolP224r1", "1.3.36.3.3.2.8.1.1.5" },

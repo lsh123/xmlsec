@@ -338,7 +338,7 @@ AC_DEFUN([AX_FIND_FOLDER],[
 dnl ==========================================================================
 dnl find libxml
 dnl ==========================================================================
-LIBXML_MIN_VERSION="2.9.13"
+LIBXML_MIN_VERSION="2.13.5"
 LIBXML_INCLUDE_DIR="$COMMON_INCLUDE_DIR /usr/include/libxml2 /usr/local/include/libxml2 /usr/local/libxml2/include"
 LIBXML_LIB_DIR="$COMMON_LIB_DIR /usr/local/libxml2/lib"
 LIBXML_INCLUDE_MARKER="libxml/xmlversion.h"
@@ -523,7 +523,7 @@ AC_SUBST(LIBXML_PC_FILE_COND)
 dnl ==========================================================================
 dnl find libxslt
 dnl ==========================================================================
-LIBXSLT_MIN_VERSION=1.1.35
+LIBXSLT_MIN_VERSION=1.1.42
 LIBXSLT_INCLUDE_DIR="$COMMON_INCLUDE_DIR /usr/local/libxslt/include"
 LIBXSLT_LIB_DIR="$COMMON_LIB_DIR /usr/local/libxslt/lib"
 LIBXSLT_CONFIG="xslt-config"
@@ -700,8 +700,11 @@ XMLSEC_CRYPTO_DISABLED_LIST=""
 dnl ==========================================================================
 dnl OpenSSL
 dnl ==========================================================================
-OPENSSL_MIN_VERSION="1.1.1"
-OPENSSL3_MIN_VERSION="3.0.13"
+OPENSSL_MIN_VERSION="3.5.0"
+dnl Keep the pkg-config discovery floor low enough for supported
+dnl OpenSSL-compatible forks (e.g. AWS-LC reports version 1.1.1 in
+dnl openssl.pc); the header checks below enforce the native OpenSSL minimum.
+OPENSSL_PC_MIN_VERSION="1.1.1"
 OPENSSL_INCLUDE_DIR="$COMMON_INCLUDE_DIR /usr/local/ssl/include"
 OPENSSL_LIB_DIR="$COMMON_LIB_DIR /usr/local/ssl/lib /usr/local/ssl/lib64"
 OPENSSL_CRYPTO_LIB="$XMLSEC_PACKAGE-openssl"
@@ -759,9 +762,9 @@ fi
 
 dnl Priority 3: Guess with pkg_config
 if test "z$OPENSSL_FOUND" = "zno" -a "z$PKGCONFIG_FOUND" = "zyes" ; then
-    PKG_CHECK_MODULES(OPENSSL, openssl >= $OPENSSL_MIN_VERSION,
+    PKG_CHECK_MODULES(OPENSSL, openssl >= $OPENSSL_PC_MIN_VERSION,
         [OPENSSL_FOUND=yes
-         OPENSSL_PC_REQUIRES="openssl >= $OPENSSL_MIN_VERSION"],
+         OPENSSL_PC_REQUIRES="openssl >= $OPENSSL_PC_MIN_VERSION"],
         [OPENSSL_FOUND=no])
 fi
 
@@ -899,31 +902,24 @@ if test "z$OPENSSL_FOUND" = "zyes" ; then
     if test "z$XMLSEC_OPENSSL_VERSION" = "z" ; then
         AC_EGREP_CPP(greater-than-minvers, [
             #include <openssl/opensslv.h>
-            #if !defined(LIBRESSL_VERSION_NUMBER) && OPENSSL_VERSION_NUMBER >= 0x30000000L
+            #if !defined(LIBRESSL_VERSION_NUMBER) && OPENSSL_VERSION_NUMBER >= 0x30500000L
             greater-than-minvers
             #endif
         ],[
-            XMLSEC_OPENSSL_VERSION="3.0.0"
+            XMLSEC_OPENSSL_VERSION="3.5.0"
             OPENSSL_TEST_CONFIG="openssl3.cnf"
         ],[
             XMLSEC_OPENSSL_VERSION=""
         ])
     fi
 
-    if test "z$XMLSEC_OPENSSL_VERSION" = "z" ; then
-        AC_EGREP_CPP(greater-than-minvers, [
-            #include <openssl/opensslv.h>
-            #if !defined(LIBRESSL_VERSION_NUMBER) && OPENSSL_VERSION_NUMBER >= 0x10101000L
-            greater-than-minvers
-            #endif
-        ],[
-            XMLSEC_OPENSSL_VERSION="1.1.1"
-        ],[
-            XMLSEC_OPENSSL_VERSION=""
-        ])
-    fi
-
     CPPFLAGS=$OLD_CPPFLAGS
+
+    if test "z$OPENSSL_PC_REQUIRES" != "z" ; then
+        if test "z$XMLSEC_OPENSSL_VERSION" = "z3.5.0" -o "z$XMLSEC_OPENSSL_VERSION" = "z4.0.0" ; then
+            OPENSSL_PC_REQUIRES="openssl >= $OPENSSL_MIN_VERSION"
+        fi
+    fi
 
     if test "z$XMLSEC_OPENSSL_VERSION" != "z" ; then
         OPENSSL_FOUND=yes
@@ -932,11 +928,7 @@ if test "z$OPENSSL_FOUND" = "zyes" ; then
     fi
 fi
 if test "z$OPENSSL_FOUND" = "zyes" ; then
-    if test "z$XMLSEC_OPENSSL_VERSION" = "z1.1.1" ; then
-        AC_MSG_RESULT([yes (openssl version '$XMLSEC_OPENSSL_VERSION' --- DEPRECATED)])
-    else
-        AC_MSG_RESULT([yes (openssl version '$XMLSEC_OPENSSL_VERSION')])
-    fi
+    AC_MSG_RESULT([yes (openssl version '$XMLSEC_OPENSSL_VERSION')])
 else
     AC_MSG_RESULT([$OPENSSL_FOUND])
 fi
@@ -962,7 +954,7 @@ AC_SUBST(XMLSEC_OPENSSL_VERSION)
 
 dnl See if we should build OpenSSL 3+ with engines support
 AC_ARG_ENABLE([openssl3_engines],[AS_HELP_STRING([--enable-openssl3-engines],[enable engines support for OpenSSL 3+ (no)])])
-if test "z$XMLSEC_OPENSSL_VERSION" = "z3.0.0" -o "z$XMLSEC_OPENSSL_VERSION" = "z4.0.0" ; then
+if test "z$XMLSEC_OPENSSL_VERSION" = "z3.5.0" -o "z$XMLSEC_OPENSSL_VERSION" = "z4.0.0" ; then
     AC_MSG_CHECKING(for OpenSSL 3+ engines support)
     if test "z$enable_openssl3_engines" = "zyes" ; then
         XMLSEC_DEFINES="$XMLSEC_DEFINES -DXMLSEC_OPENSSL3_ENGINES=1"
@@ -991,8 +983,8 @@ dnl   2 overrides 1
 dnl
 dnl ==========================================================================
 
-NSS_MIN_VERSION="3.91"
-NSPR_MIN_VERSION="4.34.1"
+NSS_MIN_VERSION="3.107"
+NSPR_MIN_VERSION="4.35"
 MOZILLA_MIN_VERSION="102.8"
 NSS_CRYPTO_LIB="$XMLSEC_PACKAGE-nss"
 NSPR_PACKAGE=mozilla-nspr
@@ -1314,7 +1306,7 @@ AC_SUBST(MOZILLA_MIN_VERSION)
 dnl ==========================================================================
 dnl See if we can find GnuTLS
 dnl ==========================================================================
-GNUTLS_MIN_VERSION="3.8.4"
+GNUTLS_MIN_VERSION="3.8.8"
 GNUTLS_INCLUDE_DIR="$COMMON_INCLUDE_DIR /usr/local/gnutls/include"
 GNUTLS_LIB_DIR="$COMMON_LIB_DIR /usr/local/gnutls/lib"
 GNUTLS_INCLUDE_MARKER="gnutls/gnutls.h"
@@ -1615,7 +1607,7 @@ AC_SUBST(MSCRYPTO_CRYPTO_LIB)
 dnl ==========================================================================
 dnl See if we can find GCrypt
 dnl ==========================================================================
-GCRYPT_MIN_VERSION="1.5.0"
+GCRYPT_MIN_VERSION="1.11.0"
 GCRYPT_INCLUDE_DIR="$COMMON_INCLUDE_DIR /usr/local/gcrypt/include"
 GCRYPT_LIB_DIR="$COMMON_LIB_DIR /usr/local/gcrypt/lib"
 GCRYPT_CONFIG="libgcrypt-config"

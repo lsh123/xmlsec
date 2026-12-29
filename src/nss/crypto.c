@@ -44,23 +44,6 @@
 static xmlSecCryptoDLFunctionsPtr gXmlSecNssFunctions = NULL;
 
 /*
- * The version guard is driven by SEC_OID_X25519 (and the ecMontKey key type
- * it requires), which was added in NSS 3.103; the XDH transform is disabled
- * for older NSS (see include/xmlsec/nss/crypto.h). SEC_OID_ECDH_KEA, used
- * below for the ECDH security policy check, was added in NSS 3.101, so on
- * older NSS the CKM_ECDH1_DERIVE mechanism is used for the policy check
- * instead. NSS's mechanism map keeps only the last OID carrying a mechanism,
- * so the mechanism resolves to SEC_OID_ECDH_KEA on NSS 3.101+, to
- * SEC_OID_DHSINGLEPASS_STDDH_SHA512KDF_SCHEME on NSS 3.100 (the DHSINGLEPASS
- * STDDH OIDs carrying this mechanism were added in that release) and to
- * SEC_OID_ANSIX962_EC_PUBLIC_KEY (the closest available proxy) on the oldest
- * releases.
- */
-#if (NSS_VMAJOR > 3) || ((NSS_VMAJOR == 3) && (NSS_VMINOR >= 103))
-# define XMLSEC_NSS_HAS_KEY_AGREEMENT_OIDS 1
-#endif
-
-/*
  * Checks if a given algorithm is enabled in NSS.
  *
  * NSS security policy flags are per-purpose (SSL, PKCS12, S/MIME, signature)
@@ -594,9 +577,10 @@ xmlSecNssUpdateAvailableCryptoTransforms(xmlSecCryptoDLFunctionsPtr functions) {
 
     /****** XDH ******/
 #ifndef XMLSEC_NO_XDH
-    /* include/xmlsec/nss/crypto.h force-defines XMLSEC_NO_XDH for NSS < 3.103,
-     * which has no SEC_OID_X25519, so the dedicated OID is always available
-     * here for the NSS security policy check */
+    /* SEC_OID_X25519 (and the ecMontKey key type it requires) is available
+     * in all supported NSS versions (it was added in NSS 3.103), so the
+     * dedicated OID is always available here for the NSS security policy
+     * check */
     if (xmlSecNssCryptoCheckAlgorithm(SEC_OID_X25519) == 0) {
         functions->transformX25519GetKlass = NULL;
     }
@@ -605,7 +589,6 @@ xmlSecNssUpdateAvailableCryptoTransforms(xmlSecCryptoDLFunctionsPtr functions) {
     /****** ECDSA ******/
 #ifndef XMLSEC_NO_EC
 
-#ifdef XMLSEC_NSS_HAS_KEY_AGREEMENT_OIDS
     /*
      * Key agreement (ECDH-ES) uses the ECDH-derive mechanism. Several OIDs
      * share CKM_ECDH1_DERIVE and NSS's mechanism map keeps only the last one
@@ -615,22 +598,6 @@ xmlSecNssUpdateAvailableCryptoTransforms(xmlSecCryptoDLFunctionsPtr functions) {
     if (xmlSecNssCryptoCheckAlgorithm(SEC_OID_ECDH_KEA) == 0) {
         functions->transformEcdhGetKlass = NULL;
     }
-#else
-    /*
-     * Key agreement (ECDH-ES) uses the ECDH-derive mechanism. On older NSS
-     * the SEC_OID_ECDH_KEA OID is not guaranteed to exist, so the mechanism
-     * itself is used for the NSS security policy check: NSS's mechanism map
-     * resolves CKM_ECDH1_DERIVE to the last OID carrying that mechanism,
-     * which is SEC_OID_ECDH_KEA on NSS 3.101+,
-     * SEC_OID_DHSINGLEPASS_STDDH_SHA512KDF_SCHEME on NSS 3.100 (the
-     * DHSINGLEPASS STDDH OIDs carrying this mechanism were added in that
-     * release) and SEC_OID_ANSIX962_EC_PUBLIC_KEY (the closest available
-     * proxy) on the oldest releases.
-     */
-    if (xmlSecNssCryptoCheckMechanism(CKM_ECDH1_DERIVE) == 0) {
-        functions->transformEcdhGetKlass = NULL;
-    }
-#endif /* XMLSEC_NSS_HAS_KEY_AGREEMENT_OIDS */
 
 #ifndef XMLSEC_NO_SHA1
     if ((xmlSecNssCryptoCheckAlgorithm(SEC_OID_ANSIX962_ECDSA_SHA1_SIGNATURE) == 0) || (xmlSecNssCryptoCheckAlgorithm(SEC_OID_SHA1) == 0)) {

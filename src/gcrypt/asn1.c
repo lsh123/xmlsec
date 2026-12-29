@@ -237,13 +237,7 @@ static const xmlSecGCryptAsn1EcObjectIdToCurve g_xmlSecGCryptAsn1EcObjectIdToCur
     { "brainpoolP320r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x09 }, 9 } }, /* OBJ_brainpoolP320r1 (1.3.36.3.3.2.8.1.1.9) */
     { "brainpoolP384r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0B }, 9 } }, /* OBJ_brainpoolP384r1 (1.3.36.3.3.2.8.1.1.11) */
     { "brainpoolP512r1", { { 0x2B,0x24,0x03,0x03,0x02,0x08,0x01,0x01,0x0D }, 9 } }, /* OBJ_brainpoolP512r1 (1.3.36.3.3.2.8.1.1.13) */
-    /* libgcrypt added the secp256k1 curve only in 1.6.1, while xmlsec supports
-       libgcrypt >= 1.5.0 (GCRYPT_MIN_VERSION, see configure.ac), so on older
-       libgcrypt the OID is treated as unknown and the key is cleanly rejected
-       at load time; on libgcrypt >= 1.6.1 the behavior is unchanged */
-#if GCRYPT_VERSION_NUMBER >= 0x010601
     { "secp256k1",       { { 0x2B,0x81,0x04,0x00,0x0A }, 5 } },                /* OBJ_secp256k1 (1.3.132.0.10) */
-#endif /* GCRYPT_VERSION_NUMBER >= 0x010601 */
 };
 
 static const char*

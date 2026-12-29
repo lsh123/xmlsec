@@ -1,7 +1,7 @@
 # XMLSec Library: XMLSEC-NSS
 
 ## What version of NSS?
-NSS 3.91 or newer and NSPR 4.34.1 or newer are required.
+NSS 3.107 or newer and NSPR 4.35 or newer are required.
 
 ## Keys manager
 

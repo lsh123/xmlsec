@@ -28,107 +28,9 @@
 
 #include "cast_helpers.h"
 
-/* default external entity loader, pointer saved during xmlSecInit */
-static xmlExternalEntityLoader xmlSecDefaultExternalEntityLoader = NULL;
-
 /* xmlSecInit() completed successfully; guards xmlSecShutdown() from tearing
  * down global state that was never initialized (see xmlSecShutdown()) */
 static int gXmlSecIsInitialized = 0;
-
-/* new parser option XML_PARSE_NO_XXE available since 2.13.0 */
-#if LIBXML_VERSION < 21300
-/*
- * Custom external entity handler, denies all external loads except
- * the load of the initial document we're parsing. It relies on undocumented
- * LibXML2 behavior in the historical versions (<2.13.0). Newer LibXML2
- * versions use the documented / supported XML_PARSE_NO_XXE parser option.
- *
- * Limitation: the "initial document" detection below is a heuristic that libxml2
- * < 2.13 cannot make precise; it has two known limitations (XInclude fetches
- * are admitted and initial loads on reused parser contexts are rejected),
- * documented at the heuristic itself.
- */
-static xmlParserInputPtr
-xmlSecNoXxeExternalEntityLoader(
-    const char *URL, const char *ID, xmlParserCtxtPtr ctxt) {
-    if(ctxt == NULL) {
-        xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,
-                             "cannot tell whether the load of url='%s' is for the initial "
-                             "document: the parser context is NULL",
-                             xmlSecErrorsSafeString(URL));
-        return(NULL);
-    }
-    /* Known limitation of this heuristic: libxml2 < 2.13 offers no hook or
-     * signal that distinguishes the initial document load from other loads
-     * that reach a fresh parser context, so the check both over-admits and
-     * over-blocks:
-     * - XInclude fetches bypass it: xmlXIncludeParseFile() and
-     *   xmlXIncludeLoadTxt() create a fresh parser context and load every
-     *   include through the global loader, so each XInclude target passes
-     *   this check and is forwarded to the saved loader; an untrusted
-     *   document processed with XInclude enabled can therefore pull
-     *   arbitrary files or URLs on these libxml2 versions.
-     * - Reused contexts over-block: xmlCtxtReset() does not reset
-     *   input_id, so xmlCtxtReadFile() on a context that already parsed a
-     *   document enters with input_id >= 2 and its legitimate initial load
-     *   is rejected here (xmlCtxtReadMemory() and xmlCtxtReadIO() build the
-     *   initial input directly and never reach this loader); the failure
-     *   direction is fail-closed (spurious parse failures, not a bypass).
-     * Blocking the XInclude fetches would require rejecting all loads
-     * through contexts xmlsec did not create, which would break legitimate
-     * initial loads; a correct fix is an admission state machine that tracks
-     * the loads started by xmlsec itself, and that security-critical
-     * redesign is deferred to a dedicated change. Note that on libxml2
-     * >= 2.13 this loader is not installed at all and the documented
-     * XML_PARSE_NO_XXE parser option is used instead.
-     */
-    if((ctxt->input == NULL) && (ctxt->input_id <= 1)) {
-        if(xmlSecDefaultExternalEntityLoader == NULL) {
-            xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,
-                                 "no external entity loader was in effect when xmlSecInit() ran: "
-                                 "the initial document url='%s' cannot be loaded; the application "
-                                 "must not clear libxml2's global external entity loader before "
-                                 "initializing xmlsec",
-                                 xmlSecErrorsSafeString(URL));
-            return(NULL);
-        }
-        return xmlSecDefaultExternalEntityLoader(URL, ID, ctxt);
-    }
-    xmlSecInternalError2("xmlSecNoXxeExternalEntityLoader", NULL,
-                         "illegal external entity or DTD subset load='%s'",
-                         xmlSecErrorsSafeString(URL));
-    return(NULL);
-}
-
-#endif /* LIBXML_VERSION < 21300 */
-
-/**
- * @brief Deprecated. Wrapper for xmlSetExternalEntityLoader.
- * @details Deprecated. Wrapper for xmlSetExternalEntityLoader.
- *
- * @param entityLoader the new entity resolver function, or NULL to restore the
- * loader that was in effect when the library was initialized (for builds using
- * libxml2 < 2.13 this also removes xmlsec's XXE protection for the whole
- * process)
- */
-void
-xmlSecSetExternalEntityLoader(xmlExternalEntityLoader entityLoader) {
-    if(entityLoader != NULL) {
-        xmlSetExternalEntityLoader(entityLoader);
-    } else if(xmlSecDefaultExternalEntityLoader != NULL) {
-        xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
-    } else {
-        /* log an error but ignore it (non-critical): there is nothing to restore,
-         * because xmlSecInit() never saved a loader (xmlSecInit() was not called,
-         * the library has already been shut down, or the application cleared
-         * libxml2's global external entity loader before xmlSecInit() ran) */
-        xmlSecOtherError(XMLSEC_ERRORS_R_XMLSEC_FAILED, NULL,
-            "there is no saved external entity loader to restore: call xmlSecInit() "
-            "before xmlSecSetExternalEntityLoader() and do not clear libxml2's global "
-            "external entity loader before initializing xmlsec");
-    }
-}
-
 
 /**
  * @brief Initializes XML Security Library.
@@ -172,30 +74,6 @@ xmlSecInit(void) {
         return(-1);
     }
 
-    /* save the default external entity loader: the save is done for all libxml2
-     * versions because xmlSecSetExternalEntityLoader() uses the saved value on all
-     * of them, while only the restore at shutdown (see xmlSecShutdown()) is
-     * limited to libxml2 < 2.13: that is the only case where xmlSecInit()
-     * replaces the global loader with its own XXE protection loader
-     * and so has to undo it */
-    if(xmlSecDefaultExternalEntityLoader == NULL) {
-        xmlSecDefaultExternalEntityLoader = xmlGetExternalEntityLoader();
-#if LIBXML_VERSION < 21300
-        /* never save xmlsec's own XXE protection loader as the "default" */
-        if(xmlSecDefaultExternalEntityLoader == xmlSecNoXxeExternalEntityLoader) {
-            xmlSecDefaultExternalEntityLoader = NULL;
-        }
-#endif /* LIBXML_VERSION < 21300 */
-    }
-
-    /* libxml2 >= 2.13.0 provides the XML_PARSE_NO_XXE parser option, which is
-     * included in xmlsec's default parser options mask (see src/parser.c);
-     * for older libxml2 versions the external entity loader below is used
-     * instead */
-#if LIBXML_VERSION < 21300
-    xmlSetExternalEntityLoader(xmlSecNoXxeExternalEntityLoader);
-#endif /* LIBXML_VERSION < 21300 */
-
     /* success */
     gXmlSecIsInitialized = 1;
     return(0);
@@ -237,24 +115,6 @@ xmlSecShutdown(void) {
         res = -1;
     }
 #endif /* XMLSEC_NO_CRYPTO_DYNAMIC_LOADING */
-
-#if LIBXML_VERSION < 21300
-    /* restore the original external entity loader: only libxml2 < 2.13 needs
-     * it, because that is the only case where xmlSecInit() replaced the
-     * global loader with xmlsec's XXE protection loader. LibXML2 doesn't
-     * check for NULL for the external entity loader and there is no
-     * way to restore the "default" LibXML2 loader either.
-     * Restore it only if the global loader is still xmlsec's XXE protection
-     * loader: the application may have installed its own loader after
-     * xmlSecInit() (via xmlSetExternalEntityLoader() or
-     * xmlSecSetExternalEntityLoader()), in which case that loader must be
-     * left in place */
-    if((xmlSecDefaultExternalEntityLoader != NULL) &&
-       (xmlGetExternalEntityLoader() == xmlSecNoXxeExternalEntityLoader)) {
-        xmlSetExternalEntityLoader(xmlSecDefaultExternalEntityLoader);
-    }
-#endif /* LIBXML_VERSION < 21300 */
-    xmlSecDefaultExternalEntityLoader = NULL;
 
     xmlSecIOShutdown();
     return(res);

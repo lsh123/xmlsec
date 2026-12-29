@@ -333,7 +333,7 @@ xmlSecGCryptInit(void) {
      * triggered by the gcry_check_version() call below, and the rest
      * is performed by libgcrypt itself starting with libgcrypt 1.4.3.
      * The version check makes sure that the linked libgcrypt is at
-     * least GCRYPT_MIN_VERSION (1.5.0, see configure.ac). */
+     * least GCRYPT_MIN_VERSION (see configure.ac). */
     if(gcry_check_version(GCRYPT_MIN_VERSION) == NULL) {
         xmlSecOtherError2(XMLSEC_ERRORS_R_CRYPTO_FAILED, NULL,
                           "gcry_check_version failed; min_version=%s", GCRYPT_MIN_VERSION);

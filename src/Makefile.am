@@ -55,7 +55,6 @@ libxmlsec1_la_SOURCES = \
 	nodeset.c \
 	parser.c \
 	relationship.c \
-	strings.c \
 	templates.c \
 	transform_helpers.c \
 	transforms.c \

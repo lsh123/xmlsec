@@ -330,7 +330,6 @@ XMLSEC_OBJS = \
 	$(XMLSEC_INTDIR)\nodeset.obj \
 	$(XMLSEC_INTDIR)\parser.obj \
 	$(XMLSEC_INTDIR)\relationship.obj \
-	$(XMLSEC_INTDIR)\strings.obj \
 	$(XMLSEC_INTDIR)\templates.obj \
 	$(XMLSEC_INTDIR)\transform_helpers.obj \
 	$(XMLSEC_INTDIR)\transforms.obj \
@@ -366,7 +365,6 @@ XMLSEC_OBJS_A = \
 	$(XMLSEC_INTDIR_A)\nodeset.obj \
 	$(XMLSEC_INTDIR_A)\parser.obj \
 	$(XMLSEC_INTDIR_A)\relationship.obj \
-	$(XMLSEC_INTDIR_A)\strings.obj \
 	$(XMLSEC_INTDIR_A)\templates.obj \
 	$(XMLSEC_INTDIR_A)\transform_helpers.obj \
 	$(XMLSEC_INTDIR_A)\transforms.obj \
@@ -379,7 +377,6 @@ XMLSEC_OBJS_A = \
 	$(XMLSEC_INTDIR_A)\xslt.obj \
 	$(XMLSEC_INTDIR_A)\x509_helpers.obj
 
-# Include strings.obj -> src/strings.c to prevent "error LNK2001: unresolved external symbol"
 XMLSEC_OPENSSL_OBJS = \
 	$(XMLSEC_OPENSSL_INTDIR)\app.obj\
 	$(XMLSEC_OPENSSL_INTDIR)\ciphers.obj \
@@ -397,7 +394,6 @@ XMLSEC_OPENSSL_OBJS = \
 	$(XMLSEC_OPENSSL_INTDIR)\kw_des.obj \
 	$(XMLSEC_OPENSSL_INTDIR)\signatures.obj \
 	$(XMLSEC_OPENSSL_INTDIR)\signatures_legacy.obj \
-	$(XMLSEC_OPENSSL_INTDIR)\strings.obj \
 	$(XMLSEC_OPENSSL_INTDIR)\symkeys.obj \
 	$(XMLSEC_OPENSSL_INTDIR)\x509.obj \
 	$(XMLSEC_OPENSSL_INTDIR)\x509vfy.obj
@@ -418,12 +414,10 @@ XMLSEC_OPENSSL_OBJS_A = \
 	$(XMLSEC_OPENSSL_INTDIR_A)\kw_des.obj \
 	$(XMLSEC_OPENSSL_INTDIR_A)\signatures.obj \
 	$(XMLSEC_OPENSSL_INTDIR_A)\signatures_legacy.obj \
-	$(XMLSEC_OPENSSL_INTDIR_A)\strings.obj \
 	$(XMLSEC_OPENSSL_INTDIR_A)\symkeys.obj \
 	$(XMLSEC_OPENSSL_INTDIR_A)\x509.obj \
 	$(XMLSEC_OPENSSL_INTDIR_A)\x509vfy.obj
 
-# Include strings.obj -> src/strings.c to prevent "error LNK2001: unresolved external symbol"
 XMLSEC_NSS_OBJS = \
 	$(XMLSEC_NSS_INTDIR)\app.obj \
 	$(XMLSEC_NSS_INTDIR)\ciphers_cbc.obj \
@@ -441,7 +435,6 @@ XMLSEC_NSS_OBJS = \
 	$(XMLSEC_NSS_INTDIR)\kt_mlkem.obj \
 	$(XMLSEC_NSS_INTDIR)\pkikeys.obj \
 	$(XMLSEC_NSS_INTDIR)\signatures.obj \
-	$(XMLSEC_NSS_INTDIR)\strings.obj \
 	$(XMLSEC_NSS_INTDIR)\symkeys.obj \
 	$(XMLSEC_NSS_INTDIR)\x509.obj \
 	$(XMLSEC_NSS_INTDIR)\x509vfy.obj
@@ -461,13 +454,11 @@ XMLSEC_NSS_OBJS_A = \
 	$(XMLSEC_NSS_INTDIR_A)\kdf.obj \
 	$(XMLSEC_NSS_INTDIR_A)\kt_mlkem.obj \
 	$(XMLSEC_NSS_INTDIR_A)\pkikeys.obj \
-	$(XMLSEC_NSS_INTDIR_A)\strings.obj \
 	$(XMLSEC_NSS_INTDIR_A)\signatures.obj \
 	$(XMLSEC_NSS_INTDIR_A)\symkeys.obj \
 	$(XMLSEC_NSS_INTDIR_A)\x509.obj \
 	$(XMLSEC_NSS_INTDIR_A)\x509vfy.obj
 
-# Include strings.obj -> src/strings.c to prevent "error LNK2001: unresolved external symbol"
 XMLSEC_MSCRYPTO_OBJS = \
 	$(XMLSEC_MSCRYPTO_INTDIR)\app.obj\
 	$(XMLSEC_MSCRYPTO_INTDIR)\crypto.obj \
@@ -478,7 +469,6 @@ XMLSEC_MSCRYPTO_OBJS = \
 	$(XMLSEC_MSCRYPTO_INTDIR)\kt_rsa.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR)\kw_rfc_3394.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR)\kw_des.obj \
-	$(XMLSEC_MSCRYPTO_INTDIR)\strings.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR)\signatures.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR)\certkeys.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR)\keysstore.obj \
@@ -494,14 +484,12 @@ XMLSEC_MSCRYPTO_OBJS_A = \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\kt_rsa.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\kw_rfc_3394.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\kw_des.obj \
-	$(XMLSEC_MSCRYPTO_INTDIR_A)\strings.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\signatures.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\certkeys.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\keysstore.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\x509.obj \
 	$(XMLSEC_MSCRYPTO_INTDIR_A)\x509vfy.obj
 
-# Include strings.obj -> src/strings.c to prevent "error LNK2001: unresolved external symbol"
 XMLSEC_MSCNG_OBJS = \
 	$(XMLSEC_MSCNG_INTDIR)\app.obj\
 	$(XMLSEC_MSCNG_INTDIR)\certkeys.obj \
@@ -526,7 +514,6 @@ XMLSEC_MSCNG_OBJS = \
 	$(XMLSEC_MSCNG_INTDIR)\kw_rfc_3394.obj \
 	$(XMLSEC_MSCNG_INTDIR)\kw_des.obj \
 	$(XMLSEC_MSCNG_INTDIR)\kdf.obj \
-	$(XMLSEC_MSCNG_INTDIR)\strings.obj\
 	$(XMLSEC_MSCNG_INTDIR)\signatures.obj\
 	$(XMLSEC_MSCNG_INTDIR)\x509.obj\
 	$(XMLSEC_MSCNG_INTDIR)\x509vfy.obj
@@ -554,7 +541,6 @@ XMLSEC_MSCNG_OBJS_A = \
 	$(XMLSEC_MSCNG_INTDIR_A)\kw_rfc_3394.obj \
 	$(XMLSEC_MSCNG_INTDIR_A)\kw_des.obj \
 	$(XMLSEC_MSCNG_INTDIR_A)\kdf.obj \
-	$(XMLSEC_MSCNG_INTDIR_A)\strings.obj\
 	$(XMLSEC_MSCNG_INTDIR_A)\signatures.obj\
 	$(XMLSEC_MSCNG_INTDIR_A)\x509.obj\
 	$(XMLSEC_MSCNG_INTDIR_A)\x509vfy.obj

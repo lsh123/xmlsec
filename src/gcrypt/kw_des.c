@@ -18,12 +18,13 @@
 
 #include <gcrypt.h>
 
-
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
-#include <xmlsec/gcrypt/crypto.h>
+
 #include <xmlsec/private/transforms.h>
+
+#include <xmlsec/gcrypt/crypto.h>
 
 #include "../kw_helpers.h"
 #include "../cast_helpers.h"

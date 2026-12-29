@@ -32,6 +32,8 @@ extern "C" {
 XMLSEC_CRYPTO_EXPORT int        xmlSecGCryptAppInit                     (const char* config);
 XMLSEC_CRYPTO_EXPORT int        xmlSecGCryptAppShutdown                 (void);
 
+XMLSEC_CRYPTO_EXPORT void*      xmlSecGCryptAppGetDefaultPwdCallback    (void);
+
 /******************************************************************************
  *
  * Keys Manager
@@ -107,7 +109,6 @@ XMLSEC_CRYPTO_EXPORT int        xmlSecGCryptAppKeyCertLoadMemory        (xmlSecK
                                                                          xmlSecSize dataSize,
                                                                          xmlSecKeyDataFormat format);
 #endif /* XMLSEC_NO_X509 */
-XMLSEC_CRYPTO_EXPORT void*      xmlSecGCryptAppGetDefaultPwdCallback    (void);
 
 #ifdef __cplusplus
 }

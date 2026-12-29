@@ -17,10 +17,12 @@
 #include <xmlsec/keys.h>
 #include <xmlsec/errors.h>
 #include <xmlsec/transforms.h>
-#include <xmlsec/gcrypt/app.h>
-#include <xmlsec/gcrypt/crypto.h>
+
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keymngr.h>
+
+#include <xmlsec/gcrypt/app.h>
+#include <xmlsec/gcrypt/crypto.h>
 
 #include "asn1.h"
 #include "../cast_helpers.h"

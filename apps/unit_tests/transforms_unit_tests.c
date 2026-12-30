@@ -2888,6 +2888,454 @@ test_xmlSecTransformRelationship_sourceIdLimit(void) {
     }
 }
 
+/******************************************************************************
+ * xmlSecTransformCtxPrepare: pre-Base64 tag-stripping conversion
+ *****************************************************************************/
+static int
+transformsTestCheckPrepareResult(
+    xmlSecTransformCtxPtr ctx,
+    xmlSecTransformId expectedFirstId,
+    const char* expected
+) {
+    xmlSecTransformPtr first;
+    xmlSecBufferPtr result;
+    xmlSecSize expectedSize;
+
+    expectedSize = (xmlSecSize)strlen(expected);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if((first == NULL) || (xmlSecTransformGetId(first) != expectedFirstId)) {
+        testLog("Error: unexpected prepended transform (expected %s)\n",
+            (const char*)xmlSecTransformIdGetName(expectedFirstId));
+        return(-1);
+    }
+    result = xmlSecTransformCtxGetResult(ctx);
+    if((result == NULL) ||
+       (xmlSecBufferGetData(result) == NULL) ||
+       (xmlSecBufferGetSize(result) != expectedSize) ||
+       (memcmp(xmlSecBufferGetData(result), expected, expectedSize) != 0)) {
+        testLog("Error: unexpected transform result (size=%lu)\n",
+            (result != NULL) ? (unsigned long)xmlSecBufferGetSize(result) : 0UL);
+        return(-1);
+    }
+    return(0);
+}
+
+static void
+test_xmlSecTransformCtxPrepare_base64XmlInput(void) {
+    static const char docXml[] =
+        "<Doc><!-- comment --><Inner>SGVs</Inner><?pi test?>bG8=</Doc>";
+    static const char* uris[] = { NULL, "", "#xpointer(/)" };
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    size_t ii;
+    int ok = 1;
+
+    testStart("xmlSecTransformCtxPrepare: Base64 as first transform on XML input");
+
+    doc = xmlReadMemory(docXml, (int)strlen(docXml), "base64.xml", NULL, XML_PARSE_NONET);
+    root = (doc != NULL) ? xmlDocGetRootElement(doc) : NULL;
+    if(root == NULL) {
+        testLog("Error: failed to parse XML\n");
+        transformsTestCleanup(doc, NULL);
+        testFinishedFailure();
+        return;
+    }
+
+    for(ii = 0; ii < sizeof(uris) / sizeof(uris[0]); ++ii) {
+        xmlSecTransformCtxPtr ctx;
+        xmlSecNodeSetPtr nodes = NULL;
+        int ret;
+
+        ctx = transformsTestCreateCtx();
+        if(ctx == NULL) {
+            ok = 0;
+            break;
+        }
+        if(uris[ii] != NULL) {
+            ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uris[ii], root);
+        } else {
+            nodes = xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments);
+            ret = (nodes != NULL) ? 0 : -1;
+        }
+        if((ret < 0) || (xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformBase64Id) == NULL)) {
+            testLog("Error: failed to set up Base64 chain\n");
+            ok = 0;
+        } else if(((nodes != NULL) ? xmlSecTransformCtxXmlExecute(ctx, nodes)
+                                   : xmlSecTransformCtxExecute(ctx, doc)) < 0) {
+            testLog("Error: Base64 execution failed (uri=%s)\n",
+                (uris[ii] != NULL) ? uris[ii] : "<nodeset>");
+            ok = 0;
+        } else if(transformsTestCheckPrepareResult(ctx, xmlSecTransformRemoveXmlTagsC14NId, "Hello") < 0) {
+            ok = 0;
+        }
+        xmlSecTransformCtxDestroy(ctx);
+        if(nodes != NULL) {
+            xmlSecNodeSetDestroy(nodes);
+        }
+        if(ok == 0) {
+            break;
+        }
+    }
+
+    transformsTestCleanup(doc, NULL);
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
+static void
+test_xmlSecTransformCtxPrepare_nonBase64UsesInclC14N(void) {
+    static const char docXml[] = "<Doc>SGVsbG8=</Doc>";
+    xmlDocPtr doc;
+    xmlSecNodeSetPtr nodes = NULL;
+    xmlSecTransformCtxPtr ctx = NULL;
+    int ok = 0;
+
+    testStart("xmlSecTransformCtxPrepare: non-Base64 binary transform still prepends InclC14N");
+
+    doc = xmlReadMemory(docXml, (int)strlen(docXml), "c14n.xml", NULL, XML_PARSE_NONET);
+    nodes = (doc != NULL) ? xmlSecNodeSetCreate(doc, NULL, xmlSecNodeSetTreeWithoutComments) : NULL;
+    ctx = (nodes != NULL) ? transformsTestCreateCtx() : NULL;
+    if((ctx != NULL) &&
+       (xmlSecTransformCtxXmlExecute(ctx, nodes) == 0) &&
+       (transformsTestCheckPrepareResult(ctx, xmlSecTransformInclC14NId, docXml) == 0)) {
+        ok = 1;
+    }
+
+    if(ctx != NULL) {
+        xmlSecTransformCtxDestroy(ctx);
+    }
+    if(nodes != NULL) {
+        xmlSecNodeSetDestroy(nodes);
+    }
+    transformsTestCleanup(doc, NULL);
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
+/******************************************************************************
+ * xmlSecTransformConnect
+ *****************************************************************************/
+static void
+transformsTestDestroyChain(xmlSecTransformPtr head) {
+    while(head != NULL) {
+        xmlSecTransformPtr next = xmlSecTransformGetNext(head);
+        xmlSecTransformDestroy(head);
+        head = next;
+    }
+}
+
+/* Connects @p left to @p right and checks that the expected conversion
+ * transform (@p expectedMiddleId, or NULL when the two transforms are
+ * directly compatible) was inserted between them. */
+static int
+transformsTestCheckConnect(xmlSecTransformPtr left, xmlSecTransformPtr right,
+                            xmlSecTransformCtxPtr ctx,
+                            xmlSecTransformId expectedMiddleId) {
+    xmlSecTransformPtr middle;
+    int ret;
+
+    ret = xmlSecTransformConnect(left, right, ctx);
+    if(ret < 0) {
+        testLog("Error: xmlSecTransformConnect failed\n");
+        return(-1);
+    }
+    middle = xmlSecTransformGetNext(left);
+    if(expectedMiddleId == NULL) {
+        if((middle != right) || (xmlSecTransformGetPrev(right) != left)) {
+            testLog("Error: expected a direct link between the transforms\n");
+            return(-1);
+        }
+    } else if((middle == NULL) || (middle == right) ||
+              (xmlSecTransformGetId(middle) != expectedMiddleId) ||
+              (xmlSecTransformGetNext(middle) != right) ||
+              (xmlSecTransformGetPrev(right) != middle) ||
+              (xmlSecTransformGetPrev(middle) != left)) {
+        testLog("Error: unexpected conversion transform inserted (expected %s)\n",
+            (const char*)xmlSecTransformIdGetName(expectedMiddleId));
+        return(-1);
+    }
+    return(0);
+}
+
+static void
+test_xmlSecTransformConnect_xmlToBase64(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr left;
+    xmlSecTransformPtr right;
+
+    testStart("xmlSecTransformConnect: Xml to Base64 inserts RemoveXmlTags");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    left = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    right = xmlSecTransformCreate(xmlSecTransformBase64Id);
+    if(!xmlSecTransformIsValid(left) || !xmlSecTransformIsValid(right)) {
+        testLog("Error: failed to create transforms\n");
+        transformsTestDestroyChain(left);
+        if(right != NULL && xmlSecTransformGetPrev(right) == NULL && xmlSecTransformGetNext(right) == NULL) {
+            xmlSecTransformDestroy(right);
+        }
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(transformsTestCheckConnect(left, right, ctx, xmlSecTransformRemoveXmlTagsC14NId) != 0) {
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestDestroyChain(left);
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformConnect_xmlToNonBase64(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr left;
+    xmlSecTransformPtr right;
+
+    testStart("xmlSecTransformConnect: Xml to non-Base64 inserts InclC14N");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    left = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    right = xmlSecTransformCreate(xmlSecTransformMemBufId);
+    if(!xmlSecTransformIsValid(left) || !xmlSecTransformIsValid(right)) {
+        testLog("Error: failed to create transforms\n");
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(transformsTestCheckConnect(left, right, ctx, xmlSecTransformInclC14NId) != 0) {
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestDestroyChain(left);
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformConnect_binToXml(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr left;
+    xmlSecTransformPtr right;
+
+    testStart("xmlSecTransformConnect: Bin to Xml inserts XmlParser");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    left = xmlSecTransformCreate(xmlSecTransformBase64Id);
+    right = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    if(!xmlSecTransformIsValid(left) || !xmlSecTransformIsValid(right)) {
+        testLog("Error: failed to create transforms\n");
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    if(transformsTestCheckConnect(left, right, ctx, xmlSecTransformXmlParserId) != 0) {
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestDestroyChain(left);
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformConnect_matchingTypes(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr left;
+    xmlSecTransformPtr right;
+
+    testStart("xmlSecTransformConnect: matching types link directly");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* Xml -> Xml */
+    left = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    right = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    if(!xmlSecTransformIsValid(left) || !xmlSecTransformIsValid(right) ||
+       (transformsTestCheckConnect(left, right, ctx, NULL) != 0)) {
+        testLog("Error: Xml to Xml connection failed\n");
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestDestroyChain(left);
+
+    /* Bin -> Bin */
+    left = xmlSecTransformCreate(xmlSecTransformBase64Id);
+    right = xmlSecTransformCreate(xmlSecTransformMemBufId);
+    if(!xmlSecTransformIsValid(left) || !xmlSecTransformIsValid(right) ||
+       (transformsTestCheckConnect(left, right, ctx, NULL) != 0)) {
+        testLog("Error: Bin to Bin connection failed\n");
+        transformsTestDestroyChain(left);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestDestroyChain(left);
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformConnect_invalidConnections(void) {
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr first;
+    xmlSecTransformPtr second;
+    xmlSecTransformPtr third;
+
+    testStart("xmlSecTransformConnect: self, connected, cycle and incompatible connections fail");
+
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        testFinishedFailure();
+        return;
+    }
+
+    /* a transform cannot be connected to itself */
+    first = xmlSecTransformCreate(xmlSecTransformBase64Id);
+    if(!xmlSecTransformIsValid(first) || (xmlSecTransformConnect(first, first, ctx) >= 0) ||
+       (xmlSecTransformGetNext(first) != NULL) || (xmlSecTransformGetPrev(first) != NULL)) {
+        testLog("Error: connecting a transform to itself was accepted or damaged the transform\n");
+        transformsTestDestroyChain(first);
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecTransformDestroy(first);
+
+    /* transforms that already have a neighbor cannot be connected again,
+     * and connecting the tail of a chain back to its head would form a cycle */
+    first = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    second = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    third = xmlSecTransformCreate(xmlSecTransformXPointerId);
+    if(!xmlSecTransformIsValid(first) || !xmlSecTransformIsValid(second) ||
+       !xmlSecTransformIsValid(third) || (xmlSecTransformConnect(first, second, ctx) < 0) ||
+       (xmlSecTransformConnect(first, third, ctx) >= 0) ||
+       (xmlSecTransformConnect(second, first, ctx) >= 0) ||
+       (xmlSecTransformGetNext(first) != second) || (xmlSecTransformGetPrev(second) != first) ||
+       (xmlSecTransformGetNext(second) != NULL) || (xmlSecTransformGetPrev(first) != NULL) ||
+       (xmlSecTransformGetNext(third) != NULL) || (xmlSecTransformGetPrev(third) != NULL)) {
+        testLog("Error: connecting an already connected transform or closing a cycle was accepted\n");
+        transformsTestDestroyChain(first);
+        if((third != NULL) && (xmlSecTransformGetNext(third) == NULL) &&
+           (xmlSecTransformGetPrev(third) == NULL)) {
+            xmlSecTransformDestroy(third);
+        }
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    transformsTestDestroyChain(first);
+    xmlSecTransformDestroy(third);
+
+    /* MemBuf pops Bin while InputURI pushes nothing: no conversion applies */
+    first = xmlSecTransformCreate(xmlSecTransformMemBufId);
+    second = xmlSecTransformCreate(xmlSecTransformInputURIId);
+    if(!xmlSecTransformIsValid(first) || !xmlSecTransformIsValid(second) ||
+       (xmlSecTransformConnect(first, second, ctx) >= 0) ||
+       (xmlSecTransformGetNext(first) != NULL) || (xmlSecTransformGetPrev(second) != NULL)) {
+        testLog("Error: connecting incompatible transforms was accepted\n");
+        transformsTestDestroyChain(first);
+        if((second != NULL) && (xmlSecTransformGetNext(second) == NULL) &&
+           (xmlSecTransformGetPrev(second) == NULL)) {
+            xmlSecTransformDestroy(second);
+        }
+        transformsTestCleanup(NULL, ctx);
+        testFinishedFailure();
+        return;
+    }
+    xmlSecTransformDestroy(first);
+    xmlSecTransformDestroy(second);
+    transformsTestCleanup(NULL, ctx);
+    testFinishedSuccess();
+}
+
+static void
+test_xmlSecTransformConnect_idFragmentBase64(void) {
+    static const char docXml[] =
+        "<?xml version=\"1.0\"?>\n"
+        "<!DOCTYPE Doc [<!ATTLIST CipherValue Id ID #IMPLIED>]>\n"
+        "<Doc><CipherValue Id=\"ciphertext\">SGVs<Inner>bG8=</Inner></CipherValue></Doc>";
+    xmlDocPtr doc;
+    xmlNodePtr root;
+    xmlSecTransformCtxPtr ctx;
+    xmlSecTransformPtr first;
+    xmlSecTransformPtr second;
+    xmlSecTransformPtr third;
+    xmlSecBufferPtr result;
+    int ok = 0;
+
+    testStart("xmlSecTransformConnect: \"#id\" fragment inserts RemoveXmlTags before Base64");
+
+    doc = xmlReadMemory(docXml, (int)strlen(docXml), "connect.xml", NULL, XML_PARSE_NONET);
+    root = (doc != NULL) ? xmlDocGetRootElement(doc) : NULL;
+    if(root == NULL) {
+        testLog("Error: failed to parse XML\n");
+        transformsTestCleanup(doc, NULL);
+        testFinishedFailure();
+        return;
+    }
+    ctx = transformsTestCreateCtx();
+    if(ctx != NULL) {
+        /* SetUri() prepends the XPointer transform; appending Base64 then
+         * goes through xmlSecTransformConnect(), which must insert the
+         * tag-stripping transform between them */
+        if((xmlSecTransformCtxSetUri(ctx, BAD_CAST "#ciphertext", root) == 0) &&
+           (xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformBase64Id) != NULL) &&
+           (xmlSecTransformCtxExecute(ctx, doc) == 0)) {
+            first = xmlSecTransformCtxGetFirst(ctx);
+            second = (first != NULL) ? xmlSecTransformGetNext(first) : NULL;
+            third = (second != NULL) ? xmlSecTransformGetNext(second) : NULL;
+            result = xmlSecTransformCtxGetResult(ctx);
+            ok = (first != NULL) && xmlSecTransformCheckId(first, xmlSecTransformXPointerId) &&
+                 (second != NULL) && xmlSecTransformCheckId(second, xmlSecTransformRemoveXmlTagsC14NId) &&
+                 (third != NULL) && xmlSecTransformCheckId(third, xmlSecTransformBase64Id) &&
+                 (result != NULL) && (xmlSecBufferGetSize(result) == 5) &&
+                 (xmlSecBufferGetData(result) != NULL) &&
+                 (memcmp(xmlSecBufferGetData(result), "Hello", 5) == 0);
+        }
+        transformsTestCleanup(NULL, ctx);
+    }
+    transformsTestCleanup(doc, NULL);
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
 int
 test_transforms(void) {
     int success = 1;
@@ -2954,6 +3402,20 @@ test_transforms(void) {
 #endif /* XMLSEC_WINDOWS */
     if(testGroupFinished() != 1) { success = 0; }
 #endif /* XMLSEC_NO_FILES */
+
+    testGroupStart("xmlSecTransformCtxPrepare");
+    test_xmlSecTransformCtxPrepare_base64XmlInput();
+    test_xmlSecTransformCtxPrepare_nonBase64UsesInclC14N();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformConnect");
+    test_xmlSecTransformConnect_xmlToBase64();
+    test_xmlSecTransformConnect_xmlToNonBase64();
+    test_xmlSecTransformConnect_binToXml();
+    test_xmlSecTransformConnect_matchingTypes();
+    test_xmlSecTransformConnect_invalidConnections();
+    test_xmlSecTransformConnect_idFragmentBase64();
+    if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformCtxAppend");
     test_xmlSecTransformCtxAppend_transformAlreadyInChainFails();

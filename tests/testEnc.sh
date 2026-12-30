@@ -923,14 +923,6 @@ execEncTest $res_success \
     "--max-encrypted-key-level 3 --session-key aes-128 $dhx_priv_key_option:dhx-rfc5114-3-first $topfolder/keys/dhx/dhx-rfc5114-3-first-key.$dhx_priv_key_format $dhx_pub_key_option:dhx-rfc5114-3-second $topfolder/keys/dhx/dhx-rfc5114-3-second-pubkey.$dhx_pub_key_format --xml-data $topfolder/aleksey-xmlenc-01/enc_dh_concatkdf_sha256_kw_aes128_aes128gcm.data" \
     "--max-encrypted-key-level 3 $dhx_priv_key_option:dhx-rfc5114-3-second $topfolder/keys/dhx/dhx-rfc5114-3-second-key.$dhx_priv_key_format"
 
-extra_message="Negative test: dh-es is disabled, should fail"
-execEncTest $res_fail \
-    "" \
-    "aleksey-xmlenc-01/enc_dh_concatkdf_sha256_kw_aes128_aes128gcm" \
-    "aes128-gcm kw-aes128 concatkdf dh-es sha256" \
-    "agreement-method enc-key dh key-name key-value" \
-    "--max-encrypted-key-level 3 $dhx_priv_key_option:dhx-rfc5114-3-second $topfolder/keys/dhx/dhx-rfc5114-3-second-key.$dhx_priv_key_format --enabled-transforms aes128-gcm,kw-aes128,concatkdf,sha256"
-
 # ECDH + PBKDF2+SHA1
 execEncTest $res_success \
     "" \
@@ -1018,6 +1010,14 @@ execEncTest $res_success \
     "--max-encrypted-key-level 3 --session-key aes-256 $xdh_priv_key_option:originator-key-name $topfolder/keys/xdh/xdh-x25519-first-key.$xdh_priv_key_format --pwd secret123 $pub_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x25519-second-pubkey.$pub_key_format --xml-data $topfolder/aleksey-xmlenc-01/enc_xdh_x25519_concatkdf_sha256_kw_aes256_aes128gcm.data" \
     "--max-encrypted-key-level 3 $xdh_priv_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x25519-second-key.$xdh_priv_key_format --pwd secret123 $pub_key_option:originator-key-name $topfolder/keys/xdh/xdh-x25519-first-pubkey.$pub_key_format"
 
+extra_message="Negative test: x25519 is disabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc_xdh_x25519_concatkdf_sha256_kw_aes256_aes128gcm" \
+    "kw-aes256 x25519 concatkdf sha256 aes128-gcm" \
+    "agreement-method enc-key xdh key-name key-value" \
+    "--max-encrypted-key-level 3 $xdh_priv_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x25519-second-key.$xdh_priv_key_format --pwd secret123 --enabled-transforms aes128-gcm,kw-aes256,concatkdf,sha256"
+
 # X448 + ConcatKDF + SHA2
 execEncTest $res_success \
     "" \
@@ -1027,6 +1027,14 @@ execEncTest $res_success \
     "--max-encrypted-key-level 3 $xdh_priv_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x448-second-key.$xdh_priv_key_format --pwd secret123 $pub_key_option:originator-key-name $topfolder/keys/xdh/xdh-x448-first-pubkey.$pub_key_format" \
     "--max-encrypted-key-level 3 --session-key aes-256 $xdh_priv_key_option:originator-key-name $topfolder/keys/xdh/xdh-x448-first-key.$xdh_priv_key_format --pwd secret123 $pub_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x448-second-pubkey.$pub_key_format --xml-data $topfolder/aleksey-xmlenc-01/enc_xdh_x448_concatkdf_sha256_kw_aes256_aes128gcm.data" \
     "--max-encrypted-key-level 3 $xdh_priv_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x448-second-key.$xdh_priv_key_format --pwd secret123 $pub_key_option:originator-key-name $topfolder/keys/xdh/xdh-x448-first-pubkey.$pub_key_format"
+
+extra_message="Negative test: x448 is disabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc_xdh_x448_concatkdf_sha256_kw_aes256_aes128gcm" \
+    "kw-aes256 x448 concatkdf sha256 aes128-gcm" \
+    "agreement-method enc-key xdh key-name key-value" \
+    "--max-encrypted-key-level 3 $xdh_priv_key_option:recipient-key-name $topfolder/keys/xdh/xdh-x448-second-key.$xdh_priv_key_format --pwd secret123 --enabled-transforms aes128-gcm,kw-aes256,concatkdf,sha256"
 
 # X25519 + ConcatKDF + SHA384 + KW-AES256 + AES128-GCM
 execEncTest $res_success \
@@ -1497,6 +1505,31 @@ execEncTest $res_success \
     "--camellia-key:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin" \
     "--camellia-key:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia256cbc-keyname.data" \
     "--camellia-key:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin"
+
+# use --enabled-transforms aes128-cbc as unrelated transform so the list is not empty
+extra_message="Negative test: camellia128-cbc is disabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc-camellia128cbc-keyname" \
+    "camellia128-cbc" \
+    "key-name" \
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin --enabled-transforms aes128-cbc"
+
+extra_message="Negative test: camellia192-cbc is disabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc-camellia192cbc-keyname" \
+    "camellia192-cbc" \
+    "key-name" \
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin --enabled-transforms aes128-cbc"
+
+extra_message="Negative test: camellia256-cbc is disabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc-camellia256cbc-keyname" \
+    "camellia256-cbc" \
+    "key-name" \
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin --enabled-transforms aes128-cbc"
 
 execEncTest $res_success \
     "" \

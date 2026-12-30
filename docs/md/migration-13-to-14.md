@@ -27,12 +27,21 @@ The minimum supported versions of the following dependencies were bumped:
 ### Transforms disabled by default
 
 The following transforms are still registered but disabled by default
-because they are considered broken or unsafe: `chacha20`, `dh-es`,
-`dsa-sha1`, `ecdsa-ripemd160`, `ecdsa-sha1`, `gostr34102001-gostr3411`,
-`gostr3411`, `hmac-md5`, `hmac-ripemd160`, `kw-tripledes`, `md5`,
-`ripemd160`, `rsa-1_5`, `rsa-md5`, `rsa-pss-sha1`, `rsa-ripemd160`,
-`rsa-sha1`, `sha1`, `tripledes-cbc` (note that all DES, MD5, and RIPEMD160
-algorithims were already disabled by default at compile time).
+because they are considered broken or unsafe
+[see NIST SP 800-131Ar3](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-131Ar3.ipd.pdf>):
+  - All DES3 based algotirhms (`tripledes-cbc` and `kw-tripledes`);
+  - All SHA1, SHA2-224, and SHA3-224 based algorithm (`sha1`, `sha224`,
+  `sha3-224`, `hmac-sha1`, `hmac-sha224`, `ecdsa-sha3-224`, etc);
+  - All DSA based algorithms (`dsa-sha1` and `dsa-sha256`);
+  - RSA PKCS #1 v1.5 (`rsa-1_5`);
+  - X25519 (`x25519`) and X448 (`x448`) key agreements;
+  - Other older algorithms including GOST R 34.10-2001 (`gostr34102001-gostr3411` and
+  `gostr3411`), ChaCha20 (`chacha20`), Camellia-CBC (`camellia128-cbc`, etc),
+  MD5 based algorithms (`md5`, `hmac-md5`, etc), RIPEMD160 based algorithms
+  (`ripemd160`, `hmac-ripemd160`, etc)
+
+(note that all DES, MD5, and RIPEMD160 algorithims were already disabled by default
+at compile time).
 
 The disabled algorithms check includes not only direct usage (e.g. in
 a dsig:DigestMethod node), but also in other algorithms (e.g. as main digest

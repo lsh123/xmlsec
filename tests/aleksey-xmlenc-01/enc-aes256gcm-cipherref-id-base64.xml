@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Root Id="root">
+  <EncryptedData xmlns="http://www.w3.org/2001/04/xmlenc#">
+    <EncryptionMethod Algorithm="http://www.w3.org/2009/xmlenc11#aes256-gcm"/>
+    <CipherData>
+      <CipherReference URI="#ciphertext">
+        <Transforms>
+          <Transform xmlns="http://www.w3.org/2000/09/xmldsig#" Algorithm="http://www.w3.org/2000/09/xmldsig#base64"/>
+        </Transforms>
+      </CipherReference>
+    </CipherData>
+  </EncryptedData>
+  <!-- The tag-stripping transform concatenates the text nodes below (the
+       direct text and the <Inner> text) into one base64 string. -->
+  <CipherValue Id="ciphertext">CAhW5NbhCheqe0+J5Zt6CnG0hX1YWhH<Inner>Dwueh9hQfR1PqYEtH+A6twk0=</Inner></CipherValue>
+</Root>

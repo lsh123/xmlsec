@@ -1250,6 +1250,42 @@ execEncTest $res_fail \
     "" \
     "--keys-file $topfolder/keys/keys.xml --enabled-cipher-reference-uris empty"
 
+# CipherReference with URI="#xpointer(/)" and Base64 as the first transform:
+# unlike URI="#id", no XPointer transform is prepended, so
+# xmlSecTransformCtxPrepare() must insert the tag-stripping
+# (xmlSecTransformRemoveXmlTagsC14NId) transform before Base64; with plain
+# inclusive C14N the ciphertext text is fed raw XML tags and Base64 fails
+# on '<' (see PR #1648).
+#
+# The .xml is generated from the same-named .tmpl (CipherValue version) by
+# encrypting the .data file and moving the resulting CipherValue text into
+# <Root>; a CipherReference template itself does not write the ciphertext
+# anywhere on encrypt (see xmlSecEncCtxUriEncrypt()).
+execEncTest $res_success \
+    "" \
+    "aleksey-xmlenc-01/enc-aes256gcm-cipherref-xpointer-base64" \
+    "aes256-gcm base64" \
+    "" \
+    "--lax-key-search --aeskey $topfolder/keys/aes256key.bin --id-attr:Id Root"
+
+# CipherReference with URI="#ciphertext" (a barename "#id") and Base64 as the
+# first transform: unlike URI="#xpointer(/)", SetUri() prepends an XPointer
+# transform, so when Base64 is appended xmlSecTransformConnect() must insert
+# the tag-stripping (xmlSecTransformRemoveXmlTagsC14NId) transform between
+# them; with plain inclusive C14N the referenced element's tags are fed to
+# Base64 and it fails on '<'.
+#
+# The .xml is generated from the same-named .tmpl (CipherValue version) by
+# encrypting the .data file and moving the resulting CipherValue text into
+# the referenced <CipherValue Id="ciphertext"/> element (split across a
+# child element, which the tag-stripping transform concatenates back).
+execEncTest $res_success \
+    "" \
+    "aleksey-xmlenc-01/enc-aes256gcm-cipherref-id-base64" \
+    "aes256-gcm base64" \
+    "" \
+    "--lax-key-search --aeskey $topfolder/keys/aes256key.bin --id-attr:Id CipherValue"
+
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes256cbc-keyname" \

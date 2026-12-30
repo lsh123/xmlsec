@@ -67,6 +67,11 @@ struct _xmlSecOpenSSLKdfCtx {
     xmlSecBuffer buffer2;
     xmlSecBuffer keyBuffer;
     unsigned int param1;
+
+    /* the extra algorithms: the KDF DigestMethod/PRF transform id and the
+     * NULL terminator; checked against the enabled transforms list by
+     * xmlSecTransformNodeRead() after the transform is read */
+    xmlSecTransformId extraAlgorithms[2];
 };
 XMLSEC_TRANSFORM_DECLARE(OpenSSLKdf, xmlSecOpenSSLKdfCtx)
 #define xmlSecOpenSSLKdfCtxSize XMLSEC_TRANSFORM_SIZE(OpenSSLKdf)
@@ -74,6 +79,8 @@ XMLSEC_TRANSFORM_DECLARE(OpenSSLKdf, xmlSecOpenSSLKdfCtx)
 static int      xmlSecOpenSSLKdfCheckId                   (xmlSecTransformPtr transform);
 static int      xmlSecOpenSSLKdfInitialize                (xmlSecTransformPtr transform);
 static void     xmlSecOpenSSLKdfFinalize                  (xmlSecTransformPtr transform);
+static const xmlSecTransformId*
+                xmlSecOpenSSLKdfGetExtraAlgorithms        (xmlSecTransformPtr transform);
 static int      xmlSecOpenSSLKdfSetKeyReq                 (xmlSecTransformPtr transform,
                                                            xmlSecKeyReqPtr keyReq);
 static int      xmlSecOpenSSLKdfSetKey                    (xmlSecTransformPtr transform,
@@ -106,6 +113,21 @@ xmlSecOpenSSLKdfCheckId(xmlSecTransformPtr transform) {
 
     /* not found */
     return(0);
+}
+
+
+/* Returns the KDF extra algorithms (the DigestMethod/PRF transform id resolved
+ * in the NodeRead method) for checking against the enabled transforms list. */
+static const xmlSecTransformId*
+xmlSecOpenSSLKdfGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecOpenSSLKdfCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecOpenSSLKdfCheckId(transform), NULL);
+
+    ctx = xmlSecOpenSSLKdfGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 
 
@@ -408,7 +430,7 @@ static xmlSecTransformKlass xmlSecOpenSSL ## name ## Klass = {                  
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                          \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                            \
     xmlSecOpenSSLKdfExecute,                    /* xmlSecTransformExecuteMethod execute; */                          \
-    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                               \
+    xmlSecOpenSSLKdfGetExtraAlgorithms,         /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */    \
     NULL,                                       /* void* reserved1; */                                               \
 };
 
@@ -522,6 +544,7 @@ xmlSecOpenSSLConcatKdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     xmlSecByte * fixedInfoData;
     xmlSecSize fixedInfoSize;
     xmlNodePtr cur;
+    xmlSecTransformId digestId;
     int ret;
     int res = -1;
 
@@ -586,6 +609,21 @@ xmlSecOpenSSLConcatKdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         xmlSecInternalError("xmlSecOpenSSLConcatKdfSetDigestNameFromHref", xmlSecTransformGetName(transform));
         goto done;
     }
+
+    /* resolve the extra algorithms (the DigestMethod transform); fails if the
+     * corresponding transform is not globally registered (for example, when
+     * it was not compiled in) */
+    ret = xmlSecTransformConcatKdfParamsGetExtraAlgorithms(&params, &digestId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformConcatKdfParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
+        goto done;
+    }
+
+    /* record the resolved digest transform id in the extra algorithms list
+     * (checked against the enabled transforms list by xmlSecTransformNodeRead) */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = xmlSecTransformIdUnknown;
 
     /* success */
     res = 0;
@@ -710,6 +748,7 @@ xmlSecOpenSSLPbkdf2NodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     xmlSecByte * saltData;
     xmlSecSize saltSize;
     xmlNodePtr cur;
+    xmlSecTransformId prfId;
     int ret;
     int res = -1;
 
@@ -787,6 +826,21 @@ xmlSecOpenSSLPbkdf2NodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         xmlSecInternalError("xmlSecOpenSSLPbkdf2SetDigestNameFromHref", xmlSecTransformGetName(transform));
         goto done;
     }
+
+    /* resolve the extra algorithms (the PRF (HMAC) transform); fails if the
+     * corresponding transform is not globally registered (for example, when
+     * it was not compiled in) */
+    ret = xmlSecTransformPbkdf2ParamsGetExtraAlgorithms(&params, &prfId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformPbkdf2ParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
+        goto done;
+    }
+
+    /* record the resolved PRF transform id in the extra algorithms list
+     * (checked against the enabled transforms list by xmlSecTransformNodeRead) */
+    ctx->extraAlgorithms[0] = prfId;
+    ctx->extraAlgorithms[1] = xmlSecTransformIdUnknown;
 
     /* success */
     res = 0;
@@ -907,6 +961,7 @@ xmlSecOpenSSLHkdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     xmlSecByte * infoData;
     xmlSecSize infoSize;
     xmlNodePtr cur;
+    xmlSecTransformId prfId;
     int ret;
     int res = -1;
 
@@ -951,6 +1006,21 @@ xmlSecOpenSSLHkdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         xmlSecInternalError("xmlSecOpenSSLHkdfSetDigestNameFromHref", xmlSecTransformGetName(transform));
         goto done;
     }
+
+    /* resolve the extra algorithms (the PRF (HMAC) transform); fails if the
+     * corresponding transform is not globally registered (for example, when
+     * it was not compiled in) */
+    ret = xmlSecTransformHkdfParamsGetExtraAlgorithms(&params, &prfId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformHkdfParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
+        goto done;
+    }
+
+    /* record the resolved PRF transform id in the extra algorithms list
+     * (checked against the enabled transforms list by xmlSecTransformNodeRead) */
+    ctx->extraAlgorithms[0] = prfId;
+    ctx->extraAlgorithms[1] = xmlSecTransformIdUnknown;
 
     /* set HKDF mode: EXTRACT_AND_EXPAND (the mode string is stored in ctx->mac, which has no HKDF-specific meaning; a transform instance is only ever one KDF type) */
     ctx->mac = xmlStrdup(BAD_CAST "EXTRACT_AND_EXPAND");

@@ -1614,6 +1614,14 @@ execDSigTest $res_success \
     "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
     "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
+extra_message="Negative test: hmac-sha1 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha1-hmac-sha1" \
+    "sha1 hmac-sha1 c14n" \
+    "hmac key-name" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-transforms sha1,c14n"
+
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha1-hmac-sha1-64" \
@@ -1631,6 +1639,14 @@ execDSigTest $res_success \
     "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
     "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
     "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
+
+extra_message="Negative test: hmac-sha224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha224-hmac-sha224" \
+    "sha224 hmac-sha224 c14n" \
+    "hmac key-name" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-transforms sha224,c14n"
 
 execDSigTest $res_success \
     "" \
@@ -1754,6 +1770,22 @@ execDSigTest $res_success \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
     "$priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format"
+
+extra_message="Negative test: rsa-sha224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha224-rsa-sha224" \
+    "sha224 rsa-sha224 c14n" \
+    "rsa x509 key-name" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-transforms sha224,c14n"
+
+extra_message="Negative test: sha224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha224-rsa-sha224" \
+    "sha224 rsa-sha224 c14n" \
+    "rsa x509 key-name" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-transforms rsa-sha224,c14n"
 
 execDSigTest $res_success \
     "" \
@@ -2146,6 +2178,14 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format"
 
+extra_message="Negative test: rsa-pss-sha224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-rsa-pss-sha224" \
+    "sha224 rsa-pss-sha224 c14n" \
+    "rsa x509 key-name" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-transforms sha224,c14n"
+
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-rsa-pss-sha256" \
@@ -2183,6 +2223,22 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format"
 
+extra_message="Negative test: rsa-pss-sha3-224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-rsa-pss-sha3_224" \
+    "sha3-224 rsa-pss-sha3-224 c14n" \
+    "rsa x509 key-name" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-transforms sha3-224,c14n"
+
+extra_message="Negative test: sha3-224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-rsa-pss-sha3_224" \
+    "sha3-224 rsa-pss-sha3-224 c14n" \
+    "rsa x509 key-name" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-transforms rsa-pss-sha3-224,c14n"
+
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-rsa-pss-sha3_256" \
@@ -2219,6 +2275,14 @@ execDSigTest $res_success \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format" \
     "$priv_key_option:TestKeyName-dsa-2048 $topfolder/keys/dsa/dsa-2048-key$priv_key_suffix.$priv_key_format --pwd secret123" \
     "--trusted-$cert_format $topfolder/keys/cacert.$cert_format"
+
+extra_message="Negative test: dsa-sha256 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloping-sha256-dsa2048-sha256" \
+    "sha256 dsa-sha256 c14n" \
+    "dsa x509 key-name" \
+    "--trusted-$cert_format $topfolder/keys/cacert.$cert_format --enabled-transforms sha256,c14n"
 
 execDSigTest $res_success \
     "" \
@@ -2333,6 +2397,14 @@ execDSigTest $res_success \
     "$priv_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-pubkey.$pub_key_format"
 
+extra_message="Negative test: ecdsa-sha224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloped-sha224-ecdsa-sha224" \
+    "sha224 ecdsa-sha224 c14n enveloped-signature xpath" \
+    "ec key-name" \
+    "$pub_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-pubkey.$pub_key_format --enabled-transforms sha224,c14n,enveloped-signature,xpath"
+
 
 execDSigTest $res_success \
     "" \
@@ -2371,6 +2443,14 @@ execDSigTest $res_success \
     "$pub_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-pubkey.$pub_key_format" \
     "$priv_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-key.$priv_key_format --pwd secret123" \
     "$pub_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-pubkey.$pub_key_format"
+
+extra_message="Negative test: ecdsa-sha3-224 is disabled, should fail"
+execDSigTest $res_fail \
+    "" \
+    "aleksey-xmldsig-01/enveloped-sha3_224-ecdsa-sha3_224" \
+    "sha3-224 ecdsa-sha3-224 c14n enveloped-signature xpath" \
+    "ec key-name" \
+    "$pub_key_option:TestKeyName-ec-prime256v1 $topfolder/keys/ec/ec-prime256v1-pubkey.$pub_key_format --enabled-transforms sha3-224,c14n,enveloped-signature,xpath"
 
 execDSigTest $res_success \
     "" \

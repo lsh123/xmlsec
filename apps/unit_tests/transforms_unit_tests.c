@@ -605,6 +605,70 @@ test_xmlSecTransformCtxSetUri_uri_with_xpointer_fragment(void) {
 }
 
 static void
+test_xmlSecTransformCtxSetUri_bare_id_fragment_transform_not_enabled(void) {
+    static const char uri[] = "#chapter1";
+    static const xmlChar* expectedXptrExpr = BAD_CAST "#chapter1";
+    xmlDocPtr doc;
+    xmlSecTransformCtxPtr ctx;
+    xmlNodePtr hereNode;
+    int ret;
+    const xmlChar* actualXptrExpr;
+    xmlSecTransformPtr first;
+
+    testStart("SetUri bare id fragment inserts XPointer even when the XPointer transform is not enabled");
+
+    doc = transformsTestCreateDoc();
+    if(doc == NULL) {
+        testFinishedFailure();
+        return;
+    }
+    hereNode = xmlDocGetRootElement(doc);
+    if(hereNode == NULL) {
+        testLog("Error: parsed XML does not have a root node\n");
+        transformsTestCleanup(doc, NULL);
+        testFinishedFailure();
+        return;
+    }
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        transformsTestCleanup(doc, NULL);
+        testFinishedFailure();
+        return;
+    }
+    /* a non-empty enabled transforms list that does not contain the XPointer transform */
+    if(xmlSecTransformCtxEnabledTransformsAdd(ctx, xmlSecTransformBase64Id) < 0) {
+        testLog("Error: failed to add a transform to the enabled transforms list\n");
+        transformsTestCleanup(doc, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    /* barename fragments are expanded by the library: the auto-inserted XPointer
+     * transform bypasses the local enabled transforms check */
+    ret = xmlSecTransformCtxSetUri(ctx, BAD_CAST uri, hereNode);
+    if(ret < 0) {
+        testLog("Error: xmlSecTransformCtxSetUri returned %d for a bare id fragment\n", ret);
+        transformsTestCleanup(doc, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    actualXptrExpr = xmlSecTransformCtxGetXptrExpr(ctx);
+    first = xmlSecTransformCtxGetFirst(ctx);
+    if(((actualXptrExpr == NULL) || (xmlStrcmp(actualXptrExpr, expectedXptrExpr) != 0)) ||
+       (first == NULL) || (!xmlSecTransformCheckId(first, xmlSecTransformXPointerId))) {
+        testLog("Error: unexpected ctx state for a bare id fragment (xptrExpr='%s')\n",
+                (actualXptrExpr != NULL) ? (const char*)actualXptrExpr : "NULL");
+        transformsTestCleanup(doc, ctx);
+        testFinishedFailure();
+        return;
+    }
+
+    transformsTestCleanup(doc, ctx);
+    testFinishedSuccess();
+}
+
+static void
 test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled(void) {
     static const char uri[] = "http://example.com/bar.xml#xpointer(//foo)";
     xmlDocPtr doc;
@@ -3361,6 +3425,7 @@ test_transforms(void) {
     test_xmlSecTransformCtxSetUri_bare_id_fragment();
     test_xmlSecTransformCtxSetUri_uri_with_id_fragment();
     test_xmlSecTransformCtxSetUri_uri_with_xpointer_fragment();
+    test_xmlSecTransformCtxSetUri_bare_id_fragment_transform_not_enabled();
     test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_disabled();
     test_xmlSecTransformCtxSetUri_xpointer_fragment_transform_enabled();
     test_xmlSecTransformCtxSetUri_remote_uri_disabled_by_default();

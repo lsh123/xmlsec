@@ -845,6 +845,34 @@ static xmlSecAppCmdLineParam addIdAttrParam = {
     NULL
 };
 
+static xmlSecAppCmdLineParam enabledTransformsParam = {
+    xmlSecAppCmdLineTopicDSigCommon |
+    xmlSecAppCmdLineTopicEncCommon,
+    "--enabled-transforms",
+    NULL,
+    "--enabled-transforms <list>"
+    "\n\tcomma-separated list of transforms to enable for all transform contexts"
+    "\n\tused by the operation: for sign/verify, <dsig:CanonicalizationMethod>,"
+    "\n\t<dsig:SignatureMethod>, <dsig:Transform/> and <dsig:DigestMethod> (and"
+    "\n\tKeyInfo encryption, RetrievalMethod and KeyInfoReference transforms);"
+    "\n\tfor encrypt/decrypt, <enc:EncryptionMethod> and <enc:CipherReference>"
+    "\n\ttransforms (and KeyInfo encryption, RetrievalMethod and KeyInfoReference"
+    "\n\ttransforms). When set, only the listed transforms are enabled for those"
+    "\n\tcontexts; by default, all globally enabled transforms are used."
+    "\n\tMore specific options add to their respective sets only:"
+    "\n\t--enabled-signature-transforms and --enabled-reference-transforms add to"
+    "\n\tthe sign/verify signature-level and reference sets;"
+    "\n\t--enabled-enc-transforms adds to the KeyInfo encryption contexts only"
+    "\n\t(not top-level <enc:EncryptionMethod>); and"
+    "\n\t--enabled-retrieval-method-transforms and"
+    "\n\t--enabled-key-info-reference-transforms add to the RetrievalMethod and"
+    "\n\tKeyInfoReference transform sets respectively."
+    "\n\tUse \"--list-transforms\" to view transform names.",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
 static xmlSecAppCmdLineParam xxeParam = {
     xmlSecAppCmdLineTopicAll,
     "--xxe",
@@ -984,6 +1012,37 @@ static xmlSecAppCmdLineParam enabledRefUrisParam = {
     "\n\tcomma separated list of the following values:"
     "\n\t\"empty\", \"same-doc\", \"local\", \"remote\", \"any\" to restrict possible URI"
     "\n\tattribute values for the <dsig:Reference> element",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
+static xmlSecAppCmdLineParam enabledSignatureTransformsParam = {
+    xmlSecAppCmdLineTopicDSigCommon,
+    "--enabled-signature-transforms",
+    NULL,
+    "--enabled-signature-transforms <list>"
+    "\n\tcomma-separated list of transforms to enable for <dsig:CanonicalizationMethod>"
+    "\n\tand <dsig:SignatureMethod> elements in <dsig:SignedInfo>. When set, only"
+    "\n\tthe listed transforms are enabled for SignedInfo processing; by default,"
+    "\n\tall globally enabled transforms are used."
+    "\n\tUse \"--list-transforms\" to view transform names.",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
+static xmlSecAppCmdLineParam enabledReferenceTransformsParam = {
+    xmlSecAppCmdLineTopicDSigCommon,
+    "--enabled-reference-transforms",
+    NULL,
+    "--enabled-reference-transforms <list>"
+    "\n\tcomma-separated list of transforms to enable for <dsig:Transform/> elements"
+    "\n\tinside <dsig:Transforms/> and <dsig:DigestMethod> of <dsig:Reference> (and"
+    "\n\t<dsig:Manifest> reference) elements. When set, only the listed transforms"
+    "\n\tare enabled for Reference processing; by default, all globally enabled"
+    "\n\ttransforms are used."
+    "\n\tUse \"--list-transforms\" to view transform names.",
     xmlSecAppCmdLineParamTypeStringList,
     xmlSecAppCmdLineParamFlagNone,
     NULL
@@ -1316,6 +1375,8 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &storeReferencesParam,
     &storeSignaturesParam,
     &enabledRefUrisParam,
+    &enabledSignatureTransformsParam,
+    &enabledReferenceTransformsParam,
     &maxReferencesParam,
     &enableVisa3DHackParam,
     &enableAsn1SignaturesHackParam,
@@ -1346,6 +1407,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &nodeXPathParam,
     &idAttrParam,
     &addIdAttrParam,
+    &enabledTransformsParam,
 #ifndef XMLSEC_NO_XMLENC
     &maxEncryptedKeyLevelParam,
     &enabledEncTransformsParam,
@@ -2031,6 +2093,71 @@ done:
     return(res);
 }
 
+/* Adds transforms from a string-list parameter to a context through the given
+ * add method. Does nothing when @p param is not set. Returns 0 on success or
+ * a negative value on error. */
+typedef int (*xmlSecAppEnabledTransformAddMethod)(void* ctx, xmlSecTransformId transformId);
+
+static int
+xmlSecAppEnabledTransformAddTransformCtx(void* ctx, xmlSecTransformId transformId) {
+    return(xmlSecTransformCtxEnabledTransformsAdd((xmlSecTransformCtxPtr)ctx, transformId));
+}
+
+#ifndef XMLSEC_NO_XMLDSIG
+static int
+xmlSecAppEnabledTransformAddDSigSignature(void* ctx, xmlSecTransformId transformId) {
+    return(xmlSecDSigCtxEnabledSignatureTransformsAdd((xmlSecDSigCtxPtr)ctx, transformId));
+}
+
+static int
+xmlSecAppEnabledTransformAddDSigReference(void* ctx, xmlSecTransformId transformId) {
+    return(xmlSecDSigCtxEnabledReferenceTransformsAdd((xmlSecDSigCtxPtr)ctx, transformId));
+}
+#endif /* XMLSEC_NO_XMLDSIG */
+
+#ifndef XMLSEC_NO_XMLENC
+static int
+xmlSecAppEnabledTransformAddKeyInfoEnc(void* ctx, xmlSecTransformId transformId) {
+    return(xmlSecKeyInfoCtxAddEncCtxEnabledTransform((xmlSecKeyInfoCtxPtr)ctx, transformId));
+}
+#endif /* XMLSEC_NO_XMLENC */
+
+static int
+xmlSecAppAddEnabledTransforms(
+    xmlSecAppCmdLineParamPtr param,
+    void* ctx,
+    xmlSecAppEnabledTransformAddMethod addMethod
+) {
+    xmlSecAppCmdLineValuePtr value;
+    const char* p;
+
+    if((param == NULL) || (ctx == NULL) || (addMethod == NULL)) {
+        return(-1);
+    }
+
+    for(value = param->value; value != NULL; value = value->next) {
+        if(value->strListValue == NULL) {
+            fprintf(stderr, "Error: invalid value for option \"%s\".\n", param->fullName);
+            return(-1);
+        }
+
+        for(p = value->strListValue; (p != NULL) && ((*p) != '\0'); p += strlen(p) + 1) {
+            xmlSecTransformId transformId;
+
+            transformId = xmlSecTransformIdsFindByName(BAD_CAST p, xmlSecTransformUsageAny);
+            if(transformId == xmlSecTransformIdUnknown) {
+                fprintf(stderr, "Error: transform \"%s\" is unknown.\n", p);
+                return(-1);
+            }
+            if(addMethod(ctx, transformId) < 0) {
+                fprintf(stderr, "Error: failed to enable transform \"%s\".\n", p);
+                return(-1);
+            }
+        }
+    }
+    return(0);
+}
+
 #ifndef XMLSEC_NO_XMLDSIG
 static int
 xmlSecAppSignFile(const char* inputFileName, const char* outputFileNameTmpl) {
@@ -2319,6 +2446,30 @@ xmlSecAppPrepareDSigCtx(xmlSecDSigCtxPtr dsigCtx) {
         }
     }
 
+    /* read enabled transforms for SignedInfo (CanonicalizationMethod and SignatureMethod) */
+    if(xmlSecAppAddEnabledTransforms(&enabledSignatureTransformsParam, dsigCtx,
+                                     xmlSecAppEnabledTransformAddDSigSignature) < 0) {
+        return(-1);
+    }
+
+    /* read enabled transforms for Reference (Transforms chain and DigestMethod) */
+    if(xmlSecAppAddEnabledTransforms(&enabledReferenceTransformsParam, dsigCtx,
+                                     xmlSecAppEnabledTransformAddDSigReference) < 0) {
+        return(-1);
+    }
+
+    /* --enabled-transforms sets both signature-level and reference transform sets
+     * (the KeyInfo encryption, RetrievalMethod and KeyInfoReference transform
+     * contexts are set in xmlSecAppPrepareKeyInfoCtx()) */
+    if(xmlSecAppAddEnabledTransforms(&enabledTransformsParam, dsigCtx,
+                                     xmlSecAppEnabledTransformAddDSigSignature) < 0) {
+        return(-1);
+    }
+    if(xmlSecAppAddEnabledTransforms(&enabledTransformsParam, dsigCtx,
+                                     xmlSecAppEnabledTransformAddDSigReference) < 0) {
+        return(-1);
+    }
+
     if(xmlSecAppCmdLineParamIsSet(&maxReferencesParam)) {
         int maxReferences = xmlSecAppCmdLineParamGetInt(&maxReferencesParam, 0);
         if(maxReferences < 0) {
@@ -2598,6 +2749,14 @@ xmlSecAppPrepareEncCtx(xmlSecEncCtxPtr encCtx) {
                     xmlSecAppCmdLineParamGetStringList(&enabledCipherRefUrisParam));
             return(-1);
         }
+    }
+
+    /* --enabled-transforms sets the enc transform context (the KeyInfo
+     * encryption, RetrievalMethod and KeyInfoReference transform contexts
+     * are set in xmlSecAppPrepareKeyInfoCtx()) */
+    if(xmlSecAppAddEnabledTransforms(&enabledTransformsParam, transformCtx,
+                                     xmlSecAppEnabledTransformAddTransformCtx) < 0) {
+        return(-1);
     }
     return(0);
 }
@@ -2988,7 +3147,38 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             }
         }
     }
+
+    /* --enabled-transforms also sets the KeyInfo encryption contexts */
+    if(xmlSecAppAddEnabledTransforms(&enabledTransformsParam, keyInfoCtx,
+                                     xmlSecAppEnabledTransformAddKeyInfoEnc) < 0) {
+        return(-1);
+    }
 #endif /* XMLSEC_NO_XMLENC */
+
+    /* --enabled-transforms also sets RetrievalMethod and KeyInfoReference transform contexts */
+    if(xmlSecAppCmdLineParamIsSet(&enabledTransformsParam)) {
+        xmlSecTransformCtxPtr retrievalMethodCtx;
+        xmlSecTransformCtxPtr keyInfoReferenceCtx;
+
+        retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+        if(retrievalMethodCtx == NULL) {
+            fprintf(stderr, "Error: failed to create RetrievalMethod transform context\n");
+            return(-1);
+        }
+        keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+        if(keyInfoReferenceCtx == NULL) {
+            fprintf(stderr, "Error: failed to create KeyInfoReference transform context\n");
+            return(-1);
+        }
+        if(xmlSecAppAddEnabledTransforms(&enabledTransformsParam, retrievalMethodCtx,
+                                         xmlSecAppEnabledTransformAddTransformCtx) < 0) {
+            return(-1);
+        }
+        if(xmlSecAppAddEnabledTransforms(&enabledTransformsParam, keyInfoReferenceCtx,
+                                         xmlSecAppEnabledTransformAddTransformCtx) < 0) {
+            return(-1);
+        }
+    }
 
     /* read enabled RetrievalMethod uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam) != NULL) {

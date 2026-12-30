@@ -77,8 +77,7 @@ static const char helpCommands1[] =
     "  --list-transforms           "    "\tprint the list of known transform klasses and exit\n"
     "  --list-enabled-transforms   "    "\tprint the list of enabled transform klasses and exit\n"
     "  --check-transforms          "    "\tcheck the given transforms against the known transform klasses and exit\n"
-    "  --check-enabled-transforms  "    "\tcheck the given transforms against the enabled transform klasses and exit\n"
-    "  --keys                      "    "\tkeys XML file manipulation\n";
+    "  --check-enabled-transforms  "    "\tcheck the given transforms against the enabled transform klasses and exit\n";
 
 static const char helpCommands2[] =
 #ifndef XMLSEC_NO_XMLDSIG
@@ -95,10 +94,6 @@ static const char helpCommands2[] =
 static const char helpVersion[] =
     "Usage: xmlsec1 version\n"
     "Prints version information and exits\n";
-
-static const char helpKeys[] =
-    "Usage: xmlsec1 keys [<options>] <file>\n"
-    "Creates a new XML keys file <file>\n";
 
 static const char helpSign[] =
     "Usage: xmlsec1 sign [<options>] <file>\n"
@@ -345,17 +340,6 @@ static xmlSecAppCmdLineParam genKeyParam = {
     "\n\ta new 1024 bits RSA key and sets its name to \"MyKeyName\")",
     xmlSecAppCmdLineParamTypeString,
     xmlSecAppCmdLineParamFlagParamNameValue | xmlSecAppCmdLineParamFlagMultipleValues,
-    NULL
-};
-
-static xmlSecAppCmdLineParam keysFileParam = {
-    xmlSecAppCmdLineTopicKeysMngr,
-    "--keys-file",
-    "-k",
-    "--keys-file <file>"
-    "\n\tload keys from XML file",
-    xmlSecAppCmdLineParamTypeString,
-    xmlSecAppCmdLineParamFlagMultipleValues,
     NULL
 };
 
@@ -1376,7 +1360,6 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &enabledRetrievalMethodTransformsParam,
     &enabledKeyInfoReferenceTransformsParam,
     &genKeyParam,
-    &keysFileParam,
     &privkeyParam,
     &privkeyDerParam,
     &pkcs8PemParam,
@@ -1478,7 +1461,6 @@ typedef enum {
     xmlSecAppCommandCheckTransforms,
     xmlSecAppCommandCheckEnabledTransforms,
     xmlSecAppCommandVersion,
-    xmlSecAppCommandKeys,
     xmlSecAppCommandSign,
     xmlSecAppCommandVerify,
     xmlSecAppCommandEncrypt,
@@ -1674,7 +1656,6 @@ int main(int argc, const char **argv) {
 
     /* we need to have some files at the end */
     switch(command) {
-        case xmlSecAppCommandKeys:
         case xmlSecAppCommandSign:
         case xmlSecAppCommandVerify:
         case xmlSecAppCommandEncrypt:
@@ -1980,14 +1961,6 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
                     goto done;
                 } else {
                     fprintf(stdout, "Transform \"%s\" found and enabled\n", utf8_argv[ii]);
-                }
-            }
-            break;
-        case xmlSecAppCommandKeys:
-            for(ii = 0; ii < argc; ++ii) {
-                if(xmlSecAppCryptoSimpleKeysMngrSave(g_keysManager, utf8_argv[ii], xmlSecKeyDataTypeAny) < 0) {
-                    fprintf(stderr, "Error: failed to save keys to file \"%s\"\n", utf8_argv[ii]);
-                    goto done;
                 }
             }
             break;
@@ -3322,23 +3295,6 @@ xmlSecAppLoadKeys(void) {
 
     /******************************************************************************
      *
-     * XMLSEC KEY FILE
-     *
-     *****************************************************************************/
-    for(value = keysFileParam.value; value != NULL; value = value->next) {
-        if(value->strValue == NULL) {
-            fprintf(stderr, "Error: invalid value for option \"%s\".\n", keysFileParam.fullName);
-            xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-            return(-1);
-        } else if(xmlSecAppCryptoSimpleKeysMngrLoad(g_keysManager, value->strValue) < 0) {
-            fprintf(stderr, "Error: failed to load xml keys file \"%s\".\n", value->strValue);
-            xmlSecKeyInfoCtxDestroy(keyInfoCtx);
-            return(-1);
-        }
-    }
-
-    /******************************************************************************
-     *
      * PRIVATE KEYS
      *
      *****************************************************************************/
@@ -4335,14 +4291,6 @@ xmlSecAppParseCommand(const char* cmd, int level, xmlSecAppCmdLineTopic* cmdLine
         return(xmlSecAppCommandCheckEnabledTransforms);
     } else
 
-    if((strcmp(cmd, "keys") == 0) || (strcmp(cmd, "--keys") == 0)) {
-        (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
-            xmlSecAppCmdLineTopicCryptoConfig |
-            xmlSecAppCmdLineTopicKeysMngr |
-            xmlSecAppCmdLineTopicX509Certs;
-        return(xmlSecAppCommandKeys);
-    } else
-
 #ifndef XMLSEC_NO_XMLDSIG
     if((strcmp(cmd, "sign") == 0) || (strcmp(cmd, "--sign") == 0)) {
         (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
@@ -4431,9 +4379,6 @@ xmlSecAppPrintHelp(xmlSecAppCommand command, xmlSecAppCmdLineTopic topics) {
         break;
     case xmlSecAppCommandCheckEnabledTransforms:
         fprintf(stdout, "%s\n", helpCheckEnabledTransforms);
-        break;
-    case xmlSecAppCommandKeys:
-        fprintf(stdout, "%s\n", helpKeys);
         break;
     case xmlSecAppCommandSign:
         fprintf(stdout, "%s\n", helpSign);

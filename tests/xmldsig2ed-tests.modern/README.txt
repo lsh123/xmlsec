@@ -11,7 +11,7 @@ key):
 	  HMAC-SHA256 (http://www.w3.org/2001/04/xmldsig-more#hmac-sha256),
 	- the discouraged SHA-1 DigestMethod was replaced with SHA-256
 	  (http://www.w3.org/2001/04/xmlenc#sha256),
-	- the HMAC key is the one from tests/keys/hmackey.bin (the ASCII
+	- the HMAC key is the one from tests/keys/hmac/test-hmac-sha1.bin (the ASCII
 	  encoding of the word "secret").
 
 The original pre-signed files were not consistently generated from the
@@ -29,8 +29,8 @@ suite only had .xml files for the xpointer tests).
 Keys
 ----
 
-	hmackey.bin (tests/keys/)
-	-----------
+	test-hmac-sha1.bin (tests/keys/hmac/)
+	-------------------------------------
 	The HMAC key (the ASCII encoding of the word "secret") used by all
 	the tests.  The KeyName of the defCan tests is "TeskKeyName-Hmac"
 	(as in the original templates).

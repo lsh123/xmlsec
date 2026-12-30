@@ -802,7 +802,7 @@ fi
 
 #
 # The same documents as in xmldsig11-interop-2012, but re-signed with
-# modern algorithms and keys from tests/keys: hmac-sha256 (hmackey.bin),
+# modern algorithms and keys from tests/keys: hmac-sha256 (test-hmac-sha1.bin),
 # ecdsa-sha224/256/384/512 (ec-prime256v1/prime384v1/prime521v1) and
 # rsa-sha224/256/384/512 (rsa-2048/rsa-4096).  The deprecated hmac-sha1
 # signatures and sha1 digests were replaced with their modern
@@ -818,54 +818,54 @@ execDSigTest $res_success \
     "signature-enveloping-hmac-sha256-truncated40" \
     "c14n sha256 hmac-sha256" \
     "" \
-    "--lax-key-search --hmac-min-out-len 40 --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmac-min-out-len 40 --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmac-min-out-len 40 --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmac-min-out-len 40 --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmac-min-out-len 40 --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmac-min-out-len 40 --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig11-interop-2012.modern" \
     "signature-enveloping-hmac-sha256-truncated160" \
     "c14n sha256 hmac-sha256" \
     "" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig11-interop-2012.modern" \
     "signature-enveloping-hmac-sha224" \
     "c14n sha256 hmac-sha224" \
     "" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig11-interop-2012.modern" \
     "signature-enveloping-hmac-sha256" \
     "c14n sha256 hmac-sha256" \
     "" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig11-interop-2012.modern" \
     "signature-enveloping-hmac-sha384" \
     "c14n sha256 hmac-sha384" \
     "" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig11-interop-2012.modern" \
     "signature-enveloping-hmac-sha512" \
     "c14n sha256 hmac-sha512" \
     "" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # ECDSA
 execDSigTest $res_success \
@@ -1106,18 +1106,18 @@ execDSigTest $res_success \
     "defCan-1" \
     "c14n11 sha1 hmac-sha1" \
     "hmac" \
-    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests" \
     "defCan-2" \
     "c14n11 xslt xpath sha1 hmac-sha1" \
     "hmac" \
-    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 #
 # differences in XSLT transform output, tbd
@@ -1127,9 +1127,9 @@ execDSigTest $res_success \
 #    "defCan-3" \
 #    "c14n11 xslt xpath sha1 hmac-sha1" \
 #    "hmac" \
-#    "--hmackey $topfolder/keys/hmackey.bin" \
-#    "--hmackey $topfolder/keys/hmackey.bin" \
-#    "--hmackey $topfolder/keys/hmackey.bin"
+#    "--hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+#    "--hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+#    "--hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 #
 
 execDSigTest $res_success \
@@ -1137,42 +1137,42 @@ execDSigTest $res_success \
     "xpointer-1-SUN" \
     "c14n11 xpointer sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests" \
     "xpointer-2-SUN" \
     "c14n11 xpointer sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests" \
     "xpointer-3-SUN" \
     "c14n11 xpointer sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests" \
     "xpointer-4-SUN" \
     "c14n11 xpointer sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests" \
     "xpointer-5-SUN" \
      "c14n11 xpointer sha1 hmac-sha1" \
      "hmac" \
-     "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+     "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests" \
     "xpointer-6-SUN" \
      "c14n11 xpointer sha1 hmac-sha1" \
      "hmac" \
-     "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+     "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 ##########################################################################
 #
@@ -1196,27 +1196,27 @@ execDSigTest $res_success \
     "defCan-1" \
     "c14n11 sha256 hmac-sha256" \
     "hmac" \
-    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "defCan-2" \
     "c14n11 xslt xpath sha256 hmac-sha256" \
     "hmac" \
-    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "defCan-3" \
     "c14n11 xslt xpath sha256 hmac-sha256" \
     "hmac" \
-    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--enabled-reference-uris any --hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # same test as above but with the max number of transforms=2
 # should fail: the <dsig:Transforms /> element has 4 child elements
@@ -1226,61 +1226,61 @@ execDSigTest $res_fail \
     "defCan-3" \
     "c14n11 xslt xpath sha256 hmac-sha256" \
     "hmac" \
-    "--max-transforms 2 --enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--max-transforms 2 --enabled-reference-uris any --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-1-SUN" \
     "c14n11 xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-2-SUN" \
     "c14n11 xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-3-SUN" \
     "c14n11 xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-4-SUN" \
     "c14n11 xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-5-SUN" \
     "c14n11 xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "xmldsig2ed-tests.modern" \
     "xpointer-6-SUN" \
     "c14n11 xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 ##########################################################################
 #
@@ -1456,36 +1456,36 @@ execDSigTest $res_success \
     "aleksey-xmldsig-01/enveloping-md5-hmac-md5" \
     "md5 hmac-md5" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-md5-hmac-md5-64" \
     "md5 hmac-md5" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-ripemd160-hmac-ripemd160" \
     "ripemd160 hmac-ripemd160" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-ripemd160-hmac-ripemd160-64" \
     "ripemd160 hmac-ripemd160" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # the legacy (RFC 4051) XPointer transform identifier test
 execDSigTest $res_success \
@@ -1493,9 +1493,9 @@ execDSigTest $res_success \
     "aleksey-xmldsig-01/xpointer-hmac-legacy" \
     "xpointer-legacy sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # the XPointer transform identifier from draft-rfc9231bis-xmlsec-uris test
 execDSigTest $res_success \
@@ -1503,9 +1503,9 @@ execDSigTest $res_success \
     "aleksey-xmldsig-01/xpointer-hmac" \
     "xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 extra_message="Negative test: XPointer transform should fail for low XPath ops limit"
 execDSigTest $res_fail \
@@ -1513,97 +1513,97 @@ execDSigTest $res_fail \
     "aleksey-xmldsig-01/xpointer-hmac" \
     "xpointer sha256 hmac-sha256" \
     "hmac" \
-    "--xpath-ops-limit 3 --lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--xpath-ops-limit 3 --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha1-hmac-sha1" \
     "sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha1-hmac-sha1-64" \
     "sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha224-hmac-sha224" \
     "sha224 hmac-sha224" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha224-hmac-sha224-64" \
     "sha224 hmac-sha224" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha256-hmac-sha256" \
     "sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha256-hmac-sha256-64" \
     "sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha384-hmac-sha384" \
     "sha384 hmac-sha384" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha384-hmac-sha384-64" \
     "sha384 hmac-sha384" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha512-hmac-sha512" \
     "sha512 hmac-sha512" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "aleksey-xmldsig-01/enveloping-sha512-hmac-sha512-64" \
     "sha512 hmac-sha512" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
@@ -3002,18 +3002,18 @@ execDSigTest $res_success \
     "merlin-xmldsig-twenty-three/signature-enveloping-hmac-sha1-40" \
     "sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmldsig-twenty-three/signature-enveloping-hmac-sha1" \
     "sha1 hmac-sha1" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "" \
@@ -3126,7 +3126,7 @@ execDSigTest $res_success \
 #
 # The same documents as in merlin-xmldsig-twenty-three, but signed with
 # modern algorithms and keys from tests/keys: ecdsa-sha256 (prime256v1),
-# rsa-sha256 (rsa-2048) and hmac-sha256 (hmackey.bin).
+# rsa-sha256 (rsa-2048) and hmac-sha256 (test-hmac-sha1.bin).
 #
 
 execDSigTest $res_success \
@@ -3161,18 +3161,18 @@ execDSigTest $res_success \
     "signature-enveloping-hmac-sha256-40" \
     "sha256 hmac-sha256" \
     "hmac" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "merlin-xmldsig-twenty-three.modern" \
     "signature-enveloping-hmac-sha256" \
     "sha256 hmac-sha256" \
     "hmac" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin" \
-    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmackey.bin"
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--hmackey:TeskKeyName-Hmac $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "merlin-xmldsig-twenty-three.modern" \
@@ -3304,30 +3304,30 @@ execDSigTest $res_success \
     "merlin-xmlenc-five/encsig-ripemd160-hmac-ripemd160-kw-tripledes" \
     "ripemd160 hmac-ripemd160 kw-tripledes" \
     "hmac des" \
-    "--enabled-reference-uris any --keys-file $topfolder/merlin-xmlenc-five/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --session-key hmac-192 --keys-file $topfolder/merlin-xmlenc-five/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --keys-file $topfolder/merlin-xmlenc-five/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --session-key hmac-192 --deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmlenc-five/encsig-sha256-hmac-sha256-kw-aes128" \
     "sha256 hmac-sha256 kw-aes128" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/merlin-xmlenc-five/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmlenc-five/encsig-sha384-hmac-sha384-kw-aes192" \
     "sha384 hmac-sha384 kw-aes192" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/merlin-xmlenc-five/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:jeb $topfolder/merlin-xmlenc-five/keys/aes/jeb.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmlenc-five/encsig-sha512-hmac-sha512-kw-aes256" \
     "sha512 hmac-sha512 kw-aes256" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/merlin-xmlenc-five/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
@@ -3360,36 +3360,36 @@ execDSigTest $res_success \
     "merlin-xmlenc-five.modern/encsig-sha256-hmac-sha256-kw-aes256" \
     "sha256 hmac-sha256 kw-aes256" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --session-key hmac-256 --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --session-key hmac-256 --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encsig-sha256-hmac-sha256-kw-aes128" \
     "sha256 hmac-sha256 kw-aes128" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --session-key hmac-256 --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --session-key hmac-256 --aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encsig-sha384-hmac-sha384-kw-aes192" \
     "sha384 hmac-sha384 kw-aes192" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --session-key hmac-384 --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --session-key hmac-384 --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin $url_map_xml_stylesheet_2005"
 
 execDSigTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encsig-sha512-hmac-sha512-kw-aes256" \
     "sha512 hmac-sha512 kw-aes256" \
     "hmac aes" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --session-key hmac-512 --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005" \
-    "--enabled-reference-uris any --keys-file $topfolder/keys/keys.xml $url_map_xml_stylesheet_2005"
+    "--enabled-reference-uris any --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --session-key hmac-512 --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin $url_map_xml_stylesheet_2005" \
+    "--enabled-reference-uris any --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin $url_map_xml_stylesheet_2005"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha256" = "zyes" ] ; then
     execDSigTest $res_success \
@@ -3531,8 +3531,8 @@ execDSigTest $res_success \
     "enveloped-signature xpath2 sha256 ecdsa-sha256 hmac-sha256" \
     "ec key-value hmac" \
     "--enabled-key-data key-value,ec" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # The document contains references with empty (0-length) digest input, so
 # the test has to allow empty input.
@@ -3801,7 +3801,7 @@ execDSigTest $res_fail \
 #
 # The same documents as in phaos-xmldsig-three, but signed with modern
 # algorithms and keys from tests/keys: rsa-sha256 (rsa-2048),
-# ecdsa-sha256 (prime256v1) and hmac-sha256 (hmackey.bin).
+# ecdsa-sha256 (prime256v1) and hmac-sha256 (test-hmac-sha1.bin).
 #
 
 # The document contains 12 references (more than the default max of 10),
@@ -3856,36 +3856,36 @@ execDSigTest $res_success \
     "signature-hmac-sha256-c14n-enveloping" \
     "sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
     "signature-hmac-sha256-40-c14n-comments-detached" \
     "c14n-with-comments sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
     "signature-hmac-sha256-40-exclusive-c14n-comments-detached" \
     "exc-c14n-with-comments sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
     "signature-hmac-sha256-exclusive-c14n-comments-detached" \
     "exc-c14n-with-comments sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161"
 
 extra_message="Negative test: detached signature should fail for low uri read bytes limit"
 execDSigTest $res_fail \
@@ -3893,16 +3893,16 @@ execDSigTest $res_fail \
     "signature-hmac-sha256-exclusive-c14n-comments-detached" \
     "exc-c14n-with-comments sha256 hmac-sha256" \
     "hmac" \
-    "--uri-read-bytes-limit 100 --lax-key-search --hmackey $topfolder/keys/hmackey.bin --enabled-reference-uris any $url_map_rfc3161"
+    "--uri-read-bytes-limit 100 --lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin --enabled-reference-uris any $url_map_rfc3161"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \
     "signature-hmac-sha256-exclusive-c14n-enveloped" \
     "enveloped-signature exc-c14n sha256 hmac-sha256" \
     "hmac" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin" \
-    "--lax-key-search --hmackey $topfolder/keys/hmackey.bin"
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--lax-key-search --hmackey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execDSigTest $res_success \
     "phaos-xmldsig-three.modern" \

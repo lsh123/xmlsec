@@ -29,8 +29,10 @@ The conversions are:
 	- the original secret keys (bob/3DES, job/AES-128, jeb/AES-192,
 	  jed/AES-256) and the 1024-bit RSA key are replaced with the keys
 	  from tests/keys/: the AES keys test-aes128, test-aes192 and
-	  test-aes256 from tests/keys/keys.xml and the 4096-bit RSA key
-	  "TestKeyName-rsa-4096" from tests/keys/rsa/;
+	  test-aes256 (tests/keys/aes/test-aes128.bin,
+	  tests/keys/aes/test-aes192.bin, tests/keys/aes/test-aes256.bin)
+	  and the 4096-bit RSA key "TestKeyName-rsa-4096" from
+	  tests/keys/rsa/;
 	- the two original RSA "encsig" tests
 	  (encsig-hmac-sha256-rsa-1_5.xml and
 	  encsig-hmac-sha256-rsa-oaep-mgf1p.xml) were merged into a single
@@ -65,11 +67,11 @@ verified by checking the signature).
 Keys (all in tests/keys/)
 -------------------------
 
-	keys.xml
-	--------
-	The AES keys test-aes128, test-aes192 and test-aes256 (in
-	xmlsec "KeyName" form) used by the tests that carry the
-	decryption key in a KeyName element.
+	aes/test-aes128.bin, aes/test-aes192.bin and aes/test-aes256.bin
+	-----------------------------------------------------------------
+	The AES keys test-aes128, test-aes192 and test-aes256 used by
+	the tests that identify the encryption or key-wrap key by a
+	KeyName element and pass the key with --aeskey.
 
 	rsa/rsa-4096-key{,-win}.p12 and rsa/rsa-4096-pubkey.crt
 	---------------------------------------------------------

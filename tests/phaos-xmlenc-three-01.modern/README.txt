@@ -21,8 +21,9 @@ The conversions are:
 	- the original 1024-bit RSA key ("my-rsa-key") and the local
 	  symmetric keys ("my-aes128/192/256-key", "my-tripledes-key")
 	  are replaced with the keys from tests/keys/: the AES keys
-	  test-aes128, test-aes192 and test-aes256 from
-	  tests/keys/keys.xml and the 4096-bit RSA key
+	  test-aes128, test-aes192 and test-aes256 (stored in
+	  tests/keys/aes/test-aes128.bin, tests/keys/aes/test-aes192.bin
+	  and tests/keys/aes/test-aes256.bin) and the 4096-bit RSA key
 	  "TestKeyName-rsa-4096" from tests/keys/rsa/;
 	- the tests that already used modern algorithms (AES-CBC data
 	  encryption with AES key wrap) were kept as-is; only the keys

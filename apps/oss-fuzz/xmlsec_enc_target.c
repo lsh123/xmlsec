@@ -36,7 +36,9 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 #ifndef XMLSEC_NO_XMLENC
 /* Named symmetric test keys from tests/merlin-xmlenc-five/keys.xml and
- * tests/keys/keys.xml. Explicit sizes preserve binary AES key material. */
+ * tests/keys/aes/test-aes128.bin, tests/keys/aes/test-aes192.bin and
+ * tests/keys/aes/test-aes256.bin. Explicit sizes preserve binary AES key
+ * material. */
 static const struct {
     const char* name;
     const char* material;

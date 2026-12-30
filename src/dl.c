@@ -792,6 +792,14 @@ xmlSecCryptoDLGetFunctions(void) {
         }                                                                                                                                        \
     } while(0)
 
+#define XMLSEC_REGISTER_DISABLED_TRANSFORM(name)     \
+    do {                                             \
+        if((functions->transform ## name ## GetKlass != NULL) && (xmlSecTransformIdsRegisterDisabled(functions->transform ## name ## GetKlass()) < 0)) {   \
+            xmlSecInternalError("xmlSecTransformIdsRegisterDisabled", xmlSecTransformIdGetName(functions->transform ## name ## GetKlass()));          \
+            return(-1);                                                                                                                          \
+        }                                                                                                                                        \
+    } while(0)
+
 
 /**
  * @brief Registers key data and transforms from a crypto library.

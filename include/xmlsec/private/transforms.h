@@ -15,9 +15,12 @@
 #endif /* XMLSEC_PRIVATE */
 #endif /* XMLSEC_ALLOW_PRIVATE_HEADERS */
 
+#include <libxml/hash.h>
+
 #include <xmlsec/transforms.h>
 
 #include <xmlsec/private/buffer.h>
+#include <xmlsec/private/hashset.h>
 #include <xmlsec/private/nodeset.h>
 #include <xmlsec/private/transforms_ctx.h>
 
@@ -428,7 +431,7 @@ typedef const struct _xmlSecTransformKlass {
          (( id )->objSize >= sizeof(xmlSecTransform)) && \
          (( id )->name != NULL))
 
-XMLSEC_EXPORT xmlSecPtrListPtr  xmlSecTransformIdsGet           (void);
+XMLSEC_EXPORT xmlSecPtrHashSetPtr xmlSecTransformIdsGet         (void);
 XMLSEC_EXPORT int               xmlSecTransformIdsInit          (void);
 XMLSEC_EXPORT void              xmlSecTransformIdsShutdown      (void);
 XMLSEC_EXPORT int               xmlSecTransformIdsRegisterDefault(void);

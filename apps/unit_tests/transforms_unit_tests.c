@@ -1332,22 +1332,9 @@ test_xmlSecTransformUriTypeCheck_empty_and_same_document(void) {
 /******************************************************************************
  * xmlSecTransformInputURIOpen (built-in local files handler)
  *
- * Note: the unit tests do not call xmlSecInit(), so the built-in io callbacks
- * have to be registered before the file uris can be opened.
+ * Note: the built-in io callbacks are registered by the xmlSecInit() call
+ * in the unit tests framework main().
  *****************************************************************************/
-static int g_transformsTestIOInitialized = 0;
-
-static int
-transformsTestIOInit(void) {
-    if(g_transformsTestIOInitialized == 0) {
-        if(xmlSecIOInit() < 0) {
-            return(-1);
-        }
-        g_transformsTestIOInitialized = 1;
-    }
-    return(0);
-}
-
 static int
 transformsTestCreateTempFile(const char* path) {
     FILE* f = NULL;
@@ -1384,8 +1371,7 @@ test_xmlSecTransformInputURIOpen_file_uri(void) {
 
     testStart("xmlSecTransformInputURIOpen: a file uri is opened with the path decoded exactly once");
 
-    if((transformsTestIOInit() < 0) ||
-       (testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
+    if((testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
        (transformsTestCreateTempFile(path) < 0)) {
         testLog("Error: failed to create the temp test file\n");
         testFinishedFailure();
@@ -1439,8 +1425,7 @@ test_xmlSecTransformInputURIOpen_file_uri_with_percent_encoded_null(void) {
     /* the truncated path (everything before "%00") does point at an existing file:
      * without the check the file would be opened for a uri that asks for a different
      * file than the one the application (or its uri policy) selected */
-    if((transformsTestIOInit() < 0) ||
-       (testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
+    if((testMakeTempFileName(path, sizeof(path), ".txt") < 0) ||
        (transformsTestCreateTempFile(path) < 0)) {
         testLog("Error: failed to create the temp test file\n");
         testFinishedFailure();
@@ -1486,12 +1471,6 @@ test_xmlSecTransformInputURIOpen_file_uri_resolving_to_unc_path_fails_to_open(vo
     int ret;
 
     testStart("xmlSecTransformInputURIOpen: a file uri that resolves to a UNC path fails to open");
-
-    if(transformsTestIOInit() < 0) {
-        testLog("Error: failed to initialize the io callbacks\n");
-        testFinishedFailure();
-        return;
-    }
 
     transform = xmlSecTransformCreate(xmlSecTransformInputURIGetKlass());
     if(transform == NULL) {
@@ -2064,7 +2043,7 @@ done:
 /******************************************************************************
  *
  * src/transforms.c: xmlSecTransformIdsFindByHref() uses the hash index
- * built by xmlSecTransformIdsRegister() over the global list
+ * built by xmlSecTransformIdsRegister() over the global set
  *
  *****************************************************************************/
 /* Test-only transform klasses: the indexed lookup only inspects name,
@@ -2101,6 +2080,18 @@ XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformSameHrefKlass,
     xmlSecTransformUsageDigestMethod)
 XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformNoHrefKlass,
     BAD_CAST "test-transform-no-href", NULL,
+    xmlSecTransformUsageDSigTransform)
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformEnabledKlass,
+    BAD_CAST "test-transform-enabled", BAD_CAST "urn:xmlsec:test:transform:enabled",
+    xmlSecTransformUsageDSigTransform)
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformDisabledKlass,
+    BAD_CAST "test-transform-disabled", BAD_CAST "urn:xmlsec:test:transform:disabled",
+    xmlSecTransformUsageDSigTransform)
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformUnregisteredKlass,
+    BAD_CAST "test-transform-unregistered", BAD_CAST "urn:xmlsec:test:transform:unregistered",
+    xmlSecTransformUsageDSigTransform)
+XMLSEC_TEST_TRANSFORM_KLASS(xmlSecTestTransformDuplicateNameKlass,
+    BAD_CAST "test-transform", BAD_CAST "urn:xmlsec:test:transform:dup-name",
     xmlSecTransformUsageDSigTransform)
 
 static int
@@ -2295,14 +2286,8 @@ static void
 test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
     testStart("xmlSecTransformIdsFindByHref: indexed href lookup");
 
-    /* before xmlSecTransformIdsInit() there is no index yet */
-    if(xmlSecTransformIdsFindByHref(xmlSecHrefBase64, xmlSecTransformUsageDSigTransform)
-            != xmlSecTransformIdUnknown) {
-        testLog("Error: a lookup before initialization should return xmlSecTransformIdUnknown\n");
-        testFinishedFailure();
-        return;
-    }
-
+    /* reset state */
+    xmlSecTransformIdsShutdown();
     if(xmlSecTransformIdsInit() < 0) {
         testLog("Error: xmlSecTransformIdsInit failed\n");
         testFinishedFailure();
@@ -2312,6 +2297,7 @@ test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
 #define TEST_TRANSFORM_CHECK(cond, msg) do { \
         if(!(cond)) { \
             xmlSecTransformIdsShutdown(); \
+            (void)xmlSecTransformIdsInit(); \
             testLog("Error: %s\n", msg); \
             testFinishedFailure(); \
             return; \
@@ -2338,14 +2324,25 @@ test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
             xmlSecTransformUsageDSigTransform) == xmlSecTransformIdUnknown,
         "unknown href should not be found");
 
-    /* custom klasses: registering the same klass twice is a no-op, and the
-     * first klass registered for a href keeps the index entry */
+    /* custom klasses: registering the same klass twice is a no-op, while
+     * registering a different klass with the same href fails */
     TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformKlass) == 0,
         "failed to register the custom transform klass");
     TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformKlass) == 0,
         "re-registering the same klass should be a no-op");
-    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformSameHrefKlass) == 0,
-        "failed to register the custom transform klass with the same href");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformSameHrefKlass) < 0,
+        "registering a different klass with the same href should fail");
+    TEST_TRANSFORM_CHECK(xmlSecPtrHashSetContains(xmlSecTransformIdsGet(),
+            (xmlSecPtr)&xmlSecTestTransformSameHrefKlass) == 0,
+        "the rejected duplicate href klass should not be registered");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformDuplicateNameKlass) < 0,
+        "registering a different klass with the same name should fail");
+    TEST_TRANSFORM_CHECK(xmlSecPtrHashSetContains(xmlSecTransformIdsGet(),
+            (xmlSecPtr)&xmlSecTestTransformDuplicateNameKlass) == 0,
+        "the rejected duplicate name klass should not be registered");
+    TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform:dup-name",
+            xmlSecTransformUsageDSigTransform) == xmlSecTransformIdUnknown,
+        "the rejected duplicate name klass should not leave an href index entry");
     TEST_TRANSFORM_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) == 0,
         "failed to register the custom transform klass without an href");
 
@@ -2354,23 +2351,233 @@ test_xmlSecTransformIdsFindByHref_indexed_lookup(void) {
         "custom transform should be found by href");
     TEST_TRANSFORM_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform",
             xmlSecTransformUsageDigestMethod) == xmlSecTransformIdUnknown,
-        "the first klass for a href should keep the entry, so the second one is not found");
-    /* the no-href klass is still in the global list */
-    TEST_TRANSFORM_CHECK(xmlSecTransformIdListFind(xmlSecTransformIdsGet(),
-            (xmlSecTransformId)&xmlSecTestTransformNoHrefKlass) == 1,
-        "no-href klass should be in the global list");
+        "the registered klass for the href does not support the DigestMethod usage");
+    /* the no-href klass is still in the global set */
+    TEST_TRANSFORM_CHECK(xmlSecPtrHashSetContains(xmlSecTransformIdsGet(),
+            (xmlSecPtr)&xmlSecTestTransformNoHrefKlass) == 1,
+        "no-href klass should be in the global set");
 
 #undef TEST_TRANSFORM_CHECK
 
+    /* reset state */
     xmlSecTransformIdsShutdown();
-
-    /* after shutdown the index is gone again */
-    if(xmlSecTransformIdsFindByHref(xmlSecHrefBase64, xmlSecTransformUsageDSigTransform)
-            != xmlSecTransformIdUnknown) {
-        testLog("Error: a lookup after shutdown should return xmlSecTransformIdUnknown\n");
+    if(xmlSecTransformIdsInit() < 0) {
+        testLog("Error: xmlSecTransformIdsInit failed\n");
         testFinishedFailure();
         return;
     }
+
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ *
+ * src/transforms.c: xmlSecTransformIdsRegister() registers the klasses as
+ * globally enabled while xmlSecTransformIdsRegisterDisabled() registers them
+ * as globally disabled; the href and name lookups report the klasses from
+ * both collections and xmlSecTransformIdsIsEnabled() reports the enabled
+ * state (klasses that are not registered at all are reported as disabled)
+ *
+ *****************************************************************************/
+static void
+test_xmlSecTransformIdsRegister_enabled_disabled(void) {
+    xmlSecTransformCtxPtr ctx;
+
+    testStart("xmlSecTransformIdsRegister/RegisterDisabled: enabled state and lookups");
+
+    /* clear state */
+    xmlSecTransformIdsShutdown();
+    if(xmlSecTransformIdsInit() < 0) {
+        testLog("Error: xmlSecTransformIdsInit failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+#define TEST_REGISTERED_CHECK(cond, msg) do { \
+        if(!(cond)) { \
+            xmlSecTransformIdsShutdown(); \
+            (void)xmlSecTransformIdsInit(); \
+            testLog("Error: %s\n", msg); \
+            testFinishedFailure(); \
+            return; \
+        } \
+    } while(0)
+
+    /* the default klasses are registered enabled */
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsFindByHref(xmlSecHrefBase64,
+            xmlSecTransformUsageDSigTransform) == xmlSecTransformBase64Id,
+        "Base64 should be found by href");
+
+    /* the klass registered enabled is found by href and by name and is
+     * globally enabled */
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformEnabledKlass) == 0,
+        "failed to register the enabled transform klass");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform:enabled",
+            xmlSecTransformUsageDSigTransform) == (xmlSecTransformId)&xmlSecTestTransformEnabledKlass,
+        "enabled klass should be found by href");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform:enabled",
+            xmlSecTransformUsageDigestMethod) == xmlSecTransformIdUnknown,
+        "enabled klass should not be found for an unsupported usage");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsFindByName(BAD_CAST "test-transform-enabled",
+            xmlSecTransformUsageDSigTransform) == (xmlSecTransformId)&xmlSecTestTransformEnabledKlass,
+        "enabled klass should be found by name");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsIsEnabled((xmlSecTransformId)&xmlSecTestTransformEnabledKlass) == 1,
+        "enabled klass should be reported as enabled");
+
+    /* the klass registered disabled is in the "all" collection: the href and
+     * name lookups report it, but it is not globally enabled */
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsRegisterDisabled((xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 0,
+        "failed to register the disabled transform klass");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsFindByHref(BAD_CAST "urn:xmlsec:test:transform:disabled",
+            xmlSecTransformUsageDSigTransform) == (xmlSecTransformId)&xmlSecTestTransformDisabledKlass,
+        "disabled klass should be found by href in the all-registered collection");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsFindByName(BAD_CAST "test-transform-disabled",
+            xmlSecTransformUsageDSigTransform) == (xmlSecTransformId)&xmlSecTestTransformDisabledKlass,
+        "disabled klass should be found by name in the all-registered collection");
+    TEST_REGISTERED_CHECK(xmlSecPtrHashSetContains(xmlSecTransformIdsGet(),
+            (xmlSecPtr)&xmlSecTestTransformDisabledKlass) == 1,
+        "disabled klass should be in the global set");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsIsEnabled((xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 0,
+        "disabled klass should not be reported as enabled");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsIsEnabled((xmlSecTransformId)&xmlSecTestTransformUnregisteredKlass) == 0,
+        "unregistered klass should be reported as disabled");
+
+    /* the ctx-level check defers to the global enabled collection while the
+     * local set is empty; a non-empty local set wins and an explicitly
+     * enabled klass overrides the global default */
+    ctx = transformsTestCreateCtx();
+    if(ctx == NULL) {
+        xmlSecTransformIdsShutdown();
+        (void)xmlSecTransformIdsInit();
+        testFinishedFailure();
+        return;
+    }
+
+#define TEST_CTX_CHECK(cond, msg) do { \
+        if(!(cond)) { \
+            transformsTestCleanup(NULL, ctx); \
+            xmlSecTransformIdsShutdown(); \
+            (void)xmlSecTransformIdsInit(); \
+            testLog("Error: %s\n", msg); \
+            testFinishedFailure(); \
+            return; \
+        } \
+    } while(0)
+
+    TEST_CTX_CHECK(xmlSecTransformCtxIsTransformEnabled(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformEnabledKlass) == 1,
+        "an empty local set should defer to the global enabled collection (enabled klass)");
+    TEST_CTX_CHECK(xmlSecTransformCtxIsTransformEnabled(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 0,
+        "an empty local set should defer to the global enabled collection (disabled klass)");
+    TEST_CTX_CHECK(xmlSecTransformCtxEnabledTransformsAdd(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformEnabledKlass) == 0,
+        "failed to enable a transform in the local set");
+    TEST_CTX_CHECK(xmlSecTransformCtxIsTransformEnabled(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformEnabledKlass) == 1,
+        "the explicitly enabled klass should be accepted");
+    TEST_CTX_CHECK(xmlSecTransformCtxIsTransformEnabled(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 0,
+        "a klass missing from a non-empty local set should not be accepted");
+    TEST_CTX_CHECK(xmlSecTransformCtxEnabledTransformsAdd(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 0,
+        "failed to enable the disabled klass in the local set");
+    TEST_CTX_CHECK(xmlSecTransformCtxIsTransformEnabled(ctx,
+            (xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 1,
+        "an explicitly enabled globally disabled klass should be accepted");
+
+#undef TEST_CTX_CHECK
+
+    transformsTestCleanup(NULL, ctx);
+
+    /* re-registering the same klass is a no-op */
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsRegister((xmlSecTransformId)&xmlSecTestTransformEnabledKlass) == 0,
+        "re-registering the same enabled klass should be a no-op");
+    TEST_REGISTERED_CHECK(xmlSecTransformIdsRegisterDisabled((xmlSecTransformId)&xmlSecTestTransformDisabledKlass) == 0,
+        "re-registering the same disabled klass should be a no-op");
+
+#undef TEST_REGISTERED_CHECK
+
+    /* clear state */
+    xmlSecTransformIdsShutdown();
+    if(xmlSecTransformIdsInit() < 0) {
+        testLog("Error: xmlSecTransformIdsInit failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    testFinishedSuccess();
+}
+
+/******************************************************************************
+ *
+ * src/transforms.c: xmlSecTransformIdsGetRegistered() sorts the results
+ *
+ *****************************************************************************/
+static void
+test_xmlSecTransformIdsGetRegistered_sorted(void) {
+    xmlSecTransformId* ids;
+    xmlSecTransformId* cur;
+    const xmlChar* prevName;
+
+    testStart("xmlSecTransformIdsGetRegistered: sorted by name");
+
+    /* reset state */
+    xmlSecTransformIdsShutdown();
+    if(xmlSecTransformIdsInit() < 0) {
+        testLog("Error: xmlSecTransformIdsInit failed\n");
+        testFinishedFailure();
+        return;
+    }
+
+    ids = xmlSecTransformIdsGetRegistered();
+    if(ids == NULL) {
+        xmlSecTransformIdsShutdown();
+        (void)xmlSecTransformIdsInit();
+        testLog("Error: xmlSecTransformIdsGetRegistered failed\n");
+        testFinishedFailure();
+        return;
+    }
+    if(ids[0] == NULL) {
+        xmlFree(ids);
+        xmlSecTransformIdsShutdown();
+        (void)xmlSecTransformIdsInit();
+        testLog("Error: the registered array should not be empty after initialization\n");
+        testFinishedFailure();
+        return;
+    }
+
+    prevName = NULL;
+    for(cur = ids; *cur != NULL; ++cur) {
+        if(xmlSecTransformIdGetName(*cur) == NULL) {
+            xmlFree(ids);
+            xmlSecTransformIdsShutdown();
+            (void)xmlSecTransformIdsInit();
+            testLog("Error: a registered klass should have a name\n");
+            testFinishedFailure();
+            return;
+        }
+        if((prevName != NULL) && (xmlStrcmp(prevName, xmlSecTransformIdGetName(*cur)) > 0)) {
+            xmlFree(ids);
+            xmlSecTransformIdsShutdown();
+            (void)xmlSecTransformIdsInit();
+            testLog("Error: the registered klasses should be sorted by name\n");
+            testFinishedFailure();
+            return;
+        }
+        prevName = xmlSecTransformIdGetName(*cur);
+    }
+
+    xmlFree(ids);
+
+    /* reset state */
+    xmlSecTransformIdsShutdown();
+    if(xmlSecTransformIdsInit() < 0) {
+        testLog("Error: xmlSecTransformIdsInit failed\n");
+        testFinishedFailure();
+        return;
+    }
+
     testFinishedSuccess();
 }
 
@@ -2385,7 +2592,7 @@ test_xmlSecTransformCtxEnabledTransforms_helpers(void) {
     xmlSecTransformCtxPtr ctx;
     xmlSecTransformCtxPtr copy;
 
-    testStart("xmlSecTransformCtxEnabledTransformsAdd/Contains: hash set enabled transforms");
+    testStart("xmlSecTransformCtxEnabledTransformsAdd/Contains: enabled transforms");
 
     ctx = transformsTestCreateCtx();
     if(ctx == NULL) {
@@ -2686,6 +2893,17 @@ test_transforms(void) {
     int success = 1;
 
     testGroupStart("xmlSecTransformCtxSetUri");
+
+    /* ensure the default transform klasses are registered: the SetUri
+     * processing relies on the registered (and enabled) XPointer transform;
+     * clear the registry first so that the setup does not depend on the
+     * state the previous tests left it in */
+    xmlSecTransformIdsShutdown();
+    (void)xmlSecTransformIdsInit();
+
+    if(xmlSecTransformIdsRegisterDefault() < 0) {
+        testLog("Error: failed to register the default transform klasses\n");
+    }
     test_xmlSecTransformCtxSetUri_empty_uri();
     test_xmlSecTransformCtxSetUri_null_uri();
     test_xmlSecTransformCtxSetUri_plain_uri();
@@ -2703,6 +2921,12 @@ test_transforms(void) {
     test_xmlSecTransformCtxSetUri_visa3d_hack_bare_fragment();
     test_xmlSecTransformCtxSetUri_visa3d_hack_uri_with_fragment();
     test_xmlSecTransformCtxSetUri_visa3d_hack_transform_disabled();
+
+    /* tear the registry down so that the later tests can (re)initialize it
+     * on their own */
+    xmlSecTransformIdsShutdown();
+    (void)xmlSecTransformIdsInit();
+
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformUriTypeCheck");
@@ -2761,6 +2985,14 @@ test_transforms(void) {
 
     testGroupStart("xmlSecTransformIdsFindByHref");
     test_xmlSecTransformIdsFindByHref_indexed_lookup();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformIdsRegister/RegisterDisabled");
+    test_xmlSecTransformIdsRegister_enabled_disabled();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecTransformIdsGetRegistered");
+    test_xmlSecTransformIdsGetRegistered_sorted();
     if(testGroupFinished() != 1) { success = 0; }
 
     testGroupStart("xmlSecTransformRelationshipSourceIds");

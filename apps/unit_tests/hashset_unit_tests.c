@@ -33,6 +33,7 @@ static void test_ptr_hash_set_invalid_alloc_mode(void);
 static void test_ptr_hash_set_destroy_then_create_again(void);
 static void test_ptr_hash_set_is_empty(void);
 static void test_ptr_hash_set_duplicate(void);
+static void test_ptr_hash_set_append(void);
 static void test_ptr_hash_set_custom_callbacks(void);
 static void test_ptr_hash_set_callbacks_saved(void);
 
@@ -749,6 +750,127 @@ test_ptr_hash_set_duplicate(void) {
 }
 
 static void
+test_ptr_hash_set_append(void) {
+    xmlSecPtrHashSetPtr dst = NULL;
+    xmlSecPtrHashSetPtr src = NULL;
+    xmlSecPtrHashSetPtr customDst = NULL;
+    xmlSecPtrHashSetPtr customSrc = NULL;
+    int values[5] = { 0, 1, 2, 3, 4 };
+    int otherZero = 0;
+    int ii;
+    int ok = 0;
+
+    testStart("xmlSecPtrHashSetAppend");
+
+    dst = xmlSecPtrHashSetCreate();
+    src = xmlSecPtrHashSetCreate();
+    if((dst == NULL) || (src == NULL)) {
+        testLog("Error: xmlSecPtrHashSetCreate failed\n");
+        goto done;
+    }
+    if((xmlSecPtrHashSetAppend(NULL, src) >= 0) ||
+       (xmlSecPtrHashSetAppend(dst, NULL) >= 0) ||
+       (xmlSecPtrHashSetAppend(NULL, NULL) >= 0)) {
+        testLog("Error: appending with NULL sets should fail\n");
+        goto done;
+    }
+    /* appending an empty source set is a no-op */
+    if((xmlSecPtrHashSetAppend(dst, src) < 0) || (xmlSecPtrHashSetGetSize(dst) != 0)) {
+        testLog("Error: appending an empty source set failed\n");
+        goto done;
+    }
+
+    /* dst = {values[0], values[1]}, src = {values[1], values[2], values[3]} */
+    for(ii = 0; ii < 2; ++ii) {
+        if(xmlSecPtrHashSetAdd(dst, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: failed to populate the destination set\n");
+            goto done;
+        }
+    }
+    for(ii = 1; ii < 4; ++ii) {
+        if(xmlSecPtrHashSetAdd(src, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: failed to populate the source set\n");
+            goto done;
+        }
+    }
+    if(xmlSecPtrHashSetSetAllocMode(dst, xmlSecAllocModeDouble) < 0) {
+        testLog("Error: failed to set the destination allocation mode\n");
+        goto done;
+    }
+    if(xmlSecPtrHashSetAppend(dst, src) < 0) {
+        testLog("Error: xmlSecPtrHashSetAppend failed\n");
+        goto done;
+    }
+    if((xmlSecPtrHashSetGetSize(dst) != 4) || (xmlSecPtrHashSetGetSize(src) != 3)) {
+        testLog("Error: unexpected set sizes after append: dst=" XMLSEC_SIZE_FMT " src=" XMLSEC_SIZE_FMT "\n",
+            xmlSecPtrHashSetGetSize(dst), xmlSecPtrHashSetGetSize(src));
+        goto done;
+    }
+    for(ii = 0; ii < 4; ++ii) {
+        if(xmlSecPtrHashSetContains(dst, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: appended pointer %d is missing from the destination set\n", ii);
+            goto done;
+        }
+    }
+    if(xmlSecPtrHashSetContains(dst, (xmlSecPtr)&values[4]) != 0) {
+        testLog("Error: append added a pointer that is not in the source set\n");
+        goto done;
+    }
+    if((xmlSecPtrHashSetGetAllocMode(dst) != xmlSecAllocModeDouble) ||
+       (xmlSecPtrHashSetGetSize(src) != 3)) {
+        testLog("Error: append did not preserve the destination allocation mode or modified the source\n");
+        goto done;
+    }
+    for(ii = 1; ii < 4; ++ii) {
+        if(xmlSecPtrHashSetContains(src, (xmlSecPtr)&values[ii]) != 1) {
+            testLog("Error: append modified the source set\n");
+            goto done;
+        }
+    }
+    if(xmlSecPtrHashSetContains(src, (xmlSecPtr)&values[0]) != 0) {
+        testLog("Error: append added a destination pointer to the source set\n");
+        goto done;
+    }
+    /* appending a set to itself is a no-op */
+    if((xmlSecPtrHashSetAppend(dst, dst) < 0) || (xmlSecPtrHashSetGetSize(dst) != 4)) {
+        testLog("Error: appending a set to itself should be a no-op\n");
+        goto done;
+    }
+
+    /* membership uses the destination callbacks: equal values from distinct
+     * pointers are skipped when the destination compares by value */
+    customDst = xmlSecPtrHashSetCreateEx(test_ptr_hash_set_value_hash,
+        test_ptr_hash_set_value_equal, XMLSEC_PTR_HASH_SET_FLAGS_DEFAULT);
+    customSrc = xmlSecPtrHashSetCreate();
+    if((customDst == NULL) || (customSrc == NULL)) {
+        testLog("Error: failed to create sets for the custom callbacks append test\n");
+        goto done;
+    }
+    if((xmlSecPtrHashSetAdd(customDst, (xmlSecPtr)&values[0]) != 1) ||
+       (xmlSecPtrHashSetAdd(customSrc, (xmlSecPtr)&otherZero) != 1)) {
+        testLog("Error: failed to populate sets for the custom callbacks append test\n");
+        goto done;
+    }
+    if((xmlSecPtrHashSetAppend(customDst, customSrc) < 0) ||
+       (xmlSecPtrHashSetGetSize(customDst) != 1)) {
+        testLog("Error: append did not use the destination equality callback\n");
+        goto done;
+    }
+
+    ok = 1;
+done:
+    xmlSecPtrHashSetDestroy(customDst);
+    xmlSecPtrHashSetDestroy(customSrc);
+    xmlSecPtrHashSetDestroy(dst);
+    xmlSecPtrHashSetDestroy(src);
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
+static void
 test_ptr_hash_set_custom_callbacks(void) {
     xmlSecPtrHashSetPtr set = NULL;
     int values[16];
@@ -1203,6 +1325,7 @@ test_hashset(void) {
     test_ptr_hash_set_destroy_then_create_again();
     test_ptr_hash_set_is_empty();
     test_ptr_hash_set_duplicate();
+    test_ptr_hash_set_append();
     test_ptr_hash_set_custom_callbacks();
     test_ptr_hash_set_callbacks_saved();
 

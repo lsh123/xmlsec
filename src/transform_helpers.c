@@ -792,7 +792,11 @@ xmlSecTransformKAMRead(xmlSecTransformKAMPtr params, xmlNodePtr node, xmlSecTran
         return(-1);
     }
 
-    /* append MemBuf transform after kdf transform to collect results */
+    /* Append the engine-internal xmlSecTransformMemBufId after the KDF transform
+     * to collect results; created through xmlSecTransformCreate(), which
+     * bypasses the xmlSecTransformCtxIsTransformEnabled() /
+     * xmlSecTransformIdsIsEnabled() checks (unlike xmlSecTransformNodeRead()
+     * for the document-driven transforms) */
     params->memBufTransform = xmlSecTransformCreate(xmlSecTransformMemBufId);
     if(params->memBufTransform == NULL) {
         xmlSecInternalError("xmlSecTransformCreate(MemBufId)", xmlSecNodeGetName(node));

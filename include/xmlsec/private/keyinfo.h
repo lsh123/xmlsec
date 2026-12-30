@@ -20,6 +20,7 @@
 #endif /* XMLSEC_NO_X509 */
 
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/private/hashset.h>
 #include <xmlsec/private/keydata.h>
 #include <xmlsec/private/keys.h>
 #include <xmlsec/private/transforms_ctx.h>
@@ -42,7 +43,7 @@ typedef struct _xmlSecKeyInfoCtx {
     unsigned int                        flags;  /**< the bit mask for flags that control processing. */
     xmlSecKeysMngrPtr                   keysMngr;  /**< the pointer to current keys manager. */
     xmlSecKeyInfoMode                   mode;  /**< do we read or write <dsig:KeyInfo /> element. */
-    xmlSecEnabledKeyDataPtr             enabledKeyData;  /**< the enabled #xmlSecKeyDataId klasses with their href and node lookup indexes; NULL until created on demand by the first addition (if NULL or empty then all data ids are enabled). */
+    xmlSecPtrHashSetPtr                 enabledKeyData;  /**< the local set of enabled #xmlSecKeyDataId klasses (keyed by the klass pointer); NULL until created on demand by the first addition. If NULL or empty then the global enabled collection is used. The lookup is always performed against globally registered klasses, so all klasses in this set must be registered with #xmlSecKeyDataIdsRegister() or #xmlSecKeyDataIdsRegisterDisabled(). */
     int                                 base64LineSize;  /**< the maximum column size for base64 encoding. */
     xmlSecSize                          maxKeyInfoChildren;  /**< the max number of child elements of the <dsig:KeyInfo /> element processed when reading; the remaining child elements are ignored and the #XMLSEC_ERRORS_R_MAX_KEYINFO_CHILDREN error is reported when the limit is reached; the default value is 10; 0 disables the limit. */
 
@@ -58,6 +59,7 @@ typedef struct _xmlSecKeyInfoCtx {
     /* EncryptedKey, DerivedKey or AgreementMethod */
     xmlSecEncCtxPtr                     encCtx;  /**< the encryption context for <enc:EncryptedKey />, <enc11:DerivedKey /> or <enc:AgreementMethod /> element processing. */
     unsigned int                        encCtxTransformCtxFlags;  /**< the flags to apply to #encCtx's transform context when the (lazily created) encryption context is set up by xmlSecKeyInfoCtxCreateEncCtx(); 0 by default. */
+    xmlSecPtrHashSetPtr                 encCtxEnabledTransforms;  /**< the local set of explicitly enabled transforms for #encCtx's transform context (used for &lt;enc:EncryptionMethod&gt;, &lt;enc:AgreementMethod&gt; and &lt;enc11:KeyDerivationMethod&gt; transforms inside &lt;dsig:KeyInfo/&gt;); NULL until created on demand by xmlSecKeyInfoCtxAddEncCtxEnabledTransform(). If NULL or empty then the global enabled transforms collection is used. */
     int                                 maxEncryptedKeyLevel;  /**< the max recursion level when processing &lt;enc:EncryptedKey/&gt;, &lt;enc11:DerivedKey/&gt; or &lt;enc:AgreementMethod/&gt; elements; default level is 1 (see also #curEncryptedKeyLevel). */
 #endif /* XMLSEC_NO_XMLENC */
 
@@ -93,7 +95,6 @@ XMLSEC_EXPORT int                       xmlSecKeyInfoNodeWrite          (xmlNode
                                                                          xmlSecKeyPtr key,
                                                                          xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxCreateEncCtx    (xmlSecKeyInfoCtxPtr keyInfoCtx);
-
 
 /******************************************************************************
  *

@@ -359,6 +359,46 @@ xmlSecPtrHashSetDuplicate(xmlSecPtrHashSetPtr set) {
 }
 
 /**
+ * @brief Appends pointers from one hash set to another.
+ * @details Adds all pointers stored in @p src to @p dst using
+ * #xmlSecPtrHashSetAdd(); duplicates (as defined by the @p dst equality
+ * callback) are skipped. The pointers are shared, not copied or duplicated.
+ * Appending a set to itself is a no-op. If @p dst and @p src use different
+ * hash or equality callbacks then @p dst callbacks determine the membership
+ * of the appended pointers.
+ * @param dst the pointer to the destination hash set.
+ * @param src the pointer to the source hash set.
+ * @return 0 on success or a negative value if an error occurs. On error
+ * @p dst may contain some of the pointers appended before the error.
+ */
+int
+xmlSecPtrHashSetAppend(xmlSecPtrHashSetPtr dst, xmlSecPtrHashSetPtr src) {
+    xmlSecSize ii;
+    int ret;
+
+    xmlSecAssert2(dst != NULL, -1);
+    xmlSecAssert2(dst->hashFunc != NULL, -1);
+    xmlSecAssert2(dst->equalFunc != NULL, -1);
+    xmlSecAssert2(src != NULL, -1);
+
+    if(dst == src) {
+        return(0);
+    }
+
+    for(ii = 0; ii < src->size; ++ii) {
+        if(src->data[ii] == NULL) {
+            continue;
+        }
+        ret = xmlSecPtrHashSetAdd(dst, src->data[ii]);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
+            return(-1);
+        }
+    }
+    return(0);
+}
+
+/**
  * @brief Adds @p ptr to the hash set.
  * @details Adds @p ptr to @p set if it is not already present. The hash set
  * does not take ownership of @p ptr.

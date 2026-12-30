@@ -746,9 +746,9 @@ xmlSecDSigCtxEnabledReferenceTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTrans
         }
     }
 
-    ret = xmlSecPtrHashSetAdd(dsigCtx->enabledReferenceTransforms, (void*)transformId);
+    ret = xmlSecPtrHashSetAdd(dsigCtx->enabledReferenceTransforms, (xmlSecPtr)transformId);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrHashSetAdd", NULL);
+        xmlSecInternalError("xmlSecPtrHashSetAdd", xmlSecTransformIdGetName(transformId));
         return(-1);
     }
     return(0);
@@ -759,9 +759,9 @@ xmlSecDSigCtxEnabledReferenceTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTrans
  * @details Adds @p transformId to the signature-level enabled transforms set of
  * @p dsigCtx (the local enabled transforms set of its transform context, see
  * #xmlSecDSigCtxGetTransformCtx). Adding the same transform twice is a no-op.
- * These transforms also apply to &lt;dsig:Reference/&gt; processing unless a
- * per-reference enabled transforms set is configured (see
- * #xmlSecDSigCtxEnabledReferenceTransformsAdd()).
+ * These transforms apply to &lt;dsig:SignedInfo/&gt; processing only; use
+ * #xmlSecDSigCtxEnabledReferenceTransformsAdd() to restrict &lt;dsig:Reference/&gt;
+ * transforms.
  * Must be called before #xmlSecDSigCtxSign or #xmlSecDSigCtxVerify.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param transformId the transform klass.
@@ -787,8 +787,8 @@ xmlSecDSigCtxEnabledSignatureTransformsAdd(xmlSecDSigCtxPtr dsigCtx, xmlSecTrans
  * #xmlSecDSigCtxGetTransformCtx): it does not check the per-reference
  * enabled transforms set (see
  * #xmlSecDSigCtxEnabledReferenceTransformsContains()) and does not apply
- * the default rule that an empty set enables all transforms during
- * processing.
+ * the default rule that an empty set defers to the global enabled collection
+ * during processing.
  * @param dsigCtx the pointer to &lt;dsig:Signature/&gt; processing context.
  * @param transformId the transform klass to check.
  * @return 1 if the transform is present, 0 if it is not present, or a
@@ -883,8 +883,8 @@ xmlSecDSigCtxEnabledReferenceTransformsContains(xmlSecDSigCtxPtr dsigCtx, xmlSec
  * @p dsigCtx (see #xmlSecDSigCtxEnabledReferenceTransformsAdd()); after this
  * call no per-reference transforms are explicitly enabled (see
  * #xmlSecDSigCtxEnabledReferenceTransformsContains()). Reference processing
- * then falls back to the signature-level enabled transforms, if any (see
- * #xmlSecDSigCtxEnabledSignatureTransformsAdd()). The set itself is kept
+ * then falls back to the default enabled transforms (signature-level enabled
+ * transforms do not apply to &lt;dsig:Reference/&gt;). The set itself is kept
  * (only its contents are cleared), and the transform klasses are static
  * objects and are not destroyed (the set does not own them). Must be
  * called before #xmlSecDSigCtxSign or
@@ -907,7 +907,7 @@ xmlSecDSigCtxEnabledReferenceTransformsClear(xmlSecDSigCtxPtr dsigCtx) {
  * explicitly added with #xmlSecDSigCtxEnabledReferenceTransformsAdd() in
  * unspecified order; an empty array (only the NULL terminator) is returned
  * when no per-reference transforms were explicitly enabled (an empty array
- * does not mean all transforms are allowed). Only the local per-reference set
+ * means there is no per-reference restriction). Only the local per-reference set
  * is returned: signature-level enabled transforms (see
  * #xmlSecDSigCtxEnabledSignatureTransformsAdd()) are not included. The
  * transform klasses are static objects and must not be freed; the caller is
@@ -1324,9 +1324,15 @@ xmlSecDSigCtxProcessSignatureNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node) {
     if(dsigCtx->operation == xmlSecTransformOperationSign) {
         xmlSecTransformPtr base64Encode;
 
-        /* we need to add base64 encode transform */
-        base64Encode = xmlSecTransformCtxCreateAndAppend(&(dsigCtx->transformCtx),
-                                                         xmlSecTransformBase64Id);
+        /* we need to add base64 encode transform; the engine-internal
+         * xmlSecTransformBase64Id is created through
+         * xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for document transforms) */
+        base64Encode = xmlSecTransformCtxCreateAndAppend(
+            &(dsigCtx->transformCtx),
+            xmlSecTransformBase64Id
+        );
         if(base64Encode == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", NULL);
             return(-1);
@@ -1427,9 +1433,14 @@ xmlSecDSigCtxProcessSignedInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node, xm
     } else if(dsigCtx->defC14NMethodId != xmlSecTransformIdUnknown) {
         /* the dsig spec does require the CanonicalizationMethod node
          * to be present but in some cases the application might decide to
-         * minimize traffic */
-        dsigCtx->c14nMethod = xmlSecTransformCtxCreateAndAppend(&(dsigCtx->transformCtx),
-                                                              dsigCtx->defC14NMethodId);
+         * minimize traffic; the application-supplied default is created
+         * through xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for a document node) */
+        dsigCtx->c14nMethod = xmlSecTransformCtxCreateAndAppend(
+            &(dsigCtx->transformCtx),
+            dsigCtx->defC14NMethodId
+        );
         if(dsigCtx->c14nMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", NULL);
             return(-1);
@@ -1445,8 +1456,14 @@ xmlSecDSigCtxProcessSignedInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node, xm
     /* insert membuf if requested */
     if((dsigCtx->flags & XMLSEC_DSIG_FLAGS_STORE_SIGNATURE) != 0) {
         xmlSecAssert2(dsigCtx->preSignMemBufMethod == NULL, -1);
-        dsigCtx->preSignMemBufMethod = xmlSecTransformCtxCreateAndAppend(&(dsigCtx->transformCtx),
-                                                xmlSecTransformMemBufId);
+        /* the engine-internal xmlSecTransformMemBufId is created through
+         * xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks */
+        dsigCtx->preSignMemBufMethod = xmlSecTransformCtxCreateAndAppend(
+            &(dsigCtx->transformCtx),
+            xmlSecTransformMemBufId
+        );
         if(dsigCtx->preSignMemBufMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend",
                                 xmlSecTransformIdGetName(xmlSecTransformMemBufId));
@@ -1469,8 +1486,14 @@ xmlSecDSigCtxProcessSignedInfoNode(xmlSecDSigCtxPtr dsigCtx, xmlNodePtr node, xm
     } else if(dsigCtx->defSignMethodId != xmlSecTransformIdUnknown) {
         /* the dsig spec does require the SignatureMethod node
          * to be present but in some cases the application might decide to
-         * minimize traffic */
-        dsigCtx->signMethod = xmlSecTransformCtxCreateAndAppend(&(dsigCtx->transformCtx), dsigCtx->defSignMethodId);
+         * minimize traffic; the application-supplied default is created
+         * through xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for a document node) */
+        dsigCtx->signMethod = xmlSecTransformCtxCreateAndAppend(
+            &(dsigCtx->transformCtx),
+            dsigCtx->defSignMethodId
+        );
         if(dsigCtx->signMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", NULL);
             return(-1);
@@ -2096,18 +2119,27 @@ xmlSecDSigReferenceCtxInitialize(
         return(-1);
     }
 
-    /* re-apply the per-reference settings: replace the enabled transforms
-     * copied from the signature context with the per-reference ones */
+    /* re-apply the per-reference settings: signature-level enabled transforms
+     * apply to <dsig:SignedInfo/> only, so discard the inherited set and use
+     * the per-reference one when configured */
     if(dsigRefCtx->transformCtx.enabledTransforms != NULL) {
-        xmlSecPtrHashSetDestroy(dsigRefCtx->transformCtx.enabledTransforms);
-        dsigRefCtx->transformCtx.enabledTransforms = NULL;
+        xmlSecPtrHashSetClear(dsigRefCtx->transformCtx.enabledTransforms);
     }
     if(dsigCtx->enabledReferenceTransforms != NULL) {
-        dsigRefCtx->transformCtx.enabledTransforms =
-            xmlSecPtrHashSetDuplicate(dsigCtx->enabledReferenceTransforms);
         if(dsigRefCtx->transformCtx.enabledTransforms == NULL) {
-            xmlSecInternalError("xmlSecPtrHashSetDuplicate(enabledReferenceTransforms)", NULL);
-            return(-1);
+            dsigRefCtx->transformCtx.enabledTransforms =
+                xmlSecPtrHashSetDuplicate(dsigCtx->enabledReferenceTransforms);
+            if(dsigRefCtx->transformCtx.enabledTransforms == NULL) {
+                xmlSecInternalError("xmlSecPtrHashSetDuplicate(enabledReferenceTransforms)", NULL);
+                return(-1);
+            }
+        } else {
+            ret = xmlSecPtrHashSetAppend(dsigRefCtx->transformCtx.enabledTransforms,
+                dsigCtx->enabledReferenceTransforms);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecPtrHashSetAppend(enabledReferenceTransforms)", NULL);
+                return(-1);
+            }
         }
     }
     dsigRefCtx->transformCtx.preExecCallback = dsigCtx->referencePreExecuteCallback;
@@ -2406,7 +2438,11 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
        ((dsigRefCtx->origin == xmlSecDSigReferenceOriginManifest) &&
         ((dsigRefCtx->dsigCtx->flags & XMLSEC_DSIG_FLAGS_STORE_MANIFEST_REFERENCES) != 0))) {
 
-        /* preDigestMemBufMethod is known to be NULL: checked at the function entry */
+        /* preDigestMemBufMethod is known to be NULL: checked at the function entry;
+         * the engine-internal xmlSecTransformMemBufId is created through
+         * xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks */
         dsigRefCtx->preDigestMemBufMethod = xmlSecTransformCtxCreateAndAppend(
             transformCtx,
             xmlSecTransformMemBufId
@@ -2430,8 +2466,14 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
     } else if(dsigRefCtx->dsigCtx->defDigestMethodId != xmlSecTransformIdUnknown) {
         /* the dsig spec does require the DigestMethod node
          * to be present but in some cases the application might decide to
-         * minimize traffic */
-        dsigRefCtx->digestMethod = xmlSecTransformCtxCreateAndAppend(&(dsigRefCtx->transformCtx), dsigRefCtx->dsigCtx->defDigestMethodId);
+         * minimize traffic; the application-supplied default is created
+         * through xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for a document node) */
+        dsigRefCtx->digestMethod = xmlSecTransformCtxCreateAndAppend(
+            &(dsigRefCtx->transformCtx),
+            dsigRefCtx->dsigCtx->defDigestMethodId
+        );
         if(dsigRefCtx->digestMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", NULL);
             return(-1);
@@ -2464,8 +2506,15 @@ xmlSecDSigReferenceCtxProcessNode(xmlSecDSigReferenceCtxPtr dsigRefCtx, xmlNodeP
     if(dsigRefCtx->dsigCtx->operation == xmlSecTransformOperationSign) {
         xmlSecTransformPtr base64Encode;
 
-        /* we need to add base64 encode transform */
-        base64Encode = xmlSecTransformCtxCreateAndAppend(transformCtx, xmlSecTransformBase64Id);
+        /* we need to add base64 encode transform; the engine-internal
+         * xmlSecTransformBase64Id is created through
+         * xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for document transforms) */
+        base64Encode = xmlSecTransformCtxCreateAndAppend(
+            transformCtx,
+            xmlSecTransformBase64Id
+        );
         if(base64Encode == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", NULL);
             return(-1);

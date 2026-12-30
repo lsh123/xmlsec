@@ -105,42 +105,124 @@ xmlSecTransformIdGetHref(xmlSecTransformId klass) {
  * Global xmlSecTransformIds list functions
  *
  *****************************************************************************/
-/* This list holds raw pointers to transform klass structs owned by xmlsec
- * itself and by dynamically loaded crypto backends. When a backend module is
- * unloaded these pointers become dangling. */
-static xmlSecPtrList xmlSecAllTransformIds;
+/* These indexed collections hold raw pointers to transform klass structs owned by
+ * xmlsec itself and by dynamically loaded crypto backends. When a backend
+ * module is unloaded these pointers become dangling: there is no unregister
+ * API that could purge a backend's klasses, so xmlSecCryptoDLUnloadLibrary()
+ * cannot clean up after itself and any later transform lookup (by href or by
+ * name) would dereference unmapped memory. A backend that has registered
+ * klasses must therefore not be unloaded. The klass set remains the
+ * authoritative collection of the registered klasses; the href and name hash
+ * indexes inside it only speed up the lookups and must be kept in sync with
+ * it (see the notes for the xmlSecIndexedTransformIds functions).
+ *
+ * xmlSecAllTransformIds is the "all" collection holding every registered
+ * klass (enabled and disabled); xmlSecEnabledTransformIds is a subset holding
+ * the klasses that are enabled by default during the processing of untrusted
+ * documents (see #xmlSecTransformIdsRegister() and
+ * #xmlSecTransformIdsRegisterDisabled()). The lookups are served by the "all"
+ * collection; the enabled state is checked separately via
+ * #xmlSecTransformIdsIsEnabled().
+ *
+ * The collections below (and the hash indexes built from them) are plain
+ * mutable state that is read and written without any synchronization, so
+ * xmlSecTransformIdsRegister(), xmlSecTransformIdsRegisterDisabled(),
+ * xmlSecTransformIdsGet(), xmlSecTransformIdsFindByHref(),
+ * xmlSecTransformIdsFindByName() and xmlSecTransformIdsIsEnabled() are NOT
+ * thread-safe: adding an item grows the set (realloc) and a concurrent reader
+ * may walk a freed array or see an inconsistent item count. Registration is
+ * not confined to xmlSecInit(): crypto backend loading
+ * (xmlSecCryptoDLLoadLibrary()) registers klasses at run time. Applications
+ * must serialize these calls and complete all registrations before starting
+ * threads that use transforms. */
+
+/**
+ * @brief The registered transform klasses set with href and name lookup indexes.
+ * @details Combines the set of registered #xmlSecTransformId klasses (keyed by
+ * the klass pointer) with two xmlHashTable indexes into the same klasses:
+ * one by href and one by the klass name. The set is
+ * authoritative; the indexes only speed up lookups and must be kept in
+ * sync with it, so entries should be added through the
+ * xmlSecIndexedTransformIdsAdd() function below instead of touching the
+ * set directly.
+ */
+typedef struct _xmlSecIndexedTransformIds {
+    xmlSecPtrHashSet       set;  /**< the registered transform klasses, keyed by the klass pointer. */
+    xmlHashTablePtr        byHref;  /**< klasses indexed by href; NULL until initialized. */
+    xmlHashTablePtr        byName;  /**< klasses indexed by name; NULL until initialized. */
+} xmlSecIndexedTransformIds;
+typedef struct _xmlSecIndexedTransformIds    *xmlSecIndexedTransformIdsPtr;
+
+static xmlSecIndexedTransformIds xmlSecAllTransformIds;
+static xmlSecIndexedTransformIds xmlSecEnabledTransformIds;
 
 #ifndef XMLSEC_TRANSFORM_IDS_HASH_SIZE
 #define XMLSEC_TRANSFORM_IDS_HASH_SIZE 32
 #endif /* XMLSEC_TRANSFORM_IDS_HASH_SIZE */
 
-/* Lookup index into xmlSecAllTransformIds (see the note above): the list
- * remains the authoritative collection of the registered klasses, the hash
- * only maps a href to the klass in the list, so its payloads are borrowed
- * pointers owned by the klasses themselves and are not freed separately.
- * A href is unique among the registered klasses (see
- * xmlSecTransformIdsRegister()), so each hash entry holds a single klass;
- * the first klass registered for a href keeps the entry. Klasses with no
- * href are not present in the index. */
-static xmlHashTablePtr xmlSecTransformIdsByHref;
-
 
 /**
- * @brief Gets global registered transform klasses list.
+ * @brief Gets global registered transform klasses set.
  *
- * @return the pointer to list of all registered transform klasses.
+ * @return the pointer to the set of all registered transform klasses.
  */
-xmlSecPtrListPtr
+xmlSecPtrHashSetPtr
 xmlSecTransformIdsGet(void) {
-    return(&xmlSecAllTransformIds);
+    return(&(xmlSecAllTransformIds.set));
+}
+
+/* compares two transform klasses by name for sorting; the klasses held by an
+ * indexed list always have a name (xmlSecIndexedTransformIdsAdd() asserts it),
+ * but the comparator stays NULL-safe: a NULL name sorts first and two NULL
+ * names compare as equal */
+static int
+xmlSecTransformIdsCompareByName(const void* vpId1, const void* vpId2) {
+    xmlSecTransformId id1;
+    xmlSecTransformId id2;
+    const xmlChar* name1;
+    const xmlChar* name2;
+
+    id1 = *(xmlSecTransformId*)vpId1;
+    id2 = *(xmlSecTransformId*)vpId2;
+    name1 = (id1 != NULL) ? id1->name : NULL;
+    name2 = (id2 != NULL) ? id2->name : NULL;
+
+    if(name1 == name2) {
+        return(0);
+    }
+    if(name1 == NULL) {
+        return(-1);
+    }
+    if(name2 == NULL) {
+        return(1);
+    }
+    return(xmlStrcmp(name1, name2));
+}
+
+/* sorts the NULL terminated array @p res of transform klasses alphabetically by
+ * klass name; the array is owned by the caller and must not be NULL. qsort()
+ * is not stable, so klasses with the same name may be returned in an
+ * unspecified order (klass names are expected to be unique) */
+static void
+xmlSecTransformIdsSortByName(xmlSecTransformId* res) {
+    xmlSecTransformId* cur;
+    xmlSecSize count = 0;
+
+    if(res == NULL) {
+        return;
+    }
+    for(cur = res; *cur != NULL; ++cur) {
+        ++count;
+    }
+    qsort(res, count, sizeof(xmlSecTransformId*), xmlSecTransformIdsCompareByName);
 }
 
 /**
  * @brief Gets all globally registered transform klasses.
  *
- * @details Returns the NULL terminated array of all globally registered klasses.
- * The caller is responsible for deallocating the returned array with xmlFree()
- * function.
+ * @details Returns the NULL terminated array of all globally registered klasses
+ * sorted alphabetically by klass name. The caller is responsible for
+ * deallocating the returned array with xmlFree() function.
  *
  * Limitation: there is no way to unregister a klass from this list; unloading a
  * crypto backend leaves dangling pointers in it (see the notes for the global
@@ -153,36 +235,371 @@ xmlSecTransformId*
 xmlSecTransformIdsGetRegistered(void) {
     xmlSecPtr* res;
 
-    res = xmlSecPtrListGetAll(&xmlSecAllTransformIds);
+    res = xmlSecPtrHashSetGetAll(&(xmlSecAllTransformIds.set));
     if(res == NULL) {
-        xmlSecInternalError("xmlSecPtrListGetAll", NULL);
+        xmlSecInternalError("xmlSecPtrHashSetGetAll", NULL);
         return(NULL);
     }
+    xmlSecTransformIdsSortByName((xmlSecTransformId*)res);
     return((xmlSecTransformId*)res);
 }
 
 /**
- * @brief Initializes the transform klasses.
- * @details Initializes the transform klasses. This function is called from the
- * #xmlSecInit function and the application should not call it directly.
+ * @brief Gets all globally enabled transform klasses.
  *
- * @return 0 on success or a negative value if an error occurs (in case of failure,
- * the state of the transform registry is undefined and the application should terminate).
+ * @details Returns the NULL terminated array of all globally enabled klasses
+ * sorted alphabetically by klass name; the klasses registered with
+ * #xmlSecTransformIdsRegisterDisabled() are not reported. The caller is
+ * responsible for deallocating the returned array with xmlFree() function.
+ *
+ * Limitation: there is no way to unregister a klass from this list; unloading a
+ * crypto backend leaves dangling pointers in it (see the notes for the global
+ * transform klasses collections).
+ *
+ * @return the pointer to the NULL terminated array of enabled transform ids,
+ * or NULL if an error occurs.
+ */
+xmlSecTransformId*
+xmlSecTransformIdsGetEnabled(void) {
+    xmlSecPtr* res;
+
+    res = xmlSecPtrHashSetGetAll(&(xmlSecEnabledTransformIds.set));
+    if(res == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetGetAll", NULL);
+        return(NULL);
+    }
+    xmlSecTransformIdsSortByName((xmlSecTransformId*)res);
+    return((xmlSecTransformId*)res);
+}
+
+/******************************************************************************
+ *
+ * xmlSecIndexedTransformIds functions
+ *
+ *****************************************************************************/
+/* The href and the klass name must be unique among the klasses in an indexed
+ * collection, so each hash entry holds a single klass and adding a different
+ * klass for an already indexed key fails. The klass set holds the pointers
+ * themselves (keyed by pointer identity), the href and name hashes only speed
+ * up the lookups; all three hold borrowed pointers owned by the klasses
+ * themselves and none of them frees the pointers separately. Klasses with no
+ * href are not present in the href index; every klass has a name, so the name
+ * index holds an entry for every klass. */
+static int
+xmlSecIndexedTransformIdsCreateIndexes(xmlSecIndexedTransformIdsPtr list) {
+    xmlSecAssert2(list != NULL, -1);
+    xmlSecAssert2(list->byHref == NULL, -1);
+    xmlSecAssert2(list->byName == NULL, -1);
+
+    list->byHref = xmlHashCreate(XMLSEC_TRANSFORM_IDS_HASH_SIZE);
+    if(list->byHref == NULL) {
+        xmlSecInternalError("xmlHashCreate(byHref)", NULL);
+        return(-1);
+    }
+    list->byName = xmlHashCreate(XMLSEC_TRANSFORM_IDS_HASH_SIZE);
+    if(list->byName == NULL) {
+        xmlSecInternalError("xmlHashCreate(byName)", NULL);
+        xmlHashFree(list->byHref, NULL);
+        list->byHref = NULL;
+        return(-1);
+    }
+    return(0);
+}
+
+static void
+xmlSecIndexedTransformIdsFreeIndexes(xmlSecIndexedTransformIdsPtr list) {
+    if(list->byHref != NULL) {
+        xmlHashFree(list->byHref, NULL);
+        list->byHref = NULL;
+    }
+    if(list->byName != NULL) {
+        xmlHashFree(list->byName, NULL);
+        list->byName = NULL;
+    }
+}
+
+/* returns 1 if the id was added to the index, 0 if the same id was already
+ * present, and a negative value if an error occurs (including a different klass
+ * already using the same href) */
+static int
+xmlSecIndexedTransformIdsIndexByHref(xmlSecIndexedTransformIdsPtr list, xmlSecTransformId id) {
+    xmlSecTransformId existing;
+    int ret;
+
+    xmlSecAssert2(list != NULL, -1);
+    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    xmlSecAssert2(id->href != NULL, -1);
+    xmlSecAssert2(list->byHref != NULL, -1);
+
+    existing = (xmlSecTransformId)xmlHashLookup(list->byHref, id->href);
+    if(existing != NULL) {
+        if(existing == id) {
+            /* the same klass is already present */
+            return(0);
+        }
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA,
+            xmlSecTransformIdGetName(id), "duplicate transform href: %s",
+            xmlSecErrorsSafeString(id->href));
+        return(-1);
+    }
+    ret = xmlHashAddEntry(list->byHref, id->href, (void*)id);
+    if(ret < 0) {
+        xmlSecXmlError("xmlHashAddEntry", xmlSecTransformIdGetName(id));
+        return(-1);
+    }
+    return(1);
+}
+
+/* returns 1 if the id was added to the index, 0 if the same id was already
+ * present, and a negative value if an error occurs (including a different klass
+ * already using the same name) */
+static int
+xmlSecIndexedTransformIdsIndexByName(xmlSecIndexedTransformIdsPtr list, xmlSecTransformId id) {
+    xmlSecTransformId existing;
+    int ret;
+
+    xmlSecAssert2(list != NULL, -1);
+    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    xmlSecAssert2(id->name != NULL, -1);
+    xmlSecAssert2(list->byName != NULL, -1);
+
+    existing = (xmlSecTransformId)xmlHashLookup(list->byName, id->name);
+    if(existing != NULL) {
+        if(existing == id) {
+            /* the same klass is already present */
+            return(0);
+        }
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_DATA,
+            xmlSecTransformIdGetName(id), "duplicate transform name: %s",
+            xmlSecErrorsSafeString(id->name));
+        return(-1);
+    }
+    ret = xmlHashAddEntry(list->byName, id->name, (void*)id);
+    if(ret < 0) {
+        xmlSecXmlError("xmlHashAddEntry", xmlSecTransformIdGetName(id));
+        return(-1);
+    }
+    return(1);
+}
+
+/* removes the index entries added for @p id on a failed add; only the entries
+ * that were actually added (per @p hrefAdded and @p nameAdded) are dropped so
+ * the indexes stay in sync with the set */
+static void
+xmlSecIndexedTransformIdsUndoIndexes(xmlSecIndexedTransformIdsPtr list, xmlSecTransformId id,
+                                int hrefAdded, int nameAdded) {
+    if(hrefAdded == 1) {
+        (void)xmlHashRemoveEntry(list->byHref, id->href, NULL);
+    }
+    if(nameAdded == 1) {
+        (void)xmlHashRemoveEntry(list->byName, id->name, NULL);
+    }
+}
+
+/**
+ * @brief Initializes a registered transform klasses set.
+ * @details Initializes @p list (its underlying set and all lookup indexes).
+ * On failure everything initialized before the error is cleaned up and the
+ * caller does not need to call #xmlSecIndexedTransformIdsFinalize().
+ *
+ * @param list the pointer to the registered transform klasses set.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+static int
+xmlSecIndexedTransformIdsInitialize(xmlSecIndexedTransformIdsPtr list) {
+    int ret;
+
+    xmlSecAssert2(list != NULL, -1);
+    xmlSecAssert2(list->byHref == NULL, -1);
+    xmlSecAssert2(list->byName == NULL, -1);
+
+    memset(list, 0, sizeof(xmlSecIndexedTransformIds));
+
+    ret = xmlSecPtrHashSetInitialize(&(list->set));
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetInitialize", NULL);
+        return(-1);
+    }
+    ret = xmlSecIndexedTransformIdsCreateIndexes(list);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIndexedTransformIdsCreateIndexes", NULL);
+        xmlSecPtrHashSetFinalize(&(list->set));
+        return(-1);
+    }
+    return(0);
+}
+
+/**
+ * @brief Finalizes a registered transform klasses set.
+ * @details Frees all lookup indexes and the underlying set. The set must
+ * have been initialized with #xmlSecIndexedTransformIdsInitialize().
+ *
+ * @param list the pointer to the registered transform klasses set.
+ */
+static void
+xmlSecIndexedTransformIdsFinalize(xmlSecIndexedTransformIdsPtr list) {
+    xmlSecAssert(list != NULL);
+
+    xmlSecIndexedTransformIdsFreeIndexes(list);
+    xmlSecPtrHashSetFinalize(&(list->set));
+}
+
+/**
+ * @brief Adds a transform klass to a registered transform klasses set.
+ * @details Adds @p id to the underlying set and indexes it by href and by
+ * name. Adding a different klass with an already indexed href or name is an
+ * error. The set is keyed by the klass pointer, so adding the same klass more
+ * than once is a no-op.
+ *
+ * @param list the pointer to the registered transform klasses set.
+ * @param id the transform klass.
+ *
+ * @return 0 on success or a negative value if an error occurs (on failure
+ * the set and its indexes are unchanged).
+ */
+static int
+xmlSecIndexedTransformIdsAdd(xmlSecIndexedTransformIdsPtr list, xmlSecTransformId id) {
+    int ret;
+    int hrefAdded = 0;
+    int nameAdded = 0;
+
+    xmlSecAssert2(list != NULL, -1);
+    xmlSecAssert2(list->byHref != NULL, -1);
+    xmlSecAssert2(list->byName != NULL, -1);
+    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecTransformKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecTransform), -1);
+    xmlSecAssert2(id->name != NULL, -1);
+
+    if(id->href != NULL) {
+        ret = xmlSecIndexedTransformIdsIndexByHref(list, id);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecIndexedTransformIdsIndexByHref", xmlSecTransformIdGetName(id));
+            return(-1);
+        }
+        hrefAdded = (ret == 1) ? 1 : 0;
+    }
+    ret = xmlSecIndexedTransformIdsIndexByName(list, id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIndexedTransformIdsIndexByName", xmlSecTransformIdGetName(id));
+        /* drop the entries just added so the indexes stay in sync
+         * with the set */
+        xmlSecIndexedTransformIdsUndoIndexes(list, id, hrefAdded, 0);
+        return(-1);
+    }
+    nameAdded = (ret == 1) ? 1 : 0;
+
+    ret = xmlSecPtrHashSetAdd(&(list->set), (xmlSecPtr)id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecPtrHashSetAdd", xmlSecTransformIdGetName(id));
+        xmlSecIndexedTransformIdsUndoIndexes(list, id, hrefAdded, nameAdded);
+        return(-1);
+    }
+    /* ret == 0: the klass is already in the set; its href and name entries
+     * were added (or were already present) with the first add, so there is
+     * nothing to undo */
+    return(0);
+}
+
+/**
+ * @brief Looks up a transform klass in an indexed list by href and usage.
+ * @details Uses the href hash index instead of scanning the list.
+ * A list whose index has not been created (for example a zeroed, never
+ * initialized list) has no entries and reports no match.
+ *
+ * @param list the pointer to the registered transform klasses list.
+ * @param href the desired transform klass href.
+ * @param usage the desired transform usage.
+ *
+ * @return the transform klass if found and xmlSecTransformIdUnknown otherwise.
+ */
+static xmlSecTransformId
+xmlSecIndexedTransformIdsFindByHref(
+    xmlSecIndexedTransformIdsPtr list,
+    const xmlChar* href,
+    xmlSecTransformUsage usage
+) {
+    xmlSecTransformId transformId;
+
+    xmlSecAssert2(list != NULL, xmlSecTransformIdUnknown);
+    xmlSecAssert2(href != NULL, xmlSecTransformIdUnknown);
+
+    if(list->byHref == NULL) {
+        return(xmlSecTransformIdUnknown);
+    }
+
+    transformId = (xmlSecTransformId)xmlHashLookup(list->byHref, href);
+    if(transformId == xmlSecTransformIdUnknown) {
+        return(xmlSecTransformIdUnknown);
+    }
+    if((usage & transformId->usage) == 0) {
+        return(xmlSecTransformIdUnknown);
+    }
+    return(transformId);
+}
+
+/**
+ * @brief Looks up a transform klass in an indexed list by name and usage.
+ * @details Uses the name hash index instead of scanning the list.
+ * A list whose index has not been created (for example a zeroed, never
+ * initialized list) has no entries and reports no match.
+ *
+ * @param list the pointer to the registered transform klasses list.
+ * @param name the desired transform klass name.
+ * @param usage the desired transform usage.
+ *
+ * @return the transform klass if found and xmlSecTransformIdUnknown otherwise.
+ */
+static xmlSecTransformId
+xmlSecIndexedTransformIdsFindByName(
+    xmlSecIndexedTransformIdsPtr list,
+    const xmlChar* name,
+    xmlSecTransformUsage usage
+) {
+    xmlSecTransformId transformId;
+
+    xmlSecAssert2(list != NULL, xmlSecTransformIdUnknown);
+    xmlSecAssert2(name != NULL, xmlSecTransformIdUnknown);
+
+    if(list->byName == NULL) {
+        return(xmlSecTransformIdUnknown);
+    }
+
+    transformId = (xmlSecTransformId)xmlHashLookup(list->byName, name);
+    if(transformId == xmlSecTransformIdUnknown) {
+        return(xmlSecTransformIdUnknown);
+    }
+    if((usage & transformId->usage) == 0) {
+        return(xmlSecTransformIdUnknown);
+    }
+    return(transformId);
+}
+
+/**
+ * @brief Initializes the transform klasses.
+ * @details Initializes the global transform klasses collections (all and
+ * enabled) with their href and name lookup indexes and registers the default
+ * transform klasses. This function is called from the #xmlSecInit function
+ * and the application should not call it directly.
+ *
+ * @return 0 on success or a negative value if an error occurs (on failure the
+ * state is undefined and application should abort).
  */
 int
 xmlSecTransformIdsInit(void) {
     int ret;
 
-    ret = xmlSecPtrListInitialize(xmlSecTransformIdsGet(), xmlSecTransformIdListId);
+    ret = xmlSecIndexedTransformIdsInitialize(&xmlSecAllTransformIds);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListInitialize(xmlSecTransformIdListId)", NULL);
+        xmlSecInternalError("xmlSecIndexedTransformIdsInitialize(&xmlSecAllTransformIds)", NULL);
         return(-1);
     }
 
-    xmlSecTransformIdsByHref = xmlHashCreate(XMLSEC_TRANSFORM_IDS_HASH_SIZE);
-    if(xmlSecTransformIdsByHref == NULL) {
-        xmlSecInternalError("xmlHashCreate(&xmlSecTransformIdsByHref)", NULL);
-        xmlSecPtrListFinalize(xmlSecTransformIdsGet());
+    ret = xmlSecIndexedTransformIdsInitialize(&xmlSecEnabledTransformIds);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIndexedTransformIdsInitialize(&xmlSecEnabledTransformIds)", NULL);
+        xmlSecIndexedTransformIdsFinalize(&xmlSecAllTransformIds);
         return(-1);
     }
 
@@ -190,11 +607,11 @@ xmlSecTransformIdsInit(void) {
     if(ret < 0) {
         xmlSecInternalError("xmlSecTransformIdsRegisterDefault", NULL);
 
-        /* undo the list and index initialization so that a failed
-         * initialization can be retried */
-        xmlHashFree(xmlSecTransformIdsByHref, NULL);
-        xmlSecTransformIdsByHref = NULL;
-        xmlSecPtrListFinalize(xmlSecTransformIdsGet());
+        /* undo the collections and indexes initialization: xmlSecShutdown()
+         * does not run when xmlSecInit() fails, so the sets and the hash
+         * tables would leak otherwise */
+        xmlSecIndexedTransformIdsFinalize(&xmlSecEnabledTransformIds);
+        xmlSecIndexedTransformIdsFinalize(&xmlSecAllTransformIds);
         return(-1);
     }
 
@@ -220,96 +637,108 @@ xmlSecTransformIdsShutdown(void) {
     xmlSecTransformXsltShutdown();
 #endif /* XMLSEC_NO_XSLT */
 
-    /* free the index first, before the list it points into is torn down;
+    /* free the indexes first, before the sets they point into are torn down;
      * a NULL deallocator keeps the payloads (the klasses) owned by the
      * klasses themselves */
-    if(xmlSecTransformIdsByHref != NULL) {
-        xmlHashFree(xmlSecTransformIdsByHref, NULL);
-        xmlSecTransformIdsByHref = NULL;
-    }
-    xmlSecPtrListFinalize(xmlSecTransformIdsGet());
-}
-
-/* Indexes @p id in xmlSecTransformIdsByHref under its href. The href is
- * unique among the registered klasses, so an existing entry (from a klass
- * registered earlier for the same href) is left untouched: the first
- * registered klass keeps the entry, matching the first-match order of a
- * linear scan of the list. Returns 0 on success and a negative value
- * on error. */
-static int
-xmlSecTransformIdsIndexByHref(xmlSecTransformId id) {
-    int ret;
-
-    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
-    xmlSecAssert2(id->href != NULL, -1);
-    xmlSecAssert2(xmlSecTransformIdsByHref != NULL, -1);
-
-    if(xmlHashLookup(xmlSecTransformIdsByHref, id->href) != NULL) {
-        return(0);
-    }
-
-    ret = xmlHashAddEntry(xmlSecTransformIdsByHref, id->href, (void*)id);
-    if(ret < 0) {
-        xmlSecXmlError("xmlHashAddEntry", xmlSecTransformIdGetName(id));
-        return(-1);
-    }
-    return(0);
+    xmlSecIndexedTransformIdsFinalize(&xmlSecEnabledTransformIds);
+    xmlSecIndexedTransformIdsFinalize(&xmlSecAllTransformIds);
 }
 
 /**
- * @brief Registers a transform klass in the global list.
- * @details Registers @p id in the global list of transform klasses and indexes
- * it by href for #xmlSecTransformIdsFindByHref(). Registering the same klass
- * more than once is a no-op: the list is shared by the whole process and is
- * never trimmed (there is no unregistration API), so an application that registers
- * its custom klasses every time it sets up a keys manager must not grow the list
- * forever. The first klass matching the requested href/name wins, so registering
- * two different klasses for the same href and usage is not supported: the
- * second one would never be used.
+ * @brief Registers a transform klass in the global collection (enabled).
+ * @details Registers @p id in the global collection of transform klasses and
+ * enables this transform; the klass is added to the global "all" collection
+ * and to the enabled collection, each indexed by href and by name for
+ * #xmlSecTransformIdsFindByHref() and #xmlSecTransformIdsFindByName()
+ * lookups. Both collections are keyed by the klass pointer, so registering
+ * the same klass more than once is a no-op: the registry is shared by the
+ * whole process and is never trimmed (there is no unregistration API), so an
+ * application that registers its custom klasses every time it sets up a keys
+ * manager must not grow the registry forever. The href and name must be unique
+ * among the registered klasses: registering a different klass with an already
+ * registered href or name fails (regardless of usage) and leaves the registry
+ * unchanged.
  *
- * Note: this function is not thread safe: it modifies a process-wide list and must
- * not be called while another thread is using the library (register the custom
- * klasses during the application initialization, between #xmlSecInit and
- * #xmlSecShutdown).
+ * Note: this function is not thread safe: it modifies a process-wide registry
+ * and must not be called while another thread is using the library (register
+ * the custom klasses during the application initialization, between
+ * #xmlSecInit and #xmlSecShutdown).
  *
  * @param id the transform klass.
  *
- * @return 0 on success or a negative value if an error occurs.
+ * @return 0 on success or a negative value if an error occurs. If the add to
+ * the enabled collection fails, the klass stays in the "all" collection only
+ * — the same state #xmlSecTransformIdsRegisterDisabled() produces, so it is
+ * not globally enabled (see #xmlSecTransformIdsIsEnabled()) — and the
+ * registration must be considered failed; retrying it completes normally.
  */
 int
 xmlSecTransformIdsRegister(xmlSecTransformId id) {
     int ret;
 
     xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecTransformKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecTransform), -1);
+    xmlSecAssert2(id->name != NULL, -1);
 
-    /* do not store the same klass twice: every lookup would have to scan the
-     * duplicates for the lifetime of the process (see the note above) */
-    ret = xmlSecTransformIdListFind(xmlSecTransformIdsGet(), id);
+    ret = xmlSecIndexedTransformIdsAdd(&xmlSecAllTransformIds, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformIdListFind", xmlSecTransformIdGetName(id));
-        return(-1);
-    } else if(ret == 1) {
-        return(0);
-    }
-
-    ret = xmlSecPtrListAdd(xmlSecTransformIdsGet(), (xmlSecPtr)id);
-    if(ret < 0) {
-        xmlSecInternalError("xmlSecPtrListAdd", xmlSecTransformIdGetName(id));
+        xmlSecInternalError("xmlSecIndexedTransformIdsAdd(&xmlSecAllTransformIds)", xmlSecTransformIdGetName(id));
         return(-1);
     }
 
-    if(id->href != NULL) {
-        ret = xmlSecTransformIdsIndexByHref(id);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformIdsIndexByHref", xmlSecTransformIdGetName(id));
+    /* the hash set has no removal: if this add fails, the klass stays in the
+     * "all" collection only (the state #xmlSecTransformIdsRegisterDisabled()
+     * produces); it is not globally enabled and the registration is reported
+     * as failed (see the note above) */
+    ret = xmlSecIndexedTransformIdsAdd(&xmlSecEnabledTransformIds, id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIndexedTransformIdsAdd(&xmlSecEnabledTransformIds)", xmlSecTransformIdGetName(id));
+        return(-1);
+    }
 
-            /* roll back the add to the list: the klass was just appended,
-             * so it is the last item in the list */
-            if(xmlSecPtrListPopLast(xmlSecTransformIdsGet()) == NULL) {
-                xmlSecInternalError("xmlSecPtrListPopLast", xmlSecTransformIdGetName(id));
-            }
-            return(-1);
-        }
+    return(0);
+}
+
+/**
+ * @brief Registers a transform klass in the global collection (disabled).
+ * @details Registers @p id in the global collection of transform klasses but
+ * does NOT enable this transform: the klass is added to the global "all"
+ * collection only (indexed by href and by name for
+ * #xmlSecTransformIdsFindByHref() and #xmlSecTransformIdsFindByName()
+ * lookups), so the lookups report it but the klass is not globally enabled:
+ * processing rejects it (see #xmlSecTransformIdsIsEnabled()) unless the
+ * application explicitly enables it in the enabled transforms set of a
+ * processing context with #xmlSecTransformCtxEnabledTransformsAdd().
+ * The collection is keyed by the klass pointer, so registering the same klass
+ * more than once is a no-op. Like #xmlSecTransformIdsRegister(), registering a
+ * different klass with an already registered href or name fails (regardless of
+ * usage). This function registers a klass as disabled at registration time: it
+ * does not remove a klass that is already registered (for example, by
+ * #xmlSecTransformIdsRegister()) from the enabled collection.
+ *
+ * Note: this function is not thread safe: it modifies a process-wide registry
+ * and must not be called while another thread is using the library (register
+ * the custom klasses during the application initialization, between
+ * #xmlSecInit and #xmlSecShutdown).
+ *
+ * @param id the transform klass.
+ *
+ * @return 0 on success or a negative value if an error occurs.
+ */
+int
+xmlSecTransformIdsRegisterDisabled(xmlSecTransformId id) {
+    int ret;
+
+    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    xmlSecAssert2(id->klassSize >= sizeof(xmlSecTransformKlass), -1);
+    xmlSecAssert2(id->objSize >= sizeof(xmlSecTransform), -1);
+    xmlSecAssert2(id->name != NULL, -1);
+
+    ret = xmlSecIndexedTransformIdsAdd(&xmlSecAllTransformIds, id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecIndexedTransformIdsAdd(&xmlSecAllTransformIds)", xmlSecTransformIdGetName(id));
+        return(-1);
     }
 
     return(0);
@@ -317,9 +746,14 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
 
 /**
  * @brief Looks up a global transform klass by href and usage.
- * @details Looks up a klass in the global list with the given @p href
- * and @p usage, using the href hash index built by
- * #xmlSecTransformIdsRegister() instead of scanning the list.
+ * @details Looks up a klass in the global collection of all registered klasses
+ * (including klasses registered disabled) with the given @p href and @p
+ * usage, using the href hash index built by #xmlSecTransformIdsRegister()
+ * and #xmlSecTransformIdsRegisterDisabled() instead of scanning the
+ * collection. The enabled state is not part of this lookup: processing code
+ * checks it separately via #xmlSecTransformCtxIsTransformEnabled()
+ * (which defers to #xmlSecTransformIdsIsEnabled() when no local enabled
+ * transforms set is specified).
  *
  * @param href the desired transform klass href.
  * @param usage the desired transform usage.
@@ -328,26 +762,24 @@ xmlSecTransformIdsRegister(xmlSecTransformId id) {
  */
 xmlSecTransformId
 xmlSecTransformIdsFindByHref(const xmlChar* href, xmlSecTransformUsage usage) {
-    xmlSecTransformId transformId;
-
-    xmlSecAssert2(href != NULL, xmlSecTransformIdUnknown);
-    xmlSecAssert2(xmlSecTransformIdsByHref != NULL, xmlSecTransformIdUnknown);
-
-    transformId = (xmlSecTransformId)xmlHashLookup(xmlSecTransformIdsByHref, href);
-    if(transformId == xmlSecTransformIdUnknown) {
-        return(xmlSecTransformIdUnknown);
-    }
-
-    if((usage & transformId->usage) == 0) {
-        return(xmlSecTransformIdUnknown);
-    }
-    return(transformId);
+    return(xmlSecIndexedTransformIdsFindByHref(&xmlSecAllTransformIds, href, usage));
 }
 
 /**
  * @brief Looks up a global transform klass by name and usage.
- * @details Looks up a klass in the global list with the given @p name
- * and @p usage, scanning the list (there is no by-name hash index).
+ * @details Looks up a klass in the global collection of all registered klasses
+ * (including klasses registered disabled) with the given @p name and @p
+ * usage, using the name hash index built by #xmlSecTransformIdsRegister()
+ * and #xmlSecTransformIdsRegisterDisabled() instead of scanning the
+ * collection. The enabled state is not part of this lookup: processing code
+ * checks it separately via #xmlSecTransformCtxIsTransformEnabled()
+ * (which defers to #xmlSecTransformIdsIsEnabled() when no local enabled
+ * transforms set is specified).
+ *
+ * Klass names are unique across the registered transform klasses (duplicate
+ * registrations are rejected), and @p usage is checked against the klass found
+ * by name (#xmlSecTransformIdUnknown is returned when the klass does not
+ * support @p usage).
  *
  * @param name the desired transform klass name.
  * @param usage the desired transform usage.
@@ -359,7 +791,27 @@ xmlSecTransformIdsFindByName(
     const xmlChar* name,
     xmlSecTransformUsage usage
 ) {
-    return(xmlSecTransformIdListFindByName(xmlSecTransformIdsGet(), name, usage));
+    return(xmlSecIndexedTransformIdsFindByName(&xmlSecAllTransformIds, name, usage));
+}
+
+/**
+ * @brief Checks whether a transform klass is globally enabled.
+ * @details Returns 1 if @p id is enabled by default during the processing of
+ * untrusted documents: registered klasses are enabled unless they were
+ * registered with #xmlSecTransformIdsRegisterDisabled().
+ *
+ * Note: this function is not thread safe: it reads the process-wide registry
+ * without synchronization (see the notes for the global transform klasses
+ * collections).
+ *
+ * @param id the transform klass to check.
+ * @return 1 if the klass is globally enabled, 0 if it is not registered or disabled,
+ * or a negative value if an error occurs.
+ */
+int
+xmlSecTransformIdsIsEnabled(xmlSecTransformId id) {
+    xmlSecAssert2(id != xmlSecTransformIdUnknown, -1);
+    return(xmlSecPtrHashSetContains(&(xmlSecEnabledTransformIds.set), (xmlSecPtr)id));
 }
 
 /**
@@ -423,6 +875,14 @@ xmlSecTransformIdsRegisterDefault(void) {
     }
     if(xmlSecTransformIdsRegister(xmlSecTransformXPointerLegacyId) < 0) {
         xmlSecInternalError("xmlSecTransformIdsRegister(xmlSecTransformXPointerLegacyId)", NULL);
+        return(-1);
+    }
+
+    /* the Visa3D hack klass has no href: it is never selected from a document,
+     * it is inserted programmatically by #xmlSecTransformCtxSetUri() when the
+     * Visa3D hack flag is enabled */
+    if(xmlSecTransformIdsRegister(xmlSecTransformVisa3DHackId) < 0) {
+        xmlSecInternalError("xmlSecTransformIdsRegister(xmlSecTransformVisa3DHackId)", NULL);
         return(-1);
     }
 
@@ -715,30 +1175,28 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
 
     id = xmlSecTransformIdsFindByHref(href, usage);
     if(id == xmlSecTransformIdUnknown) {
-        xmlSecInternalError2("xmlSecTransformIdsFindByHref", NULL,
-                             "href=%s", xmlSecErrorsSafeString(href));
+        xmlSecInternalError2("xmlSecTransformIdsFindByHref", NULL, "href=%s",
+            xmlSecErrorsSafeString(href));
         xmlFree(href);
         return(NULL);
     }
 
     /* check with enabled transforms list */
-    ret = xmlSecTransformCtxEnabledTransformsIsEnabled(transformCtx, id);
+    ret = xmlSecTransformCtxIsTransformEnabled(transformCtx, id);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled", xmlSecTransformIdGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled", xmlSecTransformIdGetName(id));
         xmlFree(href);
         return(NULL);
     } else if(ret == 0) {
-        xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                          xmlSecTransformIdGetName(id),
-                          "href=%s", xmlSecErrorsSafeString(href));
+        xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED, xmlSecTransformIdGetName(id),
+            "href=%s", xmlSecErrorsSafeString(href));
         xmlFree(href);
         return(NULL);
     }
 
     transform = xmlSecTransformCreate(id);
     if(!xmlSecTransformIsValid(transform)) {
-        xmlSecInternalError("xmlSecTransformCreate(id)",
-                            xmlSecTransformIdGetName(id));
+        xmlSecInternalError("xmlSecTransformCreate(id)", xmlSecTransformIdGetName(id));
         xmlFree(href);
         return(NULL);
     }
@@ -746,8 +1204,7 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     if(transform->id->readNode != NULL) {
         ret = transform->id->readNode(transform, node, transformCtx);
         if(ret < 0) {
-            xmlSecInternalError("readNode",
-                                xmlSecTransformGetName(transform));
+            xmlSecInternalError("readNode", xmlSecTransformGetName(transform));
             xmlSecTransformDestroy(transform);
             xmlFree(href);
             return(NULL);
@@ -1403,11 +1860,14 @@ xmlSecTransformConnect(
         return(-1);
     }
 
-    /* Insert transform: the conversions chosen above (XML parser, Canonical XML, or
-     * the special pre-Base64 string-value conversion) are mandated by the XML-DSIG
-     * reference processing model (sec. 4.3.3.2) and are selected by the engine from
-     * the chain data types. They are deliberately exempt from the ctx->enabledTransforms
-     * allow-list checks. */
+    /* Insert transform: the conversions chosen above (xmlSecTransformXmlParserId,
+     * xmlSecTransformInclC14NId, or the special pre-Base64
+     * xmlSecTransformRemoveXmlTagsC14NId) are mandated by the XML-DSIG
+     * reference processing model (sec. 4.3.3.2) and are selected by the engine
+     * from the chain data types. They are deliberately exempt from the
+     * xmlSecTransformCtxIsTransformEnabled() checks (and thus from
+     * xmlSecTransformIdsIsEnabled()) against ctx->enabledTransforms; they are
+     * created through xmlSecTransformCreate(), which bypasses the checks. */
     middle = xmlSecTransformCreate(middleId);
     if(middle == NULL) {
         xmlSecInternalError("xmlSecTransformCreate", xmlSecTransformIdGetName(middleId));

@@ -122,6 +122,12 @@ int main(int argc, const char **argv) {
     xsltSetDefaultSecurityPrefs(xsltSecPrefs);
 #endif /* XMLSEC_NO_XSLT */
 
+    /* Init xmlsec */
+    if(xmlSecInit() < 0) {
+        fprintf(stderr, "Error: failed to initialize xmlsec\n");
+        goto done;
+    }
+
 #if defined(_MSC_VER) && defined(_CRTDBG_MAP_ALLOC)
     fprintf(stderr, "Enabling memory leaks detection\n");
     /* Force libxml2 thread-local state allocation (xmlNewGlobalState)
@@ -262,6 +268,10 @@ int main(int argc, const char **argv) {
 
 done:
     xmlSecErrorsSetCallback(xmlSecErrorsDefaultCallback);
+
+    /* shutdown xmlsec */
+    xmlSecShutdown();
+
     free(g_testLogBuffer);
     g_testLogBuffer = NULL;
     testFreeFailedTests();

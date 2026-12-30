@@ -1335,8 +1335,14 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
             return(-1);
         }
     } else if(encCtx->defEncMethodId != xmlSecTransformIdUnknown) {
-        encCtx->encMethod = xmlSecTransformCtxCreateAndAppend(&(encCtx->transformCtx),
-                                                              encCtx->defEncMethodId);
+        /* the application-supplied default is created through
+         * xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for a document node) */
+        encCtx->encMethod = xmlSecTransformCtxCreateAndAppend(
+            &(encCtx->transformCtx),
+            encCtx->defEncMethodId
+        );
         if(encCtx->encMethod == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", xmlSecTransformIdGetName(encCtx->defEncMethodId));
             return(-1);
@@ -1394,8 +1400,15 @@ xmlSecEncCtxEncDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node, int addBase
     if((addBase64IfNeeded == 1) && (encCtx->operation == xmlSecTransformOperationEncrypt) && (encCtx->cipherValueNode != NULL)) {
         xmlSecTransformPtr base64Encode;
 
-        /* we need to add base64 encode transform */
-        base64Encode = xmlSecTransformCtxCreateAndAppend(&(encCtx->transformCtx), xmlSecTransformBase64Id);
+        /* we need to add base64 encode transform; the engine-internal
+         * xmlSecTransformBase64Id is created through
+         * xmlSecTransformCtxCreateAndAppend(), which bypasses the
+         * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+         * checks (unlike xmlSecTransformCtxNodeRead() for document transforms) */
+        base64Encode = xmlSecTransformCtxCreateAndAppend(
+            &(encCtx->transformCtx),
+            xmlSecTransformBase64Id
+        );
         if(base64Encode == NULL) {
             xmlSecInternalError("xmlSecTransformCtxCreateAndAppend", NULL);
             return(-1);
@@ -1481,8 +1494,15 @@ xmlSecEncCtxCipherDataNodeRead(xmlSecEncCtxPtr encCtx, xmlNodePtr node) {
         if(encCtx->operation == xmlSecTransformOperationDecrypt) {
             xmlSecTransformPtr base64Decode;
 
-            /* we need to add base64 decode transform */
-            base64Decode = xmlSecTransformCtxCreateAndPrepend(&(encCtx->transformCtx), xmlSecTransformBase64Id);
+            /* we need to add base64 decode transform; the engine-internal
+             * xmlSecTransformBase64Id is created through
+             * xmlSecTransformCtxCreateAndPrepend(), which bypasses the
+             * xmlSecTransformCtxIsTransformEnabled() / xmlSecTransformIdsIsEnabled()
+             * checks (unlike xmlSecTransformCtxNodeRead() for document transforms) */
+            base64Decode = xmlSecTransformCtxCreateAndPrepend(
+                &(encCtx->transformCtx),
+                xmlSecTransformBase64Id
+            );
             if(base64Decode == NULL) {
                 xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend", NULL);
                 return(-1);

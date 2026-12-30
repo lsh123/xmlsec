@@ -826,8 +826,8 @@ xmlSecTransformCtxEnabledTransformsAdd(xmlSecTransformCtxPtr ctx, xmlSecTransfor
  * #xmlSecTransformCtxEnabledTransformsAdd(), 0 otherwise (including when
  * no transforms have been explicitly enabled). This function only operates
  * on the local set of @p ctx: it does not apply the default rule that an
- * empty set enables all transforms during processing and does not consult
- * any other context's set.
+ * empty set defers to the global enabled collection during processing and
+ * does not consult any other context's set.
  *
  * @param ctx the pointer to transforms chain processing context.
  * @param transformId the transform klass to check.
@@ -857,26 +857,43 @@ xmlSecTransformCtxEnabledTransformsContains(xmlSecTransformCtxPtr ctx, xmlSecTra
  * @brief Checks whether a transform is effectively enabled for processing in a transforms context.
  * @details Returns 1 if @p transformId should be accepted during processing
  * of @p ctx: when no transforms have been explicitly enabled in the local
- * enabled transforms set of @p ctx (the set is NULL or empty), all
- * registered transforms are enabled; otherwise only the transforms added
- * with #xmlSecTransformCtxEnabledTransformsAdd(). This is the effective
- * check used by processing code; #xmlSecTransformCtxEnabledTransformsContains
- * reports only local membership.
+ * enabled transforms set of @p ctx (the set is NULL or empty), the global
+ * enabled collection is consulted via #xmlSecTransformIdsIsEnabled() (so
+ * klasses registered with #xmlSecTransformIdsRegisterDisabled() are rejected
+ * unless the application explicitly enables them); otherwise only the
+ * transforms added with #xmlSecTransformCtxEnabledTransformsAdd() are
+ * accepted. This is the effective check used by processing code;
+ * #xmlSecTransformCtxEnabledTransformsContains reports only local membership.
  * @param ctx the pointer to transforms chain processing context.
  * @param transformId the transform klass to check.
  * @return 1 if the transform is effectively enabled, 0 if it is disabled, or
  * a negative value if an error occurs.
  */
 int
-xmlSecTransformCtxEnabledTransformsIsEnabled(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+xmlSecTransformCtxIsTransformEnabled(xmlSecTransformCtxPtr ctx, xmlSecTransformId transformId) {
+    int ret;
+
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(transformId != xmlSecTransformIdUnknown, -1);
 
-    /* no local enabled transforms have been added yet: all are enabled */
+    /* no local enabled transforms have been added yet: fall back to the
+     * global enabled collection (registered klasses are enabled unless they
+     * were registered disabled; klasses that are not registered at all are
+     * reported as disabled) */
     if(xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
-        return(1);
+        ret = xmlSecTransformIdsIsEnabled(transformId);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecTransformIdsIsEnabled", NULL);
+            return(-1);
+        }
+    } else {
+        ret = xmlSecTransformCtxEnabledTransformsContains(ctx, transformId);
+        if(ret < 0) {
+            xmlSecInternalError("xmlSecTransformCtxEnabledTransformsContains", NULL);
+            return(-1);
+        }
     }
-    return(xmlSecTransformCtxEnabledTransformsContains(ctx, transformId));
+    return(ret);
 }
 
 /**
@@ -1148,15 +1165,13 @@ xmlSecTransformCtxCreateAndAppend(xmlSecTransformCtxPtr ctx, xmlSecTransformId i
 
     transform = xmlSecTransformCreate(id);
     if(!xmlSecTransformIsValid(transform)) {
-        xmlSecInternalError("xmlSecTransformCreate",
-                            xmlSecTransformIdGetName(id));
+        xmlSecInternalError("xmlSecTransformCreate", xmlSecTransformIdGetName(id));
         return(NULL);
     }
 
     ret = xmlSecTransformCtxAppend(ctx, transform);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxAppend",
-                            xmlSecTransformIdGetName(id));
+        xmlSecInternalError("xmlSecTransformCtxAppend", xmlSecTransformIdGetName(id));
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
@@ -1184,15 +1199,13 @@ xmlSecTransformCtxCreateAndPrepend(xmlSecTransformCtxPtr ctx, xmlSecTransformId 
 
     transform = xmlSecTransformCreate(id);
     if(!xmlSecTransformIsValid(transform)) {
-        xmlSecInternalError("xmlSecTransformCreate",
-                            xmlSecTransformIdGetName(id));
+        xmlSecInternalError("xmlSecTransformCreate", xmlSecTransformIdGetName(id));
         return(NULL);
     }
 
     ret = xmlSecTransformCtxPrepend(ctx, transform);
     if(ret < 0) {
-        xmlSecInternalError("xmlSecTransformCtxPrepend",
-                            xmlSecTransformGetName(transform));
+        xmlSecInternalError("xmlSecTransformCtxPrepend", xmlSecTransformGetName(transform));
         xmlSecTransformDestroy(transform);
         return(NULL);
     }
@@ -1480,9 +1493,9 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         xmlSecTransformPtr transform;
 
         /* check with enabled transforms list */
-        ret = xmlSecTransformCtxEnabledTransformsIsEnabled(ctx, xmlSecTransformXPointerId);
+        ret = xmlSecTransformCtxIsTransformEnabled(ctx, xmlSecTransformXPointerId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled",
+            xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled",
                 xmlSecTransformIdGetName(xmlSecTransformXPointerId));
             goto done;
         } else if(ret == 0) {
@@ -1515,9 +1528,9 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         xmlSecTransformPtr transform;
 
         /* check with enabled transforms list */
-        ret = xmlSecTransformCtxEnabledTransformsIsEnabled(ctx, xmlSecTransformVisa3DHackId);
+        ret = xmlSecTransformCtxIsTransformEnabled(ctx, xmlSecTransformVisa3DHackId);
         if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxEnabledTransformsIsEnabled",
+            xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled",
                 xmlSecTransformIdGetName(xmlSecTransformVisa3DHackId));
             goto done;
         } else if(ret == 0) {
@@ -1570,11 +1583,15 @@ xmlSecTransformCtxPrepare(xmlSecTransformCtxPtr ctx, xmlSecTransformDataType inp
     xmlSecAssert2(ctx->result == NULL, -1);
     xmlSecAssert2(ctx->status == xmlSecTransformStatusNone, -1);
 
-    /* The transforms auto-inserted below (the "MemBuf" result sink and the XML<->binary
-     * data conversions) are engine-internal or defined by the XMLDSig / XMLEnc specifications.
-     * They are intentionally not checked against ctx->enabledTransforms. */
 
-    /* add binary buffer to store result */
+    /* Add binary buffer to store result. The transforms auto-inserted
+     * (the xmlSecTransformMemBufId result sink and the XML<->binary conversions
+     * xmlSecTransformXmlParserId and xmlSecTransformInclC14NId) are engine-internal
+     * or defined by the XMLDSig / XMLEnc specifications. They are intentionally
+     * not checked with xmlSecTransformCtxIsTransformEnabled() (and thus not with
+     * xmlSecTransformIdsIsEnabled()) against ctx->enabledTransforms; they are
+     * created through xmlSecTransformCtxCreateAndAppend() /
+     * xmlSecTransformCtxCreateAndPrepend(), which bypass the checks. */
     transform = xmlSecTransformCtxCreateAndAppend(ctx, xmlSecTransformMemBufId);
     if(!xmlSecTransformIsValid(transform)) {
         xmlSecInternalError("xmlSecTransformCtxCreateAndAppend(xmlSecTransformMemBufId)", NULL);
@@ -1708,8 +1725,11 @@ xmlSecTransformCtxUriExecute(xmlSecTransformCtxPtr ctx, const xmlChar* uri) {
     /* we should not execute transform for a different uri */
     xmlSecAssert2((ctx->uri == NULL) || (uri == ctx->uri) || xmlStrEqual(uri, ctx->uri), -1);
 
-    /* the InputURI source transform is engine-internal and not checked against
-     * ctx->enabledTransforms. */
+    /* The xmlSecTransformInputURIId source transform is engine-internal and
+     * not checked with xmlSecTransformCtxIsTransformEnabled() (and thus not
+     * with xmlSecTransformIdsIsEnabled()) against ctx->enabledTransforms; it
+     * is created through xmlSecTransformCtxCreateAndPrepend(), which bypasses
+     * the checks. */
     uriTransform = xmlSecTransformCtxCreateAndPrepend(ctx, xmlSecTransformInputURIId);
     if(!xmlSecTransformIsValid(uriTransform)) {
         xmlSecInternalError("xmlSecTransformCtxCreateAndPrepend(xmlSecTransformInputURIId)", NULL);
@@ -1939,9 +1959,9 @@ xmlSecTransformCtxCheckFinished(xmlSecTransformCtxPtr ctx) {
     return(0);
 }
 
-/* Prints the enabled transforms in @p set (in hash-table slot order, which
- * is not insertion order). The caller prints the prefix and the trailing
- * newline. */
+/* Prints the enabled transforms in @p set (in hash-table slot order,
+ * which is not insertion order). The caller prints the prefix and the
+ * trailing newline. */
 static void
 xmlSecTransformCtxDebugDumpEnabledTransforms(xmlSecPtrHashSetPtr set, FILE* output) {
     xmlSecSize ii;
@@ -1976,7 +1996,7 @@ xmlSecTransformCtxDebugXmlDumpEnabledTransforms(xmlSecPtrHashSetPtr set, FILE* o
         }
         fprintf(output, "<TransformId name=\"");
         xmlSecPrintXmlString(output, xmlSecTransformIdGetName((xmlSecTransformId)set->data[ii]));
-        fprintf(output, "\" />\n");
+        fprintf(output, "\"/>\n");
     }
 }
 
@@ -2002,11 +2022,9 @@ xmlSecTransformCtxDebugDump(xmlSecTransformCtxPtr ctx, FILE* output) {
     fprintf(output, "== uriReadBytesLimit: " XMLSEC_SIZE_FMT "\n", ctx->uriReadBytesLimit);
     fprintf(output, "== xpathOpsLimit: " XMLSEC_SIZE_FMT "\n", ctx->xpathOpsLimit);
     fprintf(output, "== enabled uris: 0x%08x\n", (unsigned int)ctx->enabledUris);
-    if(!xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
+    if(xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms) == 0) {
         fprintf(output, "== enabled transforms: ");
         xmlSecTransformCtxDebugDumpEnabledTransforms(ctx->enabledTransforms, output);
-    } else {
-        fprintf(output, "== enabled transforms: all\n");
     }
 
     fprintf(output, "=== uri: %s\n",
@@ -2040,12 +2058,10 @@ xmlSecTransformCtxDebugXmlDump(xmlSecTransformCtxPtr ctx, FILE* output) {
     fprintf(output, "<UriReadBytesLimit>" XMLSEC_SIZE_FMT "</UriReadBytesLimit>\n", ctx->uriReadBytesLimit);
     fprintf(output, "<XPathOpsLimit>" XMLSEC_SIZE_FMT "</XPathOpsLimit>\n", ctx->xpathOpsLimit);
     fprintf(output, "<EnabledUris>0x%08x</EnabledUris>\n", (unsigned int)ctx->enabledUris);
-    if(!xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms)) {
+    if(xmlSecPtrHashSetIsEmpty(ctx->enabledTransforms) == 0) {
         fprintf(output, "<EnabledTransforms>\n");
         xmlSecTransformCtxDebugXmlDumpEnabledTransforms(ctx->enabledTransforms, output);
         fprintf(output, "</EnabledTransforms>\n");
-    } else {
-        fprintf(output, "<EnabledTransforms>all</EnabledTransforms>\n");
     }
 
 

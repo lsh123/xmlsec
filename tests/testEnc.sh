@@ -439,6 +439,28 @@ execEncTest $res_success \
     "--pbkdf2-key:dkey3-pbkdf2 $topfolder/xmlenc11-interop-2012/dkey3-pbkdf2.bin --binary $topfolder/xmlenc11-interop-2012/dkey3-example-PBKDF2-crypto.data" \
     "--pbkdf2-key:dkey3-pbkdf2 $topfolder/xmlenc11-interop-2012/dkey3-pbkdf2.bin"
 
+# ConcatKDF + SHA-256 + AES-256-GCM
+execEncTest $res_success \
+    "" \
+    "aleksey-xmlenc-01/enc_concatkdf_sha256_aes256gcm" \
+    "aes256-gcm concatkdf sha256" \
+    "derived-key" \
+    "--concatkdf-key:concatkdf-ikm $topfolder/aleksey-xmlenc-01/concatkdf-ikm.bin" \
+    "--concatkdf-key:concatkdf-ikm $topfolder/aleksey-xmlenc-01/concatkdf-ikm.bin --binary $topfolder/aleksey-xmlenc-01/enc_concatkdf_sha256_aes256gcm.data" \
+    "--concatkdf-key:concatkdf-ikm $topfolder/aleksey-xmlenc-01/concatkdf-ikm.bin"
+
+# the KDF DigestMethod (sha256) is omitted from the explicit
+# --enabled-transforms list, so the decryption must fail with a
+# "transform is disabled" error: the KDF DigestMethod/PRF algorithms are
+# checked against the enabled transforms list
+extra_message="Negative test: sha256 is not enabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc_concatkdf_sha256_aes256gcm" \
+    "aes256-gcm concatkdf sha256" \
+    "derived-key" \
+    "--concatkdf-key:concatkdf-ikm $topfolder/aleksey-xmlenc-01/concatkdf-ikm.bin --enabled-transforms aes256-gcm,concatkdf"
+
 # PBKDF2 + HMAC-SHA1 + AES-256-GCM
 execEncTest $res_success \
     "" \
@@ -468,6 +490,18 @@ execEncTest $res_success \
     "--pbkdf2-key:pbkdf2-ikm $topfolder/aleksey-xmlenc-01/pbkdf2-ikm.bin" \
     "--pbkdf2-key:pbkdf2-ikm $topfolder/aleksey-xmlenc-01/pbkdf2-ikm.bin --binary $topfolder/aleksey-xmlenc-01/enc_pbkdf2_hmac_sha256_aes256gcm.data" \
     "--pbkdf2-key:pbkdf2-ikm $topfolder/aleksey-xmlenc-01/pbkdf2-ikm.bin"
+
+# the KDF PRF (hmac-sha256) is omitted from the explicit
+# --enabled-transforms list, so the decryption must fail with a
+# "transform is disabled" error: the KDF DigestMethod/PRF algorithms are
+# checked against the enabled transforms list
+extra_message="Negative test: hmac-sha256 is not enabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc_pbkdf2_hmac_sha256_aes256gcm" \
+    "aes256-gcm pbkdf2 hmac-sha256" \
+    "derived-key" \
+    "--pbkdf2-key:pbkdf2-ikm $topfolder/aleksey-xmlenc-01/pbkdf2-ikm.bin --enabled-transforms aes256-gcm,pbkdf2"
 
 # PBKDF2 + HMAC-SHA384 + AES-256-GCM
 execEncTest $res_success \
@@ -548,6 +582,18 @@ execEncTest $res_success \
     "--hkdf-key:hkdf-ikm $topfolder/aleksey-xmlenc-01/hkdf-ikm.bin" \
     "--hkdf-key:hkdf-ikm $topfolder/aleksey-xmlenc-01/hkdf-ikm.bin --binary $topfolder/aleksey-xmlenc-01/enc_hkdf_prf_only_aes256gcm.data" \
     "--hkdf-key:hkdf-ikm $topfolder/aleksey-xmlenc-01/hkdf-ikm.bin"
+
+# the KDF PRF (hmac-sha256) is omitted from the explicit
+# --enabled-transforms list, so the decryption must fail with a
+# "transform is disabled" error: the KDF DigestMethod/PRF algorithms are
+# checked against the enabled transforms list
+extra_message="Negative test: hmac-sha256 is not enabled, should fail"
+execEncTest $res_fail \
+    "" \
+    "aleksey-xmlenc-01/enc_hkdf_hmac_sha256_aes256gcm" \
+    "aes256-gcm hkdf hmac-sha256" \
+    "derived-key" \
+    "--hkdf-key:hkdf-ikm $topfolder/aleksey-xmlenc-01/hkdf-ikm.bin --enabled-transforms aes256-gcm,hkdf"
 
 
 # ECDH-ES

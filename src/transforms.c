@@ -1219,7 +1219,7 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     if(extraAlgorithms != NULL) {
         int ii;
 
-        for(ii = 0; extraAlgorithms[ii] != NULL; ++ii) {
+        for(ii = 0; extraAlgorithms[ii] != xmlSecTransformIdUnknown; ++ii) {
             ret = xmlSecTransformCtxIsTransformEnabled(transformCtx, extraAlgorithms[ii]);
             if(ret < 0) {
                 xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled",

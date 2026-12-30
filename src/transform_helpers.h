@@ -133,6 +133,8 @@ XMLSEC_EXPORT int   xmlSecTransformConcatKdfParamsRead          (xmlSecTransform
                                                                  xmlNodePtr node);
 XMLSEC_EXPORT int   xmlSecTransformConcatKdfParamsGetFixedInfo  (xmlSecTransformConcatKdfParamsPtr params,
                                                                  xmlSecBufferPtr bufFixedInfo);
+XMLSEC_EXPORT int   xmlSecTransformConcatKdfParamsGetExtraAlgorithms (xmlSecTransformConcatKdfParamsPtr params,
+                                                                      xmlSecTransformId* digestId);
 
 #endif /* XMLSEC_NO_CONCATKDF */
 
@@ -225,6 +227,8 @@ XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsInitialize    (xmlSecTransformPbk
 XMLSEC_EXPORT void  xmlSecTransformPbkdf2ParamsFinalize      (xmlSecTransformPbkdf2ParamsPtr params);
 XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsRead          (xmlSecTransformPbkdf2ParamsPtr params,
                                                               xmlNodePtr node);
+XMLSEC_EXPORT int   xmlSecTransformPbkdf2ParamsGetExtraAlgorithms (xmlSecTransformPbkdf2ParamsPtr params,
+                                                                   xmlSecTransformId* prfId);
 
 #endif /* XMLSEC_NO_PBKDF2 */
 
@@ -274,6 +278,8 @@ XMLSEC_EXPORT int   xmlSecTransformHkdfParamsInitialize (xmlSecTransformHkdfPara
 XMLSEC_EXPORT void  xmlSecTransformHkdfParamsFinalize   (xmlSecTransformHkdfParamsPtr params);
 XMLSEC_EXPORT int   xmlSecTransformHkdfParamsRead       (xmlSecTransformHkdfParamsPtr params,
                                                          xmlNodePtr node);
+XMLSEC_EXPORT int   xmlSecTransformHkdfParamsGetExtraAlgorithms (xmlSecTransformHkdfParamsPtr params,
+                                                                 xmlSecTransformId* prfId);
 
 #endif /* XMLSEC_NO_HKDF */
 

@@ -301,7 +301,10 @@ xmlSecTransformSizeAddChecked(xmlSecSize* total, xmlSecSize size) {
  * buffer of a key derivation transform).
  */
 int
-xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr params, xmlSecBufferPtr bufFixedInfo) {
+xmlSecTransformConcatKdfParamsGetFixedInfo(
+    xmlSecTransformConcatKdfParamsPtr params,
+    xmlSecBufferPtr bufFixedInfo
+) {
     xmlSecSize size;
     int ret;
 
@@ -367,6 +370,49 @@ xmlSecTransformConcatKdfParamsGetFixedInfo(xmlSecTransformConcatKdfParamsPtr par
     }
 
     /* done */
+    return(0);
+}
+
+/**
+ * @brief Resolves the extra algorithms of a ConcatKDF transform.
+ * @details Resolves the ConcatKDF DigestMethod algorithm (the effective value
+ * from @p params) to the corresponding digest transform id: the href is looked
+ * up in the global collection of the registered transform klasses with
+ * #xmlSecTransformIdsFindByHref(). The resolved transform id is checked
+ * against the enabled transforms list by #xmlSecTransformNodeRead().
+ * @param params the pointer to the ConcatKDF params.
+ * @param digestId the pointer to the variable that receives the resolved
+ * DigestMethod transform id.
+ *
+ * @return 0 on success or a negative value if an error occurs. The function
+ * fails if the transform corresponding to the DigestMethod algorithm is not
+ * globally registered (for example, when it was not compiled in).
+ */
+int
+xmlSecTransformConcatKdfParamsGetExtraAlgorithms(
+    xmlSecTransformConcatKdfParamsPtr params,
+    xmlSecTransformId* digestId
+) {
+    const xmlChar* digestHref;
+    xmlSecTransformId digestIdValue;
+
+    xmlSecAssert2(params != NULL, -1);
+    xmlSecAssert2(digestId != NULL, -1);
+
+    /* the DigestMethod is required by xmlSecTransformConcatKdfParamsRead() */
+    digestHref = params->digestMethod;
+    xmlSecAssert2(digestHref != NULL, -1);
+
+    /* the digest transform must be globally registered */
+    digestIdValue = xmlSecTransformIdsFindByHref(digestHref, xmlSecTransformUsageDigestMethod);
+    if(digestIdValue == xmlSecTransformIdUnknown) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "digest algorithm=\"%s\" is not available: the corresponding transform is not registered",
+            xmlSecErrorsSafeString(digestHref));
+        return(-1);
+    }
+
+    (*digestId) = digestIdValue;
     return(0);
 }
 
@@ -1648,6 +1694,50 @@ xmlSecTransformPbkdf2ParamsRead(xmlSecTransformPbkdf2ParamsPtr params, xmlNodePt
     return(0);
 }
 
+/**
+ * @brief Resolves the extra algorithms of a PBKDF2 transform.
+ * @details Resolves the PBKDF2 PRF algorithm (the effective value from @p
+ * params) to the corresponding HMAC transform id: the PRF is specified as an
+ * HMAC algorithm href and is looked up in the global collection of the
+ * registered transform klasses with #xmlSecTransformIdsFindByHref() (the HMAC
+ * transform klasses are registered with the #xmlSecTransformUsageSignatureMethod
+ * usage). The resolved transform id is checked against the enabled transforms
+ * list by #xmlSecTransformNodeRead().
+ * @param params the pointer to the PBKDF2 params.
+ * @param prfId the pointer to the variable that receives the resolved PRF
+ * transform id.
+ *
+ * @return 0 on success or a negative value if an error occurs. The function
+ * fails if the transform corresponding to the PRF algorithm is not globally
+ * registered (for example, when it was not compiled in).
+ */
+int
+xmlSecTransformPbkdf2ParamsGetExtraAlgorithms(xmlSecTransformPbkdf2ParamsPtr params,
+                                              xmlSecTransformId* prfId) {
+    const xmlChar* prfHref;
+    xmlSecTransformId prfIdValue;
+
+    xmlSecAssert2(params != NULL, -1);
+    xmlSecAssert2(prfId != NULL, -1);
+
+    /* the PRF is required by xmlSecTransformPbkdf2ParamsRead() */
+    prfHref = params->prfAlgorithmHref;
+    xmlSecAssert2(prfHref != NULL, -1);
+
+    /* the PRF (HMAC) transform must be globally registered */
+    prfIdValue = xmlSecTransformIdsFindByHref(prfHref, xmlSecTransformUsageSignatureMethod);
+    if(prfIdValue == xmlSecTransformIdUnknown) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "PRF algorithm=\"%s\" is not available: the corresponding transform is not registered",
+            xmlSecErrorsSafeString(prfHref));
+        return(-1);
+    }
+
+    *prfId = prfIdValue;
+
+    return(0);
+}
+
 #endif /* XMLSEC_NO_PBKDF2 */
 
 
@@ -1813,6 +1903,50 @@ xmlSecTransformHkdfParamsRead(xmlSecTransformHkdfParamsPtr params, xmlNodePtr no
         xmlSecUnexpectedNodeError(cur, NULL);
         return(-1);
     }
+
+    return(0);
+}
+
+/**
+ * @brief Resolves the extra algorithms of an HKDF transform.
+ * @details Resolves the HKDF PRF algorithm (the effective value from @p
+ * params) to the corresponding HMAC transform id: the PRF is specified as an
+ * HMAC algorithm href and is looked up in the global collection of the
+ * registered transform klasses with #xmlSecTransformIdsFindByHref() (the HMAC
+ * transform klasses are registered with the #xmlSecTransformUsageSignatureMethod
+ * usage). The resolved transform id is checked against the enabled transforms
+ * list by #xmlSecTransformNodeRead().
+ * @param params the pointer to the HKDF params.
+ * @param prfId the pointer to the variable that receives the resolved PRF
+ * transform id.
+ *
+ * @return 0 on success or a negative value if an error occurs. The function
+ * fails if the transform corresponding to the PRF algorithm is not globally
+ * registered (for example, when it was not compiled in).
+ */
+int
+xmlSecTransformHkdfParamsGetExtraAlgorithms(xmlSecTransformHkdfParamsPtr params,
+                                            xmlSecTransformId* prfId) {
+    const xmlChar* prfHref;
+    xmlSecTransformId prfIdValue;
+
+    xmlSecAssert2(params != NULL, -1);
+    xmlSecAssert2(prfId != NULL, -1);
+
+    /* the PRF is required by xmlSecTransformHkdfParamsRead() */
+    prfHref = params->prfAlgorithmHref;
+    xmlSecAssert2(prfHref != NULL, -1);
+
+    /* the PRF (HMAC) transform must be globally registered */
+    prfIdValue = xmlSecTransformIdsFindByHref(prfHref, xmlSecTransformUsageSignatureMethod);
+    if(prfIdValue == xmlSecTransformIdUnknown) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "PRF algorithm=\"%s\" is not available: the corresponding transform is not registered",
+            xmlSecErrorsSafeString(prfHref));
+        return(-1);
+    }
+
+    *prfId = prfIdValue;
 
     return(0);
 }

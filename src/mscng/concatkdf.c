@@ -41,6 +41,11 @@ struct _xmlSecMSCngConcatKdfCtx {
     LPCWSTR pszAlgId;
     xmlSecBuffer key;
     xmlSecBuffer fixedInfo;
+
+    /* the extra algorithms: the KDF DigestMethod transform id and the NULL
+     * terminator; checked against the enabled transforms list by
+     * xmlSecTransformNodeRead() after the transform is read */
+    xmlSecTransformId extraAlgorithms[2];
 };
 XMLSEC_TRANSFORM_DECLARE(MSCngConcatKdf, xmlSecMSCngConcatKdfCtx)
 #define xmlSecMSCngConcatKdfCtxSize XMLSEC_TRANSFORM_SIZE(MSCngConcatKdf)
@@ -48,6 +53,8 @@ XMLSEC_TRANSFORM_DECLARE(MSCngConcatKdf, xmlSecMSCngConcatKdfCtx)
 static int      xmlSecMSCngConcatKdfCheckId             (xmlSecTransformPtr transform);
 static int      xmlSecMSCngConcatKdfInitialize          (xmlSecTransformPtr transform);
 static void     xmlSecMSCngConcatKdfFinalize            (xmlSecTransformPtr transform);
+static const xmlSecTransformId*
+                xmlSecMSCngConcatKdfGetExtraAlgorithms  (xmlSecTransformPtr transform);
 static int      xmlSecMSCngConcatKdfSetKeyReq           (xmlSecTransformPtr transform,
                                                          xmlSecKeyReqPtr keyReq);
 static int      xmlSecMSCngConcatKdfSetKey              (xmlSecTransformPtr transform,
@@ -70,6 +77,20 @@ xmlSecMSCngConcatKdfCheckId(xmlSecTransformPtr transform) {
 
     /* not found */
     return(0);
+}
+
+/* Returns the KDF extra algorithms (the DigestMethod transform id resolved in
+ * the NodeRead method) for checking against the enabled transforms list. */
+static const xmlSecTransformId*
+xmlSecMSCngConcatKdfGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecMSCngConcatKdfCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecMSCngConcatKdfCheckId(transform), NULL);
+
+    ctx = xmlSecMSCngConcatKdfGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 
 static int
@@ -238,6 +259,7 @@ xmlSecMSCngConcatKdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                           xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecMSCngConcatKdfCtxPtr ctx;
     xmlNodePtr cur;
+    xmlSecTransformId digestId;
     int ret;
 
     xmlSecAssert2(xmlSecTransformCheckId(transform, xmlSecMSCngTransformConcatKdfId), -1);
@@ -273,6 +295,20 @@ xmlSecMSCngConcatKdfNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     if(ctx->pszAlgId == NULL) {
         return(-1);
     }
+
+    /* resolve the extra algorithms (the DigestMethod transform); fails if the
+     * corresponding transform is not globally registered (for example, when
+     * it was not compiled in) */
+    ret = xmlSecTransformConcatKdfParamsGetExtraAlgorithms(&(ctx->params), &digestId);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformConcatKdfParamsGetExtraAlgorithms", xmlSecTransformGetName(transform));
+        return(-1);
+    }
+
+    /* record the resolved digest transform id in the extra algorithms list
+     * (checked against the enabled transforms list by xmlSecTransformNodeRead) */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = xmlSecTransformIdUnknown;
 
     /* success */
     return(0);
@@ -523,7 +559,7 @@ static xmlSecTransformKlass xmlSecMSCngConcatKdfKlass = {
     NULL,                                           /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                           /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngConcatKdfExecute,                        /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                           /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
+    xmlSecMSCngConcatKdfGetExtraAlgorithms,         /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                           /* void* reserved1; */
 };
 

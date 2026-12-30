@@ -36,7 +36,8 @@ algorithims were already disabled by default at compile time).
 
 The disabled algorithms check includes not only direct usage (e.g. in
 a dsig:DigestMethod node), but also in other algorithms (e.g. as main digest
-and / or MGF1 in the RSA-OAEP algorithm).
+and / or MGF1 in the RSA-OAEP algorithm, or as the digest / PRF in the
+ConcatKDF / PBKDF2 / HKDF key derivation methods).
 
 Use `--enabled-transforms` (or the more specific `--enabled-*-transforms`
 options) in the `xmlsec1` command-line tool, or add transform IDs to the
@@ -148,6 +149,11 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
   result, RSA-OAEP that relies on a digest disabled by default (for example, the
   default SHA-1 MGF1 digest) now requires that digest transform to be enabled
   explicitly.
+- The key derivation method transforms (`concatkdf`, `pbkdf2` and `hkdf`) report
+  the digest (ConcatKDF) or PRF (PBKDF2 and HKDF) transform used for the key
+  derivation as their extra algorithms. As a result, a key derivation method that
+  specifies a digest or PRF disabled by default (for example, the SHA-1 digest in
+  ConcatKDF) now requires that transform to be enabled explicitly.
 
 ## 2. Function changes
 

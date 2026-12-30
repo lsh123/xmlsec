@@ -1324,6 +1324,11 @@ xmlSecStartsWith(const xmlChar* str, const xmlChar* prefix) {
  * @brief Parses URI and adds xpointer transforms if required.
  * @details Parses uri and adds xpointer transforms if required.
  *
+ * Explicit `#xpointer(...)` and `#xmlns(...)` fragments are checked against the
+ * enabled transforms of @p ctx. Barename fragments (e.g. `#chapter1`) are
+ * expanded by the library into an XPointer transform that is auto-inserted
+ * without this check (similar to auto-inserted canonicalization transforms).
+ *
  * The following examples demonstrate what the URI attribute identifies and
  * how it is dereferenced
  * (http://www.w3.org/TR/xmldsig-core/#sec-ReferenceProcessingModel):
@@ -1367,6 +1372,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
     xmlChar* buf = NULL;
     int uriLen;
     int useVisa3DHack = 0;
+    int checkXPointerEnabled = 1;
     int ret;
     int res = -1;
 
@@ -1456,6 +1462,7 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         ++xptr;
         nodeSetType = xmlSecNodeSetTreeWithoutComments;
         useVisa3DHack = 1;
+        checkXPointerEnabled = 0;
     } else {
         const xmlChar* p;
 
@@ -1487,22 +1494,33 @@ xmlSecTransformCtxSetUri(xmlSecTransformCtxPtr ctx, const xmlChar* uri, xmlNodeP
         }
         xptr = buf;
         nodeSetType = xmlSecNodeSetTreeWithoutComments;
+        checkXPointerEnabled = 0;
     }
 
     if(useVisa3DHack == 0) {
         xmlSecTransformPtr transform;
 
-        /* check with enabled transforms list */
-        ret = xmlSecTransformCtxIsTransformEnabled(ctx, xmlSecTransformXPointerId);
-        if(ret < 0) {
-            xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled",
-                xmlSecTransformIdGetName(xmlSecTransformXPointerId));
-            goto done;
-        } else if(ret == 0) {
-            xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
-                xmlSecTransformIdGetName(xmlSecTransformXPointerId),
-                "uri=%s", xmlSecErrorsSafeString(uri));
-            goto done;
+        /* Explicit "#xpointer(...)"/"#xmlns(...)" expressions come from the
+         * document and are checked against the enabled transforms list.
+         * Barename fragments (e.g. "#chapter1") are expanded by the library
+         * itself into an XPointer transform mandated by XMLDSig sec. 4.3.3.1:
+         * like the auto-inserted C14N transforms in xmlSecTransformCtxPrepare(),
+         * it is intentionally not checked with
+         * xmlSecTransformCtxIsTransformEnabled() (and thus not with
+         * xmlSecTransformIdsIsEnabled()) against ctx->enabledTransforms, and
+         * xmlSecTransformCtxCreateAndPrepend() bypasses the checks. */
+        if(checkXPointerEnabled != 0) {
+            ret = xmlSecTransformCtxIsTransformEnabled(ctx, xmlSecTransformXPointerId);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled",
+                    xmlSecTransformIdGetName(xmlSecTransformXPointerId));
+                goto done;
+            } else if(ret == 0) {
+                xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
+                    xmlSecTransformIdGetName(xmlSecTransformXPointerId),
+                    "uri=%s", xmlSecErrorsSafeString(uri));
+                goto done;
+            }
         }
 
         /* we need to create XPointer transform to execute expr */

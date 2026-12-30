@@ -516,6 +516,115 @@ printCheckStatus() {
     return "$check_res"
 }
 
+#
+# Re-enable transforms disabled by default (registered with
+# XMLSEC_REGISTER_DISABLED_TRANSFORM in src/dl.c) for a test.
+#
+# $1: req_transforms (space-separated transform names, as passed to
+#     execDSigTest / execEncTest and friends)
+# $2: crypto_config
+#
+# Prints "--enabled-transforms <comma-separated list>" on stdout when at
+# least one transform in $1 is not enabled by default, or nothing when
+# all of them are enabled by default (or $1 is empty). req_transforms
+# must list every transform the test's .xml/.tmpl files use (including
+# core transforms such as Canonicalization, enveloped-signature and
+# xpath/xpointer, and digests): --enabled-transforms restricts a context
+# to only the listed transforms, so omitting one used by the document
+# would disable it.
+xmlsec_enabled_transforms_arg() {
+    _req_transforms="$1"
+    _crypto_config="$2"
+    _enabled_transforms_list=""
+
+    if [ -z "$_req_transforms" ]; then
+        return 0
+    fi
+    if $xmlsec_app check-enabled-transforms $xmlsec_params --crypto-config "$_crypto_config" $_req_transforms >> $curlogfile 2>> $curlogfile; then
+        return 0
+    fi
+
+    _enabled_transforms_list=`printf '%s\n' $_req_transforms | sort -u | tr '\n' ','`
+    _enabled_transforms_list=${_enabled_transforms_list%,}
+    printf -- '--enabled-transforms %s' "$_enabled_transforms_list"
+}
+
+#
+# Append the argument printed by xmlsec_enabled_transforms_arg() ($2) to a
+# test parameter string ($1) unless it already contains
+# --enabled-transforms. An explicit --enabled-transforms is left
+# untouched, so tests that rely on a transform being omitted keep their
+# intent. When $1 is empty or blank, $2 is printed on its own. Prints the
+# resulting parameter string.
+xmlsec_append_enabled_transforms_arg() {
+    case " $1 " in
+        *"--enabled-transforms"*) printf '%s' "$1"; return 0 ;;
+    esac
+    if [ -n "$2" ]; then
+        if [ -n "$(printf '%s' "$1" | tr -d '[:space:]')" ]; then
+            printf '%s %s' "$1" "$2"
+        else
+            printf '%s' "$2"
+        fi
+    else
+        printf '%s' "$1"
+    fi
+}
+
+#
+# Re-enable key data disabled by default (registered with
+# XMLSEC_REGISTER_DISABLED_KEY_DATA in src/dl.c) for a test.
+#
+# $1: req_key_data (space-separated key data names, as passed to
+#     execDSigTest / execEncTest and friends)
+# $2: crypto_config
+#
+# Prints "--enabled-key-data <comma-separated list>" on stdout when at
+# least one key data type in $1 is not enabled by default, or nothing
+# when all of them are enabled by default (or $1 is empty). req_key_data
+# must list every key data type the test's .xml/.tmpl files use
+# (KeyInfo children, including key-value / key-name / retrieval-method
+# wrappers): --enabled-key-data restricts a context to only the listed
+# types, so omitting one used by the document would disable it.
+xmlsec_enabled_key_data_arg() {
+    _req_key_data="$1"
+    _crypto_config="$2"
+    _enabled_key_data_list=""
+
+    if [ -z "$_req_key_data" ]; then
+        return 0
+    fi
+    if $xmlsec_app check-enabled-key-data $xmlsec_params --crypto-config "$_crypto_config" $_req_key_data >> $curlogfile 2>> $curlogfile; then
+        return 0
+    fi
+
+    _enabled_key_data_list=`printf '%s\n' $_req_key_data | sort -u | tr '\n' ','`
+    _enabled_key_data_list=${_enabled_key_data_list%,}
+    printf -- '--enabled-key-data %s' "$_enabled_key_data_list"
+}
+
+#
+# Append the argument printed by xmlsec_enabled_key_data_arg() ($2) to a
+# test parameter string ($1) unless it already contains
+# --enabled-key-data. An explicit --enabled-key-data is left untouched,
+# so tests that rely on a type being omitted (for example the "RSA is
+# disabled" negative test) keep their intent. When $1 is empty or blank,
+# $2 is printed on its own. Prints the resulting parameter string.
+xmlsec_append_enabled_key_data_arg() {
+    case " $1 " in
+        *"--enabled-key-data"*) printf '%s' "$1"; return 0 ;;
+    esac
+    if [ -n "$2" ]; then
+        if [ -n "$(printf '%s' "$1" | tr -d '[:space:]')" ]; then
+            printf '%s %s' "$1" "$2"
+        else
+            printf '%s' "$2"
+        fi
+    else
+        printf '%s' "$1"
+    fi
+}
+
 extra_message=""
 
 # prepare

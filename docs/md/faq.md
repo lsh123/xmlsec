@@ -241,5 +241,22 @@ Same advice (question 3.9 above) applies.
 ### 3.11. I am upgrading from XML Security Library 1.3 to 1.4 and my application no longer works. What changed?
 
 XML Security Library 1.4 includes several API-breaking changes. See the [migration to 1.4 guide](migration-13-to-14.md)
-for the complete list of API changes.
+for the complete list of API changes. In addition, some weak or legacy transforms (such as `sha1` and `rsa-sha1`)
+are disabled by default in 1.4, which can make previously working documents fail with a "transform is disabled"
+error — see question 3.12 below.
 
+### 3.12. The XML Security Library or XMLSec command line tool fails because a transform or algorithm is disabled. What's wrong? {#section_3_12}
+
+XML Security Library distinguishes between two kinds of unavailable transforms:
+- **Not compiled in.** Some algorithms are excluded at build time unless explicitly enabled with
+  configure options (e.g. MD5 and `--enable-md5`);
+- **Compiled in, but disabled by default.** Unsafe or legacy transforms are registered as disabled by default
+  so that existing documents can still be processed if an application explicitly opts in (e.g. SHA1).
+  To re-enable these transforms for an operation, use the `--enabled-transforms` command-line
+  option (and other variants) or `xmlSecDSigCtxEnabledSignatureTransformsAdd()` (and other
+  variants). Please note that per-operation enabled transforms replace the globally enabled
+  list, and you will need to add **all** transforms (including ones that are already enabled
+  globally, similar to the `--enabled-key-data` option). For example, the complete list
+  includes the `enveloped-signature` transform even when it is globally enabled:
+
+  `--enabled-transforms c14n,enveloped-signature,rsa-sha1,sha1,xpath`.

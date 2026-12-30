@@ -423,8 +423,7 @@ static xmlSecTransformKlass xmlSecTransformInclC14NKlass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -468,8 +467,7 @@ static xmlSecTransformKlass xmlSecTransformInclC14NWithCommentsKlass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -513,8 +511,7 @@ static xmlSecTransformKlass xmlSecTransformInclC14N11Klass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -556,8 +553,7 @@ static xmlSecTransformKlass xmlSecTransformInclC14N11WithCommentsKlass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -600,8 +596,7 @@ static xmlSecTransformKlass xmlSecTransformExclC14NKlass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -644,8 +639,7 @@ static xmlSecTransformKlass xmlSecTransformExclC14NWithCommentsKlass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -688,8 +682,7 @@ static xmlSecTransformKlass xmlSecTransformRemoveXmlTagsC14NKlass = {
     xmlSecTransformC14NPushXml,                 /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     NULL,                                       /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

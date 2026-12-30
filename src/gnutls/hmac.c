@@ -437,7 +437,7 @@ static xmlSecTransformKlass xmlSecGnuTLSHmac ## name ## Klass = {               
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                 \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                   \
     xmlSecGnuTLSHmacExecute,                    /* xmlSecTransformExecuteMethod execute; */                 \
-    NULL,                                       /* void* reserved0; */                                      \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */ \
     NULL,                                       /* void* reserved1; */                                      \
 };
 

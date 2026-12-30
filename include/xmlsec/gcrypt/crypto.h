@@ -460,6 +460,14 @@ XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecGCryptTransformRsaOaepEnc11GetKlas
 XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecGCryptTransformSha1GetKlass(void);
 #endif /* XMLSEC_NO_SHA1 */
 
+#ifndef XMLSEC_NO_SHA224
+/**
+ * @brief The SHA2-224 digest transform klass.
+ */
+#define xmlSecGCryptTransformSha224Id   xmlSecGCryptTransformSha224GetKlass()
+XMLSEC_CRYPTO_EXPORT xmlSecTransformId  xmlSecGCryptTransformSha224GetKlass(void);
+#endif /* XMLSEC_NO_SHA224 */
+
 #ifndef XMLSEC_NO_SHA256
 /**
  * @brief The SHA2-256 digest transform klass.

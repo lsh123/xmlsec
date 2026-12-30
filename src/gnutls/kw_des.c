@@ -132,8 +132,7 @@ static xmlSecTransformKlass xmlSecGnuTLSKWDes3Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGnuTLSKWDes3Execute,                 /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

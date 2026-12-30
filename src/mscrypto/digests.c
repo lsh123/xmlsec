@@ -447,7 +447,7 @@ static xmlSecTransformKlass xmlSecMSCryptoMd5Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,                /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -488,7 +488,7 @@ static xmlSecTransformKlass xmlSecMSCryptoSha1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,                /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -529,7 +529,7 @@ static xmlSecTransformKlass xmlSecMSCryptoSha256Klass = {
     NULL,                                      /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                      /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,               /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                      /* void* reserved0; */
+    NULL,                                      /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                      /* void* reserved1; */
 };
 
@@ -570,7 +570,7 @@ static xmlSecTransformKlass xmlSecMSCryptoSha384Klass = {
     NULL,                                      /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                      /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,               /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                      /* void* reserved0; */
+    NULL,                                      /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                      /* void* reserved1; */
 };
 
@@ -611,7 +611,7 @@ static xmlSecTransformKlass xmlSecMSCryptoSha512Klass = {
     NULL,                                      /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                      /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,               /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                      /* void* reserved0; */
+    NULL,                                      /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                      /* void* reserved1; */
 };
 
@@ -652,7 +652,7 @@ static xmlSecTransformKlass xmlSecMSCryptoGostR3411_94Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,                /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -694,7 +694,7 @@ static xmlSecTransformKlass xmlSecMSCryptoGostR3411_2012_256Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,                /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -734,7 +734,7 @@ static xmlSecTransformKlass xmlSecMSCryptoGostR3411_2012_512Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoDigestExecute,                /* xmlSecTransformExecuteMethod execute; */
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

@@ -618,7 +618,7 @@ static xmlSecTransformKlass xmlSecOpenSSLHmac ## name ## Klass = {              
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecOpenSSLHmacExecute,                   /* xmlSecTransformExecuteMethod execute; */                        \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 

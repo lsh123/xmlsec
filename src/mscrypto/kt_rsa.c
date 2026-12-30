@@ -47,6 +47,9 @@ struct _xmlSecMSCryptoRsaPkcs1OaepCtx {
     DWORD               dwFlags;
     xmlSecKeyDataPtr    data;
     xmlSecBuffer        oaepParams;
+#ifndef XMLSEC_NO_RSA_OAEP
+    xmlSecTransformId   extraAlgorithms[XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE];
+#endif /* XMLSEC_NO_RSA_OAEP */
 };
 
 /******************************************************************************
@@ -555,8 +558,7 @@ static xmlSecTransformKlass xmlSecMSCryptoRsaPkcs1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoRsaPkcs1OaepExecute,          /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -582,6 +584,8 @@ xmlSecMSCryptoTransformRsaPkcs1GetKlass(void) {
 static int          xmlSecMSCryptoRsaOaepNodeRead               (xmlSecTransformPtr transform,
                                                                  xmlNodePtr node,
                                                                  xmlSecTransformCtxPtr transformCtx);
+static const xmlSecTransformId*
+                    xmlSecMSCryptoRsaOaepGetExtraAlgorithms      (xmlSecTransformPtr transform);
 
 static xmlSecTransformKlass xmlSecMSCryptoRsaOaepKlass = {
     /* klass/object sizes */
@@ -605,8 +609,7 @@ static xmlSecTransformKlass xmlSecMSCryptoRsaOaepKlass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCryptoRsaPkcs1OaepExecute,          /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecMSCryptoRsaOaepGetExtraAlgorithms,    /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -625,6 +628,8 @@ xmlSecMSCryptoRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                               xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecMSCryptoRsaPkcs1OaepCtxPtr ctx;
     xmlSecTransformRsaOaepParams oaepParams;
+    xmlSecTransformId digestId = xmlSecTransformIdUnknown;
+    xmlSecTransformId mgf1Id = xmlSecTransformIdUnknown;
     int ret;
 
     xmlSecAssert2(xmlSecMSCryptoRsaPkcs1OaepCheckId(transform), -1);
@@ -668,12 +673,43 @@ xmlSecMSCryptoRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
+    /* resolve the extra algorithms (the OAEP digest and the MGF1 digest
+     * transforms); fails if the corresponding transforms are not globally
+     * registered (for example, when they were not compiled in) */
+    ret = xmlSecTransformRsaOaepParamsGetExtraAlgorithms(&oaepParams, &digestId, &mgf1Id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRsaOaepParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
+        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
+        return(-1);
+    }
+
+    /* record the resolved digest transform ids in the extra algorithms list
+     * (checked against the enabled transforms list by
+     * xmlSecTransformNodeRead); a single entry when the OAEP digest and the
+     * MGF1 digest transforms are the same */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = (mgf1Id != digestId) ? mgf1Id : xmlSecTransformIdUnknown;
+    ctx->extraAlgorithms[2] = xmlSecTransformIdUnknown;
+
     /* put oaep params buffer into ctx */
     xmlSecBufferSwap(&(oaepParams.oaepParams), &(ctx->oaepParams));
 
     /* cleanup */
     xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
     return(0);
+}
+
+static const xmlSecTransformId*
+xmlSecMSCryptoRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecMSCryptoRsaPkcs1OaepCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecMSCryptoRsaPkcs1OaepCheckId(transform), NULL);
+
+    ctx = xmlSecMSCryptoRsaPkcs1OaepGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 #endif /* XMLSEC_NO_RSA_OAEP */
 

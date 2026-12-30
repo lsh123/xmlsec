@@ -35,6 +35,7 @@
 
 #include "../cast_helpers.h"
 #include "../transform_helpers.h"
+#include "private.h"
 
 #ifndef XMLSEC_NO_RSA
 
@@ -58,6 +59,7 @@ struct _xmlSecNssKeyTransportCtx {
         CK_MECHANISM_TYPE               oaepHashAlg;
         CK_RSA_PKCS_MGF_TYPE            oaepMgf;
         xmlSecBuffer                    oaepParams;
+        xmlSecTransformId               extraAlgorithms[XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE];
 #endif /* XMLSEC_NO_RSA_OAEP */
 };
 
@@ -128,12 +130,16 @@ xmlSecNssKeyTransportInitialize(xmlSecTransformPtr transform) {
 #ifndef XMLSEC_NO_RSA_OAEP
     /* The RSA-OAEP transforms default to the SHA-1 digest and MGF1
      * prescribed by the XML Encryption spec; xmlSecNssRsaOaepNodeRead
-     * overrides these when an explicit digest is provided. With
-     * XMLSEC_NO_SHA1 the defaults are left at 0 and the klass remains
-     * registered as available; the failure is then reported at runtime by
-     * xmlSecNssKeyTransportSetOaepParams as a DISABLED error (un-registering
-     * the klass in such a build would require reworking the availability
-     * reporting) */
+     * overrides these with the digests resolved from the document (the
+     * resolver applies the same SHA-1 defaults when the document does not
+     * specify them). With XMLSEC_NO_SHA1 the defaults are left at 0 and the
+     * klass remains registered as available: a document that relies on the
+     * SHA-1 default (or on MGF1-SHA1) is then rejected by the resolver in
+     * xmlSecNssRsaOaepNodeRead (the SHA-1 digest transform is not
+     * registered), while the transforms that were not read from a document
+     * still get the DISABLED error at runtime from
+     * xmlSecNssKeyTransportSetOaepParams (un-registering the klass in such
+     * a build would require reworking the availability reporting) */
     if(transform->id == xmlSecNssTransformRsaOaepId) {
         context->cipher = CKM_RSA_PKCS_OAEP;
         context->keyId = xmlSecNssKeyDataRsaId;
@@ -356,8 +362,8 @@ xmlSecNssKeyTransportOaepHashLen(CK_MECHANISM_TYPE hashAlg) {
  * RSA-OAEP: blockSize - 2 - 2*hashLen, where hashLen is the length of the
  * OAEP digest) and stores it in @p maxMaterialSize. Returns 0 on success
  * or a negative value on error. If the RSA-OAEP digest algorithm has not
- * been set yet (for example when the SHA-1 digest is disabled and no
- * explicit digest was specified), the limit is set to the modulus size,
+ * been set yet (for example when the transform was not read from a document
+ * and the SHA-1 digest is disabled), the limit is set to the modulus size,
  * which the caller already enforces, so that the specific error is
  * reported by xmlSecNssKeyTransportSetOaepParams. */
 static int
@@ -525,8 +531,8 @@ xmlSecNssKeyTransportSetOaepParams(xmlSecNssKeyTransportCtxPtr ctx, CK_RSA_PKCS_
 
     /* the digest algorithm must have been set either by
      * xmlSecNssRsaOaepNodeRead or by the defaults in
-     * xmlSecNssKeyTransportInitialize; a zero value means the default SHA-1
-     * digest is disabled and no explicit digest was specified */
+     * xmlSecNssKeyTransportInitialize; a zero value means that the transform
+     * was not read from a document and the default SHA-1 digest is disabled */
     if(ctx->oaepHashAlg == 0) {
         xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL,
             "OAEP digest algorithm is not set and the default SHA1 digest is disabled");
@@ -959,8 +965,7 @@ static xmlSecTransformKlass xmlSecNssRsaPkcs1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecNssKeyTransportExecute,               /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -979,6 +984,8 @@ xmlSecNssTransformRsaPkcs1GetKlass(void) {
 static int xmlSecNssRsaOaepNodeRead             (xmlSecTransformPtr transform,
                                                 xmlNodePtr node,
                                                 xmlSecTransformCtxPtr transformCtx);
+static const xmlSecTransformId*
+        xmlSecNssRsaOaepGetExtraAlgorithms      (xmlSecTransformPtr transform);
 
 static xmlSecTransformKlass xmlSecNssRsaOaepKlass = {
     /* klass/object sizes */
@@ -1002,8 +1009,7 @@ static xmlSecTransformKlass xmlSecNssRsaOaepKlass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecNssKeyTransportExecute,               /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecNssRsaOaepGetExtraAlgorithms,         /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -1039,8 +1045,7 @@ static xmlSecTransformKlass xmlSecNssRsaOaepEnc11Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecNssKeyTransportExecute,               /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecNssRsaOaepGetExtraAlgorithms,         /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -1059,6 +1064,10 @@ xmlSecNssRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                          xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecNssKeyTransportCtxPtr ctx;
     xmlSecTransformRsaOaepParams oaepParams;
+    xmlSecTransformId digestId = xmlSecTransformIdUnknown;
+    xmlSecTransformId mgf1Id = xmlSecTransformIdUnknown;
+    const xmlSecNssDigestAlgorithms* digestAlgorithms;
+    const xmlSecNssDigestAlgorithms* mgf1Algorithms;
     int ret;
 
     xmlSecAssert2(xmlSecNssKeyTransportCheckId(transform), -1);
@@ -1085,126 +1094,55 @@ xmlSecNssRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* digest algorithm. Note: MD5 and RIPEMD160 are intentionally not
-     * mapped: the NSS softoken only accepts the SHA-1/224/256/384/512
+    /* resolve the extra algorithms (the OAEP digest and the MGF1 digest
+     * transforms); fails if the corresponding transforms are not globally
+     * registered (for example, when they were not compiled in) */
+    ret = xmlSecTransformRsaOaepParamsGetExtraAlgorithms(&oaepParams, &digestId, &mgf1Id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRsaOaepParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
+        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
+        return(-1);
+    }
+
+    /* record the resolved digest transform ids in the extra algorithms list
+     * (checked against the enabled transforms list by
+     * xmlSecTransformNodeRead); a single entry when the OAEP digest and the
+     * MGF1 digest transforms are the same */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = (mgf1Id != digestId) ? mgf1Id : xmlSecTransformIdUnknown;
+    ctx->extraAlgorithms[2] = xmlSecTransformIdUnknown;
+
+    /* map the resolved digest transform ids to the NSS digest algorithm
+     * constants. Note: the NSS backend defines no MD5 or RIPEMD160 digest
+     * transforms and the NSS softoken only accepts the SHA-1/224/256/384/512
      * digests for OAEP, so any other mapping would be rejected at runtime
-     * anyway. The SHA-3 digests below are an exception to that rule:
-     * the softoken also rejects them for OAEP (verified against NSS 3.120),
-     * yet they are still mapped because the wrap/unwrap operations below
-     * go through the PK11 layer and the token that executes them is selected
-     * by NSS based on the mechanism, so a non-softoken token (e.g. a hardware
-     * PKCS#11 module) whose OAEP implementation does support SHA-3
-     * will handle such a request; with the softoken the operation is
-     * simply rejected with an NSS crypto error (it fails closed, with
-     * no silent fallback to another digest) */
-    if (oaepParams.digestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        ctx->oaepHashAlg = CKM_SHA_1;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP digest algorithm is specified and the default SHA1 digest is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-
-#ifndef XMLSEC_NO_SHA1
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha1) == 0) {
-        ctx->oaepHashAlg = CKM_SHA_1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha224) == 0) {
-        ctx->oaepHashAlg = CKM_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha256) == 0) {
-        ctx->oaepHashAlg = CKM_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha384) == 0) {
-        ctx->oaepHashAlg = CKM_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha512) == 0) {
-        ctx->oaepHashAlg = CKM_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-#ifndef XMLSEC_NO_SHA3
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_224) == 0) {
-        ctx->oaepHashAlg = CKM_SHA3_224;
-    } else
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_256) == 0) {
-        ctx->oaepHashAlg = CKM_SHA3_256;
-    } else
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_384) == 0) {
-        ctx->oaepHashAlg = CKM_SHA3_384;
-    } else
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_512) == 0) {
-        ctx->oaepHashAlg = CKM_SHA3_512;
-    } else
-#endif /* XMLSEC_NO_SHA3 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+     * anyway. The SHA-3 digests are an exception to that rule: the softoken
+     * also rejects them for OAEP (verified against NSS 3.120), yet they are
+     * still mapped because the wrap/unwrap operations below go through the
+     * PK11 layer and the token that executes them is selected by NSS based
+     * on the mechanism, so a non-softoken token (e.g. a hardware PKCS#11
+     * module) whose OAEP implementation does support SHA-3 will handle such
+     * a request; with the softoken the operation is simply rejected with an
+     * NSS crypto error (it fails closed, with no silent fallback to another
+     * digest) */
+    digestAlgorithms = xmlSecNssGetDigest(digestId);
+    mgf1Algorithms = xmlSecNssGetDigest(mgf1Id);
+    if((digestAlgorithms == NULL) || (mgf1Algorithms == NULL)) {
+        xmlSecInternalError3("xmlSecNssGetDigest",
+            xmlSecTransformGetName(transform),
+            "digestId=%s, mgf1DigestId=%s",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)),
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(mgf1Id)));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
 
-    /* mgf1 algorithm */
-    if (oaepParams.mgf1DigestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        ctx->oaepMgf = CKG_MGF1_SHA1;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP mgf1 digest algorithm is specified and the default SHA1 digest is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_SHA1
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha1) == 0) {
-        ctx->oaepMgf = CKG_MGF1_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha224) == 0) {
-        ctx->oaepMgf = CKG_MGF1_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha256) == 0) {
-        ctx->oaepMgf = CKG_MGF1_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha384) == 0) {
-        ctx->oaepMgf = CKG_MGF1_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha512) == 0) {
-        ctx->oaepMgf = CKG_MGF1_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "mgf1 digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.mgf1DigestAlgorithm));
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-    }
+    /* NSS (PKCS#11) supports different MGF1 and OAEP digests, so the OAEP
+     * hash algorithm and the MGF1 digest are mapped independently from the
+     * two resolved digest transforms */
+    ctx->oaepHashAlg = digestAlgorithms->hashAlg;
+    ctx->oaepMgf = mgf1Algorithms->mgf;
 
     /* put oaep params buffer into ctx */
     xmlSecBufferSwap(&(oaepParams.oaepParams), &(ctx->oaepParams));
@@ -1212,6 +1150,18 @@ xmlSecNssRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     /* cleanup */
     xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
     return(0);
+}
+
+static const xmlSecTransformId*
+xmlSecNssRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecNssKeyTransportCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecNssKeyTransportCheckId(transform), NULL);
+
+    ctx = xmlSecNssKeyTransportGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 #endif /* XMLSEC_NO_RSA_OAEP */
 

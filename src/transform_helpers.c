@@ -2298,6 +2298,112 @@ xmlSecTransformRsaOaepParamsRead(xmlSecTransformRsaOaepParamsPtr oaepParams, xml
     /* done */
     return(0);
 }
+
+/**
+ * @brief Maps an MGF1 algorithm href to the corresponding digest href.
+ * @details Maps the MGF1 algorithm href (the Algorithm attribute value of
+ * the &lt;enc11:MGF/&gt; element of an RSA-OAEP &lt;enc:EncryptionMethod/&gt;)
+ * to the href of the digest algorithm with the same digest (the href of the
+ * corresponding digest transform, see #xmlSecTransformIdsFindByHref()).
+ * @param mgf1Href the pointer to the MGF1 algorithm href.
+ *
+ * @return the pointer to the corresponding digest href or NULL if @p mgf1Href
+ * is not a known MGF1 algorithm href.
+ */
+const xmlChar*
+xmlSecTransformMgf1HrefGetDigestHref(const xmlChar* mgf1Href) {
+    if(mgf1Href == NULL) {
+        return(NULL);
+    }
+
+    if(xmlStrcmp(mgf1Href, xmlSecHrefMgf1Sha1) == 0) {
+        return(xmlSecHrefSha1);
+    } else if(xmlStrcmp(mgf1Href, xmlSecHrefMgf1Sha224) == 0) {
+        return(xmlSecHrefSha224);
+    } else if(xmlStrcmp(mgf1Href, xmlSecHrefMgf1Sha256) == 0) {
+        return(xmlSecHrefSha256);
+    } else if(xmlStrcmp(mgf1Href, xmlSecHrefMgf1Sha384) == 0) {
+        return(xmlSecHrefSha384);
+    } else if(xmlStrcmp(mgf1Href, xmlSecHrefMgf1Sha512) == 0) {
+        return(xmlSecHrefSha512);
+    }
+
+    /* not found */
+    return(NULL);
+}
+
+/**
+ * @brief Resolves the extra algorithms of an RSA-OAEP transform.
+ * @details Resolves the RSA-OAEP digest algorithm and the MGF1 digest
+ * algorithm (the effective values from @p oaepParams, including the SHA-1
+ * defaults used when the document does not specify them) to the
+ * corresponding digest transform ids: the hrefs are looked up in the global
+ * collection of the registered transform klasses with
+ * #xmlSecTransformIdsFindByHref() (the MGF1 algorithm hrefs are mapped to
+ * the corresponding digest hrefs with #xmlSecTransformMgf1HrefGetDigestHref()).
+ * @param oaepParams the pointer to the RSA-OAEP params.
+ * @param digestId the pointer to the variable that receives the resolved
+ * OAEP digest transform id.
+ * @param mgf1Id the pointer to the variable that receives the resolved MGF1
+ * digest transform id; both variables receive the same transform id when the
+ * OAEP digest and the MGF1 digest are the same algorithm.
+ *
+ * @return 0 on success or a negative value if an error occurs. The function
+ * fails if the transform corresponding to one of the algorithms is not
+ * globally registered (for example, when it was not compiled in).
+ */
+int
+xmlSecTransformRsaOaepParamsGetExtraAlgorithms(xmlSecTransformRsaOaepParamsPtr oaepParams,
+                                               xmlSecTransformId* digestId,
+                                               xmlSecTransformId* mgf1Id) {
+    const xmlChar* digestHref;
+    const xmlChar* mgf1Href;
+    const xmlChar* mgf1DigestHref;
+    xmlSecTransformId digestIdValue;
+    xmlSecTransformId mgf1IdValue;
+
+    xmlSecAssert2(oaepParams != NULL, -1);
+    xmlSecAssert2(digestId != NULL, -1);
+    xmlSecAssert2(mgf1Id != NULL, -1);
+
+    /* the effective algorithm hrefs: the defaults prescribed by the
+     * XML Encryption specification (SHA-1 for both algorithms) when the
+     * document does not specify them */
+    digestHref = (oaepParams->digestAlgorithm != NULL) ? oaepParams->digestAlgorithm
+                                                       : xmlSecHrefSha1;
+    mgf1Href = (oaepParams->mgf1DigestAlgorithm != NULL) ? oaepParams->mgf1DigestAlgorithm
+                                                         : xmlSecHrefMgf1Sha1;
+
+    /* the digest transform must be globally registered */
+    digestIdValue = xmlSecTransformIdsFindByHref(digestHref, xmlSecTransformUsageDigestMethod);
+    if(digestIdValue == xmlSecTransformIdUnknown) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "digest algorithm=\"%s\" is not available: the corresponding transform is not registered",
+            xmlSecErrorsSafeString(digestHref));
+        return(-1);
+    }
+
+    /* the MGF1 digest transform must be globally registered */
+    mgf1DigestHref = xmlSecTransformMgf1HrefGetDigestHref(mgf1Href);
+    if(mgf1DigestHref == NULL) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "mgf1 digest algorithm=\"%s\" is not supported",
+            xmlSecErrorsSafeString(mgf1Href));
+        return(-1);
+    }
+    mgf1IdValue = xmlSecTransformIdsFindByHref(mgf1DigestHref, xmlSecTransformUsageDigestMethod);
+    if(mgf1IdValue == xmlSecTransformIdUnknown) {
+        xmlSecOtherError2(XMLSEC_ERRORS_R_INVALID_ALGORITHM, NULL,
+            "mgf1 digest algorithm=\"%s\" is not available: the corresponding transform is not registered",
+            xmlSecErrorsSafeString(mgf1Href));
+        return(-1);
+    }
+
+    *digestId = digestIdValue;
+    *mgf1Id = mgf1IdValue;
+
+    return(0);
+}
 #endif /* XMLSEC_NO_RSA_OAEP */
 #endif /* XMLSEC_NO_RSA */
 

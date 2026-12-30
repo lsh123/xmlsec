@@ -31,6 +31,7 @@
 
 #include "../cast_helpers.h"
 #include "../transform_helpers.h"
+#include "private.h"
 
 /******************************************************************************
  *
@@ -43,6 +44,9 @@ struct _xmlSecMSCngRsaPkcs1OaepCtx {
     xmlSecKeyDataPtr data;
     xmlSecBuffer oaepParams;
     LPCWSTR pszDigestAlgId;
+#ifndef XMLSEC_NO_RSA_OAEP
+    xmlSecTransformId extraAlgorithms[XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE];
+#endif /* XMLSEC_NO_RSA_OAEP */
 };
 
 /******************************************************************************
@@ -535,6 +539,8 @@ xmlSecMSCngRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                            xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecMSCngRsaPkcs1OaepCtxPtr ctx;
     xmlSecTransformRsaOaepParams oaepParams;
+    xmlSecTransformId digestId = xmlSecTransformIdUnknown;
+    xmlSecTransformId mgf1Id = xmlSecTransformIdUnknown;
     LPCWSTR mgf1AlgId = NULL;
     int ret;
 
@@ -562,135 +568,59 @@ xmlSecMSCngRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* digest algorithm (SHA1 is the XML Encryption spec default when none is
-     * specified; matches the behavior of the other backends) */
-    if (oaepParams.digestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        ctx->pszDigestAlgId = BCRYPT_SHA1_ALGORITHM;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP digest algorithm is specified and the default SHA1 digest is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_MD5
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefMd5) == 0) {
-        /* MD5 is a broken hash and must not be used as the OAEP digest; reject
-         * it explicitly (the mscrypto backend rejects all non-SHA1 OAEP digests). */
-        xmlSecInvalidTransformError2(transform,
-            "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-    } else
-#endif /* XMLSEC_NO_MD5 */
-
-#ifndef XMLSEC_NO_SHA1
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha1) == 0) {
-        ctx->pszDigestAlgId = BCRYPT_SHA1_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha224) == 0) {
-        /* SHA-224 is not in the documented set of hash algorithms supported by
-         * CNG and it is expected to be rejected by the provider at use time.
-         * Reject it here so that the error is clear; note that mscng does not
-         * define the SHA-224 digest transform at all, so this algorithm cannot
-         * be used with this backend. */
-        xmlSecInvalidTransformError2(transform,
-            "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha256) == 0) {
-        ctx->pszDigestAlgId = BCRYPT_SHA256_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha384) == 0) {
-        ctx->pszDigestAlgId = BCRYPT_SHA384_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha512) == 0) {
-        ctx->pszDigestAlgId = BCRYPT_SHA512_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+    /* resolve the extra algorithms (the OAEP digest and the MGF1 digest
+     * transforms); fails if the corresponding transforms are not globally
+     * registered (for example, when they were not compiled in) */
+    ret = xmlSecTransformRsaOaepParamsGetExtraAlgorithms(&oaepParams, &digestId, &mgf1Id);
+    if (ret < 0) {
+        xmlSecInternalError("xmlSecTransformRsaOaepParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
 
-    /* mgf1 algorithm */
-    if (oaepParams.mgf1DigestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        mgf1AlgId = BCRYPT_SHA1_ALGORITHM;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP mgf1 digest algorithm is specified and the default SHA1 digest is disabled");
+    /* record the resolved digest transform ids in the extra algorithms list
+     * (checked against the enabled transforms list by
+     * xmlSecTransformNodeRead); a single entry when the OAEP digest and the
+     * MGF1 digest transforms are the same */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = (mgf1Id != digestId) ? mgf1Id : xmlSecTransformIdUnknown;
+    ctx->extraAlgorithms[2] = xmlSecTransformIdUnknown;
+
+    /* map the resolved digest transform ids to CNG digest algorithm ids
+     * (SHA1 is the XML Encryption spec default when no digest is specified) */
+    ctx->pszDigestAlgId = xmlSecMSCngGetDigest(digestId);
+    mgf1AlgId = xmlSecMSCngGetDigest(mgf1Id);
+    if ((ctx->pszDigestAlgId == NULL) || (mgf1AlgId == NULL)) {
+        xmlSecInternalError3("xmlSecMSCngGetDigest",
+            xmlSecTransformGetName(transform),
+            "digestId=%s, mgf1DigestId=%s",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)),
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(mgf1Id)));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_SHA1
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha1) == 0) {
-        mgf1AlgId = BCRYPT_SHA1_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
+    }
 
-#ifndef XMLSEC_NO_SHA224
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha224) == 0) {
-        /* see the comment in the digest algorithm handling above: SHA-224 is
-         * not supported by CNG, reject it early */
+    /* CNG RSA-OAEP supports only the SHA1, SHA256, SHA384 and SHA512
+     * digests: MD5 is a broken hash and must not be used as the OAEP digest
+     * (the mscrypto backend rejects all non-SHA1 OAEP digests), and the SHA3
+     * digests are not supported by CNG RSA-OAEP. (SHA-224 is not supported by
+     * CNG either, but mscng does not define the SHA-224 digest transform at
+     * all, so the resolver above already rejects it.) */
+    if ((lstrcmpW(ctx->pszDigestAlgId, BCRYPT_SHA1_ALGORITHM) != 0) &&
+        (lstrcmpW(ctx->pszDigestAlgId, BCRYPT_SHA256_ALGORITHM) != 0) &&
+        (lstrcmpW(ctx->pszDigestAlgId, BCRYPT_SHA384_ALGORITHM) != 0) &&
+        (lstrcmpW(ctx->pszDigestAlgId, BCRYPT_SHA512_ALGORITHM) != 0)) {
         xmlSecInvalidTransformError2(transform,
-            "mgf1 digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.mgf1DigestAlgorithm));
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha256) == 0) {
-        mgf1AlgId = BCRYPT_SHA256_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha384) == 0) {
-        mgf1AlgId = BCRYPT_SHA384_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha512) == 0) {
-        mgf1AlgId = BCRYPT_SHA512_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "mgf1 digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.mgf1DigestAlgorithm));
+            "digest algorithm=\"%s\" is not supported for rsa/oaep",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
 
     /* MSCNG only supports the *same* algorithm for digest and mgf1
      * (CNG's BCRYPT_OAEP_PADDING_INFO carries a single hash for both) */
-    if (
-        (mgf1AlgId != NULL) &&
-        (ctx->pszDigestAlgId != NULL) &&
-        (lstrcmpW(ctx->pszDigestAlgId, mgf1AlgId) != 0)
-    ) {
+    if(lstrcmpW(ctx->pszDigestAlgId, mgf1AlgId) != 0) {
         if(oaepParams.mgf1DigestAlgorithm == NULL) {
             if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformRsaOaepId)) {
                 xmlSecInvalidTransformError2(transform,
@@ -733,6 +663,18 @@ xmlSecMSCngRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     return(0);
 }
 
+static const xmlSecTransformId*
+xmlSecMSCngRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecMSCngRsaPkcs1OaepCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecMSCngRsaPkcs1OaepCheckId(transform), NULL);
+
+    ctx = xmlSecMSCngRsaPkcs1OaepGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
+}
+
 static xmlSecTransformKlass xmlSecMSCngRsaOaepKlass = {
     /* klass/object sizes */
     sizeof(xmlSecTransformKlass),               /* xmlSecSize klassSize */
@@ -755,8 +697,7 @@ static xmlSecTransformKlass xmlSecMSCngRsaOaepKlass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngRsaPkcs1OaepExecute,             /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecMSCngRsaOaepGetExtraAlgorithms,       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -793,8 +734,7 @@ static xmlSecTransformKlass xmlSecMSCngRsaOaepEnc11Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngRsaPkcs1OaepExecute,             /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecMSCngRsaOaepGetExtraAlgorithms,       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -838,8 +778,7 @@ static xmlSecTransformKlass xmlSecMSCngRsaPkcs1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngRsaPkcs1OaepExecute,             /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

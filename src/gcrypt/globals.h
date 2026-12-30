@@ -40,6 +40,18 @@
 #define XMLSEC_GCRYPT_MAX_DIGEST_SIZE           256
 
 
+/* The GCrypt digest algorithm constants for a digest transform: the
+ * libgcrypt digest algorithm and the digest algorithm name used by the
+ * RSA-OAEP transform (see xmlSecGCryptGetDigest). */
+typedef struct _xmlSecGCryptDigestAlgorithms {
+    int             digest;    /* GCRY_MD_*: the libgcrypt digest algorithm */
+    const char*     name;      /* the libgcrypt digest algorithm name */
+} xmlSecGCryptDigestAlgorithms, *xmlSecGCryptDigestAlgorithmsPtr;
+
+const xmlSecGCryptDigestAlgorithms*
+        xmlSecGCryptGetDigest                              (xmlSecTransformId id);
+
+
 /**
  * @brief Macro. Reports GCrypt crypto errors.
  * @details Macro. The XMLSec library macro for reporting GCrypt crypto errors.

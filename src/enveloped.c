@@ -50,8 +50,7 @@ static xmlSecTransformKlass xmlSecTransformEnvelopedKlass = {
     xmlSecTransformDefaultPushXml,              /* xmlSecTransformPushXmlMethod pushXml; */
     xmlSecTransformDefaultPopXml,               /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecTransformEnvelopedExecute,            /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

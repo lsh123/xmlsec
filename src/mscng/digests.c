@@ -75,10 +75,70 @@ static xmlSecTransformKlass xmlSecMSCng ## name ## Klass = {                    
     NULL,                                      /* xmlSecTransformPushXmlMethod pushXml; */                    \
     NULL,                                      /* xmlSecTransformPopXmlMethod popXml; */                      \
     xmlSecMSCngDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */                    \
-    NULL,                                      /* void* reserved0; */                                         \
+    NULL,                                      /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */ \
     NULL,                                      /* void* reserved1; */                                         \
 };
 
+
+/**
+ * @brief Returns the CNG digest algorithm identifier corresponding to the
+ * specified transform id.
+ * @details Returns the CNG (BCRYPT_*) digest algorithm identifier for the
+ * supported digest transform ids (the same mapping that the digest transform
+ * initialize method uses).
+ * @param id the transform id.
+ *
+ * @return the pointer to the CNG digest algorithm identifier or NULL if @p id
+ * is not a supported digest transform id.
+ */
+LPCWSTR
+xmlSecMSCngGetDigest(xmlSecTransformId id) {
+    xmlSecAssert2(id != NULL, NULL);
+
+#ifndef XMLSEC_NO_MD5
+    if(id == xmlSecMSCngTransformMd5Id) {
+        return(BCRYPT_MD5_ALGORITHM);
+    } else
+#endif /* XMLSEC_NO_MD5 */
+
+#ifndef XMLSEC_NO_SHA1
+    if(id == xmlSecMSCngTransformSha1Id) {
+        return(BCRYPT_SHA1_ALGORITHM);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA256
+    if(id == xmlSecMSCngTransformSha256Id) {
+        return(BCRYPT_SHA256_ALGORITHM);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+    if(id == xmlSecMSCngTransformSha384Id) {
+        return(BCRYPT_SHA384_ALGORITHM);
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+    if(id == xmlSecMSCngTransformSha512Id) {
+        return(BCRYPT_SHA512_ALGORITHM);
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+    if(id == xmlSecMSCngTransformSha3_256Id) {
+        return(BCRYPT_SHA3_256_ALGORITHM);
+    } else if(id == xmlSecMSCngTransformSha3_384Id) {
+        return(BCRYPT_SHA3_384_ALGORITHM);
+    } else if(id == xmlSecMSCngTransformSha3_512Id) {
+        return(BCRYPT_SHA3_512_ALGORITHM);
+    } else
+#endif /* XMLSEC_NO_SHA3 */
+
+    {
+        return(NULL);
+    }
+}
 
 static int
 xmlSecMSCngDigestCheckId(xmlSecTransformPtr transform) {
@@ -136,49 +196,8 @@ xmlSecMSCngDigestInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecMSCngDigestCtx));
 
-#ifndef XMLSEC_NO_MD5
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformMd5Id)) {
-        ctx->pszAlgId = BCRYPT_MD5_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_MD5 */
-
-#ifndef XMLSEC_NO_SHA1
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha1Id)) {
-        ctx->pszAlgId = BCRYPT_SHA1_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha256Id)) {
-        ctx->pszAlgId = BCRYPT_SHA256_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha384Id)) {
-        ctx->pszAlgId = BCRYPT_SHA384_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha512Id)) {
-        ctx->pszAlgId = BCRYPT_SHA512_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-#ifndef XMLSEC_NO_SHA3
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha3_256Id)) {
-        ctx->pszAlgId = BCRYPT_SHA3_256_ALGORITHM;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha3_384Id)) {
-        ctx->pszAlgId = BCRYPT_SHA3_384_ALGORITHM;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecMSCngTransformSha3_512Id)) {
-        ctx->pszAlgId = BCRYPT_SHA3_512_ALGORITHM;
-    } else
-#endif /* XMLSEC_NO_SHA3 */
-
-    {
+    ctx->pszAlgId = xmlSecMSCngGetDigest(transform->id);
+    if(ctx->pszAlgId == NULL) {
         xmlSecInvalidTransformError(transform);
         return(-1);
     }

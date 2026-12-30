@@ -116,8 +116,7 @@ static xmlSecTransformKlass xmlSecOpenSSLRsaPkcs1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecOpenSSLRsaPkcs1Execute,               /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -606,6 +605,7 @@ struct _xmlSecOpenSSLRsaOaepCtx {
     EVP_PKEY_CTX*       pKeyCtx;
     xmlSecSize          keySize;
     xmlSecBuffer        oaepParams;
+    xmlSecTransformId   extraAlgorithms[XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE];
 
 #if !defined(XMLSEC_OPENSSL_API_111)
     const char*         mdName;
@@ -631,6 +631,8 @@ static void     xmlSecOpenSSLRsaOaepFinalize                    (xmlSecTransform
 static int      xmlSecOpenSSLRsaOaepNodeRead                    (xmlSecTransformPtr transform,
                                                                  xmlNodePtr node,
                                                                  xmlSecTransformCtxPtr transformCtx);
+static const xmlSecTransformId*
+                xmlSecOpenSSLRsaOaepGetExtraAlgorithms           (xmlSecTransformPtr transform);
 static int      xmlSecOpenSSLRsaOaepSetKeyReq                   (xmlSecTransformPtr transform,
                                                                  xmlSecKeyReqPtr keyReq);
 static int      xmlSecOpenSSLRsaOaepSetKey                      (xmlSecTransformPtr transform,
@@ -664,8 +666,7 @@ static xmlSecTransformKlass xmlSecOpenSSLRsaOaepKlass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecOpenSSLRsaOaepExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecOpenSSLRsaOaepGetExtraAlgorithms,     /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -701,8 +702,7 @@ static xmlSecTransformKlass xmlSecOpenSSLRsaOaepEnc11Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecOpenSSLRsaOaepExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecOpenSSLRsaOaepGetExtraAlgorithms,     /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -1045,24 +1045,13 @@ xmlSecOpenSSLRsaOaepFinalize(xmlSecTransformPtr transform) {
     OPENSSL_cleanse(ctx, sizeof(xmlSecOpenSSLRsaOaepCtx));
 }
 
-/* small helper macros to reduce clutter in the code */
-#if !defined(XMLSEC_OPENSSL_API_111)
-#define XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, digestVal, digestNameVal) \
-    (ctx)->mdName = (digestNameVal)
-#define XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, digestVal, digestNameVal) \
-    (ctx)->mgf1mdName = (digestNameVal)
-#else /* !defined(XMLSEC_OPENSSL_API_111) */
-#define XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, digestVal, digestNameVal) \
-    (ctx)->md = (digestVal)
-#define XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, digestVal, digestNameVal) \
-    (ctx)->mgf1md = (digestVal)
-#endif /* !defined(XMLSEC_OPENSSL_API_111) */
-
 static int
 xmlSecOpenSSLRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                              xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecOpenSSLRsaOaepCtxPtr ctx;
     xmlSecTransformRsaOaepParams oaepParams;
+    xmlSecTransformId digestId = xmlSecTransformIdUnknown;
+    xmlSecTransformId mgf1Id = xmlSecTransformIdUnknown;
     int ret;
 
     xmlSecAssert2(xmlSecOpenSSLRsaOaepCheckId(transform), -1);
@@ -1089,124 +1078,50 @@ xmlSecOpenSSLRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* digest algorithm */
-    if(oaepParams.digestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha1(), OSSL_DIGEST_NAME_SHA1);
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP digest algorithm is specified and the default SHA1 digest is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_MD5
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefMd5) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_md5(), OSSL_DIGEST_NAME_MD5);
-    } else
-#endif /* XMLSEC_NO_MD5 */
-
-#ifndef XMLSEC_NO_RIPEMD160
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefRipemd160) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_ripemd160(), OSSL_DIGEST_NAME_RIPEMD160);
-    } else
-#endif /* XMLSEC_NO_RIPEMD160 */
-
-#ifndef XMLSEC_NO_SHA1
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha1) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha1(), OSSL_DIGEST_NAME_SHA1);
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha224) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha224(), OSSL_DIGEST_NAME_SHA2_224);
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha256) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha256(), OSSL_DIGEST_NAME_SHA2_256);
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha384) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha384(), OSSL_DIGEST_NAME_SHA2_384);
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha512) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha512(), OSSL_DIGEST_NAME_SHA2_512);
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-#ifndef XMLSEC_NO_SHA3
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_224) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha3_224(), OSSL_DIGEST_NAME_SHA3_224);
-    } else if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_256) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha3_256(), OSSL_DIGEST_NAME_SHA3_256);
-    } else if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_384) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha3_384(), OSSL_DIGEST_NAME_SHA3_384);
-    } else if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha3_512) == 0) {
-        XMLSEC_OPENSSL_OAEP_DIGEST_SETUP(ctx, EVP_sha3_512(), OSSL_DIGEST_NAME_SHA3_512);
-    } else
-#endif /* XMLSEC_NO_SHA3 */
-
-    {
-        xmlSecInvalidTransformError2(transform,
-            "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+    /* resolve the extra algorithms (the OAEP digest and the MGF1 digest
+     * transforms); fails if the corresponding transforms are not globally
+     * registered (for example, when they were not compiled in) */
+    ret = xmlSecTransformRsaOaepParamsGetExtraAlgorithms(&oaepParams, &digestId, &mgf1Id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRsaOaepParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
 
-    /* mgf1 algorithm */
-    if(oaepParams.mgf1DigestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, EVP_sha1(), OSSL_DIGEST_NAME_SHA1);
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP mgf1 digest algorithm is specified and the default SHA1 digest is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_SHA1
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha1) == 0) {
-        XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, EVP_sha1(), OSSL_DIGEST_NAME_SHA1);
-    } else
-#endif /* XMLSEC_NO_SHA1 */
+    /* record the resolved digest transform ids in the extra algorithms list
+     * (checked against the enabled transforms list by
+     * xmlSecTransformNodeRead); a single entry when the OAEP digest and the
+     * MGF1 digest transforms are the same */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = (mgf1Id != digestId) ? mgf1Id : xmlSecTransformIdUnknown;
+    ctx->extraAlgorithms[2] = xmlSecTransformIdUnknown;
 
-#ifndef XMLSEC_NO_SHA224
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha224) == 0) {
-        XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, EVP_sha224(), OSSL_DIGEST_NAME_SHA2_224);
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha256) == 0) {
-        XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, EVP_sha256(), OSSL_DIGEST_NAME_SHA2_256);
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha384) == 0) {
-        XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, EVP_sha384(), OSSL_DIGEST_NAME_SHA2_384);
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha512) == 0) {
-        XMLSEC_OPENSSL_OAEP_MGF1_DIGEST_SETUP(ctx, EVP_sha512(), OSSL_DIGEST_NAME_SHA2_512);
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "mgf1 digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.mgf1DigestAlgorithm));
+#if !defined(XMLSEC_OPENSSL_API_111)
+    ctx->mdName = xmlSecOpenSSLGetDigest(digestId);
+    ctx->mgf1mdName = xmlSecOpenSSLGetDigest(mgf1Id);
+    if((ctx->mdName == NULL) || (ctx->mgf1mdName == NULL)) {
+        xmlSecInternalError3("xmlSecOpenSSLGetDigest",
+            xmlSecTransformGetName(transform),
+            "digestId=%s, mgf1DigestId=%s",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)),
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(mgf1Id)));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
+#else /* !defined(XMLSEC_OPENSSL_API_111) */
+    ctx->md = xmlSecOpenSSLGetDigest(digestId);
+    ctx->mgf1md = xmlSecOpenSSLGetDigest(mgf1Id);
+    if((ctx->md == NULL) || (ctx->mgf1md == NULL)) {
+        xmlSecInternalError3("xmlSecOpenSSLGetDigest",
+            xmlSecTransformGetName(transform),
+            "digestId=%s, mgf1DigestId=%s",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)),
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(mgf1Id)));
+        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
+        return(-1);
+    }
+#endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
     /* put oaep params buffer into ctx */
     xmlSecBufferSwap(&(oaepParams.oaepParams), &(ctx->oaepParams));
@@ -1214,6 +1129,18 @@ xmlSecOpenSSLRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     /* cleanup */
     xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
     return(0);
+}
+
+static const xmlSecTransformId*
+xmlSecOpenSSLRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecOpenSSLRsaOaepCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecOpenSSLRsaOaepCheckId(transform), NULL);
+
+    ctx = xmlSecOpenSSLRsaOaepGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 
 static int

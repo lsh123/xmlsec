@@ -937,8 +937,7 @@ static xmlSecTransformKlass xmlSecMSCngPbkdf2Klass = {
     NULL,                                           /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                           /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngKdfExecute,                          /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                           /* void* reserved0; */
+    NULL,                                           /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                           /* void* reserved1; */
 };
 
@@ -984,8 +983,7 @@ static xmlSecTransformKlass xmlSecMSCngHkdfKlass = {
     NULL,                                           /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                           /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngKdfExecute,                          /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                           /* void* reserved0; */
+    NULL,                                           /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                           /* void* reserved1; */
 };
 

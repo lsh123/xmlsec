@@ -267,8 +267,7 @@ static xmlSecTransformKlass xmlSecGCryptRsaPkcs1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptRsaPkcs1Execute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -592,14 +591,10 @@ typedef struct _xmlSecGCryptRsaOaepCtx        xmlSecGCryptRsaOaepCtx,
 struct _xmlSecGCryptRsaOaepCtx {
     xmlSecKeyDataPtr    keyData;
     xmlSecBuffer        oaepParams;
-    const char*         hashAlg;
+    const xmlSecGCryptDigestAlgorithms*
+                    digestAlgorithms;
+    xmlSecTransformId   extraAlgorithms[XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE];
 };
-
-#define XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1        "sha1"
-#define XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA224      "sha224"
-#define XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA256      "sha256"
-#define XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA384      "sha384"
-#define XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA512      "sha512"
 
 /******************************************************************************
  *
@@ -614,6 +609,8 @@ static void     xmlSecGCryptRsaOaepFinalize                     (xmlSecTransform
 static int      xmlSecGCryptRsaOaepNodeRead                     (xmlSecTransformPtr transform,
                                                                  xmlNodePtr node,
                                                                  xmlSecTransformCtxPtr transformCtx);
+static const xmlSecTransformId*
+                xmlSecGCryptRsaOaepGetExtraAlgorithms            (xmlSecTransformPtr transform);
 static int      xmlSecGCryptRsaOaepSetKeyReq                    (xmlSecTransformPtr transform,
                                                                  xmlSecKeyReqPtr keyReq);
 static int      xmlSecGCryptRsaOaepSetKey                       (xmlSecTransformPtr transform,
@@ -644,8 +641,7 @@ static xmlSecTransformKlass xmlSecGCryptRsaOaepKlass = {
     NULL,                                      /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                      /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptRsaOaepExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                      /* void* reserved0; */
+    xmlSecGCryptRsaOaepGetExtraAlgorithms,     /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                      /* void* reserved1; */
 };
 
@@ -681,8 +677,7 @@ static xmlSecTransformKlass xmlSecGCryptRsaOaepEnc11Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptRsaOaepExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    xmlSecGCryptRsaOaepGetExtraAlgorithms,      /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -722,8 +717,9 @@ xmlSecGCryptRsaOaepInitialize(xmlSecTransformPtr transform) {
     memset(ctx, 0, sizeof(xmlSecGCryptRsaOaepCtx));
 
 #ifndef XMLSEC_NO_SHA1
-    /* default digest algorithm (overridden by NodeRead if specified) */
-    ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;
+    /* the default digest algorithm (SHA1) per the XML Encryption
+     * specification; overridden by NodeRead if specified */
+    ctx->digestAlgorithms = xmlSecGCryptGetDigest(xmlSecGCryptTransformSha1Id);
 #endif /* XMLSEC_NO_SHA1 */
 
     ret = xmlSecBufferInitialize(&(ctx->oaepParams), 0);
@@ -759,7 +755,10 @@ xmlSecGCryptRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                             xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecGCryptRsaOaepCtxPtr ctx;
     xmlSecTransformRsaOaepParams oaepParams;
-    const char* mgf1Alg = NULL;
+    xmlSecTransformId digestId = xmlSecTransformIdUnknown;
+    xmlSecTransformId mgf1Id = xmlSecTransformIdUnknown;
+    const xmlSecGCryptDigestAlgorithms* digestAlgorithms;
+    const xmlSecGCryptDigestAlgorithms* mgf1Algorithms;
     int ret;
 
     xmlSecAssert2(xmlSecGCryptRsaOaepCheckId(transform), -1);
@@ -786,115 +785,69 @@ xmlSecGCryptRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* digest algorithm. SHA3 digests are not supported because XML Encryption
-     * 1.1 defines no MGF1-SHA3 variant, so a SHA3 OAEP digest would require a
-     * different MGF1 digest; libgcrypt's OAEP uses a single algorithm for both
-     * the digest and MGF1 (see the digest/MGF1 equality check below), so it
-     * cannot produce the required MGF1 != digest combination. */
-    if (oaepParams.digestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP digest algorithm is specified and the default SHA1 digest is disabled");
+    /* resolve the extra algorithms (the OAEP digest and the MGF1 digest
+     * transforms); fails if the corresponding transforms are not globally
+     * registered (for example, when they were not compiled in); SHA1 is the
+     * XML Encryption spec default when no digest is specified */
+    ret = xmlSecTransformRsaOaepParamsGetExtraAlgorithms(&oaepParams, &digestId, &mgf1Id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRsaOaepParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
+    }
 
-#ifndef XMLSEC_NO_SHA1
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha1) == 0) {
-        ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
+    /* record the resolved digest transform ids in the extra algorithms list
+     * (checked against the enabled transforms list by
+     * xmlSecTransformNodeRead); a single entry when the OAEP digest and the
+     * MGF1 digest transforms are the same */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = (mgf1Id != digestId) ? mgf1Id : xmlSecTransformIdUnknown;
+    ctx->extraAlgorithms[2] = xmlSecTransformIdUnknown;
 
-#ifndef XMLSEC_NO_SHA224
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha224) == 0) {
-        ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
+    /* map the resolved digest transform ids to GCrypt digest algorithms */
+    digestAlgorithms = xmlSecGCryptGetDigest(digestId);
+    mgf1Algorithms = xmlSecGCryptGetDigest(mgf1Id);
+    if((digestAlgorithms == NULL) || (mgf1Algorithms == NULL)) {
+        xmlSecInternalError3("xmlSecGCryptGetDigest",
+            xmlSecTransformGetName(transform),
+            "digestId=%s, mgf1DigestId=%s",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)),
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(mgf1Id)));
+        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
+        return(-1);
+    }
 
-#ifndef XMLSEC_NO_SHA256
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha256) == 0) {
-        ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha384) == 0) {
-        ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if (xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha512) == 0) {
-        ctx->hashAlg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
+    /* GCrypt RSA-OAEP supports only the SHA1, SHA224, SHA256, SHA384 and
+     * SHA512 digests: MD5 and RIPEMD-160 are broken hashes and must not be
+     * used as the OAEP digest, and the SHA3 digests are not supported because
+     * XML Encryption 1.1 defines no MGF1-SHA3 variant, so a SHA3 OAEP digest
+     * would require a different MGF1 digest (libgcrypt's OAEP uses a single
+     * algorithm for both the digest and MGF1, so it cannot produce the
+     * required MGF1 != digest combination). */
+    if((digestAlgorithms->digest != GCRY_MD_SHA1) &&
+       (digestAlgorithms->digest != GCRY_MD_SHA224) &&
+       (digestAlgorithms->digest != GCRY_MD_SHA256) &&
+       (digestAlgorithms->digest != GCRY_MD_SHA384) &&
+       (digestAlgorithms->digest != GCRY_MD_SHA512)) {
         xmlSecInvalidTransformError2(transform,
             "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
 
-    /* mgf1 algorithm */
-    if (oaepParams.mgf1DigestAlgorithm == NULL) {
-        /* per the XML Encryption specification, an unspecified MGF1 defaults to MGF1-SHA1 */
-#ifndef XMLSEC_NO_SHA1
-        mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL, "No OAEP mgf1 digest algorithm is specified and the default SHA1 MGF1 is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_SHA1
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha1) == 0) {
-        mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha224) == 0) {
-        mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha256) == 0) {
-        mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha384) == 0) {
-        mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if (xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha512) == 0) {
-        mgf1Alg = XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "mgf1 digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.mgf1DigestAlgorithm));
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-    }
-
-    /* GCrypt only supports *same* algorithms for digest and mgf1 */
-    if ((mgf1Alg != NULL) && (ctx->hashAlg != NULL) && (strcmp(ctx->hashAlg, mgf1Alg) != 0)) {
+    /* GCrypt only supports the *same* algorithm for digest and mgf1 */
+    if(mgf1Algorithms->digest != digestAlgorithms->digest) {
         xmlSecInvalidTransformError3(transform,
             "for gcrypt, rsa/oaep mgf1 algorithm=\"%s\" must be the same as digest algorithm=\"%s\"",
-            xmlSecErrorsSafeString(mgf1Alg),
-            xmlSecErrorsSafeString(ctx->hashAlg));
+            xmlSecErrorsSafeString(mgf1Algorithms->name),
+            xmlSecErrorsSafeString(digestAlgorithms->name));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
+
+    ctx->digestAlgorithms = digestAlgorithms;
 
     /* put oaep params buffer into ctx */
     xmlSecBufferSwap(&(oaepParams.oaepParams), &(ctx->oaepParams));
@@ -902,6 +855,18 @@ xmlSecGCryptRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
     /* cleanup */
     xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
     return(0);
+}
+
+static const xmlSecTransformId*
+xmlSecGCryptRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecGCryptRsaOaepCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecGCryptRsaOaepCheckId(transform), NULL);
+
+    ctx = xmlSecGCryptRsaOaepGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 
 static int
@@ -958,39 +923,6 @@ xmlSecGCryptRsaOaepSetKey(xmlSecTransformPtr transform, xmlSecKeyPtr key) {
     return(0);
 }
 
-/**
- * @brief Gets the digest length in bytes for the RSA-OAEP hash algorithm name.
- * @details Maps the internal OAEP hash algorithm names (the XMLSEC_GCRYPT_RSA_OAEP_HASH_*
- * values stored in the transform context) to the corresponding libgcrypt digest
- * algorithms and returns the digest length in bytes.
- * @param hashAlg the OAEP hash algorithm name.
- * @return the digest length in bytes or 0 if the algorithm name is unknown.
- */
-static xmlSecSize
-xmlSecGCryptRsaOaepGetHashLen(const char* hashAlg) {
-    int digest;
-
-    xmlSecAssert2(hashAlg != NULL, 0);
-
-    if(strcmp(hashAlg, XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA1) == 0) {
-        digest = GCRY_MD_SHA1;
-    } else if(strcmp(hashAlg, XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA224) == 0) {
-        digest = GCRY_MD_SHA224;
-    } else if(strcmp(hashAlg, XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA256) == 0) {
-        digest = GCRY_MD_SHA256;
-    } else if(strcmp(hashAlg, XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA384) == 0) {
-        digest = GCRY_MD_SHA384;
-    } else if(strcmp(hashAlg, XMLSEC_GCRYPT_RSA_OAEP_HASH_SHA512) == 0) {
-        digest = GCRY_MD_SHA512;
-    } else {
-        xmlSecInternalError2("xmlSecGCryptRsaOaepGetHashLen", NULL,
-            "hashAlg=%s", xmlSecErrorsSafeString(hashAlg));
-        return(0);
-    }
-
-    return((xmlSecSize)gcry_md_get_algo_dlen(digest));
-}
-
 static int
 xmlSecGCryptRsaOaepEncrypt(xmlSecGCryptRsaOaepCtxPtr ctx, xmlSecBufferPtr in, xmlSecBufferPtr out) {
     xmlSecSize keySize;
@@ -1009,11 +941,11 @@ xmlSecGCryptRsaOaepEncrypt(xmlSecGCryptRsaOaepCtxPtr ctx, xmlSecBufferPtr in, xm
     xmlSecAssert2(in != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    /* the digest algorithm must have been set either by
+    /* the digest algorithm constants must have been set either by
      * xmlSecGCryptRsaOaepNodeRead or by the default in
      * xmlSecGCryptRsaOaepInitialize; a NULL value means the default SHA-1
      * digest is disabled and no explicit digest was specified */
-    if(ctx->hashAlg == NULL) {
+    if(ctx->digestAlgorithms == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL,
             "OAEP digest algorithm is not set and the default SHA1 digest is disabled");
         return(-1);
@@ -1040,10 +972,10 @@ xmlSecGCryptRsaOaepEncrypt(xmlSecGCryptRsaOaepCtxPtr ctx, xmlSecBufferPtr in, xm
         xmlSecInternalError("xmlSecKeyDataGetSize", NULL);
         return(-1);
     }
-    hashLen = xmlSecGCryptRsaOaepGetHashLen(ctx->hashAlg);
+    hashLen = (xmlSecSize)gcry_md_get_algo_dlen(ctx->digestAlgorithms->digest);
     if(hashLen == 0) {
-        xmlSecInternalError2("xmlSecGCryptRsaOaepGetHashLen", NULL,
-            "hashAlg=%s", xmlSecErrorsSafeString(ctx->hashAlg));
+        xmlSecInternalError2("gcry_md_get_algo_dlen", NULL,
+            "digest=%d", ctx->digestAlgorithms->digest);
         return(-1);
     }
     if(keySize <= (2 * hashLen + 2)) {
@@ -1062,14 +994,14 @@ xmlSecGCryptRsaOaepEncrypt(xmlSecGCryptRsaOaepCtxPtr ctx, xmlSecBufferPtr in, xm
                 "(data (flags oaep)(hash-algo %s)"
                 "(label %b)"
                 "(value %b))",
-                ctx->hashAlg,
+                ctx->digestAlgorithms->name,
                 oaepParamLen, xmlSecBufferGetData(&(ctx->oaepParams)),
                 inLen, xmlSecBufferGetData(in));
     } else {
         err = gcry_sexp_build(&s_plaintext_data, NULL,
                 "(data (flags oaep)(hash-algo %s)"
                 "(value %b))",
-                ctx->hashAlg,
+                ctx->digestAlgorithms->name,
                 inLen, xmlSecBufferGetData(in));
     }
     if((err != GPG_ERR_NO_ERROR) || (s_plaintext_data == NULL)) {
@@ -1129,11 +1061,11 @@ xmlSecGCryptRsaOaepDecrypt(xmlSecGCryptRsaOaepCtxPtr ctx, xmlSecBufferPtr in, xm
     xmlSecAssert2(in != NULL, -1);
     xmlSecAssert2(out != NULL, -1);
 
-    /* the digest algorithm must have been set either by
+    /* the digest algorithm constants must have been set either by
      * xmlSecGCryptRsaOaepNodeRead or by the default in
      * xmlSecGCryptRsaOaepInitialize; a NULL value means the default SHA-1
      * digest is disabled and no explicit digest was specified */
-    if(ctx->hashAlg == NULL) {
+    if(ctx->digestAlgorithms == NULL) {
         xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL,
             "OAEP digest algorithm is not set and the default SHA1 digest is disabled");
         return(-1);
@@ -1163,14 +1095,14 @@ xmlSecGCryptRsaOaepDecrypt(xmlSecGCryptRsaOaepCtxPtr ctx, xmlSecBufferPtr in, xm
                 "(enc-val (flags oaep)(hash-algo %s)"
                 "(label %b)"
                 "(rsa (a %b)))",
-                ctx->hashAlg,
+                ctx->digestAlgorithms->name,
                 oaepParamLen, xmlSecBufferGetData(&(ctx->oaepParams)),
                 inLen, xmlSecBufferGetData(in));
     } else {
         err = gcry_sexp_build(&s_encrypted_data, NULL,
                 "(enc-val (flags oaep)(hash-algo %s)"
                 "(rsa (a %b)))",
-                ctx->hashAlg,
+                ctx->digestAlgorithms->name,
                 inLen, xmlSecBufferGetData(in));
     }
     if((err != GPG_ERR_NO_ERROR) || (s_encrypted_data == NULL)) {

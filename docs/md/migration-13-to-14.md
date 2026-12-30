@@ -34,6 +34,10 @@ because they are considered broken or unsafe: `chacha20`, `dh-es`,
 `rsa-sha1`, `sha1`, `tripledes-cbc` (note that all DES, MD5, and RIPEMD160
 algorithims were already disabled by default at compile time).
 
+The disabled algorithms check includes not only direct usage (e.g. in
+a dsig:DigestMethod node), but also in other algorithms (e.g. as main digest
+and / or MGF1 in the RSA-OAEP algorithm).
+
 Use `--enabled-transforms` (or the more specific `--enabled-*-transforms`
 options) in the `xmlsec1` command-line tool, or add transform IDs to the
 relevant context's enabled transforms set in your application (for example,
@@ -126,6 +130,24 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 
 - Changed the `enabledTransforms` field type from `xmlSecPtrList` to `xmlSecPtrHashSetPtr`.
 - Removed reserved field `reserved0` (`void*`).
+
+### `xmlSecTransformKlass`
+
+- Replaced reserved field `reserved0` (`void*`) with the new `getExtraAlgorithms`
+  field (`xmlSecTransformGetExtraAlgorithmsMethod`). Use the new
+  `xmlSecTransformGetExtraAlgorithms()` function to get the NULL-terminated list
+  of the extra transform IDs (or NULL if there are none). The extra algorithms
+  are the transforms a transform implicitly depends on; `xmlSecTransformNodeRead()`
+  now rejects a transform whose extra algorithms are not enabled in the
+  transforms context (see `xmlSecTransformCtxIsTransformEnabled()`).
+- The RSA-OAEP key transport transforms (`rsa-oaep-mgf1p` and `rsa-oaep-enc11`) report
+  the digest and MGF1 digest transforms used for the RSA-OAEP padding as their
+  extra algorithms (a single transform ID when both digests are the same). The
+  digests actually used are reported, including the SHA-1 defaults prescribed by
+  the XML Encryption specification when the document does not specify them. As a
+  result, RSA-OAEP that relies on a digest disabled by default (for example, the
+  default SHA-1 MGF1 digest) now requires that digest transform to be enabled
+  explicitly.
 
 ## 2. Function changes
 

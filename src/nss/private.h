@@ -20,10 +20,12 @@
 
 #include <nspr.h>
 #include <cert.h>
+#include <pkcs11.h>
 
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/keys.h>
 #include <xmlsec/keyinfo.h>
+#include <xmlsec/transforms.h>
 #include <xmlsec/private/list.h>
 #ifndef XMLSEC_NO_X509
 #include <xmlsec/private/x509.h>
@@ -43,6 +45,25 @@ extern "C" {
 
 SECOidTag   xmlSecNssGetDigestFromHref                  (const xmlChar* href);
 int         xmlSecNssCryptoCheckAlgorithm               (SECOidTag alg);
+
+/******************************************************************************
+ *
+ * Digest Util functions
+ *
+ *****************************************************************************/
+
+/* The NSS digest algorithm constants for a digest transform: the OID tag
+ * used by the digest transforms, the PKCS#11 mechanism for the RSA-OAEP hash
+ * algorithm and the PKCS#11 MGF1 type for the RSA-OAEP MGF1 digest
+ * (see xmlSecNssGetDigest). */
+typedef struct _xmlSecNssDigestAlgorithms {
+    SECOidTag             digestTag;    /* SEC_OID_*: the digest OID tag */
+    CK_MECHANISM_TYPE     hashAlg;      /* CKM_*: the PKCS#11 digest mechanism */
+    CK_RSA_PKCS_MGF_TYPE  mgf;          /* CKG_MGF1_*: the PKCS#11 MGF1 type */
+} xmlSecNssDigestAlgorithms, *xmlSecNssDigestAlgorithmsPtr;
+
+const xmlSecNssDigestAlgorithms*
+        xmlSecNssGetDigest                              (xmlSecTransformId id);
 
 
 /******************************************************************************

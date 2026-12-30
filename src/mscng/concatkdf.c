@@ -523,8 +523,7 @@ static xmlSecTransformKlass xmlSecMSCngConcatKdfKlass = {
     NULL,                                           /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                           /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecMSCngConcatKdfExecute,                        /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                           /* void* reserved0; */
+    NULL,                                           /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                           /* void* reserved1; */
 };
 

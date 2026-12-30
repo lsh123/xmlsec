@@ -1136,7 +1136,9 @@ xmlSecTransformGetPrev(xmlSecTransformPtr transform) {
  *
  *    3) calls transform's create method;
  *
- *    4) calls transform's read transform node method.
+ *    4) calls transform's read transform node method;
+ *
+ *    5) checks that the transform's extra algorithms are enabled.
  * @param node the pointer to the transform's node.
  * @param usage the transform usage (signature, encryption, ...).
  * @param transformCtx the transform's chain processing context.
@@ -1149,6 +1151,7 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
     xmlSecTransformId id;
     xmlChar *href;
     xmlAttrPtr attr;
+    const xmlSecTransformId* extraAlgorithms;
     int ret;
 
     xmlSecAssert2(node != NULL, NULL);
@@ -1208,6 +1211,30 @@ xmlSecTransformNodeRead(xmlNodePtr node, xmlSecTransformUsage usage, xmlSecTrans
             xmlSecTransformDestroy(transform);
             xmlFree(href);
             return(NULL);
+        }
+    }
+
+    /* check that the transform's extra algorithms are enabled */
+    extraAlgorithms = xmlSecTransformGetExtraAlgorithms(transform);
+    if(extraAlgorithms != NULL) {
+        int ii;
+
+        for(ii = 0; extraAlgorithms[ii] != NULL; ++ii) {
+            ret = xmlSecTransformCtxIsTransformEnabled(transformCtx, extraAlgorithms[ii]);
+            if(ret < 0) {
+                xmlSecInternalError("xmlSecTransformCtxIsTransformEnabled",
+                    xmlSecTransformIdGetName(extraAlgorithms[ii]));
+                xmlSecTransformDestroy(transform);
+                xmlFree(href);
+                return(NULL);
+            } else if(ret == 0) {
+                xmlSecOtherError2(XMLSEC_ERRORS_R_TRANSFORM_DISABLED,
+                    xmlSecTransformIdGetName(extraAlgorithms[ii]),
+                    "href=%s", xmlSecErrorsSafeString(xmlSecTransformIdGetHref(extraAlgorithms[ii])));
+                xmlSecTransformDestroy(transform);
+                xmlFree(href);
+                return(NULL);
+            }
         }
     }
 
@@ -1482,6 +1509,26 @@ xmlSecTransformGetDataType(xmlSecTransformPtr transform, xmlSecTransformMode mod
     xmlSecAssert2(transform->id->getDataType != NULL, xmlSecTransformDataTypeUnknown);
 
     return((transform->id->getDataType)(transform, mode, transformCtx));
+}
+
+/**
+ * @brief Gets the list of the extra algorithms for the transform.
+ * @details Gets the list of the extra algorithms (transform ids) associated
+ * with the @p transform. The list is NULL terminated or NULL if there are no
+ * extra algorithms. The returned list is owned by the transform and shouldn't
+ * be modified or freed by the caller.
+ * @param transform the pointer to transform.
+ *
+ * @return NULL terminated list of transform ids or NULL if there are no extra algorithms.
+ */
+const xmlSecTransformId*
+xmlSecTransformGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecAssert2(xmlSecTransformIsValid(transform), NULL);
+
+    if(transform->id->getExtraAlgorithms == NULL) {
+        return(NULL);
+    }
+    return((transform->id->getExtraAlgorithms)(transform));
 }
 
 /**

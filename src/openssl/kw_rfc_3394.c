@@ -193,7 +193,7 @@ static xmlSecTransformKlass xmlSecOpenSSLKW ## name ## Klass = {                
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                             \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                               \
     xmlSecOpenSSLKWRfc3394Execute,              /* xmlSecTransformExecuteMethod execute; */                             \
-    NULL,                                       /* void* reserved0; */                                                  \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                                  \
     NULL,                                       /* void* reserved1; */                                                  \
 };
 

@@ -389,6 +389,96 @@ test_xmlSecDSigReferenceCtxAccessors(void) {
 
 /******************************************************************************
  *
+ * xmlSecDSigReferenceCtxInitialize()
+ *
+ *****************************************************************************/
+static void
+test_xmlSecDSigReferenceCtxInitialize_enabled_transforms(void) {
+    xmlSecDSigCtxPtr dsigCtx = NULL;
+    xmlSecDSigReferenceCtxPtr dsigRefCtx = NULL;
+    xmlSecTransformCtxPtr refTransformCtx;
+    int ok = 0;
+
+    testStart("xmlSecDSigReferenceCtxInitialize: enabled transforms");
+
+    dsigCtx = xmlSecDSigCtxCreate(NULL);
+    if(dsigCtx == NULL) {
+        testLog("Error: xmlSecDSigCtxCreate failed\n");
+        goto done;
+    }
+
+    /* signature-level enabled transforms must not apply to references */
+    if(xmlSecDSigCtxEnabledSignatureTransformsAdd(dsigCtx, xmlSecTransformBase64Id) < 0) {
+        testLog("Error: failed to add a signature-level enabled transform\n");
+        goto done;
+    }
+    dsigRefCtx = xmlSecDSigReferenceCtxCreate(dsigCtx, xmlSecDSigReferenceOriginSignedInfo);
+    if(dsigRefCtx == NULL) {
+        testLog("Error: xmlSecDSigReferenceCtxCreate failed\n");
+        goto done;
+    }
+    refTransformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    if((refTransformCtx == NULL) ||
+       (xmlSecTransformCtxEnabledTransformsContains(refTransformCtx, xmlSecTransformBase64Id) != 0)) {
+        testLog("Error: signature-level enabled transforms should not apply to the reference context\n");
+        goto done;
+    }
+    xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
+    dsigRefCtx = NULL;
+
+    /* per-reference enabled transforms replace the inherited set */
+    if(xmlSecDSigCtxEnabledReferenceTransformsAdd(dsigCtx, xmlSecTransformXPointerId) < 0) {
+        testLog("Error: failed to add a per-reference enabled transform\n");
+        goto done;
+    }
+    dsigRefCtx = xmlSecDSigReferenceCtxCreate(dsigCtx, xmlSecDSigReferenceOriginSignedInfo);
+    if(dsigRefCtx == NULL) {
+        testLog("Error: xmlSecDSigReferenceCtxCreate for per-reference transforms failed\n");
+        goto done;
+    }
+    refTransformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    if((refTransformCtx == NULL) ||
+       (xmlSecTransformCtxEnabledTransformsContains(refTransformCtx, xmlSecTransformXPointerId) != 1) ||
+       (xmlSecTransformCtxEnabledTransformsContains(refTransformCtx, xmlSecTransformBase64Id) != 0)) {
+        testLog("Error: the reference context should contain only the per-reference enabled transforms\n");
+        goto done;
+    }
+    xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
+    dsigRefCtx = NULL;
+
+    /* clearing the per-reference set removes the restriction; the
+     * signature-level set still does not apply */
+    xmlSecDSigCtxEnabledReferenceTransformsClear(dsigCtx);
+    dsigRefCtx = xmlSecDSigReferenceCtxCreate(dsigCtx, xmlSecDSigReferenceOriginSignedInfo);
+    if(dsigRefCtx == NULL) {
+        testLog("Error: xmlSecDSigReferenceCtxCreate after clearing reference transforms failed\n");
+        goto done;
+    }
+    refTransformCtx = xmlSecDSigReferenceCtxGetTransformCtx(dsigRefCtx);
+    if((refTransformCtx == NULL) ||
+       (xmlSecTransformCtxEnabledTransformsContains(refTransformCtx, xmlSecTransformXPointerId) != 0) ||
+       (xmlSecTransformCtxEnabledTransformsContains(refTransformCtx, xmlSecTransformBase64Id) != 0)) {
+        testLog("Error: the reference context should have no local transforms after clearing\n");
+        goto done;
+    }
+
+    ok = 1;
+done:
+    if(dsigRefCtx != NULL) {
+        xmlSecDSigReferenceCtxDestroy(dsigRefCtx);
+    }
+    if(dsigCtx != NULL) {
+        xmlSecDSigCtxDestroy(dsigCtx);
+    }
+    if(ok != 0) {
+        testFinishedSuccess();
+    } else {
+        testFinishedFailure();
+    }
+}
+
+/******************************************************************************
+ *
  * exported entry point
  *
  *****************************************************************************/
@@ -406,6 +496,10 @@ test_xmldsig(void) {
 
     testGroupStart("xmlSecDSigReferenceCtxGet*/Set*");
     test_xmlSecDSigReferenceCtxAccessors();
+    if(testGroupFinished() != 1) { success = 0; }
+
+    testGroupStart("xmlSecDSigReferenceCtxInitialize");
+    test_xmlSecDSigReferenceCtxInitialize_enabled_transforms();
     if(testGroupFinished() != 1) { success = 0; }
 
     return(success);

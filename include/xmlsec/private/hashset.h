@@ -58,6 +58,8 @@ XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetCreateEx          (xmlSecPtr
                                                                        xmlSecPtrHashSetEqualFunc equalFunc,
                                                                        unsigned int flags);
 XMLSEC_EXPORT xmlSecPtrHashSetPtr   xmlSecPtrHashSetDuplicate         (xmlSecPtrHashSetPtr set);
+XMLSEC_EXPORT int                   xmlSecPtrHashSetAppend            (xmlSecPtrHashSetPtr dst,
+                                                                       xmlSecPtrHashSetPtr src);
 XMLSEC_EXPORT int                   xmlSecPtrHashSetAdd               (xmlSecPtrHashSetPtr set,
                                                                        xmlSecPtr ptr);
 XMLSEC_EXPORT void                  xmlSecPtrHashSetClear             (xmlSecPtrHashSetPtr set);

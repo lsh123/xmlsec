@@ -66,20 +66,28 @@ static const char helpCommands1[] =
     "\n"
     "xmlsec is a command line tool for signing, verifying, encrypting and\n"
     "decrypting XML documents. The allowed <command> values are:\n"
-    "  --help      "    "\tdisplay this help information and exit\n"
-    "  --help-all  "    "\tdisplay help information for all commands/options and exit\n"
-    "  --help-<cmd>"    "\tdisplay help information for command <cmd> and exit\n"
-    "  --version   "    "\tprint version information and exit\n"
-    "  --keys      "    "\tkeys XML file manipulation\n";
+    "  --help                      "    "\tdisplay this help information and exit\n"
+    "  --help-all                  "    "\tdisplay help information for all commands/options and exit\n"
+    "  --help-<cmd>                "    "\tdisplay help information for command <cmd> and exit\n"
+    "  --version                   "    "\tprint version information and exit\n"
+    "  --list-key-data             "    "\tprint the list of known key data klasses and exit\n"
+    "  --list-enabled-key-data     "    "\tprint the list of enabled key data klasses and exit\n"
+    "  --check-key-data            "    "\tcheck the given key-data against the known key data klasses and exit\n"
+    "  --check-enabled-key-data    "    "\tcheck the given key-data against the enabled key data klasses and exit\n"
+    "  --list-transforms           "    "\tprint the list of known transform klasses and exit\n"
+    "  --list-enabled-transforms   "    "\tprint the list of enabled transform klasses and exit\n"
+    "  --check-transforms          "    "\tcheck the given transforms against the known transform klasses and exit\n"
+    "  --check-enabled-transforms  "    "\tcheck the given transforms against the enabled transform klasses and exit\n"
+    "  --keys                      "    "\tkeys XML file manipulation\n";
 
 static const char helpCommands2[] =
 #ifndef XMLSEC_NO_XMLDSIG
-    "  --sign      "    "\tsign data and output XML document\n"
-    "  --verify    "    "\tverify signed document\n"
+    "  --sign                      "    "\tsign data and output XML document\n"
+    "  --verify                    "    "\tverify signed document\n"
 #endif /* XMLSEC_NO_XMLDSIG */
 #ifndef XMLSEC_NO_XMLENC
-    "  --encrypt   "    "\tencrypt data and output XML document\n"
-    "  --decrypt   "    "\tdecrypt data from XML document\n"
+    "  --encrypt                   "    "\tencrypt data and output XML document\n"
+    "  --decrypt                   "    "\tdecrypt data from XML document\n"
 #endif /* XMLSEC_NO_XMLENC */
     ""
     ;
@@ -112,17 +120,33 @@ static const char helpListKeyData[] =
     "Usage: xmlsec1 list-key-data\n"
     "Prints the list of known key data klasses\n";
 
+static const char helpListEnabledKeyData[] =
+    "Usage: xmlsec1 list-enabled-key-data\n"
+    "Prints the list of enabled key data klasses\n";
+
 static const char helpCheckKeyData[] =
     "Usage: xmlsec1 check-key-data <key-data-name> [<key-data-name> ... ]\n"
     "Checks the given key-data against the list of known key-data klasses\n";
+
+static const char helpCheckEnabledKeyData[] =
+    "Usage: xmlsec1 check-enabled-key-data <key-data-name> [<key-data-name> ... ]\n"
+    "Checks the given key-data against the list of enabled key-data klasses\n";
 
 static const char helpListTransforms[] =
     "Usage: xmlsec1 list-transforms\n"
     "Prints the list of known transform klasses\n";
 
+static const char helpListEnabledTransforms[] =
+    "Usage: xmlsec1 list-enabled-transforms\n"
+    "Prints the list of enabled transform klasses\n";
+
 static const char helpCheckTransforms[] =
     "Usage: xmlsec1 check-transforms <transform-name> [<transform-name> ... ]\n"
     "Checks the given transforms against the list of known transform klasses\n";
+
+static const char helpCheckEnabledTransforms[] =
+    "Usage: xmlsec1 check-enabled-transforms <transform-name> [<transform-name> ... ]\n"
+    "Checks the given transforms against the list of enabled transform klasses\n";
 
 #define xmlSecAppCmdLineTopicGeneral            0x0001
 #define xmlSecAppCmdLineTopicDSigCommon         0x0002
@@ -603,6 +627,24 @@ static xmlSecAppCmdLineParam enabledKeyDataParam = {
     NULL
 };
 
+#ifndef XMLSEC_NO_XMLENC
+static xmlSecAppCmdLineParam enabledEncTransformsParam = {
+    xmlSecAppCmdLineTopicKeysMngr,
+    "--enabled-enc-transforms",
+    NULL,
+    "--enabled-enc-transforms <list>"
+    "\n\tcomma-separated list of transforms to enable for <EncryptionMethod>,"
+    "\n\t<AgreementMethod> and <KeyDerivationMethod> elements inside <dsig:KeyInfo/>"
+    "\n\t(<EncryptedKey/>, <DerivedKey/> and <AgreementMethod/>). When set, only"
+    "\n\tthe listed transforms are enabled for those methods; by default, all"
+    "\n\tglobally enabled transforms are used."
+    "\n\tUse \"--list-transforms\" to view transform names.",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+#endif /* XMLSEC_NO_XMLENC */
+
 static xmlSecAppCmdLineParam enabledRetrievalMethodUrisParam = {
     xmlSecAppCmdLineTopicKeysMngr,
     "--enabled-retrieval-method-uris",
@@ -624,6 +666,36 @@ static xmlSecAppCmdLineParam enabledKeyInfoReferenceUrisParam = {
     "\n\tcomma separated list of the following values:"
     "\n\t\"empty\", \"same-doc\", \"local\", \"remote\", \"any\" to restrict possible URI"
     "\n\tattribute values for the <dsig11:KeyInfoReference> element.",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
+static xmlSecAppCmdLineParam enabledRetrievalMethodTransformsParam = {
+    xmlSecAppCmdLineTopicKeysMngr,
+    "--enabled-retrieval-method-transforms",
+    NULL,
+    "--enabled-retrieval-method-transforms <list>"
+    "\n\tcomma-separated list of transforms to enable for <dsig:Transform/>"
+    "\n\telements inside the <dsig:Transforms/> child of <dsig:RetrievalMethod/>."
+    "\n\tWhen set, only the listed transforms are enabled for the RetrievalMethod"
+    "\n\ttransform chain; by default, all globally enabled transforms are used."
+    "\n\tUse \"--list-transforms\" to view transform names.",
+    xmlSecAppCmdLineParamTypeStringList,
+    xmlSecAppCmdLineParamFlagNone,
+    NULL
+};
+
+static xmlSecAppCmdLineParam enabledKeyInfoReferenceTransformsParam = {
+    xmlSecAppCmdLineTopicKeysMngr,
+    "--enabled-key-info-reference-transforms",
+    NULL,
+    "--enabled-key-info-reference-transforms <list>"
+    "\n\tcomma-separated list of transforms to enable for <dsig:Transform/>"
+    "\n\telements inside the <dsig:Transforms/> child of <dsig11:KeyInfoReference/>."
+    "\n\tWhen set, only the listed transforms are enabled for the KeyInfoReference"
+    "\n\ttransform chain; by default, all globally enabled transforms are used."
+    "\n\tUse \"--list-transforms\" to view transform names.",
     xmlSecAppCmdLineParamTypeStringList,
     xmlSecAppCmdLineParamFlagNone,
     NULL
@@ -1292,6 +1364,7 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &addIdAttrParam,
 #ifndef XMLSEC_NO_XMLENC
     &maxEncryptedKeyLevelParam,
+    &enabledEncTransformsParam,
 #endif /* XMLSEC_NO_XMLENC */
     &maxKeyInfoChildrenParam,
     &keyInfoFlagsParam,
@@ -1300,6 +1373,8 @@ static xmlSecAppCmdLineParamPtr parameters[] = {
     &enabledKeyDataParam,
     &enabledRetrievalMethodUrisParam,
     &enabledKeyInfoReferenceUrisParam,
+    &enabledRetrievalMethodTransformsParam,
+    &enabledKeyInfoReferenceTransformsParam,
     &genKeyParam,
     &keysFileParam,
     &privkeyParam,
@@ -1395,9 +1470,13 @@ typedef enum {
     xmlSecAppCommandUnknown = 0,
     xmlSecAppCommandHelp,
     xmlSecAppCommandListKeyData,
+    xmlSecAppCommandListEnabledKeyData,
     xmlSecAppCommandCheckKeyData,
+    xmlSecAppCommandCheckEnabledKeyData,
     xmlSecAppCommandListTransforms,
+    xmlSecAppCommandListEnabledTransforms,
     xmlSecAppCommandCheckTransforms,
+    xmlSecAppCommandCheckEnabledTransforms,
     xmlSecAppCommandVersion,
     xmlSecAppCommandKeys,
     xmlSecAppCommandSign,
@@ -1453,9 +1532,13 @@ static void                     xmlSecAppPrintEncCtx            (xmlSecEncCtxPtr
 #endif /* XMLSEC_NO_XMLENC */
 
 static int                      xmlSecAppListKeyData            (void);
+static int                      xmlSecAppListEnabledKeyData      (void);
 static int                      xmlSecAppCheckKeyData           (const char * name);
+static int                      xmlSecAppCheckEnabledKeyData     (const char * name);
 static int                      xmlSecAppListTransforms         (void);
+static int                      xmlSecAppListEnabledTransforms   (void);
 static int                      xmlSecAppCheckTransform         (const char * name);
+static int                      xmlSecAppCheckEnabledTransform   (const char * name);
 
 static xmlSecTransformUriType   xmlSecAppGetUriType             (const char* string);
 static xmlOutputBufferPtr       xmlSecAppOpenFile               (const char* filename, const char* encoding);
@@ -1603,7 +1686,9 @@ int main(int argc, const char **argv) {
             }
             break;
         case xmlSecAppCommandCheckKeyData:
+        case xmlSecAppCommandCheckEnabledKeyData:
         case xmlSecAppCommandCheckTransforms:
+        case xmlSecAppCommandCheckEnabledTransforms:
             if(pos >= argc) {
                 fprintf(stderr, "Error: at least one <name> parameter is required for this command\n");
                 xmlSecAppPrintUsage();
@@ -1840,6 +1925,12 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
                 goto done;
             }
             break;
+        case xmlSecAppCommandListEnabledKeyData:
+            if(xmlSecAppListEnabledKeyData() < 0) {
+                fprintf(stderr, "Error: printing enabled key data IDs failed\n");
+                goto done;
+            }
+            break;
         case xmlSecAppCommandCheckKeyData:
             for(ii = 0; ii < argc; ++ii) {
                 if(xmlSecAppCheckKeyData(utf8_argv[ii]) < 0) {
@@ -1850,9 +1941,25 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
                 }
             }
             break;
+        case xmlSecAppCommandCheckEnabledKeyData:
+            for(ii = 0; ii < argc; ++ii) {
+                if(xmlSecAppCheckEnabledKeyData(utf8_argv[ii]) < 0) {
+                    fprintf(stderr, "Error: key data \"%s\" not found or not enabled\n", utf8_argv[ii]);
+                    goto done;
+                } else {
+                    fprintf(stdout, "Key data \"%s\" found and enabled\n", utf8_argv[ii]);
+                }
+            }
+            break;
         case xmlSecAppCommandListTransforms:
             if(xmlSecAppListTransforms() < 0) {
                 fprintf(stderr, "Error: printing transform IDs failed\n");
+                goto done;
+            }
+            break;
+        case xmlSecAppCommandListEnabledTransforms:
+            if(xmlSecAppListEnabledTransforms() < 0) {
+                fprintf(stderr, "Error: printing enabled transform IDs failed\n");
                 goto done;
             }
             break;
@@ -1863,6 +1970,16 @@ xmlSecAppExecute(xmlSecAppCommand command, const char** utf8_argv, int argc) {
                     goto done;
                 } else {
                     fprintf(stdout, "Transform \"%s\" found\n", utf8_argv[ii]);
+                }
+            }
+            break;
+        case xmlSecAppCommandCheckEnabledTransforms:
+            for(ii = 0; ii < argc; ++ii) {
+                if(xmlSecAppCheckEnabledTransform(utf8_argv[ii]) < 0) {
+                    fprintf(stderr, "Error: transform \"%s\" not found or not enabled\n", utf8_argv[ii]);
+                    goto done;
+                } else {
+                    fprintf(stdout, "Transform \"%s\" found and enabled\n", utf8_argv[ii]);
                 }
             }
             break;
@@ -2560,11 +2677,51 @@ xmlSecAppListKeyData(void) {
 }
 
 static int
+xmlSecAppListEnabledKeyData(void) {
+    xmlSecKeyDataId* ids;
+    xmlSecKeyDataId* cur;
+    xmlSecSize count = 0;
+    const xmlChar* name;
+
+    ids = xmlSecKeyDataIdsGetAllEnabled();
+    if(ids == NULL) {
+        return(-1);
+    }
+    fprintf(stdout, "Enabled key data klasses:\n");
+    for(cur = ids; *cur != NULL; ++cur) {
+        name = xmlSecKeyDataIdGetName(*cur);
+        if(name == NULL) {
+            continue;
+        }
+        if(count == 0) {
+            fprintf(stdout, "\"%s\"", (const char*)name);
+        } else {
+            fprintf(stdout, ",\"%s\"", (const char*)name);
+        }
+        ++count;
+    }
+    fprintf(stdout, "\n");
+    xmlFree(ids);
+    return(0);
+}
+
+static int
 xmlSecAppCheckKeyData(const char * name) {
     if(xmlSecKeyDataIdsFindByName(BAD_CAST name, xmlSecKeyDataUsageAny) == xmlSecKeyDataIdUnknown) {
         return -1;
     }
     return 0;
+}
+
+static int
+xmlSecAppCheckEnabledKeyData(const char * name) {
+    xmlSecKeyDataId id;
+
+    id = xmlSecKeyDataIdsFindByName(BAD_CAST name, xmlSecKeyDataUsageAny);
+    if(id == xmlSecKeyDataIdUnknown) {
+        return -1;
+    }
+    return(xmlSecKeyDataIdsIsEnabled(id) == 1) ? 0 : -1;
 }
 
 static int
@@ -2597,11 +2754,51 @@ xmlSecAppListTransforms(void) {
 }
 
 static int
+xmlSecAppListEnabledTransforms(void) {
+    xmlSecTransformId* ids;
+    xmlSecTransformId* cur;
+    xmlSecSize count = 0;
+    const xmlChar* name;
+
+    ids = xmlSecTransformIdsGetEnabled();
+    if(ids == NULL) {
+        return(-1);
+    }
+    fprintf(stdout, "Enabled transform klasses:\n");
+    for(cur = ids; *cur != NULL; ++cur) {
+        name = xmlSecTransformIdGetName(*cur);
+        if(name == NULL) {
+            continue;
+        }
+        if(count == 0) {
+            fprintf(stdout, "\"%s\"", (const char*)name);
+        } else {
+            fprintf(stdout, ",\"%s\"", (const char*)name);
+        }
+        ++count;
+    }
+    fprintf(stdout, "\n");
+    xmlFree(ids);
+    return(0);
+}
+
+static int
 xmlSecAppCheckTransform(const char * name) {
     if(xmlSecTransformIdsFindByName(BAD_CAST name, xmlSecTransformUsageAny) == xmlSecTransformIdUnknown) {
         return -1;
     }
     return 0;
+}
+
+static int
+xmlSecAppCheckEnabledTransform(const char * name) {
+    xmlSecTransformId id;
+
+    id = xmlSecTransformIdsFindByName(BAD_CAST name, xmlSecTransformUsageAny);
+    if(id == xmlSecTransformIdUnknown) {
+        return -1;
+    }
+    return(xmlSecTransformIdsIsEnabled(id) == 1) ? 0 : -1;
 }
 
 static int
@@ -2794,6 +2991,32 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
         }
     }
 
+#ifndef XMLSEC_NO_XMLENC
+    /* read enabled transforms for KeyInfo encryption contexts */
+    for(value = enabledEncTransformsParam.value; value != NULL; value = value->next) {
+        if(value->strListValue == NULL) {
+            fprintf(stderr, "Error: invalid value for option \"%s\".\n",
+                    enabledEncTransformsParam.fullName);
+            return(-1);
+        }
+
+        for(p = value->strListValue; (p != NULL) && ((*p) != '\0'); p += strlen(p) + 1) {
+            xmlSecTransformId transformId;
+
+            transformId = xmlSecTransformIdsFindByName(BAD_CAST p, xmlSecTransformUsageAny);
+            if(transformId == xmlSecTransformIdUnknown) {
+                fprintf(stderr, "Error: transform \"%s\" is unknown.\n", p);
+                return(-1);
+            }
+            ret = xmlSecKeyInfoCtxAddEncCtxEnabledTransform(keyInfoCtx, transformId);
+            if(ret < 0) {
+                fprintf(stderr, "Error: failed to enable transform \"%s\".\n", p);
+                return(-1);
+            }
+        }
+    }
+#endif /* XMLSEC_NO_XMLENC */
+
     /* read enabled RetrievalMethod uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledRetrievalMethodUrisParam) != NULL) {
         xmlSecTransformCtxPtr retrievalMethodCtx;
@@ -2817,6 +3040,40 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
         }
     }
 
+    /* read enabled transforms for RetrievalMethod */
+    if(xmlSecAppCmdLineParamIsSet(&enabledRetrievalMethodTransformsParam)) {
+        xmlSecTransformCtxPtr retrievalMethodCtx;
+
+        retrievalMethodCtx = xmlSecKeyInfoCtxEnsureRetrievalMethodCtx(keyInfoCtx);
+        if(retrievalMethodCtx == NULL) {
+            fprintf(stderr, "Error: failed to create RetrievalMethod transform context\n");
+            return(-1);
+        }
+
+        for(value = enabledRetrievalMethodTransformsParam.value; value != NULL; value = value->next) {
+            if(value->strListValue == NULL) {
+                fprintf(stderr, "Error: invalid value for option \"%s\".\n",
+                        enabledRetrievalMethodTransformsParam.fullName);
+                return(-1);
+            }
+
+            for(p = value->strListValue; (p != NULL) && ((*p) != '\0'); p += strlen(p) + 1) {
+                xmlSecTransformId transformId;
+
+                transformId = xmlSecTransformIdsFindByName(BAD_CAST p, xmlSecTransformUsageAny);
+                if(transformId == xmlSecTransformIdUnknown) {
+                    fprintf(stderr, "Error: transform \"%s\" is unknown.\n", p);
+                    return(-1);
+                }
+                ret = xmlSecTransformCtxEnabledTransformsAdd(retrievalMethodCtx, transformId);
+                if(ret < 0) {
+                    fprintf(stderr, "Error: failed to enable transform \"%s\".\n", p);
+                    return(-1);
+                }
+            }
+        }
+    }
+
     /* read enabled KeyInfoReference uris */
     if(xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam) != NULL) {
         xmlSecTransformCtxPtr keyInfoReferenceCtx;
@@ -2837,6 +3094,40 @@ xmlSecAppPrepareKeyInfoCtx(xmlSecKeyInfoCtxPtr keyInfoCtx) {
             fprintf(stderr, "Error: failed to parse \"%s\"\n",
                     xmlSecAppCmdLineParamGetStringList(&enabledKeyInfoReferenceUrisParam));
             return(-1);
+        }
+    }
+
+    /* read enabled transforms for KeyInfoReference */
+    if(xmlSecAppCmdLineParamIsSet(&enabledKeyInfoReferenceTransformsParam)) {
+        xmlSecTransformCtxPtr keyInfoReferenceCtx;
+
+        keyInfoReferenceCtx = xmlSecKeyInfoCtxEnsureKeyInfoReferenceCtx(keyInfoCtx);
+        if(keyInfoReferenceCtx == NULL) {
+            fprintf(stderr, "Error: failed to create KeyInfoReference transform context\n");
+            return(-1);
+        }
+
+        for(value = enabledKeyInfoReferenceTransformsParam.value; value != NULL; value = value->next) {
+            if(value->strListValue == NULL) {
+                fprintf(stderr, "Error: invalid value for option \"%s\".\n",
+                        enabledKeyInfoReferenceTransformsParam.fullName);
+                return(-1);
+            }
+
+            for(p = value->strListValue; (p != NULL) && ((*p) != '\0'); p += strlen(p) + 1) {
+                xmlSecTransformId transformId;
+
+                transformId = xmlSecTransformIdsFindByName(BAD_CAST p, xmlSecTransformUsageAny);
+                if(transformId == xmlSecTransformIdUnknown) {
+                    fprintf(stderr, "Error: transform \"%s\" is unknown.\n", p);
+                    return(-1);
+                }
+                ret = xmlSecTransformCtxEnabledTransformsAdd(keyInfoReferenceCtx, transformId);
+                if(ret < 0) {
+                    fprintf(stderr, "Error: failed to enable transform \"%s\".\n", p);
+                    return(-1);
+                }
+            }
         }
     }
 
@@ -4002,10 +4293,22 @@ xmlSecAppParseCommand(const char* cmd, int level, xmlSecAppCmdLineTopic* cmdLine
         return(xmlSecAppCommandListKeyData);
     } else
 
+    if((strcmp(cmd, "list-enabled-key-data") == 0) || (strcmp(cmd, "--list-enabled-key-data") == 0)) {
+        (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
+            xmlSecAppCmdLineTopicCryptoConfig;
+        return(xmlSecAppCommandListEnabledKeyData);
+    } else
+
     if((strcmp(cmd, "check-key-data") == 0) || (strcmp(cmd, "--check-key-data") == 0)) {
         (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
             xmlSecAppCmdLineTopicCryptoConfig;
         return(xmlSecAppCommandCheckKeyData);
+    } else
+
+    if((strcmp(cmd, "check-enabled-key-data") == 0) || (strcmp(cmd, "--check-enabled-key-data") == 0)) {
+        (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
+            xmlSecAppCmdLineTopicCryptoConfig;
+        return(xmlSecAppCommandCheckEnabledKeyData);
     } else
 
     if((strcmp(cmd, "list-transforms") == 0) || (strcmp(cmd, "--list-transforms") == 0)) {
@@ -4014,10 +4317,22 @@ xmlSecAppParseCommand(const char* cmd, int level, xmlSecAppCmdLineTopic* cmdLine
         return(xmlSecAppCommandListTransforms);
     } else
 
+    if((strcmp(cmd, "list-enabled-transforms") == 0) || (strcmp(cmd, "--list-enabled-transforms") == 0)) {
+        (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
+            xmlSecAppCmdLineTopicCryptoConfig;
+        return(xmlSecAppCommandListEnabledTransforms);
+    } else
+
     if((strcmp(cmd, "check-transforms") == 0) || (strcmp(cmd, "--check-transforms") == 0)) {
         (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
             xmlSecAppCmdLineTopicCryptoConfig;
         return(xmlSecAppCommandCheckTransforms);
+    } else
+
+    if((strcmp(cmd, "check-enabled-transforms") == 0) || (strcmp(cmd, "--check-enabled-transforms") == 0)) {
+        (*cmdLineTopics) = xmlSecAppCmdLineTopicGeneral |
+            xmlSecAppCmdLineTopicCryptoConfig;
+        return(xmlSecAppCommandCheckEnabledTransforms);
     } else
 
     if((strcmp(cmd, "keys") == 0) || (strcmp(cmd, "--keys") == 0)) {
@@ -4096,14 +4411,26 @@ xmlSecAppPrintHelp(xmlSecAppCommand command, xmlSecAppCmdLineTopic topics) {
     case xmlSecAppCommandListKeyData:
         fprintf(stdout, "%s\n", helpListKeyData);
         break;
+    case xmlSecAppCommandListEnabledKeyData:
+        fprintf(stdout, "%s\n", helpListEnabledKeyData);
+        break;
     case xmlSecAppCommandCheckKeyData:
         fprintf(stdout, "%s\n", helpCheckKeyData);
+        break;
+    case xmlSecAppCommandCheckEnabledKeyData:
+        fprintf(stdout, "%s\n", helpCheckEnabledKeyData);
         break;
     case xmlSecAppCommandListTransforms:
         fprintf(stdout, "%s\n", helpListTransforms);
         break;
+    case xmlSecAppCommandListEnabledTransforms:
+        fprintf(stdout, "%s\n", helpListEnabledTransforms);
+        break;
     case xmlSecAppCommandCheckTransforms:
         fprintf(stdout, "%s\n", helpCheckTransforms);
+        break;
+    case xmlSecAppCommandCheckEnabledTransforms:
+        fprintf(stdout, "%s\n", helpCheckEnabledTransforms);
         break;
     case xmlSecAppCommandKeys:
         fprintf(stdout, "%s\n", helpKeys);

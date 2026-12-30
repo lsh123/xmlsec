@@ -58,9 +58,11 @@ typedef enum {
 #define XMLSEC_KEYINFO_FLAGS_DONT_STOP_ON_KEY_FOUND             0x00000001
 
 /**
- * @brief Abort on unknown KeyInfo child element.
+ * @brief Abort on unknown or disabled KeyInfo child element.
  * @details If flag is set then we abort if an unknown <dsig:KeyInfo />
- * child is found.
+ * child is found or if the key data class of a known <dsig:KeyInfo />
+ * child is disabled (not enabled in the KeyInfo context or globally).
+ * Without the flag, unknown and disabled children are skipped.
  */
 #define XMLSEC_KEYINFO_FLAGS_STOP_ON_UNKNOWN_CHILD              0x00000002
 
@@ -72,21 +74,20 @@ typedef enum {
 #define XMLSEC_KEYINFO_FLAGS_KEYNAME_STOP_ON_UNKNOWN            0x00000004
 
 /**
- * @brief Abort on unknown KeyValue child element.
+ * @brief Abort on unknown or disabled KeyValue child element.
  * @details If flag is set then we abort if an unknown <dsig:KeyValue />
- * child is found.
+ * child is found or if the key data class of a known <dsig:KeyValue />
+ * child is disabled (not enabled in the KeyInfo context or globally).
+ * Without the flag, unknown and disabled children are skipped.
  */
 #define XMLSEC_KEYINFO_FLAGS_KEYVALUE_STOP_ON_UNKNOWN_CHILD     0x00000008
 
 /**
- * @brief Abort on unknown RetrievalMethod href.
- * @details If flag is set then we abort if an unknown href attribute
- * of <dsig:RetrievalMethod /> element is found.
- *
- * With this flag set the "Type" attribute is also required: a
- * <dsig:RetrievalMethod /> element without it is rejected as well (the
- * referenced element's own type can not be validated against the enabled
- * key data types in that case), so the flag is fail-closed.
+ * @brief Abort on missing RetrievalMethod Type.
+ * @details If flag is set then we abort if the Type attribute of a
+ * dsig:RetrievalMethod element is not specified. Without the flag, the
+ * retrieved data is read as XML, using the key data class of its root element
+ * (which must itself be enabled).
  */
 #define XMLSEC_KEYINFO_FLAGS_RETRMETHOD_STOP_ON_UNKNOWN_HREF    0x00000010
 
@@ -260,6 +261,13 @@ XMLSEC_EXPORT unsigned int              xmlSecKeyInfoCtxGetEncCtxTransformCtxFla
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetEncCtxTransformCtxFlags
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx,
                                                                              unsigned int encCtxTransformCtxFlags);
+XMLSEC_EXPORT int                       xmlSecKeyInfoCtxAddEncCtxEnabledTransform
+                                                                            (xmlSecKeyInfoCtxPtr keyInfoCtx,
+                                                                             xmlSecTransformId transformId);
+XMLSEC_EXPORT int                       xmlSecKeyInfoCtxClearEncCtxEnabledTransforms
+                                                                            (xmlSecKeyInfoCtxPtr keyInfoCtx);
+XMLSEC_EXPORT xmlSecTransformId*        xmlSecKeyInfoCtxGetEncCtxEnabledTransforms
+                                                                            (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxGetMaxEncryptedKeyLevel
                                                                             (xmlSecKeyInfoCtxPtr keyInfoCtx);
 XMLSEC_EXPORT int                       xmlSecKeyInfoCtxSetMaxEncryptedKeyLevel

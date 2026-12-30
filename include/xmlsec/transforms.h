@@ -286,6 +286,9 @@ XMLSEC_EXPORT const xmlChar*    xmlSecTransformIdGetHref                (xmlSecT
  *
  *****************************************************************************/
 XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetRegistered        (void);
+XMLSEC_EXPORT xmlSecTransformId* xmlSecTransformIdsGetEnabled           (void);
+XMLSEC_EXPORT int               xmlSecTransformIdsRegisterDisabled      (xmlSecTransformId id);
+XMLSEC_EXPORT int               xmlSecTransformIdsIsEnabled             (xmlSecTransformId id);
 XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByHref           (const xmlChar* href,
                                                                          xmlSecTransformUsage usage);
 XMLSEC_EXPORT xmlSecTransformId  xmlSecTransformIdsFindByName           (const xmlChar* name,

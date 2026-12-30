@@ -619,41 +619,44 @@ xmlSecSimpleKeysStoreLoad(xmlSecKeyStorePtr store, const char *uri,
         xmlSecSimpleKeysStoreAdoptKey));
 }
 
-/* Adds all registered key data klasses to the enabled list of @p keyInfoCtx. Note that
+/* Adds all registered key data klasses to the enabled set of @p keyInfoCtx. Note that
  * this deliberately includes the klasses that are registered as disabled by default
  * (e.g. <dsig:KeyValue/>: see xmlSecKeyDataIdsRegisterDisabled() and the security note
  * in keysdata.c): the keys file is a trusted, application-owned input, and everything
  * the store can hold must round-trip through Save()/Load(), including the placeholder
  * nodes written by xmlSecSimpleKeysStoreSave(). The registered-disabled state only
  * governs the processing of untrusted <dsig:KeyInfo/> nodes from other applications'
- * documents (the global enabled list used when the context has no non-empty
+ * documents (the global enabled set used when the context has no non-empty
  * local enabled key data). */
 static int
 xmlSecSimpleKeysStoreEnableAllKeyData(xmlSecKeyInfoCtxPtr keyInfoCtx) {
-    xmlSecPtrListPtr list;
-    xmlSecSize ii, size;
-    xmlSecKeyDataId dataId;
+    xmlSecKeyDataId* ids;
+    xmlSecKeyDataId* idsCur;
     int ret;
 
     xmlSecAssert2(keyInfoCtx != NULL, -1);
 
-    list = xmlSecKeyDataIdsGet();
-    xmlSecAssert2(list != NULL, -1);
+    ids = (xmlSecKeyDataId*)xmlSecPtrHashSetGetAll(xmlSecKeyDataIdsGet());
+    if(ids == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetGetAll", NULL);
+        return(-1);
+    }
 
-    size = xmlSecPtrListGetSize(list);
-    for(ii = 0; ii < size; ++ii) {
-        dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(list, ii);
-        if(dataId == xmlSecKeyDataIdUnknown) {
-            xmlSecInvalidDataError("unknown key data klass in the keys data ids list", NULL);
+    for(idsCur = ids; *idsCur != NULL; ++idsCur) {
+        if((*idsCur) == xmlSecKeyDataIdUnknown) {
+            xmlSecInvalidDataError("unknown key data klass in the keys data ids set", NULL);
+            xmlFree(ids);
             return(-1);
         }
 
-        ret = xmlSecKeyInfoCtxAddEnabledKeyData(keyInfoCtx, dataId);
+        ret = xmlSecKeyInfoCtxAddEnabledKeyData(keyInfoCtx, *idsCur);
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyInfoCtxAddEnabledKeyData", NULL);
+            xmlFree(ids);
             return(-1);
         }
     }
+    xmlFree(ids);
 
     /* done */
     return(0);
@@ -852,9 +855,9 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
     xmlNodePtr cur;
     xmlNodePtr child, next;
     xmlSecKeyDataPtr data;
-    xmlSecPtrListPtr idsList;
+    xmlSecKeyDataId* ids;
+    xmlSecKeyDataId* idsCur;
     xmlSecKeyDataId dataId;
-    xmlSecSize idsSize, jj;
     int ret;
 
     xmlSecAssert2(xmlSecKeyStoreCheckId(store, xmlSecSimpleKeysStoreId), -1);
@@ -864,22 +867,26 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
     xmlSecAssert2(ctx != NULL, -1);
     xmlSecAssert2(xmlSecPtrListCheckId(&(ctx->keys), xmlSecKeyPtrListId), -1);
 
-    idsList = xmlSecKeyDataIdsGet();
-    xmlSecAssert2(idsList != NULL, -1);
+    ids = (xmlSecKeyDataId*)xmlSecPtrHashSetGetAll(xmlSecKeyDataIdsGet());
+    if(ids == NULL) {
+        xmlSecInternalError("xmlSecPtrHashSetGetAll", NULL);
+        return(-1);
+    }
 
     /* create doc */
     doc = xmlSecCreateTree(BAD_CAST "Keys", xmlSecNs);
     if(doc == NULL) {
         xmlSecInternalError("xmlSecCreateTree", xmlSecKeyStoreGetName(store));
+        xmlFree(ids);
         return(-1);
     }
 
     keysSize = xmlSecPtrListGetSize(&(ctx->keys));
-    idsSize = xmlSecPtrListGetSize(idsList);
     for(ii = 0; ii < keysSize; ++ii) {
         key = (xmlSecKeyPtr)xmlSecPtrListGetItem(&(ctx->keys), ii);
         if(key == NULL) {
             xmlSecInvalidDataError("NULL key in the keys store", xmlSecKeyStoreGetName(store));
+            xmlFree(ids);
             xmlFreeDoc(doc);
             return(-1);
         }
@@ -888,6 +895,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
         if(cur == NULL) {
             xmlSecInternalError2("xmlSecAddChild", xmlSecKeyStoreGetName(store),
                 "node=%s", xmlSecErrorsSafeString(xmlSecNodeKeyInfo));
+            xmlFree(ids);
             xmlFreeDoc(doc);
             return(-1);
         }
@@ -900,17 +908,19 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
             if(xmlSecAddChild(cur, xmlSecNodeKeyName, xmlSecDSigNs) == NULL) {
                 xmlSecInternalError2("xmlSecAddChild", xmlSecKeyStoreGetName(store),
                     "node=%s", xmlSecErrorsSafeString(xmlSecNodeKeyName));
+                xmlFree(ids);
                 xmlFreeDoc(doc);
                 return(-1);
             }
         }
 
         /* create nodes for other keys data */
-        for(jj = 0; jj < idsSize; ++jj) {
-            dataId = (xmlSecKeyDataId)xmlSecPtrListGetItem(idsList, jj);
+        for(idsCur = ids; *idsCur != NULL; ++idsCur) {
+            dataId = *idsCur;
             if(dataId == xmlSecKeyDataIdUnknown) {
-                xmlSecInvalidDataError("unknown key data klass in the keys data ids list",
+                xmlSecInvalidDataError("unknown key data klass in the keys data ids set",
                     xmlSecKeyStoreGetName(store));
+                xmlFree(ids);
                 xmlFreeDoc(doc);
                 return(-1);
             }
@@ -935,6 +945,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
             if(xmlSecAddChild(cur, dataId->dataNodeName, dataId->dataNodeNs) == NULL) {
                 xmlSecInternalError2("xmlSecAddChild", xmlSecKeyStoreGetName(store),
                     "node=%s", xmlSecErrorsSafeString(dataId->dataNodeName));
+                xmlFree(ids);
                 xmlFreeDoc(doc);
                 return(-1);
             }
@@ -943,6 +954,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
         ret = xmlSecKeyInfoCtxInitialize(&keyInfoCtx, NULL);
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyInfoCtxInitialize", xmlSecKeyStoreGetName(store));
+            xmlFree(ids);
             xmlFreeDoc(doc);
             return(-1);
         }
@@ -957,6 +969,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
         if(ret < 0) {
             xmlSecInternalError("xmlSecSimpleKeysStoreEnableAllKeyData", xmlSecKeyStoreGetName(store));
             xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+            xmlFree(ids);
             xmlFreeDoc(doc);
             return(-1);
         }
@@ -966,6 +979,7 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
         if(ret < 0) {
             xmlSecInternalError("xmlSecKeyInfoNodeWrite", xmlSecKeyStoreGetName(store));
             xmlSecKeyInfoCtxFinalize(&keyInfoCtx);
+            xmlFree(ids);
             xmlFreeDoc(doc);
             return(-1);
         }
@@ -1004,10 +1018,12 @@ xmlSecSimpleKeysStoreSave(xmlSecKeyStorePtr store, const char *filename, xmlSecK
     if(ret < 0) {
         xmlSecXmlError2("xmlSaveFormatFile", xmlSecKeyStoreGetName(store),
             "filename=%s", xmlSecErrorsSafeString(filename));
+        xmlFree(ids);
         xmlFreeDoc(doc);
         return(-1);
     }
 
+    xmlFree(ids);
     xmlFreeDoc(doc);
     return(0);
 }

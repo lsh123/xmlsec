@@ -235,6 +235,7 @@ XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllRegistered(void);
 XMLSEC_EXPORT xmlSecKeyDataId*  xmlSecKeyDataIdsGetAllEnabled   (void);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegister        (xmlSecKeyDataId id);
 XMLSEC_EXPORT int               xmlSecKeyDataIdsRegisterDisabled(xmlSecKeyDataId id);
+XMLSEC_EXPORT int               xmlSecKeyDataIdsIsEnabled       (xmlSecKeyDataId id);
 XMLSEC_EXPORT xmlSecKeyDataId   xmlSecKeyDataIdsFindByName      (const xmlChar* name,
                                                                  xmlSecKeyDataUsage usage);
 

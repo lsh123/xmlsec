@@ -66,7 +66,7 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 ### `xmlSecKeyInfoCtx`
 
 - Removed field `flags2` (`unsigned int`).
-- Changed the `enabledKeyData` field type from `xmlSecPtrList` to `xmlSecEnabledKeyDataPtr`.
+- Changed the `enabledKeyData` field type from `xmlSecPtrList` to `xmlSecPtrHashSetPtr`.
 - Changed the `retrievalMethodCtx` field type from `xmlSecTransformCtx` to `xmlSecTransformCtxPtr`.
 - Changed the `keyInfoReferenceCtx` field type from `xmlSecTransformCtx` to `xmlSecTransformCtxPtr`.
 

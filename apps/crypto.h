@@ -33,11 +33,6 @@ xmlSecKeyPtr xmlSecAppCryptoKeyGenerate                         (const char* key
  *
 *****************************************************************************/
 int     xmlSecAppCryptoSimpleKeysMngrInit                       (xmlSecKeysMngrPtr mngr);
-int     xmlSecAppCryptoSimpleKeysMngrLoad                       (xmlSecKeysMngrPtr mngr,
-                                                                 const char* filename);
-int     xmlSecAppCryptoSimpleKeysMngrSave                       (xmlSecKeysMngrPtr mngr,
-                                                                 const char* filename,
-                                                                 xmlSecKeyDataType type);
 int     xmlSecAppCryptoSimpleKeysMngrCertLoad                   (xmlSecKeysMngrPtr mngr,
                                                                  const char* filename,
                                                                  xmlSecKeyDataFormat format,

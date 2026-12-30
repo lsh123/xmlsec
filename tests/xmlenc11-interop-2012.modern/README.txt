@@ -35,11 +35,11 @@ The .data files are identical to the ones of the original suite.
 Keys and certificates (all in tests/keys/)
 ------------------------------------------
 
-	keys.xml
-	--------
-	The symmetric AES key "test-aes128" (in xmlsec "KeyName" form)
-	used by the xenc11-example-AES128-GCM test (the original used the
-	suite-local key "TestKeyName_GCM").
+	aes/test-aes128.bin
+	-------------------
+	The symmetric AES key "test-aes128" used by the
+	xenc11-example-AES128-GCM test via --aeskey:test-aes128 (the
+	original used the suite-local key "TestKeyName_GCM").
 
 	rsa/rsa-2048-key{,-win}.p12 and rsa/rsa-2048-pubkey.crt
 	--------------------------------------------------------
@@ -91,8 +91,8 @@ Keys and certificates (all in tests/keys/)
 	keys were already used as the recipient/second party in the
 	original DH-ES test; here both parties come from tests/keys).
 
-	hmackey.bin
-	----------
+	hmac/test-hmac-sha1.bin
+	-----------------------
 	The raw binary key (the ASCII encoding of the word "secret") used
 	as the DerivedKey master key (the <MasterKeyName> values
 	"dkey", "dkey-pbkdf2", "dkey3" and "dkey3-pbkdf2") of the four
@@ -180,7 +180,7 @@ Contents of xmlenc11-interop-2012.modern
 	derived from the master key "dkey" with a ConcatKDF (SHA-256,
 	the original AlgorithmID/PartyUInfo/PartyVInfo values are kept).
 	Algorithms unchanged; the master key is now
-	tests/keys/hmackey.bin.
+	tests/keys/hmac/test-hmac-sha1.bin.
 
 	dkey3-example-ConcatKDF-crypto.{xml,tmpl,data}
 	---------------------------------------------

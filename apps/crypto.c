@@ -94,22 +94,6 @@ xmlSecAppCryptoSimpleKeysMngrInit(xmlSecKeysMngrPtr mngr) {
 }
 
 int
-xmlSecAppCryptoSimpleKeysMngrLoad(xmlSecKeysMngrPtr mngr, const char *filename) {
-    assert(mngr != NULL);
-    assert(filename != NULL);
-
-    return(xmlSecCryptoAppDefaultKeysMngrLoad(mngr, filename));
-}
-
-int
-xmlSecAppCryptoSimpleKeysMngrSave(xmlSecKeysMngrPtr mngr, const char *filename, xmlSecKeyDataType type) {
-    assert(mngr != NULL);
-    assert(filename != NULL);
-
-    return(xmlSecCryptoAppDefaultKeysMngrSave(mngr, filename, type));
-}
-
-int
 xmlSecAppCryptoSimpleKeysMngrCertLoad(xmlSecKeysMngrPtr mngr, const char *filename,
                                       xmlSecKeyDataFormat format, xmlSecKeyDataType type) {
     assert(mngr != NULL);

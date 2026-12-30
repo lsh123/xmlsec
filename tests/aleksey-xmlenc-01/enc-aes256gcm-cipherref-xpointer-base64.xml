@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Root Id="root">
-  <!-- AES-256-GCM of "Hello, World!" with key 0123456789abcdef0123456789abcdef -->
-  HBbPwTOIVMVyWifwQWY2Ft/WEqzDaF5eByplfsnKGc3TYk6Oh6cTcI4=
+  <!-- AES-256-GCM of "Hello, World!" with key test-aes256 from tests/keys/aes/test-aes256.bin -->
+  dShIpJZDyENfL4a2X1I7JqINQF++V87p1dAUDwHU+9HpvH1Vx+/BTPQ=
   <EncryptedData xmlns="http://www.w3.org/2001/04/xmlenc#">
     <EncryptionMethod Algorithm="http://www.w3.org/2009/xmlenc11#aes256-gcm"/>
     <CipherData>

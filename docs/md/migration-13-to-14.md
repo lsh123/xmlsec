@@ -36,6 +36,13 @@ flags no longer exist; the Relationship transform now always uses behaviour conf
 The `win32/configure.js` script was removed; use the `win32/configure.ps1`
 script instead.
 
+### The `xmlsec1 keys` command and the `--keys-file` option
+
+The `keys` / `--keys` command and the `--keys-file` / `-k` option were
+removed from the `xmlsec1` command-line tool.  Use the per-key options
+instead (for example `--aeskey`, `--deskey`, `--privkey-pem`, `--pubkey-pem`,
+or `--pkcs12`).
+
 ## 1. Structure changes
 
 ### All structures are now declared in private headers

@@ -65,7 +65,6 @@ execKeysTestWithCryptoConfig() {
     xmlsec_feature_pubkey_der="yes"
     xmlsec_feature_cert_pem="yes"
     xmlsec_feature_cert_der="yes"
-    xmlsec_feature_gen_key="yes"
 
     # NSS limitations
     if [ "z$crypto" = "znss" ] ; then
@@ -73,7 +72,6 @@ execKeysTestWithCryptoConfig() {
         xmlsec_feature_privkey_pem="no"
         xmlsec_feature_privkey_der="no"
         xmlsec_feature_pubkey_pem="no"
-        xmlsec_feature_gen_key="no"
 
         case "$alg_name" in
             eddsa-ed25519)
@@ -123,13 +121,6 @@ execKeysTestWithCryptoConfig() {
         xmlsec_feature_cert_der="no"
     fi
 
-    # Keys file path
-    if test "z$OS_ARCH" = "zCygwin" || test "z$OS_ARCH" = "zMsys" ; then
-        keysfile=`cygpath -wa $crypto_config_folder/keys.xml`
-    else
-        keysfile=$crypto_config_folder/keys.xml
-    fi
-
     # check params
     if [ "z$expected_res" != "z$res_success" -a "z$expected_res" != "z$res_fail" ] ; then
         echo " Bad parameter: expected_res=$expected_res"
@@ -160,21 +151,6 @@ execKeysTestWithCryptoConfig() {
     fi
 
     # run tests
-
-    # generate key
-    if [ -n "$alg_name" -a -n "$key_name" -a "z$xmlsec_feature_gen_key" = "zyes" ]; then
-        printf "    Creating new key                                      "
-        params="--gen-key:$key_name $alg_name"
-        if [ -f $keysfile ] ; then
-            params="$params --keys-file $keysfile"
-        fi
-        echo "$extra_vars $VALGRIND $xmlsec_app keys $params $xmlsec_params --crypto-config $crypto_config $keysfile" >> $curlogfile
-        $VALGRIND $xmlsec_app keys $params $xmlsec_params --crypto-config $crypto_config $keysfile >> $curlogfile 2>> $curlogfile
-        printRes $expected_res $?
-        if [ $? -ne 0 ]; then
-            failures=`expr $failures + 1`
-        fi
-    fi
 
     # test reading private keys
     if [ -n "$privkey_file" -a -n "$asym_key_test" ]; then

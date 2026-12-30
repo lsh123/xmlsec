@@ -12,5 +12,5 @@
   </EncryptedData>
   <!-- The tag-stripping transform concatenates the text nodes below (the
        direct text and the <Inner> text) into one base64 string. -->
-  <CipherValue Id="ciphertext">CAhW5NbhCheqe0+J5Zt6CnG0hX1YWhH<Inner>Dwueh9hQfR1PqYEtH+A6twk0=</Inner></CipherValue>
+  <CipherValue Id="ciphertext">TA2XfenQBpj3UMGMkvEcv5gUkXVwwln<Inner>meoX0FNAoCzm91PQhqwiOKGY=</Inner></CipherValue>
 </Root>

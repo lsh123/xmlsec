@@ -562,9 +562,9 @@ execEncTest $res_success \
     "xmlenc11-interop-2012.modern/xenc11-example-AES128-GCM" \
     "aes128-gcm" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/xmlenc11-interop-2012.modern/xenc11-example-AES128-GCM.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/xenc11-example-AES128-GCM.data" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 # RSA-OAEP + AES GCM (SHA-256 digest, MGF1-SHA1)
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha256" = "zyes" -a "z$xmlsec_feature_rsa_oaep_different_digest_and_mgf1" = "zyes" ] ; then
@@ -617,18 +617,18 @@ execEncTest $res_success \
     "xmlenc11-interop-2012.modern/dkey-example-ConcatKDF-crypto" \
     "aes256-cbc concatkdf sha256" \
     "derived-key" \
-    "--concatkdf-key:dkey $topfolder/keys/hmackey.bin" \
-    "--concatkdf-key:dkey $topfolder/keys/hmackey.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey-example-ConcatKDF-crypto.data" \
-    "--concatkdf-key:dkey $topfolder/keys/hmackey.bin"
+    "--concatkdf-key:dkey $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--concatkdf-key:dkey $topfolder/keys/hmac/test-hmac-sha1.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey-example-ConcatKDF-crypto.data" \
+    "--concatkdf-key:dkey $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execEncTest $res_success \
     "" \
     "xmlenc11-interop-2012.modern/dkey3-example-ConcatKDF-crypto" \
     "aes256-cbc concatkdf sha256" \
     "derived-key" \
-    "--concatkdf-key:dkey3 $topfolder/keys/hmackey.bin" \
-    "--concatkdf-key:dkey3 $topfolder/keys/hmackey.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey3-example-ConcatKDF-crypto.data" \
-    "--concatkdf-key:dkey3 $topfolder/keys/hmackey.bin"
+    "--concatkdf-key:dkey3 $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--concatkdf-key:dkey3 $topfolder/keys/hmac/test-hmac-sha1.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey3-example-ConcatKDF-crypto.data" \
+    "--concatkdf-key:dkey3 $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # PBKDF2
 execEncTest $res_success \
@@ -636,18 +636,18 @@ execEncTest $res_success \
     "xmlenc11-interop-2012.modern/dkey-example-PBKDF2-crypto" \
     "aes256-cbc pbkdf2 sha256" \
     "derived-key" \
-    "--pbkdf2-key:dkey-pbkdf2 $topfolder/keys/hmackey.bin" \
-    "--pbkdf2-key:dkey-pbkdf2 $topfolder/keys/hmackey.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey-example-PBKDF2-crypto.data" \
-    "--pbkdf2-key:dkey-pbkdf2 $topfolder/keys/hmackey.bin"
+    "--pbkdf2-key:dkey-pbkdf2 $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--pbkdf2-key:dkey-pbkdf2 $topfolder/keys/hmac/test-hmac-sha1.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey-example-PBKDF2-crypto.data" \
+    "--pbkdf2-key:dkey-pbkdf2 $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 execEncTest $res_success \
     "" \
     "xmlenc11-interop-2012.modern/dkey3-example-PBKDF2-crypto" \
     "aes256-cbc pbkdf2 sha256" \
     "derived-key" \
-    "--pbkdf2-key:dkey3-pbkdf2 $topfolder/keys/hmackey.bin" \
-    "--pbkdf2-key:dkey3-pbkdf2 $topfolder/keys/hmackey.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey3-example-PBKDF2-crypto.data" \
-    "--pbkdf2-key:dkey3-pbkdf2 $topfolder/keys/hmackey.bin"
+    "--pbkdf2-key:dkey3-pbkdf2 $topfolder/keys/hmac/test-hmac-sha1.bin" \
+    "--pbkdf2-key:dkey3-pbkdf2 $topfolder/keys/hmac/test-hmac-sha1.bin --binary-data $topfolder/xmlenc11-interop-2012.modern/dkey3-example-PBKDF2-crypto.data" \
+    "--pbkdf2-key:dkey3-pbkdf2 $topfolder/keys/hmac/test-hmac-sha1.bin"
 
 # ECDH-ES
 execEncTest $res_success \
@@ -1182,9 +1182,9 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-des3cbc-keyname" \
     "tripledes-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--deskey:test-des $topfolder/keys/des/test-des.bin" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname.data" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin"
 
 extra_message="Test '--des-key' option"
 execEncTest $res_success \
@@ -1192,18 +1192,18 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-des3cbc-keyname" \
     "tripledes-cbc" \
     "" \
-    "--des-key:test-des $topfolder/aleksey-xmlenc-01/test-des.bin" \
-    "--des-key:test-des $topfolder/aleksey-xmlenc-01/test-des.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname.data" \
-    "--des-key:test-des $topfolder/aleksey-xmlenc-01/test-des.bin"
+    "--des-key:test-des $topfolder/keys/des/test-des.bin" \
+    "--des-key:test-des $topfolder/keys/des/test-des.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname.data" \
+    "--des-key:test-des $topfolder/keys/des/test-des.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-des3cbc-keyname2" \
     "tripledes-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname2.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--deskey:test-des $topfolder/keys/des/test-des.bin" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname2.data" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin"
 
 
 execEncTest $res_success \
@@ -1211,9 +1211,9 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-aes128cbc-keyname" \
     "aes128-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128cbc-keyname.data" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 extra_message="Test '--aes-key' option"
 execEncTest $res_success \
@@ -1221,25 +1221,25 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-aes128cbc-keyname" \
     "aes128-cbc" \
     "" \
-    "--aes-key:test-aes128 $topfolder/aleksey-xmlenc-01/test-aes128.bin" \
-    "--aes-key:test-aes128 $topfolder/aleksey-xmlenc-01/test-aes128.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128cbc-keyname.data" \
-    "--aes-key:test-aes128 $topfolder/aleksey-xmlenc-01/test-aes128.bin"
+    "--aes-key:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aes-key:test-aes128 $topfolder/keys/aes/test-aes128.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128cbc-keyname.data" \
+    "--aes-key:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes192cbc-keyname" \
     "aes192-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes192cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes192cbc-keyname.data" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes192cbc-keyname-ref" \
     "aes192-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 
 extra_message="Negative test: all cipher references are disabled"
@@ -1248,7 +1248,7 @@ execEncTest $res_fail \
     "aleksey-xmlenc-01/enc-aes192cbc-keyname-ref" \
     "" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml --enabled-cipher-reference-uris empty"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --enabled-cipher-reference-uris empty"
 
 # CipherReference with URI="#xpointer(/)" and Base64 as the first transform:
 # unlike URI="#id", no XPointer transform is prepended, so
@@ -1266,7 +1266,7 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-aes256gcm-cipherref-xpointer-base64" \
     "aes256-gcm base64" \
     "" \
-    "--lax-key-search --aeskey $topfolder/keys/aes256key.bin --id-attr:Id Root"
+    "--lax-key-search --aeskey $topfolder/keys/aes/test-aes256.bin --id-attr:Id Root"
 
 # CipherReference with URI="#ciphertext" (a barename "#id") and Base64 as the
 # first transform: unlike URI="#xpointer(/)", SetUri() prepends an XPointer
@@ -1284,79 +1284,79 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-aes256gcm-cipherref-id-base64" \
     "aes256-gcm base64" \
     "" \
-    "--lax-key-search --aeskey $topfolder/keys/aes256key.bin --id-attr:Id CipherValue"
+    "--lax-key-search --aeskey $topfolder/keys/aes/test-aes256.bin --id-attr:Id CipherValue"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes256cbc-keyname" \
     "aes256-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes256cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes256cbc-keyname.data" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes128gcm-keyname" \
     "aes128-gcm" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128gcm-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128gcm-keyname.data" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes192gcm-keyname" \
     "aes192-gcm" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes192gcm-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes192gcm-keyname.data" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes256gcm-keyname" \
     "aes256-gcm" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes256gcm-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes256gcm-keyname.data" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes128gcm-empty-data" \
     "aes128-gcm" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128gcm-empty-data.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128gcm-empty-data.data" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-camellia128cbc-keyname" \
     "camellia128-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin" \
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-keyname.data" \
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-camellia192cbc-keyname" \
     "camellia192-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia192cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin" \
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia192cbc-keyname.data" \
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-camellia256cbc-keyname" \
     "camellia256-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia256cbc-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin" \
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia256cbc-keyname.data" \
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin"
 
 
 extra_message="Test '--camellia-key' option"
@@ -1365,54 +1365,54 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-camellia256cbc-keyname" \
     "camellia256-cbc" \
     "" \
-    "--camellia-key:test-camellia256 $topfolder/aleksey-xmlenc-01/test-camellia256.bin" \
-    "--camellia-key:test-camellia256 $topfolder/aleksey-xmlenc-01/test-camellia256.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia256cbc-keyname.data" \
-    "--camellia-key:test-camellia256 $topfolder/aleksey-xmlenc-01/test-camellia256.bin"
+    "--camellia-key:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin" \
+    "--camellia-key:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia256cbc-keyname.data" \
+    "--camellia-key:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia256-keyname" \
     "camellia128-cbc kw-camellia256" \
     "enc-key camellia" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml  --session-key camellia-128  --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia256-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin" \
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin --session-key camellia-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia256-keyname.data" \
+    "--camelliakey:test-camellia256 $topfolder/keys/camellia/test-camellia256.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia128-keyname" \
     "camellia128-cbc kw-camellia128" \
     "enc-key camellia" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key camellia-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia128-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin" \
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin --session-key camellia-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia128-keyname.data" \
+    "--camelliakey:test-camellia128 $topfolder/keys/camellia/test-camellia128.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia192-keyname" \
     "camellia128-cbc kw-camellia192" \
     "enc-key camellia" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key camellia-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia192-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin" \
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin --session-key camellia-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-camellia128cbc-kw-camellia192-keyname.data" \
+    "--camelliakey:test-camellia192 $topfolder/keys/camellia/test-camellia192.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-aes128cbc-kw-des3-keyname" \
     "aes128-cbc kw-tripledes" \
     "enc-key des" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key aes-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128cbc-kw-des3-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--deskey:test-des $topfolder/keys/des/test-des.bin" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin --session-key aes-128 --binary-data $topfolder/aleksey-xmlenc-01/enc-aes128cbc-kw-des3-keyname.data" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-chacha20-keyname" \
     "chacha20" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--chacha20key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin" \
+    "--chacha20key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20-keyname.data" \
+    "--chacha20key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin"
 
 extra_message="Test '--chacha20-key' option"
 execEncTest $res_success \
@@ -1420,9 +1420,9 @@ execEncTest $res_success \
     "aleksey-xmlenc-01/enc-chacha20-keyname" \
     "chacha20" \
     "" \
-    "--chacha20-key:test-chacha20 $topfolder/aleksey-xmlenc-01/test-chacha20.bin" \
-    "--chacha20-key:test-chacha20 $topfolder/aleksey-xmlenc-01/test-chacha20.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20-keyname.data" \
-    "--chacha20-key:test-chacha20 $topfolder/aleksey-xmlenc-01/test-chacha20.bin"
+    "--chacha20-key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin" \
+    "--chacha20-key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20-keyname.data" \
+    "--chacha20-key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin"
 
 execEncTest $res_success \
     "" \
@@ -1430,17 +1430,17 @@ execEncTest $res_success \
     "chacha20" \
     "" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20-keyname-missing-nonce.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--chacha20key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20-keyname-missing-nonce.data" \
+    "--chacha20key:test-chacha20 $topfolder/keys/chacha20/test-chacha20.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-chacha20poly1305-keyname" \
     "chacha20-poly1305" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20poly1305-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin" \
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20poly1305-keyname.data" \
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin"
 
 execEncTest $res_success \
     "" \
@@ -1448,53 +1448,53 @@ execEncTest $res_success \
     "chacha20-poly1305" \
     "" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20poly1305-keyname-missing-nonce.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20poly1305-keyname-missing-nonce.data" \
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-chacha20poly1305-aad-keyname" \
     "chacha20-poly1305" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20poly1305-aad-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin" \
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin --binary-data $topfolder/aleksey-xmlenc-01/enc-chacha20poly1305-aad-keyname.data" \
+    "--chacha20key:test-chacha20poly1305 $topfolder/keys/chacha20/test-chacha20poly1305.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-des3cbc-keyname-content" \
     "tripledes-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --xml-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname-content.data --node-id Test" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--deskey:test-des $topfolder/keys/des/test-des.bin" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin --xml-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname-content.data --node-id Test" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-des3cbc-keyname-element" \
     "tripledes-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --xml-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname-element.data --node-id Test" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--deskey:test-des $topfolder/keys/des/test-des.bin" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin --xml-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname-element.data --node-id Test" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-des3cbc-keyname-element-root" \
     "tripledes-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --xml-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname-element-root.data --node-id Test" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--deskey:test-des $topfolder/keys/des/test-des.bin" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin --xml-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-keyname-element-root.data --node-id Test" \
+    "--deskey:test-des $topfolder/keys/des/test-des.bin"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-des3cbc-aes192-keyname" \
     "tripledes-cbc kw-aes192" \
     "enc-key aes des" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml  --session-key des-192  --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-aes192-keyname.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --session-key des-192 --binary-data $topfolder/aleksey-xmlenc-01/enc-des3cbc-aes192-keyname.data" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
     execEncTest $res_success \
@@ -1875,34 +1875,34 @@ execEncTest $res_success \
     "merlin-xmlenc-five/encrypt-data-aes128-cbc" \
     "aes128-cbc" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-aes128-cbc.data" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin" \
+    "--aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-aes128-cbc.data" \
+    "--aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-content-tripledes-cbc" \
     "tripledes-cbc" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five/encrypt-content-tripledes-cbc.data --node-id Payment" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin" \
+    "--deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five/encrypt-content-tripledes-cbc.data --node-id Payment" \
+    "--deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-content-aes256-cbc-prop" \
     "aes256-cbc" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five/encrypt-content-aes256-cbc-prop.data --node-id Payment" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin" \
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five/encrypt-content-aes256-cbc-prop.data --node-id Payment" \
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-element-aes192-cbc-ref" \
     "aes192-cbc" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:jeb $topfolder/merlin-xmlenc-five/keys/aes/jeb.bin"
 
 execEncTest $res_success \
     "" \
@@ -1910,7 +1910,7 @@ execEncTest $res_success \
     "aes128-cbc rsa-1_5" \
     "" \
     "--lax-key-search $priv_key_option $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret --verification-gmt-time 2003-01-01+10:00:00" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --session-key aes-128 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --xml-data $topfolder/merlin-xmlenc-five/encrypt-element-aes128-cbc-rsa-1_5.data --node-id Purchase --pwd secret" \
+    "--session-key aes-128 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --xml-data $topfolder/merlin-xmlenc-five/encrypt-element-aes128-cbc-rsa-1_5.data --node-id Purchase --pwd secret" \
     "$priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
@@ -1920,7 +1920,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
         "tripledes-cbc rsa-oaep-mgf1p sha1" \
         "" \
         "--lax-key-search $priv_key_option $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret" \
-        "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --session-key des-192 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-tripledes-cbc-rsa-oaep-mgf1p.data --pwd secret" \
+        "--session-key des-192 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-tripledes-cbc-rsa-oaep-mgf1p.data --pwd secret" \
         "$priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret"
 fi
 
@@ -1931,7 +1931,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
         "tripledes-cbc rsa-oaep-mgf1p sha256 sha1" \
         "" \
         "--lax-key-search $priv_key_option $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret" \
-        "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --session-key des-192 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-tripledes-cbc-rsa-oaep-mgf1p-sha256.data --pwd secret" \
+        "--session-key des-192 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-tripledes-cbc-rsa-oaep-mgf1p-sha256.data --pwd secret" \
         "$priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret"
 fi
 
@@ -1940,43 +1940,43 @@ execEncTest $res_success \
     "merlin-xmlenc-five/encrypt-data-aes256-cbc-kw-tripledes" \
     "aes256-cbc kw-tripledes" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --session-key aes-256 --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-aes256-cbc-kw-tripledes.data" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin" \
+    "--deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin --session-key aes-256 --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-aes256-cbc-kw-tripledes.data" \
+    "--deskey:bob $topfolder/merlin-xmlenc-five/keys/des/bob.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-content-aes128-cbc-kw-aes192" \
     "aes128-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --session-key aes-128 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five/encrypt-content-aes128-cbc-kw-aes192.data" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:jeb $topfolder/merlin-xmlenc-five/keys/aes/jeb.bin" \
+    "--aeskey:jeb $topfolder/merlin-xmlenc-five/keys/aes/jeb.bin --session-key aes-128 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five/encrypt-content-aes128-cbc-kw-aes192.data" \
+    "--aeskey:jeb $topfolder/merlin-xmlenc-five/keys/aes/jeb.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-data-aes192-cbc-kw-aes256" \
     "aes192-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml --session-key aes-192 --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-aes192-cbc-kw-aes256.data" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin" \
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin --session-key aes-192 --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-aes192-cbc-kw-aes256.data" \
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-element-tripledes-cbc-kw-aes128" \
     "tripledes-cbc kw-aes128" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml  --session-key des-192 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five/encrypt-element-tripledes-cbc-kw-aes128.data" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin" \
+    "--aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin  --session-key des-192 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five/encrypt-element-tripledes-cbc-kw-aes128.data" \
+    "--aeskey:job $topfolder/merlin-xmlenc-five/keys/aes/job.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five/encrypt-element-aes256-cbc-retrieved-kw-aes256" \
     "aes256-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/merlin-xmlenc-five/keys.xml"
+    "--aeskey:jed $topfolder/merlin-xmlenc-five/keys/aes/jed.bin"
 
 
 #merlin-xmlenc-five/encrypt-element-aes256-cbc-carried-kw-aes256.xml
@@ -2000,34 +2000,34 @@ execEncTest $res_success \
     "merlin-xmlenc-five.modern/encrypt-data-aes128-cbc" \
     "aes128-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes128-cbc.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes128-cbc.data" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-content-aes256-cbc" \
     "aes256-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-content-aes256-cbc.data --node-id Payment" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-content-aes256-cbc.data --node-id Payment" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-content-aes256-cbc-prop" \
     "aes256-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-content-aes256-cbc-prop.data --node-id Payment" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-content-aes256-cbc-prop.data --node-id Payment" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-element-aes192-cbc-ref" \
     "aes192-cbc" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_different_digest_and_mgf1" = "zyes" ] ; then
     execEncTest $res_success \
@@ -2065,43 +2065,43 @@ execEncTest $res_success \
     "merlin-xmlenc-five.modern/encrypt-data-aes256-cbc-kw-aes256" \
     "aes256-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key aes-256 --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes256-cbc-kw-aes256.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --session-key aes-256 --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes256-cbc-kw-aes256.data" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-content-aes128-cbc-kw-aes192" \
     "aes128-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key aes-128 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-content-aes128-cbc-kw-aes192.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --session-key aes-128 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-content-aes128-cbc-kw-aes192.data" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-data-aes192-cbc-kw-aes256" \
     "aes192-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key aes-192 --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes192-cbc-kw-aes256.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --session-key aes-192 --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes192-cbc-kw-aes256.data" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-kw-aes128" \
     "aes256-cbc kw-aes128" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--keys-file $topfolder/keys/keys.xml --session-key aes-256 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-kw-aes128.data" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --session-key aes-256 --node-name urn:example:po:PaymentInfo --xml-data $topfolder/merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-kw-aes128.data" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 execEncTest $res_success \
     "" \
     "merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-retrieved-kw-aes256" \
     "aes256-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 # The same document with the "Type" attribute of the <dsig:RetrievalMethod/> element
 # changed to Type="...#X509Data" while the referenced element is still the
@@ -2114,7 +2114,7 @@ execEncTest $res_fail \
     "merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-retrieved-kw-aes256-type-mismatch" \
     "aes256-cbc kw-aes256" \
     "retrieval-method x509 enc-key" \
-    "--keys-file $topfolder/keys/keys.xml --enabled-key-data retrieval-method,key-name,x509,enc-key"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data retrieval-method,key-name,x509,enc-key"
 
 # The same document is decrypted successfully when the mismatch check is turned off with
 # the --keyinfo-flags option (the pre-1.3.14 lax behaviour).
@@ -2124,7 +2124,7 @@ execEncTest $res_success \
     "merlin-xmlenc-five.modern/encrypt-element-aes256-cbc-retrieved-kw-aes256-type-mismatch" \
     "aes256-cbc kw-aes256" \
     "retrieval-method x509 enc-key" \
-    "--keys-file $topfolder/keys/keys.xml --enabled-key-data retrieval-method,key-name,x509,enc-key --keyinfo-flags no-retrieval-method-stop-on-mismatch-href"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data retrieval-method,key-name,x509,enc-key --keyinfo-flags no-retrieval-method-stop-on-mismatch-href"
 
 #
 # DH-ES key agreement (RFC 5114 group 3 keys). The data key is derived from
@@ -2162,7 +2162,7 @@ execEncTest $res_success \
     "tripledes-cbc rsa-1_5" \
     "" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-    "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--session-key des-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
@@ -2172,7 +2172,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
         "tripledes-cbc rsa-oaep-mgf1p sha1 sha1" \
         "" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-        "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
+        "--session-key des-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 fi
 
@@ -2183,7 +2183,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
         "tripledes-cbc rsa-oaep-mgf1p sha256 sha1" \
         "" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-        "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha256.data --node-name http://example.org/paymentv2:CreditCard" \
+        "--session-key des-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha256.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 
     execEncTest $res_success \
@@ -2192,7 +2192,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
         "tripledes-cbc rsa-oaep-mgf1p sha512 sha1" \
         "" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-        "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha512.data --node-name http://example.org/paymentv2:CreditCard" \
+        "--session-key des-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha512.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 fi
 
@@ -2202,7 +2202,7 @@ execEncTest $res_success \
     "aes128-cbc rsa-1_5" \
     "" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-    "--session-key aes-128 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--session-key aes-128 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
@@ -2212,7 +2212,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
         "aes128-cbc rsa-oaep-mgf1p sha1 sha1" \
         "" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-        "--session-key aes-128 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
+        "--session-key aes-128 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 
     execEncTest $res_success \
@@ -2221,7 +2221,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
         "aes192-cbc rsa-oaep-mgf1p sha1 sha1" \
         "" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-        "--session-key aes-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes192-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
+        "--session-key aes-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes192-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 fi
 
@@ -2231,7 +2231,7 @@ execEncTest $res_success \
     "aes192-cbc rsa-1_5" \
     "" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-    "--session-key aes-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-aes192-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--session-key aes-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-aes192-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 
 execEncTest $res_success \
@@ -2240,7 +2240,7 @@ execEncTest $res_success \
     "aes256-cbc rsa-1_5" \
     "" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-    "--session-key aes-256 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-aes256-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--session-key aes-256 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-aes256-kt-rsa1_5.data --node-name http://example.org/paymentv2:CreditCard" \
     "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 
 
@@ -2250,7 +2250,7 @@ execEncTest $res_fail \
     "phaos-xmlenc-three-01/enc-content-aes256-kt-rsa1_5" \
     "" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-retrieval-method-uris empty"
+    "$pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-retrieval-method-uris empty"
 
 if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
     execEncTest $res_success \
@@ -2259,7 +2259,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
         "aes256-cbc rsa-oaep-mgf1p sha1  sha1" \
         "" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
-        "--session-key aes-256 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-aes256-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
+        "--session-key aes-256 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-aes256-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret"
 fi
 
@@ -2268,90 +2268,90 @@ execEncTest $res_success \
     "phaos-xmlenc-three-01/enc-element-3des-kw-3des" \
     "tripledes-cbc kw-tripledes" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kw-3des.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--deskey:my-tripledes-key $topfolder/phaos-xmlenc-three-01/keys/des/my-tripledes-key.bin" \
+    "--session-key des-192 --deskey:my-tripledes-key $topfolder/phaos-xmlenc-three-01/keys/des/my-tripledes-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kw-3des.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--deskey:my-tripledes-key $topfolder/phaos-xmlenc-three-01/keys/des/my-tripledes-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-content-aes128-kw-3des" \
     "aes128-cbc kw-tripledes" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-aes128-kw-3des.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--deskey:my-3des-key $topfolder/phaos-xmlenc-three-01/keys/des/my-3des-key.bin" \
+    "--session-key aes-128 --deskey:my-3des-key $topfolder/phaos-xmlenc-three-01/keys/des/my-3des-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-aes128-kw-3des.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--deskey:my-3des-key $topfolder/phaos-xmlenc-three-01/keys/des/my-3des-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-element-aes128-kw-aes128" \
     "aes128-cbc kw-aes128" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kw-aes128.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes128-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes128-key.bin" \
+    "--session-key aes-128 --aeskey:my-aes128-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes128-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kw-aes128.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes128-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes128-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-element-aes128-kw-aes256" \
     "aes128-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin" \
+    "--session-key aes-128 --aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes128-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-content-3des-kw-aes192" \
     "tripledes-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-3des-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin" \
+    "--session-key des-192 --aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-3des-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-content-aes192-kw-aes256" \
     "aes192-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-aes192-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin" \
+    "--session-key aes-192 --aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-content-aes192-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-element-aes192-kw-aes192" \
     "aes192-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes192-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin" \
+    "--session-key aes-192 --aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes192-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-element-aes256-kw-aes256" \
     "aes256-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-256 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes256-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin" \
+    "--session-key aes-256 --aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-aes256-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-text-3des-kw-aes256" \
     "tripledes-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key des-192 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-3des-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin" \
+    "--session-key des-192 --aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-3des-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes256-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes256-key.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01/enc-text-aes128-kw-aes192" \
     "aes128-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/phaos-xmlenc-three-01/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-aes128-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin" \
+    "--session-key aes-128 --aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01/enc-text-aes128-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:my-aes192-key $topfolder/phaos-xmlenc-three-01/keys/aes/my-aes192-key.bin"
 
 extra_message="Negative test: bad alg enc element"
 execEncTest $res_fail \
@@ -2359,7 +2359,7 @@ execEncTest $res_fail \
     "phaos-xmlenc-three-01/bad-alg-enc-element-aes128-kw-3des" \
     "" \
     "" \
-    "--keys-file $topfolder/phaos-xmlenc-three-01/keys.xml"
+    "--deskey:my-tripledes-key $topfolder/phaos-xmlenc-three-01/keys/des/my-tripledes-key.bin"
 
 
 #phaos-xmlenc-three-01/enc-element-3des-ka-dh.xml
@@ -2477,90 +2477,90 @@ execEncTest $res_success \
     "phaos-xmlenc-three-01.modern/enc-element-aes256-kw-aes192" \
     "aes256-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-256 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes256-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--session-key aes-256 --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes256-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-content-aes128-kw-aes192" \
     "aes128-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-content-aes128-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--session-key aes-128 --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-content-aes128-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-element-aes128-kw-aes128" \
     "aes128-cbc kw-aes128" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes128-kw-aes128.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin" \
+    "--session-key aes-128 --aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes128-kw-aes128.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes128 $topfolder/keys/aes/test-aes128.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-element-aes128-kw-aes256" \
     "aes128-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes128-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--session-key aes-128 --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes128-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-content-aes256-kw-aes192" \
     "aes256-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-256 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-content-aes256-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--session-key aes-256 --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-content-aes256-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-content-aes192-kw-aes256" \
     "aes192-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-192 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-content-aes192-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--session-key aes-192 --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-content-aes192-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-element-aes192-kw-aes192" \
     "aes192-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-192 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes192-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--session-key aes-192 --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes192-kw-aes192.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-element-aes256-kw-aes256" \
     "aes256-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-256 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes256-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--session-key aes-256 --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-element-aes256-kw-aes256.data --node-name http://example.org/paymentv2:CreditCard" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-text-aes256-kw-aes256" \
     "aes256-cbc kw-aes256" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-256 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-text-aes256-kw-aes256.data --node-name http://example.org/paymentv2:Number" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin" \
+    "--session-key aes-256 --aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-text-aes256-kw-aes256.data --node-name http://example.org/paymentv2:Number" \
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 execEncTest $res_success \
     "" \
     "phaos-xmlenc-three-01.modern/enc-text-aes128-kw-aes192" \
     "aes128-cbc kw-aes192" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml" \
-    "--session-key aes-128 --keys-file $topfolder/keys/keys.xml --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-text-aes128-kw-aes192.data --node-name http://example.org/paymentv2:Number" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin" \
+    "--session-key aes-128 --aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin --enabled-key-data key-name,enc-key --xml-data $topfolder/phaos-xmlenc-three-01.modern/enc-text-aes128-kw-aes192.data --node-name http://example.org/paymentv2:Number" \
+    "--aeskey:test-aes192 $topfolder/keys/aes/test-aes192.bin"
 
 #
 # DH-ES key agreement (RFC 5114 group 3 keys). These replace the four legacy
@@ -2603,7 +2603,7 @@ execEncTest $res_fail \
     "phaos-xmlenc-three-01.modern/enc-content-aes256-kt-rsa_oaep_sha256_mgf1_sha256" \
     "" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml --enabled-retrieval-method-uris empty"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-retrieval-method-uris empty"
 
 extra_message="Negative test: bad alg enc element"
 execEncTest $res_fail \
@@ -2611,7 +2611,7 @@ execEncTest $res_fail \
     "phaos-xmlenc-three-01.modern/bad-alg-enc-element-aes128-kw-aes256" \
     "" \
     "" \
-    "--keys-file $topfolder/keys/keys.xml"
+    "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin"
 
 
 echo "--------- AES-GCM tests include both positive and negative tests ----------"
@@ -2631,6 +2631,8 @@ for aesgcm_k_l in $aesgcm_key_lengths ; do
     for aesgcm_pt_l in $aesgcm_plaintext_lengths ; do
         for aesgcm_v in $aesgcm_vectors ; do
             base_test_name="nist-aesgcm/aes${aesgcm_k_l}/aes${aesgcm_k_l}-gcm-96-${aesgcm_pt_l}-0-128-${aesgcm_v}"
+            # KeyName in the test files uses the vector number without a leading zero
+            aesgcm_key_name="key-aes${aesgcm_k_l}-gcm-96-${aesgcm_pt_l}-0-128-${aesgcm_v#0}"
             # If the corresponding *.data file is missing then we expect the test to fail
             if [ -f "$topfolder/$base_test_name.xml" -a ! -f "$topfolder/$base_test_name.data" ] ; then
                 execEncTest "$res_fail" \
@@ -2638,7 +2640,7 @@ for aesgcm_k_l in $aesgcm_key_lengths ; do
                     "$base_test_name" \
                     "aes${aesgcm_k_l}-gcm" \
                     "" \
-                    "--keys-file $topfolder/nist-aesgcm/keys-aes${aesgcm_k_l}-gcm.xml" \
+                    "--aeskey:$aesgcm_key_name $topfolder/nist-aesgcm/keys/$aesgcm_key_name.bin" \
                     "" \
                     ""
             else
@@ -2653,9 +2655,9 @@ for aesgcm_k_l in $aesgcm_key_lengths ; do
                     "$base_test_name" \
                     "aes${aesgcm_k_l}-gcm" \
                     "" \
-                    "--keys-file $topfolder/nist-aesgcm/keys-aes${aesgcm_k_l}-gcm.xml" \
-                    "--keys-file $topfolder/nist-aesgcm/keys-aes${aesgcm_k_l}-gcm.xml --binary-data $tmpfile.3" \
-                    "--keys-file $topfolder/nist-aesgcm/keys-aes${aesgcm_k_l}-gcm.xml" \
+                    "--aeskey:$aesgcm_key_name $topfolder/nist-aesgcm/keys/$aesgcm_key_name.bin" \
+                    "--aeskey:$aesgcm_key_name $topfolder/nist-aesgcm/keys/$aesgcm_key_name.bin --binary-data $tmpfile.3" \
+                    "--aeskey:$aesgcm_key_name $topfolder/nist-aesgcm/keys/$aesgcm_key_name.bin" \
                     "base64"
             fi
         done

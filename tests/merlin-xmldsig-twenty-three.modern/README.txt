@@ -58,8 +58,8 @@ Keys and certificates (all in tests/keys/)
 	A CRL that revokes rsa-2048-cert.  Used by the "CRL present"
 	negative test for the signature-x509-crt-crl example.
 
-	hmackey.bin
-	-----------
+	hmac/test-hmac-sha1.bin
+	-----------------------
 	The HMAC key (the ASCII encoding of the word "secret") used by
 	the HMAC signature examples.
 

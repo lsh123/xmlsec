@@ -17,7 +17,7 @@ original keys/ subfolder):
 	- the 1024-bit RSA signing key was replaced with the 2048-bit and
 	  4096-bit RSA keys from tests/keys/rsa/,
 	- the ECDSA keys from tests/keys/ec/ are used,
-	- the HMAC key is the one from tests/keys/hmackey.bin (the ASCII
+	- the HMAC key is the one from tests/keys/hmac/test-hmac-sha1.bin (the ASCII
 	  encoding of the word "secret", not "testkey" as in the original
 	  suite),
 	- the original 12 "disabled" test vectors that use the RFC 4050
@@ -71,15 +71,15 @@ Keys and certificates (all in tests/keys/)
 	"secret123".  Used by the KeyInfoReference, DEREncodedKeyValue and
 	X509Digest tests (signing key name "TestKeyName-rsa-4096").
 
-	hmackey.bin
-	-----------
+	hmac/test-hmac-sha1.bin
+	-----------------------
 	The HMAC key (the ASCII encoding of the word "secret") used by the
 	HMAC tests.
 
 Contents of xmldsig11-interop-2012.modern
 =========================================
 
-	HMAC tests (no KeyInfo, keyed with tests/keys/hmackey.bin):
+	HMAC tests (no KeyInfo, keyed with tests/keys/hmac/test-hmac-sha1.bin):
 
 	signature-enveloping-hmac-sha256-truncated40.{xml,tmpl}
 	-------------------------------------------------------

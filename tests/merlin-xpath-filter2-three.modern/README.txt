@@ -35,8 +35,8 @@ Keys and certificates (in tests/keys/)
 	and the sign-xfdl .xml file (signing key name
 	"TestKeyName-ec-prime256v1").
 
-	hmackey.bin
-	-----------
+	hmac/test-hmac-sha1.bin
+	-----------------------
 	The binary HMAC key used to sign the sign-xfdl template
 	(--hmackey).
 

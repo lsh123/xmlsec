@@ -22,7 +22,40 @@ The minimum supported versions of the following dependencies were bumped:
   - GnuTLS version from 3.8.4 to 3.8.8;
   - LibGCrypt version from 1.5.0 to 1.11.
 
-## 0. Removed deprecated and legacy features
+## 0. Removed or disabled deprecated and legacy features
+
+### Transforms disabled by default
+
+The following transforms are still registered but disabled by default
+because they are considered broken or unsafe: `chacha20`, `dh-es`,
+`dsa-sha1`, `ecdsa-ripemd160`, `ecdsa-sha1`, `gostr34102001-gostr3411`,
+`gostr3411`, `hmac-md5`, `hmac-ripemd160`, `kw-tripledes`, `md5`,
+`ripemd160`, `rsa-1_5`, `rsa-md5`, `rsa-pss-sha1`, `rsa-ripemd160`,
+`rsa-sha1`, `sha1`, `tripledes-cbc` (note that all DES, MD5, and RIPEMD160
+algorithims were already disabled by default at compile time).
+
+Use `--enabled-transforms` (or the more specific `--enabled-*-transforms`
+options) in the `xmlsec1` command-line tool, or add transform IDs to the
+relevant context's enabled transforms set in your application (for example,
+`xmlSecDSigCtxEnabledSignatureTransformsAdd()` and
+`xmlSecDSigCtxEnabledReferenceTransformsAdd()` for signatures,
+`xmlSecTransformCtxEnabledTransformsAdd()` on a `xmlSecTransformCtx`, or
+`xmlSecKeyInfoCtxAddEncCtxEnabledTransform()` for KeyInfo encryption contexts).
+
+Note that once at least one transform is added to a context's local enabled
+transforms set, that set **replaces** the global enabled list for the scope it
+covers: only the listed transforms are enabled there. Include every transform
+used by your document or template in that scope (such as canonicalization,
+enveloped-signature, and digest transforms), not just the disabled transform
+being re-enabled. See [FAQ question 3.12](faq.md#section_3_12) for details
+and examples.
+
+### The `xmlsec1 keys` command and the `--keys-file` option
+
+The `keys` / `--keys` command and the `--keys-file` / `-k` option were
+removed from the `xmlsec1` command-line tool.  Use the per-key options
+instead (for example `--aeskey`, `--deskey`, `--privkey-pem`, `--pubkey-pem`,
+or `--pkcs12`).
 
 ### Legacy Relationship transform
 
@@ -36,12 +69,6 @@ flags no longer exist; the Relationship transform now always uses behaviour conf
 The `win32/configure.js` script was removed; use the `win32/configure.ps1`
 script instead.
 
-### The `xmlsec1 keys` command and the `--keys-file` option
-
-The `keys` / `--keys` command and the `--keys-file` / `-k` option were
-removed from the `xmlsec1` command-line tool.  Use the per-key options
-instead (for example `--aeskey`, `--deskey`, `--privkey-pem`, `--pubkey-pem`,
-or `--pkcs12`).
 
 ## 1. Structure changes
 
@@ -122,6 +149,7 @@ The `xmlSecKeyUseWith` API was removed. The `xmlSecKeyUseWith` and
 
 ### Removed functions
 
+* All `*Initialize` and `*Finalize` functions are now private; use corresponding `*Create` and `*Destroy` functions instead.
 * The unused `xmlSecKeyUseWith*` API was removed.
 * The `xmlSecSetExternalEntityLoader()` function was removed; use the `XML_PARSE_NO_XXE` parser option (available since LibXML2 2.13.0) instead.
 * The backend declarations `xmlSecCryptoGetFunctions_*` were removed from installed headers.

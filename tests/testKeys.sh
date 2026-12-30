@@ -32,7 +32,7 @@ echo "--- LTDL_LIBRARY_PATH=$LTDL_LIBRARY_PATH" >> $logfile
 # Keys test function
 #
 execKeysTest() {
-    execKeysTestWithCryptoConfig "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" ""
+    execKeysTestWithCryptoConfig "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" ""
 }
 
 execKeysTestWithCryptoConfig() {
@@ -45,7 +45,8 @@ execKeysTestWithCryptoConfig() {
     certkey_file="$7"
     asym_key_test="$8"
     key_test_options="$9"
-    crypto_config="${10}"
+    req_transforms="${10}"
+    crypto_config="${11}"
     failures=0
 
     if [ -n "$XMLSEC_TEST_NAME" -a "$XMLSEC_TEST_NAME" != "$key_name" ]; then
@@ -148,6 +149,20 @@ execKeysTestWithCryptoConfig() {
             tearDownTest
             return
         fi
+    fi
+
+    # re-enable key data disabled by default for this test (see
+    # xmlsec_enabled_key_data_arg in testrun.sh); the asym test files
+    # only carry a <KeyName/> in their KeyInfo, so key-name is added
+    # to req_key_data. A key_test_options that already has
+    # --enabled-key-data is left untouched.
+    if [ -n "$asym_key_test" ]; then
+        enabled_key_data_arg=`xmlsec_enabled_key_data_arg "$req_key_data key-name" "$crypto_config"`
+        key_test_options=`xmlsec_append_enabled_key_data_arg "$key_test_options" "$enabled_key_data_arg"`
+        # same for transforms: only set --enabled-transforms when
+        # key_test_options does not already have one
+        enabled_transforms_arg=`xmlsec_enabled_transforms_arg "$req_transforms" "$crypto_config"`
+        key_test_options=`xmlsec_append_enabled_transforms_arg "$key_test_options" "$enabled_transforms_arg"`
     fi
 
     # run tests
@@ -408,7 +423,8 @@ execKeysTest $res_success       \
     "$topfolder/keys/dsa/dsa-1024-pubkey" \
     "$topfolder/keys/dsa/dsa-1024-cert"   \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha1-dsa-sha1" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123" \
+    "sha1 dsa-sha1 c14n enveloped-signature xpath"
 
 execKeysTest $res_success   \
     "ec"                    \
@@ -418,7 +434,8 @@ execKeysTest $res_success   \
     "$topfolder/keys/ec/ec-prime256v1-pubkey" \
     "$topfolder/keys/ec/ec-prime256v1-cert" \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha1-ecdsa-sha1" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123" \
+    "sha1 ecdsa-sha1 c14n enveloped-signature xpath"
 
 execKeysTest $res_success   \
     "eddsa"                \
@@ -428,7 +445,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/eddsa/eddsa-ed25519-pubkey" \
     "$topfolder/keys/eddsa/eddsa-ed25519-cert" \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha256-eddsa-ed25519" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "eddsa"                \
@@ -438,7 +455,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/eddsa/eddsa-ed448-pubkey" \
     "$topfolder/keys/eddsa/eddsa-ed448-cert" \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha256-eddsa-ed448" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "gost2001"             \
@@ -448,7 +465,8 @@ execKeysTest $res_success   \
     "$topfolder/keys/gost/gost-2001-pubkey" \
     "$topfolder/keys/gost/gost-2001-cert" \
     "$topfolder/aleksey-xmldsig-01/enveloped-gost2001" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123" \
+    "gostr34102001-gostr3411 gostr3411 c14n enveloped-signature xpath"
 
 execKeysTest $res_success   \
     "gostr34102012-256"    \
@@ -458,7 +476,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/gost/gost-2012-256-pubkey" \
     "$topfolder/keys/gost/gost-2012-256-cert" \
     "$topfolder/aleksey-xmldsig-01/enveloped-gost2012-256" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "gostr34102012-512"    \
@@ -468,7 +486,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/gost/gost-2012-512-pubkey" \
     "$topfolder/keys/gost/gost-2012-512-cert" \
     "$topfolder/aleksey-xmldsig-01/enveloped-gost2012-512" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "hkdf"                  \
@@ -488,7 +506,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/ml-dsa/ml-dsa-44-pubkey"  \
     ""                      \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha512-mldsa44" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "ml-dsa"                \
@@ -498,7 +516,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/ml-dsa/ml-dsa-65-pubkey"  \
     ""                      \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha512-mldsa65" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "ml-dsa"                \
@@ -508,7 +526,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/ml-dsa/ml-dsa-87-pubkey"  \
     ""                      \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha512-mldsa87" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "ml-kem"                \
@@ -558,7 +576,8 @@ execKeysTest $res_success       \
     "$topfolder/keys/rsa/rsa-4096-pubkey" \
     "$topfolder/keys/rsa/rsa-4096-cert"   \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha1-rsa-sha1" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123" \
+    "sha1 rsa-sha1 c14n enveloped-signature xpath"
 
 execKeysTest $res_success   \
     "slh-dsa"               \
@@ -568,7 +587,7 @@ execKeysTest $res_success   \
     "$topfolder/keys/slh-dsa/slh-dsa-sha2-128f-pubkey"  \
     ""                      \
     "$topfolder/aleksey-xmldsig-01/enveloped-sha512-slhdsa-sha2-128f" \
-    "--pwd secret123 --enabled-key-data key-name"
+    "--pwd secret123"
 
 execKeysTest $res_success   \
     "x509"                  \

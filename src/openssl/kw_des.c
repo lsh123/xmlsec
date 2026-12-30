@@ -141,8 +141,7 @@ static xmlSecTransformKlass xmlSecOpenSSLKWDes3Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecOpenSSLKWDes3Execute,                 /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

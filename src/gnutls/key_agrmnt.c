@@ -592,7 +592,7 @@ static xmlSecTransformKlass xmlSecGnuTLS ## name ## Klass = {                   
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecGnuTLSKeyAgreementExecute,            /* xmlSecTransformExecuteMethod execute; */                        \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 

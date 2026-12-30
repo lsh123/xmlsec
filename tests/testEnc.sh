@@ -376,7 +376,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "xmlenc11-interop-2012/cipherText__RSA-3072__aes192-gcm__rsa-oaep-mgf1p__Sha256" \
-        "aes192-gcm rsa-oaep-mgf1p sha256" \
+        "aes192-gcm rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name x509" \
         "$priv_key_option:TestRsa3072Key $topfolder/xmlenc11-interop-2012/RSA-3072_SHA256WithRSA.$priv_key_format --pwd passwd" \
         "$priv_key_option:TestRsa3072Key $topfolder/xmlenc11-interop-2012/RSA-3072_SHA256WithRSA.$priv_key_format --pwd passwd --session-key aes-192 --xml-data $topfolder/xmlenc11-interop-2012/cipherText__RSA-3072__aes192-gcm__rsa-oaep-mgf1p__Sha256.data" \
@@ -619,7 +619,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha
     execEncTest $res_success \
         "" \
         "xmlenc11-interop-2012.modern/cipherText__RSA-2048__aes128-gcm__rsa-oaep-mgf1p__Sha256" \
-        "aes128-gcm rsa-oaep-mgf1p sha256" \
+        "aes128-gcm rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name x509" \
         "$priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-128 --xml-data $topfolder/xmlenc11-interop-2012.modern/cipherText__RSA-2048__aes128-gcm__rsa-oaep-mgf1p__Sha256.data" \
@@ -628,7 +628,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha
     execEncTest $res_success \
         "" \
         "xmlenc11-interop-2012.modern/cipherText__RSA-4096__aes192-gcm__rsa-oaep-mgf1p__Sha256" \
-        "aes192-gcm rsa-oaep-mgf1p sha256" \
+        "aes192-gcm rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name x509" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-192 --xml-data $topfolder/xmlenc11-interop-2012.modern/cipherText__RSA-4096__aes192-gcm__rsa-oaep-mgf1p__Sha256.data" \
@@ -1197,7 +1197,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-two-enc-keys" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "x509 enc-key key-name" \
     "$priv_key_option:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-key.$priv_key_format --pwd secret123" \
     "--session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-two-enc-keys.data --pubkey-cert-$cert_format:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-cert.$cert_format --pubkey-cert-$cert_format:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-cert.$cert_format" \
@@ -1206,7 +1206,7 @@ execEncTest $res_success \
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-two-enc-keys" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "x509 enc-key key-name" \
     "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
     "--session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-two-enc-keys.data --pubkey-cert-$cert_format:TestKeyName-rsa-2048 $topfolder/keys/rsa/rsa-2048-cert.$cert_format --pubkey-cert-$cert_format:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-cert.$cert_format" \
@@ -1219,14 +1219,14 @@ extra_message="Negative test: max number of KeyInfo children=1 is not enough"
 execEncTest $res_fail \
     "" \
     "aleksey-xmlenc-01/enc-two-enc-keys" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "x509 enc-key key-name" \
     "--max-key-info-children 1 $priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123"
 
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/large_input" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "x509 enc-key key-name" \
     "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
     "--session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/large_input.data --pubkey-cert-$cert_format:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-cert.$cert_format" \
@@ -1235,7 +1235,7 @@ execEncTest $res_success \
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-element-isolatin1" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "x509 enc-key key-name" \
     "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
     "--session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-element-isolatin1.data --pubkey-cert-$cert_format:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-cert.$cert_format" \
@@ -1244,7 +1244,7 @@ execEncTest $res_success \
 execEncTest $res_success \
     "" \
     "aleksey-xmlenc-01/enc-content-isolatin1" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "x509 enc-key key-name" \
     "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
     "--session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-content-isolatin1.data --node-name http://example.org/paymentv2:CreditCard --pubkey-cert-$cert_format:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-cert.$cert_format" \
@@ -1616,6 +1616,18 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" ] ; then
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha1.data --node-name http://example.org/paymentv2:CreditCard" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123"
 
+    # the OAEP digest and the default MGF1-SHA1 digest both resolve to the
+    # sha1 digest transform, which is registered disabled by default; the
+    # explicit --enabled-transforms list omits it, so the decryption must
+    # fail with a "transform is disabled" error
+    extra_message="Negative test: sha1 is disabled, should fail"
+    execEncTest $res_fail \
+        "" \
+        "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha1" \
+        "aes256-cbc rsa-oaep-mgf1p sha1 sha1" \
+        "enc-key key-name" \
+        "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123 --enabled-transforms aes256-cbc,rsa-oaep-mgf1p"
+
     # verify that XML debug output is correct and contains the expected elements and values
     execEncPrintXmlDebugTest \
         "" \
@@ -1630,7 +1642,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_md5" \
-        "aes256-cbc rsa-oaep-mgf1p md5" \
+        "aes256-cbc rsa-oaep-mgf1p md5 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_md5.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1639,7 +1651,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_ripemd160" \
-        "aes256-cbc rsa-oaep-mgf1p ripemd160" \
+        "aes256-cbc rsa-oaep-mgf1p ripemd160 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_ripemd160.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1648,7 +1660,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha224" \
-        "aes256-cbc rsa-oaep-mgf1p sha224" \
+        "aes256-cbc rsa-oaep-mgf1p sha224 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha224.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1657,7 +1669,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha256" \
-        "aes256-cbc rsa-oaep-mgf1p sha256" \
+        "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha256.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1666,7 +1678,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha384" \
-        "aes256-cbc rsa-oaep-mgf1p sha384" \
+        "aes256-cbc rsa-oaep-mgf1p sha384 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha384.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1675,7 +1687,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha512" \
-        "aes256-cbc rsa-oaep-mgf1p sha512" \
+        "aes256-cbc rsa-oaep-mgf1p sha512 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha512.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1779,7 +1791,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_224" \
-        "aes256-cbc rsa-oaep-mgf1p sha3-224" \
+        "aes256-cbc rsa-oaep-mgf1p sha3-224 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_224.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1788,7 +1800,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_256" \
-        "aes256-cbc rsa-oaep-mgf1p sha3-256" \
+        "aes256-cbc rsa-oaep-mgf1p sha3-256 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_256.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1797,7 +1809,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_384" \
-        "aes256-cbc rsa-oaep-mgf1p sha3-384" \
+        "aes256-cbc rsa-oaep-mgf1p sha3-384 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_384.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -1806,7 +1818,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_sha
     execEncTest $res_success \
         "" \
         "aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_512" \
-        "aes256-cbc rsa-oaep-mgf1p sha3-512" \
+        "aes256-cbc rsa-oaep-mgf1p sha3-512 sha1" \
         "enc-key key-name" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --xml-data $topfolder/aleksey-xmlenc-01/enc-aes256-kt-rsa_oaep_sha3_512.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -2029,7 +2041,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "merlin-xmlenc-five/encrypt-data-tripledes-cbc-rsa-oaep-mgf1p-sha256" \
-        "tripledes-cbc rsa-oaep-mgf1p sha256" \
+        "tripledes-cbc rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name x509" \
         "--lax-key-search $priv_key_option $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --pwd secret" \
         "--session-key des-192 $priv_key_option:merlin-rsa-key $topfolder/merlin-xmlenc-five/rsapriv.$priv_key_format --binary-data $topfolder/merlin-xmlenc-five/encrypt-data-tripledes-cbc-rsa-oaep-mgf1p-sha256.data --pwd secret" \
@@ -2134,7 +2146,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "merlin-xmlenc-five.modern/encrypt-data-aes256-cbc-rsa-oaep-sha256" \
-        "aes256-cbc rsa-oaep-mgf1p sha256" \
+        "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name x509" \
         "$priv_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-key.$priv_key_format --pwd secret123" \
         "$pub_key_option:TestKeyName-rsa-4096 $topfolder/keys/rsa/rsa-4096-pubkey$rsa_pub_key_suffix.$pub_key_format --session-key aes-256 --binary-data $topfolder/merlin-xmlenc-five.modern/encrypt-data-aes256-cbc-rsa-oaep-sha256.data" \
@@ -2281,7 +2293,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha256" \
-        "tripledes-cbc rsa-oaep-mgf1p sha256" \
+        "tripledes-cbc rsa-oaep-mgf1p sha256 sha1" \
         "enc-key key-name x509" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
         "--session-key des-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha256.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -2290,7 +2302,7 @@ if [ "z$xmlsec_feature_rsa_oaep_sha1" = "zyes" -a "z$xmlsec_feature_rsa_oaep_dif
     execEncTest $res_success \
         "" \
         "phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha512" \
-        "tripledes-cbc rsa-oaep-mgf1p sha512" \
+        "tripledes-cbc rsa-oaep-mgf1p sha512 sha1" \
         "enc-key key-name x509" \
         "$priv_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/rsa-priv-key.$priv_key_format --pwd secret" \
         "--session-key des-192 $pub_key_option:my-rsa-key $topfolder/phaos-xmlenc-three-01/keys/rsa/my-rsa-key$rsa_pub_key_suffix.$pub_key_format --xml-data $topfolder/phaos-xmlenc-three-01/enc-element-3des-kt-rsa_oaep_sha512.data --node-name http://example.org/paymentv2:CreditCard" \
@@ -2702,7 +2714,7 @@ extra_message="Negative test: missing key"
 execEncTest $res_fail \
     "" \
     "phaos-xmlenc-three-01.modern/enc-content-aes256-kt-rsa_oaep_sha256_mgf1_sha256" \
-    "aes256-cbc rsa-oaep-mgf1p sha256" \
+    "aes256-cbc rsa-oaep-mgf1p sha256 sha1" \
     "enc-key key-name" \
     "--aeskey:test-aes256 $topfolder/keys/aes/test-aes256.bin --enabled-retrieval-method-uris empty"
 

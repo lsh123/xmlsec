@@ -24,6 +24,7 @@
 #include <xmlsec/xmlsec.h>
 #include <xmlsec/buffer.h>
 #include <xmlsec/keys.h>
+#include <xmlsec/transforms.h>
 #include <xmlsec/private/list.h>
 #include <xmlsec/private/x509.h>
 
@@ -48,6 +49,13 @@ gnutls_privkey_t        xmlSecGnuTLSAsymKeyDataGetPrivateKey    (xmlSecKeyDataPt
 xmlSecKeyDataType       xmlSecGnuTLSAsymKeyDataGetType          (xmlSecKeyDataPtr data);
 xmlSecSize              xmlSecGnuTLSAsymKeyDataGetSize          (xmlSecKeyDataPtr data);
 int                     xmlSecGnuTLSAsymKeyDataIsValidId        (xmlSecKeyDataId id);
+
+/******************************************************************************
+ *
+ * Digest Util functions
+ *
+ *****************************************************************************/
+gnutls_digest_algorithm_t xmlSecGnuTLSGetDigest                 (xmlSecTransformId id);
 
 #ifndef XMLSEC_NO_X509
 

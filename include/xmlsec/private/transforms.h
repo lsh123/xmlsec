@@ -128,6 +128,7 @@ XMLSEC_EXPORT int                       xmlSecTransformSetKeyReq        (xmlSecT
 XMLSEC_EXPORT xmlSecTransformDataType   xmlSecTransformGetDataType      (xmlSecTransformPtr transform,
                                                                          xmlSecTransformMode mode,
                                                                          xmlSecTransformCtxPtr transformCtx);
+XMLSEC_EXPORT const xmlSecTransformId*  xmlSecTransformGetExtraAlgorithms(xmlSecTransformPtr transform);
 
 XMLSEC_EXPORT int                       xmlSecTransformPushBin          (xmlSecTransformPtr transform,
                                                                          const xmlSecByte* data,
@@ -383,21 +384,31 @@ typedef int             (*xmlSecTransformExecuteMethod)         (xmlSecTransform
                                                                  int last,
                                                                  xmlSecTransformCtxPtr transformCtx);
 /**
+ * @brief The transform specific method to get the extra algorithms.
+ * @details The transform specific method to get the list of the extra algorithms
+ * (transform ids) associated with the transform. The returned list must be NULL
+ * terminated; the method must return NULL if there are no extra algorithms.
+ * @param transform the pointer to transform object.
+ * @return NULL terminated list of transform ids or NULL if there are no extra algorithms.
+ */
+typedef const xmlSecTransformId* (*xmlSecTransformGetExtraAlgorithmsMethod)
+                                                                (xmlSecTransformPtr transform);
+/**
  * @brief The transform klass description structure.
  */
 typedef const struct _xmlSecTransformKlass {
     /* data */
     xmlSecSize                          klassSize;  /**< the transform klass structure size. */
-    xmlSecSize                          objSize;  /**< the transform object size. */
-    const xmlChar*                      name;  /**< the transform's name. */
-    const xmlChar*                      href;  /**< the transform's identification string (href). */
+    xmlSecSize                          objSize;    /**< the transform object size. */
+    const xmlChar*                      name;   /**< the transform's name. */
+    const xmlChar*                      href;   /**< the transform's identification string (href). */
     xmlSecTransformUsage                usage;  /**< the allowed transform usages. */
 
     /* methods */
-    xmlSecTransformInitializeMethod     initialize;  /**< the initialization method. */
-    xmlSecTransformFinalizeMethod       finalize;  /**< the finalization (destroy) function. */
+    xmlSecTransformInitializeMethod     initialize; /**< the initialization method. */
+    xmlSecTransformFinalizeMethod       finalize;   /**< the finalization (destroy) function. */
 
-    xmlSecTransformNodeReadMethod       readNode;  /**< the XML node read method. */
+    xmlSecTransformNodeReadMethod       readNode;   /**< the XML node read method. */
     xmlSecTransformNodeWriteMethod      writeNode;  /**< the XML node write method. */
 
     xmlSecTransformSetKeyRequirementsMethod     setKeyReq;  /**< the set key requirements method. */
@@ -405,16 +416,16 @@ typedef const struct _xmlSecTransformKlass {
     xmlSecTransformVerifyMethod         verify;  /**< the verify method (for digest and signature transforms). */
     xmlSecTransformGetDataTypeMethod    getDataType;  /**< the input/output data type query method. */
 
-    xmlSecTransformPushBinMethod        pushBin;  /**< the binary data "push through chain" processing method. */
+    xmlSecTransformPushBinMethod        pushBin; /**< the binary data "push through chain" processing method. */
     xmlSecTransformPopBinMethod         popBin;  /**< the binary data "pop from chain" processing method. */
-    xmlSecTransformPushXmlMethod        pushXml;  /**< the XML data "push through chain" processing method. */
+    xmlSecTransformPushXmlMethod        pushXml; /**< the XML data "push through chain" processing method. */
     xmlSecTransformPopXmlMethod         popXml;  /**< the XML data "pop from chain" processing method. */
 
     /* low level method */
     xmlSecTransformExecuteMethod        execute;  /**< the low level data processing method used by default implementations of #pushBin, #popBin, #pushXml and #popXml. */
+    xmlSecTransformGetExtraAlgorithmsMethod     getExtraAlgorithms;  /**< the extra algorithms method (NULL terminated list of transform ids or NULL). */
 
     /* reserved for the future */
-    void*                               reserved0;  /**< reserved for the future. */
     void*                               reserved1;  /**< reserved for the future. */
 } xmlSecTransformKlass;
 

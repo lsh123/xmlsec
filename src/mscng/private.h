@@ -18,6 +18,7 @@
 #include "globals.h"
 
 #include <xmlsec/xmlsec.h>
+#include <xmlsec/transforms.h>
 #include <xmlsec/private/bn.h>
 
 #include "../keysdata_helpers.h"
@@ -241,6 +242,12 @@ int                xmlSecMSCngKeyDataCertGetXdhPubkey               (PCERT_PUBLI
 
 #endif /* XMLSEC_NO_CHACHA20 */
 
+/******************************************************************************
+ *
+ * Digest Util functions
+ *
+ *****************************************************************************/
+LPCWSTR            xmlSecMSCngGetDigest                               (xmlSecTransformId id);
 
 /******************************************************************************
  *

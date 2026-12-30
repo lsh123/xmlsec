@@ -112,7 +112,7 @@ static xmlSecTransformKlass xmlSecMSCng ## name ## Klass = {                    
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecMSCngMLKEMExecute,                  /* xmlSecTransformExecuteMethod execute; */                          \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 

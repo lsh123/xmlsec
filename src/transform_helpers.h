@@ -337,6 +337,17 @@ XMLSEC_EXPORT void xmlSecTransformRsaOaepParamsFinalize     (xmlSecTransformRsaO
 XMLSEC_EXPORT int  xmlSecTransformRsaOaepParamsRead         (xmlSecTransformRsaOaepParamsPtr oaepParams,
                                                              xmlNodePtr node);
 
+/* the maximum number of entries in the extra algorithms list reported by
+ * the RSA-OAEP transforms: the OAEP digest transform id, the MGF1 digest
+ * transform id (the list has a single entry when the two ids are the same)
+ * and the NULL terminator */
+#define XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE   ((xmlSecSize)3)
+
+XMLSEC_EXPORT const xmlChar*  xmlSecTransformMgf1HrefGetDigestHref           (const xmlChar* mgf1Href);
+XMLSEC_EXPORT int             xmlSecTransformRsaOaepParamsGetExtraAlgorithms (xmlSecTransformRsaOaepParamsPtr oaepParams,
+                                                                              xmlSecTransformId* digestId,
+                                                                              xmlSecTransformId* mgf1Id);
+
 #endif /* XMLSEC_NO_RSA_OAEP */
 #endif /* XMLSEC_NO_RSA */
 

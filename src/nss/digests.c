@@ -87,7 +87,7 @@ static xmlSecTransformKlass xmlSecNss ## name ## Klass = {                      
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecNssDigestExecute,                     /* xmlSecTransformExecuteMethod execute; */                        \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 
@@ -178,6 +178,118 @@ xmlSecNssGetDigestFromHref(const xmlChar* href) {
     return(digestAlg);
 }
 
+/* The NSS digest algorithm constants for the supported digest transforms
+ * (see xmlSecNssGetDigest). */
+#ifndef XMLSEC_NO_SHA1
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha1 = {
+    SEC_OID_SHA1, CKM_SHA_1, CKG_MGF1_SHA1
+};
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha224 = {
+    SEC_OID_SHA224, CKM_SHA224, CKG_MGF1_SHA224
+};
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha256 = {
+    SEC_OID_SHA256, CKM_SHA256, CKG_MGF1_SHA256
+};
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha384 = {
+    SEC_OID_SHA384, CKM_SHA384, CKG_MGF1_SHA384
+};
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha512 = {
+    SEC_OID_SHA512, CKM_SHA512, CKG_MGF1_SHA512
+};
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha3_224 = {
+    SEC_OID_SHA3_224, CKM_SHA3_224, CKG_MGF1_SHA3_224
+};
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha3_256 = {
+    SEC_OID_SHA3_256, CKM_SHA3_256, CKG_MGF1_SHA3_256
+};
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha3_384 = {
+    SEC_OID_SHA3_384, CKM_SHA3_384, CKG_MGF1_SHA3_384
+};
+static const xmlSecNssDigestAlgorithms xmlSecNssDigestAlgorithmsSha3_512 = {
+    SEC_OID_SHA3_512, CKM_SHA3_512, CKG_MGF1_SHA3_512
+};
+#endif /* XMLSEC_NO_SHA3 */
+
+/**
+ * @brief Returns the NSS digest algorithm constants corresponding to the
+ * specified transform id.
+ * @details Returns the digest algorithm constants for the supported digest
+ * transform ids: the OID tag used by the digest transforms (the same mapping
+ * that the digest transform initialize method uses), the PKCS#11 mechanism
+ * constant for the RSA-OAEP hash algorithm and the PKCS#11 MGF1 type
+ * constant for the RSA-OAEP MGF1 digest. Unlike xmlSecNssGetDigestFromHref,
+ * this function does not consult the NSS algorithm policy.
+ * @param id the transform id.
+ *
+ * @return the pointer to the digest algorithm constants or NULL if @p id is
+ * not a supported digest transform id.
+ */
+const xmlSecNssDigestAlgorithms*
+xmlSecNssGetDigest(xmlSecTransformId id) {
+    xmlSecAssert2(id != NULL, NULL);
+
+#ifndef XMLSEC_NO_SHA1
+    if(id == xmlSecNssTransformSha1Id) {
+        return(&xmlSecNssDigestAlgorithmsSha1);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+    if(id == xmlSecNssTransformSha224Id) {
+        return(&xmlSecNssDigestAlgorithmsSha224);
+    } else
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+    if(id == xmlSecNssTransformSha256Id) {
+        return(&xmlSecNssDigestAlgorithmsSha256);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+    if(id == xmlSecNssTransformSha384Id) {
+        return(&xmlSecNssDigestAlgorithmsSha384);
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+    if(id == xmlSecNssTransformSha512Id) {
+        return(&xmlSecNssDigestAlgorithmsSha512);
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+    if(id == xmlSecNssTransformSha3_224Id) {
+        return(&xmlSecNssDigestAlgorithmsSha3_224);
+    } else if(id == xmlSecNssTransformSha3_256Id) {
+        return(&xmlSecNssDigestAlgorithmsSha3_256);
+    } else if(id == xmlSecNssTransformSha3_384Id) {
+        return(&xmlSecNssDigestAlgorithmsSha3_384);
+    } else if(id == xmlSecNssTransformSha3_512Id) {
+        return(&xmlSecNssDigestAlgorithmsSha3_512);
+    } else
+#endif /* XMLSEC_NO_SHA3 */
+
+    {
+        return(NULL);
+    }
+}
+
 static int
 xmlSecNssDigestCheckId(xmlSecTransformPtr transform) {
 
@@ -235,7 +347,7 @@ xmlSecNssDigestCheckId(xmlSecTransformPtr transform) {
 static int
 xmlSecNssDigestInitialize(xmlSecTransformPtr transform) {
     xmlSecNssDigestCtxPtr ctx;
-    SECOidTag digestTag = SEC_OID_UNKNOWN;
+    const xmlSecNssDigestAlgorithms* digest;
 
     xmlSecAssert2(xmlSecNssDigestCheckId(transform), -1);
     xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecNssDigestSize), -1);
@@ -246,57 +358,13 @@ xmlSecNssDigestInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecNssDigestCtx));
 
-#ifndef XMLSEC_NO_SHA1
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha1Id)) {
-        digestTag = SEC_OID_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha224Id)) {
-        digestTag = SEC_OID_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha256Id)) {
-        digestTag = SEC_OID_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha384Id)) {
-        digestTag = SEC_OID_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha512Id)) {
-        digestTag = SEC_OID_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-#ifndef XMLSEC_NO_SHA3
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_224Id)) {
-        digestTag = SEC_OID_SHA3_224;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_256Id)) {
-        digestTag = SEC_OID_SHA3_256;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_384Id)) {
-        digestTag = SEC_OID_SHA3_384;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecNssTransformSha3_512Id)) {
-        digestTag = SEC_OID_SHA3_512;
-    } else
-#endif /* XMLSEC_NO_SHA3 */
-
-    if(1) {
+    digest = xmlSecNssGetDigest(transform->id);
+    if(digest == NULL) {
         xmlSecInvalidTransformError(transform);
         return(-1);
     }
 
-    ctx->digestCtx = PK11_CreateDigestContext(digestTag);
+    ctx->digestCtx = PK11_CreateDigestContext(digest->digestTag);
     if(ctx->digestCtx == NULL) {
         xmlSecNssError("PK11_CreateDigestContext", xmlSecTransformGetName(transform));
         return(-1);

@@ -117,6 +117,21 @@ STACK_OF(X509_CRL)*    xmlSecOpenSSLKeyDataX509GetCrls          (xmlSecKeyDataPt
 
 /******************************************************************************
  *
+ * Digest Util functions
+ *
+ *****************************************************************************/
+#if !defined(XMLSEC_OPENSSL_API_111)
+
+const char*     xmlSecOpenSSLGetDigest                 (xmlSecTransformId id);
+
+#else /* !defined(XMLSEC_OPENSSL_API_111) */
+
+const EVP_MD *  xmlSecOpenSSLGetDigest                 (xmlSecTransformId id);
+
+#endif /* !defined(XMLSEC_OPENSSL_API_111) */
+
+/******************************************************************************
+ *
  * EVP Util functions
  *
  *****************************************************************************/

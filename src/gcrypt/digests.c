@@ -42,6 +42,141 @@ struct _xmlSecGCryptDigestCtx {
 
 /******************************************************************************
  *
+ * Digest Util functions
+ *
+ *****************************************************************************/
+
+/* The GCrypt digest algorithm constants for the supported digest transforms
+ * (see xmlSecGCryptGetDigest). */
+#ifndef XMLSEC_NO_MD5
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsMd5 = {
+    GCRY_MD_MD5, "MD5"
+};
+#endif /* XMLSEC_NO_MD5 */
+
+#ifndef XMLSEC_NO_RIPEMD160
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsRipemd160 = {
+    GCRY_MD_RMD160, "RIPEMD160"
+};
+#endif /* XMLSEC_NO_RIPEMD160 */
+
+#ifndef XMLSEC_NO_SHA1
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha1 = {
+    GCRY_MD_SHA1, "SHA1"
+};
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha224 = {
+    GCRY_MD_SHA224, "SHA224"
+};
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha256 = {
+    GCRY_MD_SHA256, "SHA256"
+};
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha384 = {
+    GCRY_MD_SHA384, "SHA384"
+};
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha512 = {
+    GCRY_MD_SHA512, "SHA512"
+};
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha3_256 = {
+    GCRY_MD_SHA3_256, "SHA3-256"
+};
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha3_384 = {
+    GCRY_MD_SHA3_384, "SHA3-384"
+};
+static const xmlSecGCryptDigestAlgorithms xmlSecGCryptDigestAlgorithmsSha3_512 = {
+    GCRY_MD_SHA3_512, "SHA3-512"
+};
+#endif /* XMLSEC_NO_SHA3 */
+
+/**
+ * @brief Returns the GCrypt digest algorithm constants corresponding to the
+ * specified transform id.
+ * @details Returns the digest algorithm constants for the supported digest
+ * transform ids: the libgcrypt digest algorithm (the same mapping that the
+ * digest transform initialize method uses) and the libgcrypt digest algorithm
+ * name used by the RSA-OAEP transform.
+ * @param id the transform id.
+ *
+ * @return the pointer to the digest algorithm constants or NULL if @p id is
+ * not a supported digest transform id.
+ */
+const xmlSecGCryptDigestAlgorithms*
+xmlSecGCryptGetDigest(xmlSecTransformId id) {
+    xmlSecAssert2(id != NULL, NULL);
+
+#ifndef XMLSEC_NO_MD5
+    if(id == xmlSecGCryptTransformMd5Id) {
+        return(&xmlSecGCryptDigestAlgorithmsMd5);
+    } else
+#endif /* XMLSEC_NO_MD5 */
+
+#ifndef XMLSEC_NO_RIPEMD160
+    if(id == xmlSecGCryptTransformRipemd160Id) {
+        return(&xmlSecGCryptDigestAlgorithmsRipemd160);
+    } else
+#endif /* XMLSEC_NO_RIPEMD160 */
+
+#ifndef XMLSEC_NO_SHA1
+    if(id == xmlSecGCryptTransformSha1Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha1);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+    if(id == xmlSecGCryptTransformSha224Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha224);
+    } else
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+    if(id == xmlSecGCryptTransformSha256Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha256);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+    if(id == xmlSecGCryptTransformSha384Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha384);
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+    if(id == xmlSecGCryptTransformSha512Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha512);
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+    if(id == xmlSecGCryptTransformSha3_256Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha3_256);
+    } else if(id == xmlSecGCryptTransformSha3_384Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha3_384);
+    } else if(id == xmlSecGCryptTransformSha3_512Id) {
+        return(&xmlSecGCryptDigestAlgorithmsSha3_512);
+    } else
+#endif /* XMLSEC_NO_SHA3 */
+
+    {
+        return(NULL);
+    }
+}
+
+/******************************************************************************
+ *
  * Digest transforms
  *
  * xmlSecTransform + xmlSecGCryptDigestCtx
@@ -81,6 +216,12 @@ xmlSecGCryptDigestCheckId(xmlSecTransformPtr transform) {
         return(1);
     } else
 #endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha224Id)) {
+        return(1);
+    } else
+#endif /* XMLSEC_NO_SHA224 */
 
 #ifndef XMLSEC_NO_SHA256
     if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha256Id)) {
@@ -122,6 +263,7 @@ xmlSecGCryptDigestCheckId(xmlSecTransformPtr transform) {
 static int
 xmlSecGCryptDigestInitialize(xmlSecTransformPtr transform) {
     xmlSecGCryptDigestCtxPtr ctx;
+    const xmlSecGCryptDigestAlgorithms* digestAlgorithms;
     gcry_error_t err;
 
     xmlSecAssert2(xmlSecGCryptDigestCheckId(transform), -1);
@@ -133,59 +275,12 @@ xmlSecGCryptDigestInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecGCryptDigestCtx));
 
-#ifndef XMLSEC_NO_MD5
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformMd5Id)) {
-        ctx->digest = GCRY_MD_MD5;
-    } else
-#endif /* XMLSEC_NO_MD5 */
-
-#ifndef XMLSEC_NO_RIPEMD160
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformRipemd160Id)) {
-        ctx->digest = GCRY_MD_RMD160;
-    } else
-#endif /* XMLSEC_NO_RIPEMD160 */
-
-#ifndef XMLSEC_NO_SHA1
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha1Id)) {
-        ctx->digest = GCRY_MD_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha256Id)) {
-        ctx->digest = GCRY_MD_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha384Id)) {
-        ctx->digest = GCRY_MD_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha512Id)) {
-        ctx->digest = GCRY_MD_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-
-#ifndef XMLSEC_NO_SHA3
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha3_256Id)) {
-        ctx->digest = GCRY_MD_SHA3_256;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha3_384Id)) {
-        ctx->digest = GCRY_MD_SHA3_384;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecGCryptTransformSha3_512Id)) {
-        ctx->digest = GCRY_MD_SHA3_512;
-    } else
-#endif /* XMLSEC_NO_SHA3 */
-
-    if(1) {
+    digestAlgorithms = xmlSecGCryptGetDigest(transform->id);
+    if(digestAlgorithms == NULL) {
         xmlSecInvalidTransformError(transform);
         return(-1);
     }
+    ctx->digest = digestAlgorithms->digest;
 
     /* create digest ctx */
     err = gcry_md_open(&ctx->digestCtx, ctx->digest, GCRY_MD_FLAG_SECURE); /* we are paranoid */
@@ -373,8 +468,7 @@ static xmlSecTransformKlass xmlSecGCryptMd5Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -418,8 +512,7 @@ static xmlSecTransformKlass xmlSecGCryptRipemd160Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -464,8 +557,7 @@ static xmlSecTransformKlass xmlSecGCryptSha1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -478,6 +570,51 @@ xmlSecGCryptTransformSha1GetKlass(void) {
     return(&xmlSecGCryptSha1Klass);
 }
 #endif /* XMLSEC_NO_SHA1 */
+
+
+#ifndef XMLSEC_NO_SHA224
+/******************************************************************************
+ *
+ * SHA2-224 Digest transforms
+ *
+ *****************************************************************************/
+static xmlSecTransformKlass xmlSecGCryptSha224Klass = {
+    /* klass/object sizes */
+    sizeof(xmlSecTransformKlass),               /* xmlSecSize klassSize */
+    xmlSecGCryptDigestSize,                     /* xmlSecSize objSize */
+
+    /* data */
+    xmlSecNameSha224,                           /* const xmlChar* name; */
+    xmlSecHrefSha224,                           /* const xmlChar* href; */
+    xmlSecTransformUsageDigestMethod,           /* xmlSecTransformUsage usage; */
+
+    /* methods */
+    xmlSecGCryptDigestInitialize,               /* xmlSecTransformInitializeMethod initialize; */
+    xmlSecGCryptDigestFinalize,                 /* xmlSecTransformFinalizeMethod finalize; */
+    NULL,                                       /* xmlSecTransformNodeReadMethod readNode; */
+    NULL,                                       /* xmlSecTransformNodeWriteMethod writeNode; */
+    NULL,                                       /* xmlSecTransformSetKeyRequirementsMethod setKeyReq; */
+    NULL,                                       /* xmlSecTransformSetKeyMethod setKey; */
+    xmlSecGCryptDigestVerify,                   /* xmlSecTransformVerifyMethod verify; */
+    xmlSecTransformDefaultGetDataType,          /* xmlSecTransformGetDataTypeMethod getDataType; */
+    xmlSecTransformDefaultPushBin,              /* xmlSecTransformPushBinMethod pushBin; */
+    xmlSecTransformDefaultPopBin,               /* xmlSecTransformPopBinMethod popBin; */
+    NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
+    NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
+    xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
+    NULL,                                       /* void* reserved1; */
+};
+
+/**
+ * @brief SHA2-224 digest transform klass.
+ * @return pointer to SHA2-224 digest transform klass.
+ */
+xmlSecTransformId
+xmlSecGCryptTransformSha224GetKlass(void) {
+    return(&xmlSecGCryptSha224Klass);
+}
+#endif /* XMLSEC_NO_SHA224 */
 
 
 #ifndef XMLSEC_NO_SHA256
@@ -510,8 +647,7 @@ static xmlSecTransformKlass xmlSecGCryptSha256Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -555,8 +691,7 @@ static xmlSecTransformKlass xmlSecGCryptSha384Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -600,8 +735,7 @@ static xmlSecTransformKlass xmlSecGCryptSha512Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -646,8 +780,7 @@ static xmlSecTransformKlass xmlSecGCryptSha3_256Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -689,8 +822,7 @@ static xmlSecTransformKlass xmlSecGCryptSha3_384Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -732,8 +864,7 @@ static xmlSecTransformKlass xmlSecGCryptSha3_512Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGCryptDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

@@ -818,8 +818,7 @@ static xmlSecTransformKlass xmlSecTransformXPathKlass = {
     xmlSecTransformDefaultPushXml,              /* xmlSecTransformPushXmlMethod pushXml; */
     xmlSecTransformDefaultPopXml,               /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecTransformXPathExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -970,8 +969,7 @@ static xmlSecTransformKlass xmlSecTransformXPath2Klass = {
     xmlSecTransformDefaultPushXml,              /* xmlSecTransformPushXmlMethod pushXml; */
     xmlSecTransformDefaultPopXml,               /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecTransformXPathExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -1107,8 +1105,7 @@ static xmlSecTransformKlass xmlSecTransformXPointerKlass = {
     xmlSecTransformDefaultPushXml,              /* xmlSecTransformPushXmlMethod pushXml; */
     xmlSecTransformDefaultPopXml,               /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecTransformXPathExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -1145,8 +1142,7 @@ static xmlSecTransformKlass xmlSecTransformXPointerLegacyKlass = {
     xmlSecTransformDefaultPushXml,              /* xmlSecTransformPushXmlMethod pushXml; */
     xmlSecTransformDefaultPopXml,               /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecTransformXPathExecute,                /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -1333,8 +1329,7 @@ static xmlSecTransformKlass xmlSecTransformVisa3DHackKlass = {
     xmlSecTransformDefaultPushXml,              /* xmlSecTransformPushXmlMethod pushXml; */
     xmlSecTransformDefaultPopXml,               /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecTransformVisa3DHackExecute,           /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 

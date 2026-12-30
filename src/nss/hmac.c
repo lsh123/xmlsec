@@ -463,7 +463,7 @@ static xmlSecTransformKlass xmlSecNssHmac ## name ## Klass = {                  
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecNssHmacExecute,                       /* xmlSecTransformExecuteMethod execute; */                        \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 

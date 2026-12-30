@@ -132,8 +132,7 @@ static xmlSecTransformKlass xmlSecNss ## name ## Klass = {                      
     NULL,                                           /* xmlSecTransformPushXmlMethod pushXml; */                             \
     NULL,                                           /* xmlSecTransformPopXmlMethod popXml; */                               \
     xmlSecNssAeadCipherExecute,                     /* xmlSecTransformExecuteMethod execute; */                             \
-                                                                                                                            \
-    NULL,                                           /* void* reserved0; */                                                  \
+    NULL,                                           /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                                  \
     NULL,                                           /* void* reserved1; */                                                  \
 };
 

@@ -32,6 +32,7 @@
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
 #include "../cast_helpers.h"
+#include "private.h"
 
 /******************************************************************************
  *
@@ -164,7 +165,7 @@ xmlSecOpenSSLEvpDigestSetDigestByName(xmlSecOpenSSLEvpDigestCtxPtr ctx, const ch
     return(0);
 }
 
-#define XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digestVal, digestName) \
+#define XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digestName) \
     do {                                                                                    \
         if (xmlSecOpenSSLEvpDigestSetDigestByName((ctx), (digestName)) < 0) {               \
             xmlSecInternalError2("xmlSecOpenSSLEvpDigestSetDigestByName",                   \
@@ -177,8 +178,8 @@ xmlSecOpenSSLEvpDigestSetDigestByName(xmlSecOpenSSLEvpDigestCtxPtr ctx, const ch
 
 
 #else /* !defined(XMLSEC_OPENSSL_API_111) */
-#define XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digestVal, digestName) \
-    (ctx)->digest = (EVP_MD*)(digestVal)
+#define XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digest) \
+    (ctx)->digest = (EVP_MD*)(digest)
 
 #endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
@@ -213,10 +214,159 @@ xmlSecOpenSSLEvpDigestSetGostDigestByName(xmlSecOpenSSLEvpDigestCtxPtr ctx, cons
     } while(0)
 #endif /* !defined(XMLSEC_NO_GOST) || !defined(XMLSEC_NO_GOST2012) */
 
+/**
+ * @brief Returns the digest corresponding to the specified transform id.
+ * @details Returns the digest name (for the OpenSSL 3.x API) or the digest
+ * EVP_MD structure (for the OpenSSL 1.1.1 API) for the supported digest
+ * transform ids. The GOST digest transforms are not supported: not all
+ * algorithms have been converted to the new provider design (e.g. GOST),
+ * they are set up by name in the digest transform initialize method instead.
+ * @param id the transform id.
+ *
+ * @return the pointer to the digest or NULL if @p id is not a supported
+ * digest transform id.
+ */
+#if !defined(XMLSEC_OPENSSL_API_111)
+
+const char*
+xmlSecOpenSSLGetDigest(xmlSecTransformId id) {
+    xmlSecAssert2(id != NULL, NULL);
+
+#ifndef XMLSEC_NO_MD5
+    if(id == xmlSecOpenSSLTransformMd5Id) {
+        return(OSSL_DIGEST_NAME_MD5);
+    } else
+#endif /* XMLSEC_NO_MD5 */
+
+#ifndef XMLSEC_NO_RIPEMD160
+    if(id == xmlSecOpenSSLTransformRipemd160Id) {
+        return(OSSL_DIGEST_NAME_RIPEMD160);
+    } else
+#endif /* XMLSEC_NO_RIPEMD160 */
+
+#ifndef XMLSEC_NO_SHA1
+    if(id == xmlSecOpenSSLTransformSha1Id) {
+        return(OSSL_DIGEST_NAME_SHA1);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+    if(id == xmlSecOpenSSLTransformSha224Id) {
+        return(OSSL_DIGEST_NAME_SHA2_224);
+    } else
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+    if(id == xmlSecOpenSSLTransformSha256Id) {
+        return(OSSL_DIGEST_NAME_SHA2_256);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+    if(id == xmlSecOpenSSLTransformSha384Id) {
+        return(OSSL_DIGEST_NAME_SHA2_384);
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+    if(id == xmlSecOpenSSLTransformSha512Id) {
+        return(OSSL_DIGEST_NAME_SHA2_512);
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+    if(id == xmlSecOpenSSLTransformSha3_224Id) {
+        return(OSSL_DIGEST_NAME_SHA3_224);
+    } else if(id == xmlSecOpenSSLTransformSha3_256Id) {
+        return(OSSL_DIGEST_NAME_SHA3_256);
+    } else if(id == xmlSecOpenSSLTransformSha3_384Id) {
+        return(OSSL_DIGEST_NAME_SHA3_384);
+    } else if(id == xmlSecOpenSSLTransformSha3_512Id) {
+        return(OSSL_DIGEST_NAME_SHA3_512);
+    } else
+#endif /* XMLSEC_NO_SHA3 */
+
+    {
+        return(NULL);
+    }
+}
+
+#else /* !defined(XMLSEC_OPENSSL_API_111) */
+
+const EVP_MD*
+xmlSecOpenSSLGetDigest(xmlSecTransformId id) {
+    xmlSecAssert2(id != NULL, NULL);
+
+#ifndef XMLSEC_NO_MD5
+    if(id == xmlSecOpenSSLTransformMd5Id) {
+        return(EVP_md5());
+    } else
+#endif /* XMLSEC_NO_MD5 */
+
+#ifndef XMLSEC_NO_RIPEMD160
+    if(id == xmlSecOpenSSLTransformRipemd160Id) {
+        return(EVP_ripemd160());
+    } else
+#endif /* XMLSEC_NO_RIPEMD160 */
+
+#ifndef XMLSEC_NO_SHA1
+    if(id == xmlSecOpenSSLTransformSha1Id) {
+        return(EVP_sha1());
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+    if(id == xmlSecOpenSSLTransformSha224Id) {
+        return(EVP_sha224());
+    } else
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+    if(id == xmlSecOpenSSLTransformSha256Id) {
+        return(EVP_sha256());
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+    if(id == xmlSecOpenSSLTransformSha384Id) {
+        return(EVP_sha384());
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+    if(id == xmlSecOpenSSLTransformSha512Id) {
+        return(EVP_sha512());
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+    if(id == xmlSecOpenSSLTransformSha3_224Id) {
+        return(EVP_sha3_224());
+    } else if(id == xmlSecOpenSSLTransformSha3_256Id) {
+        return(EVP_sha3_256());
+    } else if(id == xmlSecOpenSSLTransformSha3_384Id) {
+        return(EVP_sha3_384());
+    } else if(id == xmlSecOpenSSLTransformSha3_512Id) {
+        return(EVP_sha3_512());
+    } else
+#endif /* XMLSEC_NO_SHA3 */
+
+    {
+        return(NULL);
+    }
+}
+
+#endif /* !defined(XMLSEC_OPENSSL_API_111) */
+
 
 static int
 xmlSecOpenSSLEvpDigestInitialize(xmlSecTransformPtr transform) {
     xmlSecOpenSSLEvpDigestCtxPtr ctx;
+#if !defined(XMLSEC_OPENSSL_API_111)
+    const char* digestName;
+#else /* !defined(XMLSEC_OPENSSL_API_111) */
+    const EVP_MD* digest;
+#endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
     xmlSecAssert2(xmlSecOpenSSLEvpDigestCheckId(transform), -1);
     xmlSecAssert2(xmlSecTransformCheckSize(transform, xmlSecOpenSSLEvpDigestSize), -1);
@@ -227,62 +377,17 @@ xmlSecOpenSSLEvpDigestInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecOpenSSLEvpDigestCtx));
 
-#ifndef XMLSEC_NO_MD5
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformMd5Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_md5(), OSSL_DIGEST_NAME_MD5);
+#if !defined(XMLSEC_OPENSSL_API_111)
+    digestName = xmlSecOpenSSLGetDigest(transform->id);
+    if(digestName != NULL) {
+        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digestName);
     } else
-#endif /* XMLSEC_NO_MD5 */
-
-#ifndef XMLSEC_NO_RIPEMD160
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformRipemd160Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_ripemd160(), OSSL_DIGEST_NAME_RIPEMD160);
+#else /* !defined(XMLSEC_OPENSSL_API_111) */
+    digest = xmlSecOpenSSLGetDigest(transform->id);
+    if(digest != NULL) {
+        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, digest);
     } else
-#endif /* XMLSEC_NO_RIPEMD160 */
-
-#ifndef XMLSEC_NO_SHA1
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha1Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha1(), OSSL_DIGEST_NAME_SHA1);
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha224Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha224(), OSSL_DIGEST_NAME_SHA2_224);
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha256Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha256(), OSSL_DIGEST_NAME_SHA2_256);
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha384Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha384(), OSSL_DIGEST_NAME_SHA2_384);
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha512Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha512(), OSSL_DIGEST_NAME_SHA2_512);
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-#ifndef XMLSEC_NO_SHA3
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha3_224Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha3_224(), OSSL_DIGEST_NAME_SHA3_224);
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha3_256Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha3_256(), OSSL_DIGEST_NAME_SHA3_256);
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha3_384Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha3_384(), OSSL_DIGEST_NAME_SHA3_384);
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformSha3_512Id)) {
-        XMLSEC_OPENSSL_EVP_DIGEST_SETUP(transform, ctx, EVP_sha3_512(), OSSL_DIGEST_NAME_SHA3_512);
-    } else
-#endif /* XMLSEC_NO_SHA3 */
+#endif /* !defined(XMLSEC_OPENSSL_API_111) */
 
 #ifndef XMLSEC_NO_GOST
     if(xmlSecTransformCheckId(transform, xmlSecOpenSSLTransformGostR3411_94Id)) {
@@ -502,7 +607,7 @@ static xmlSecTransformKlass xmlSecOpenSSL ## name ## Klass = {                  
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecOpenSSLEvpDigestExecute,              /* xmlSecTransformExecuteMethod execute; */                        \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 

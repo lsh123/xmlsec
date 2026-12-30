@@ -28,6 +28,7 @@
 
 #include "../cast_helpers.h"
 #include "../transform_helpers.h"
+#include "private.h"
 
 /******************************************************************************
  *
@@ -403,8 +404,7 @@ static xmlSecTransformKlass xmlSecGnuTLSRsaPkcs1Klass = {
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */
     xmlSecGnuTLSKeyTransportExecute,            /* xmlSecTransformExecuteMethod execute; */
-
-    NULL,                                       /* void* reserved0; */
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */
     NULL,                                       /* void* reserved1; */
 };
 
@@ -432,6 +432,7 @@ struct _xmlSecGnuTLSRsaOaepCtx {
     xmlSecKeyDataPtr                        keyData;
     gnutls_digest_algorithm_t               digestAlg;  /* OAEP hash; also used for MGF1 */
     xmlSecBuffer                            oaepParams; /* label */
+    xmlSecTransformId                       extraAlgorithms[XMLSEC_RSA_OAEP_EXTRA_ALGORITHMS_MAX_SIZE];
 };
 
 /******************************************************************************
@@ -448,6 +449,8 @@ static void     xmlSecGnuTLSRsaOaepFinalize    (xmlSecTransformPtr transform);
 static int      xmlSecGnuTLSRsaOaepNodeRead    (xmlSecTransformPtr transform,
                                                 xmlNodePtr node,
                                                 xmlSecTransformCtxPtr transformCtx);
+static const xmlSecTransformId*
+                xmlSecGnuTLSRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform);
 static int      xmlSecGnuTLSRsaOaepSetKeyReq   (xmlSecTransformPtr transform,
                                                 xmlSecKeyReqPtr keyReq);
 static int      xmlSecGnuTLSRsaOaepSetKey      (xmlSecTransformPtr transform,
@@ -515,6 +518,8 @@ xmlSecGnuTLSRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
                              xmlSecTransformCtxPtr transformCtx XMLSEC_ATTRIBUTE_UNUSED) {
     xmlSecGnuTLSRsaOaepCtxPtr ctx;
     xmlSecTransformRsaOaepParams oaepParams;
+    xmlSecTransformId digestId = xmlSecTransformIdUnknown;
+    xmlSecTransformId mgf1Id = xmlSecTransformIdUnknown;
     gnutls_digest_algorithm_t digestAlg;
     gnutls_digest_algorithm_t mgf1DigestAlg;
     int ret;
@@ -543,46 +548,46 @@ xmlSecGnuTLSRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
         return(-1);
     }
 
-    /* map OAEP digest algorithm URI to gnutls_digest_algorithm_t */
-    if(oaepParams.digestAlgorithm == NULL) {
-#ifndef XMLSEC_NO_SHA1
-        digestAlg = GNUTLS_DIG_SHA1;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL,
-            "No OAEP digest algorithm is specified and the default SHA1 digest is disabled");
+    /* resolve the extra algorithms (the OAEP digest and the MGF1 digest
+     * transforms); fails if the corresponding transforms are not globally
+     * registered (for example, when they were not compiled in) */
+    ret = xmlSecTransformRsaOaepParamsGetExtraAlgorithms(&oaepParams, &digestId, &mgf1Id);
+    if(ret < 0) {
+        xmlSecInternalError("xmlSecTransformRsaOaepParamsGetExtraAlgorithms",
+            xmlSecTransformGetName(transform));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_SHA1
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha1) == 0) {
-        digestAlg = GNUTLS_DIG_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-#ifndef XMLSEC_NO_SHA224
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha224) == 0) {
-        digestAlg = GNUTLS_DIG_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-#ifndef XMLSEC_NO_SHA256
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha256) == 0) {
-        digestAlg = GNUTLS_DIG_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-#ifndef XMLSEC_NO_SHA384
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha384) == 0) {
-        digestAlg = GNUTLS_DIG_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-#ifndef XMLSEC_NO_SHA512
-    if(xmlStrcmp(oaepParams.digestAlgorithm, xmlSecHrefSha512) == 0) {
-        digestAlg = GNUTLS_DIG_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
+    }
+
+    /* record the resolved digest transform ids in the extra algorithms list
+     * (checked against the enabled transforms list by
+     * xmlSecTransformNodeRead); a single entry when the OAEP digest and the
+     * MGF1 digest transforms are the same */
+    ctx->extraAlgorithms[0] = digestId;
+    ctx->extraAlgorithms[1] = (mgf1Id != digestId) ? mgf1Id : xmlSecTransformIdUnknown;
+    ctx->extraAlgorithms[2] = xmlSecTransformIdUnknown;
+
+    /* map the resolved digest transform ids to gnutls_digest_algorithm_t */
+    digestAlg = xmlSecGnuTLSGetDigest(digestId);
+    mgf1DigestAlg = xmlSecGnuTLSGetDigest(mgf1Id);
+    if((digestAlg == GNUTLS_DIG_UNKNOWN) || (mgf1DigestAlg == GNUTLS_DIG_UNKNOWN)) {
+        xmlSecInternalError3("xmlSecGnuTLSGetDigest",
+            xmlSecTransformGetName(transform),
+            "digestId=%s, mgf1DigestId=%s",
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)),
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(mgf1Id)));
+        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
+        return(-1);
+    }
+
+    /* GnuTLS RSA-OAEP supports only the SHA-1..SHA-512 digests: the SHA3
+     * and GOST digest transforms are not supported for RSA-OAEP */
+    if((digestAlg != GNUTLS_DIG_SHA1) && (digestAlg != GNUTLS_DIG_SHA224) &&
+       (digestAlg != GNUTLS_DIG_SHA256) && (digestAlg != GNUTLS_DIG_SHA384) &&
+       (digestAlg != GNUTLS_DIG_SHA512)) {
         xmlSecInvalidTransformError2(transform,
             "digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.digestAlgorithm));
+            xmlSecErrorsSafeString(xmlSecTransformIdGetHref(digestId)));
         xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
         return(-1);
     }
@@ -592,51 +597,6 @@ xmlSecGnuTLSRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
      * MGF1 with SHA1. Since GnuTLS requires the MGF1 digest to equal the
      * OAEP digest, let the check below reject configurations it cannot
      * handle with a clear error. */
-    if(oaepParams.mgf1DigestAlgorithm == NULL) {
-        /* no MGF1 specified: default to SHA1 per XMLEnc 1.1 */
-#ifndef XMLSEC_NO_SHA1
-        mgf1DigestAlg = GNUTLS_DIG_SHA1;
-#else  /* XMLSEC_NO_SHA1 */
-        xmlSecOtherError(XMLSEC_ERRORS_R_DISABLED, NULL,
-            "No MGF1 digest algorithm is specified and the default SHA1 digest is disabled");
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-#endif /* XMLSEC_NO_SHA1 */
-    } else
-#ifndef XMLSEC_NO_SHA1
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha1) == 0) {
-        mgf1DigestAlg = GNUTLS_DIG_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-#ifndef XMLSEC_NO_SHA224
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha224) == 0) {
-        mgf1DigestAlg = GNUTLS_DIG_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-#ifndef XMLSEC_NO_SHA256
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha256) == 0) {
-        mgf1DigestAlg = GNUTLS_DIG_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-#ifndef XMLSEC_NO_SHA384
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha384) == 0) {
-        mgf1DigestAlg = GNUTLS_DIG_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-#ifndef XMLSEC_NO_SHA512
-    if(xmlStrcmp(oaepParams.mgf1DigestAlgorithm, xmlSecHrefMgf1Sha512) == 0) {
-        mgf1DigestAlg = GNUTLS_DIG_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-    {
-        xmlSecInvalidTransformError2(transform,
-            "mgf1 digest algorithm=\"%s\" is not supported for rsa/oaep",
-            xmlSecErrorsSafeString(oaepParams.mgf1DigestAlgorithm));
-        xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
-        return(-1);
-    }
-
-    /* GnuTLS limitation: MGF1 digest must equal the OAEP digest */
     if(mgf1DigestAlg != digestAlg) {
         if(oaepParams.mgf1DigestAlgorithm == NULL) {
             if(transform->id == xmlSecGnuTLSTransformRsaOaepId) {
@@ -704,6 +664,18 @@ xmlSecGnuTLSRsaOaepNodeRead(xmlSecTransformPtr transform, xmlNodePtr node,
 
     xmlSecTransformRsaOaepParamsFinalize(&oaepParams);
     return(0);
+}
+
+static const xmlSecTransformId*
+xmlSecGnuTLSRsaOaepGetExtraAlgorithms(xmlSecTransformPtr transform) {
+    xmlSecGnuTLSRsaOaepCtxPtr ctx;
+
+    xmlSecAssert2(xmlSecGnuTLSRsaOaepCheckId(transform), NULL);
+
+    ctx = xmlSecGnuTLSRsaOaepGetCtx(transform);
+    xmlSecAssert2(ctx != NULL, NULL);
+
+    return(ctx->extraAlgorithms);
 }
 
 static int
@@ -1109,7 +1081,7 @@ static xmlSecTransformKlass xmlSecGnuTLS ## name ## Klass = {                   
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */             \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */               \
     xmlSecGnuTLSRsaOaepExecute,                 /* xmlSecTransformExecuteMethod execute; */             \
-    NULL,                                       /* void* reserved0; */                                  \
+    xmlSecGnuTLSRsaOaepGetExtraAlgorithms,      /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */ \
     NULL,                                       /* void* reserved1; */                                  \
 };
 

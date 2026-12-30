@@ -26,6 +26,7 @@
 #include <xmlsec/private/transforms.h>
 
 #include "../cast_helpers.h"
+#include "private.h"
 
 /******************************************************************************
  *
@@ -128,6 +129,82 @@ xmlSecGnuTLSDigestCheckId(xmlSecTransformPtr transform) {
     return(0);
 }
 
+/**
+ * @brief Returns the GnuTLS digest algorithm corresponding to the specified
+ * transform id.
+ * @details Returns the GnuTLS digest algorithm for the supported digest
+ * transform ids (the same mapping that the digest transform initialize
+ * method uses).
+ * @param id the transform id.
+ *
+ * @return the GnuTLS digest algorithm or GNUTLS_DIG_UNKNOWN if @p id is not
+ * a supported digest transform id.
+ */
+gnutls_digest_algorithm_t
+xmlSecGnuTLSGetDigest(xmlSecTransformId id) {
+    xmlSecAssert2(id != NULL, GNUTLS_DIG_UNKNOWN);
+
+#ifndef XMLSEC_NO_SHA1
+    if(id == xmlSecGnuTLSTransformSha1Id) {
+        return(GNUTLS_DIG_SHA1);
+    } else
+#endif /* XMLSEC_NO_SHA1 */
+
+#ifndef XMLSEC_NO_SHA224
+    if(id == xmlSecGnuTLSTransformSha224Id) {
+        return(GNUTLS_DIG_SHA224);
+    } else
+#endif /* XMLSEC_NO_SHA224 */
+
+#ifndef XMLSEC_NO_SHA256
+    if(id == xmlSecGnuTLSTransformSha256Id) {
+        return(GNUTLS_DIG_SHA256);
+    } else
+#endif /* XMLSEC_NO_SHA256 */
+
+#ifndef XMLSEC_NO_SHA384
+    if(id == xmlSecGnuTLSTransformSha384Id) {
+        return(GNUTLS_DIG_SHA384);
+    } else
+#endif /* XMLSEC_NO_SHA384 */
+
+#ifndef XMLSEC_NO_SHA512
+    if(id == xmlSecGnuTLSTransformSha512Id) {
+        return(GNUTLS_DIG_SHA512);
+    } else
+#endif /* XMLSEC_NO_SHA512 */
+
+#ifndef XMLSEC_NO_SHA3
+    if(id == xmlSecGnuTLSTransformSha3_224Id) {
+        return(GNUTLS_DIG_SHA3_224);
+    } else if(id == xmlSecGnuTLSTransformSha3_256Id) {
+        return(GNUTLS_DIG_SHA3_256);
+    } else if(id == xmlSecGnuTLSTransformSha3_384Id) {
+        return(GNUTLS_DIG_SHA3_384);
+    } else if(id == xmlSecGnuTLSTransformSha3_512Id) {
+        return(GNUTLS_DIG_SHA3_512);
+    } else
+#endif /* XMLSEC_NO_SHA3 */
+
+#ifndef XMLSEC_NO_GOST
+    if(id == xmlSecGnuTLSTransformGostR3411_94Id) {
+        return(GNUTLS_DIG_GOSTR_94);
+    } else
+#endif /* XMLSEC_NO_GOST */
+
+#ifndef XMLSEC_NO_GOST2012
+    if(id == xmlSecGnuTLSTransformGostR3411_2012_256Id) {
+        return(GNUTLS_DIG_STREEBOG_256);
+    } else if(id == xmlSecGnuTLSTransformGostR3411_2012_512Id) {
+        return(GNUTLS_DIG_STREEBOG_512);
+    } else
+#endif /* XMLSEC_NO_GOST2012 */
+
+    {
+        return(GNUTLS_DIG_UNKNOWN);
+    }
+}
+
 static int
 xmlSecGnuTLSDigestInitialize(xmlSecTransformPtr transform) {
     xmlSecGnuTLSDigestCtxPtr ctx;
@@ -142,67 +219,8 @@ xmlSecGnuTLSDigestInitialize(xmlSecTransformPtr transform) {
     /* initialize context */
     memset(ctx, 0, sizeof(xmlSecGnuTLSDigestCtx));
 
-#ifndef XMLSEC_NO_SHA1
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha1Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA1;
-    } else
-#endif /* XMLSEC_NO_SHA1 */
-
-#ifndef XMLSEC_NO_SHA224
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha224Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA224;
-    } else
-#endif /* XMLSEC_NO_SHA224 */
-
-#ifndef XMLSEC_NO_SHA256
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha256Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA256;
-    } else
-#endif /* XMLSEC_NO_SHA256 */
-
-#ifndef XMLSEC_NO_SHA384
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha384Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA384;
-    } else
-#endif /* XMLSEC_NO_SHA384 */
-
-#ifndef XMLSEC_NO_SHA512
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha512Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA512;
-    } else
-#endif /* XMLSEC_NO_SHA512 */
-
-#ifndef XMLSEC_NO_SHA3
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha3_224Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA3_224;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha3_256Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA3_256;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha3_384Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA3_384;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformSha3_512Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_SHA3_512;
-    } else
-#endif /* XMLSEC_NO_SHA3 */
-
-#ifndef XMLSEC_NO_GOST
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_94Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_GOSTR_94;
-    } else
-#endif /* XMLSEC_NO_GOST */
-
-#ifndef XMLSEC_NO_GOST2012
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_2012_256Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_STREEBOG_256;
-    } else
-    if(xmlSecTransformCheckId(transform, xmlSecGnuTLSTransformGostR3411_2012_512Id)) {
-        ctx->dgstAlgo = GNUTLS_DIG_STREEBOG_512;
-    } else
-#endif /* XMLSEC_NO_GOST2012 */
-
-    if(1) {
+    ctx->dgstAlgo = xmlSecGnuTLSGetDigest(transform->id);
+    if(ctx->dgstAlgo == GNUTLS_DIG_UNKNOWN) {
         xmlSecInvalidTransformError(transform);
         return(-1);
     }
@@ -390,7 +408,7 @@ static xmlSecTransformKlass xmlSecGnuTLS ## name ## Klass = {                   
     NULL,                                       /* xmlSecTransformPushXmlMethod pushXml; */                        \
     NULL,                                       /* xmlSecTransformPopXmlMethod popXml; */                          \
     xmlSecGnuTLSDigestExecute,                  /* xmlSecTransformExecuteMethod execute; */                        \
-    NULL,                                       /* void* reserved0; */                                             \
+    NULL,                                       /* xmlSecTransformGetExtraAlgorithmsMethod getExtraAlgorithms; */                                             \
     NULL,                                       /* void* reserved1; */                                             \
 };
 

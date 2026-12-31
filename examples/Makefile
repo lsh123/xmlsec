@@ -54,7 +54,7 @@ all: $(PROGRAMS)
 
 # each example program is built from its single .c source of the same name
 %: %.c
-	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LDLIBS)
 
 clean:
 	rm -rf $(PROGRAMS) *.o
